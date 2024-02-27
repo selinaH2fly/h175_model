@@ -13,7 +13,7 @@ end
 
 %% extract variables of interest and write to vector
 stack_current_A = cell2mat({doe_raw_data_struct.current}');
-cathode_pressure_drop_mbar = cell2mat({doe_raw_data_struct.dp_Cathode}');
+cathode_pressure_drop_mbar = 1000.*cell2mat({doe_raw_data_struct.dp_Cathode}');
 cathode_pressure_inlet_bar = cell2mat({doe_raw_data_struct.pressure_cathode_inlet}');
 cathode_stoich = cell2mat({doe_raw_data_struct.cathode_stoich}');
 
@@ -83,7 +83,7 @@ plot(stack_current_A(index_pressure_150), cathode_pressure_drop_mbar(index_press
 xlabel('Stack Current (A)')
 ylabel('Cathode Pressure Drop (mbar)')
 xlim([0,600])
-ylim([0,0.5])
+ylim([0,500])
 
 lgd = legend('DoE Raw Data (\lamba \leq 0.5 barg)', ...
         'DoE Raw Data (0.5 barg < p_{in} \leq 1.0 barg)', ...
@@ -107,7 +107,7 @@ plot(stack_current_A(index_stoich_35), cathode_pressure_drop_mbar(index_stoich_3
 xlabel('Stack Current (A)')
 ylabel('Cathode Pressure Drop (mbar)')
 xlim([0,600])
-ylim([0,0.5])
+ylim([0,500])
 
 lgd = legend('DoE Raw Data (\lambda \leq 1.5)', ...
         'DoE Raw Data (1.5 < \lambda \leq 2.0)', ...
