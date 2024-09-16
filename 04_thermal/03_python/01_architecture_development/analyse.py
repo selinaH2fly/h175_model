@@ -1,6 +1,6 @@
 import Arch01, Arch03a, Arch03b, Arch04, Arch05, Arch06, Arch08
 
-arch_list = ["Arch01"]      # which architecture should be eveluated?, also possible to evaluate multiple architectures
+arch_list = ["Arch01"]      # which architecture should be analysed?, also possible to evaluate multiple architectures
 
 # input_list[0] = variable which should be adapted
 # input_list[1] = Values for adjusting boundary condition
