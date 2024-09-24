@@ -96,7 +96,7 @@ def format_data_for_plot(df, components, fl_set, eol_col='eol (t/f)', tolerance=
             formatted_df.loc[eol_exceeds_threshold, eol_col] = np.nan
     
     
-# Drop columns that should not be in the final DataFrame
+    # Drop columns that should not be in the final DataFrame
     drop_columns = ['Power Constraint (kW)_eol','current_A (Value)_bol','current_A (Value)_eol']
     for drop_column in drop_columns:
         if drop_column in formatted_df.columns:
