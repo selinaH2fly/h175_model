@@ -156,13 +156,13 @@ if number_of_complete_run == 1:
         'Volumetric Flow Rate coolant set'                                  :'c_cool_I_l_min_A'
     }
     combined_data.rename(columns=rename_columns, inplace= True)    
-    combined_data['m_dot_cool_in_set_g_s']  = 72.8 + combined_data['I_Stack_A'] * combined_data['c_cool_I_l_min_A'] 
+    combined_data['m_dot_cool_in_set_l_min']  = 72.8 + combined_data['I_Stack_A'] * combined_data['c_cool_I_l_min_A'] 
 elif number_of_complete_run == 2:
     rename_columns = {
         'Volumetric Flow Rate coolant set'                                  :'c_cool_l_min'
     }
     combined_data.rename(columns=rename_columns, inplace= True)   
-    combined_data['m_dot_cool_in_set_g_s']  = 72.8 + combined_data['I_Stack_A'] * 0.4447 + combined_data['c_cool_l_min'] 
+    combined_data['m_dot_cool_in_set_l_min']  = 72.8 + combined_data['I_Stack_A'] * 0.4447 + combined_data['c_cool_l_min'] 
 else:
     raise ValueError('Invalid data selection!')
 
