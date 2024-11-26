@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 
-number_of_complete_run = 1
+number_of_complete_run = 2
 
 # Define the directory containing CSV files
 folder_path = r"C:\Users\tobias.goosmann\Documents\GIT\h175model\03_stack\02_doe_data\06_p10_doe_gpr_GTSuite\simulationresult_GTSuite"
@@ -44,9 +44,9 @@ rename_columns = {
     'Relative Humidity (Outlet); Part Cathode_inlet'                    :'RH_cat_in_percent', 
     'Anode Stoichiometric Ratio; Part SubAssemblyExternal-1'            :'stoich_an_1',
     'Cathode Stoichiometric Ratio; Part SubAssemblyExternal-1'          :'stoich_cat_1',
-    'Average Pressure (Outlet); Part Coolant_inlet'                     :'p_cool_in_bar',
-    'Average Pressure (Outlet); Part An_inlet-1'                        :'p_an_in_bar',
-    'Average Pressure (Outlet); Part Cathode_inlet'                     :'p_cat_in_bar',
+    'Average Pressure (Outlet); Part Coolant_inlet'                     :'p_cool_in_bara',
+    'Average Pressure (Outlet); Part An_inlet-1'                        :'p_an_in_bara',
+    'Average Pressure (Outlet); Part Cathode_inlet'                     :'p_cat_in_bara',
     'Average Temperature (Outlet); Part Cathode_inlet'                  :'T_cat_in_K',
     'Average Temperature (Outlet); Part An_inlet-1'                     :'T_an_in_K',
     'Average Temperature (Outlet); Part Coolant_inlet'                  :'T_cool_in_K',
@@ -65,9 +65,9 @@ rename_columns = {
     'm_dot_cath; Part Cathode_lambda'                                   :'m_dot_cat_in_calc_g_s',
     'Relative Humidity (Outlet); Part An_outlet'                        :'RH_an_out_percent', # fluid outlet values
     'Relative Humidity (Outlet); Part Cathode_outlet'                   :'RH_cat_out_percent',
-    'Average Pressure (Outlet); Part Coolant_outlet'                    :'p_cool_out_bar',
-    'Average Pressure (Outlet); Part An_outlet'                         :'p_an_out_bar',
-    'Average Pressure (Outlet); Part Cathode_outlet'                    :'p_cat_out_bar',
+    'Average Pressure (Outlet); Part Coolant_outlet'                    :'p_cool_out_bara',
+    'Average Pressure (Outlet); Part An_outlet'                         :'p_an_out_bara',
+    'Average Pressure (Outlet); Part Cathode_outlet'                    :'p_cat_out_bara',
     'Average Temperature (Outlet); Part Cathode_outlet'                 :'T_cat_out_K',
     'Average Temperature (Outlet); Part An_outlet'                      :'T_an_out_K',
     'Average Temperature (Outlet); Part Coolant_outlet'                 :'T_cool_out_K',
@@ -131,15 +131,25 @@ combined_data = combined_data.dropna()
 
 # convert all columns to numeric (without this line, calculation fails)
 combined_data = combined_data.apply(pd.to_numeric, errors='coerce')
-# add new columns and execute calculations
 
-combined_data['p_an_out_set_bar']   = combined_data['p_cat_out_set_bar'] * combined_data['factor_dp_a2c_1']
-combined_data['T_cat_in_C']         = combined_data['T_cat_in_K']   - 273.15
-combined_data['T_an_in_C']          = combined_data['T_an_in_K']    - 273.15
-combined_data['T_cool_in_C']        = combined_data['T_cool_in_K']  - 273.15
-combined_data['T_cat_out_C']        = combined_data['T_cat_out_K']  - 273.15
-combined_data['T_an_out_C']         = combined_data['T_an_out_K']   - 273.15
-combined_data['T_cool_out_C']       = combined_data['T_cool_out_K'] - 273.15
+# add new columns and execute calculations
+combined_data['p_an_out_set_bar']       = combined_data['p_cat_out_set_bar'] * combined_data['factor_dp_a2c_1']
+combined_data['T_cat_in_C']             = combined_data['T_cat_in_K']   - 273.15
+combined_data['T_an_in_C']              = combined_data['T_an_in_K']    - 273.15
+combined_data['T_cool_in_C']            = combined_data['T_cool_in_K']  - 273.15
+combined_data['T_cat_out_C']            = combined_data['T_cat_out_K']  - 273.15
+combined_data['T_an_out_C']             = combined_data['T_an_out_K']   - 273.15
+combined_data['T_cool_out_C']           = combined_data['T_cool_out_K'] - 273.15
+# liquid and gas at inlet
+combined_data['m_dot_an_in_gas_g_s']    = combined_data['m_dot_an_in_g_s'] * (1-combined_data['xH2Oliq_an_in_frac'])
+combined_data['m_dot_an_in_liq_g_s']    = combined_data['m_dot_an_in_g_s'] * combined_data['xH2Oliq_an_in_frac']
+combined_data['m_dot_cat_in_gas_g_s']   = combined_data['m_dot_cat_in_g_s'] * (1-combined_data['xH2Oliq_cat_in_frac'])
+combined_data['m_dot_cat_in_liq_g_s']   = combined_data['m_dot_cat_in_g_s'] * combined_data['xH2Oliq_cat_in_frac']
+# liquid and gas at outlet
+combined_data['m_dot_an_out_gas_g_s']   = combined_data['m_dot_an_out_g_s'] * (1-combined_data['xH2Oliq_out_frac'])
+combined_data['m_dot_an_out_liq_g_s']   = combined_data['m_dot_an_out_g_s'] * combined_data['xH2Oliq_out_frac']
+combined_data['m_dot_cat_out_gas_g_s']  = combined_data['m_dot_cat_out_g_s'] * (1-combined_data['xH2Oliq_cat_out_frac'])
+combined_data['m_dot_cat_out_liq_g_s']  = combined_data['m_dot_cat_out_g_s'] * combined_data['xH2Oliq_cat_out_frac']
 
 if number_of_complete_run == 1:
     rename_columns = {

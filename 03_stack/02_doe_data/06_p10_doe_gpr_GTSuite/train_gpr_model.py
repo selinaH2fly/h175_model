@@ -21,7 +21,7 @@ import argparse
 import parameters
 from file_handling import create_experiment_folder
 from gpr_model import ExactGPModel
-from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, preprocess_data
+from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, load_BBM_PowerCell_DoE, preprocess_data
 from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance, create_prediction_performance_video
 from partial_dependence_analysis import plot_partial_dependence
 
@@ -165,11 +165,12 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 # Entry point of the script
 if __name__ == '__main__':
     # Create an ArgumentParser object
-    parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data")
+    parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data (simulation in GT-Suite)")
     parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
     parser.add_argument("-c", "--cutoff", type=float, help="Datapoints below cutoff current are removed from training data", default=20.0)
     parser.add_argument("-m", "--model", type=str, help="Load a pretrained GPR model", default=None)
-    parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="high_amp")
+    #parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="high_amp")
+    parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="BBM_PowerCell_GT_Suite")
 
     args = parser.parse_args()
 

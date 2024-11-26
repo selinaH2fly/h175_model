@@ -96,9 +96,17 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     # Drop data points from the dataframe with current values below the cutoff value
     df = df[df['current'] >= cutoff_current]
 
-    # Assign target data and input data
-    target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
-
+    # check if measured data or model in GT-Suite should be analyzed
+    if data=='high_amp' or data=='high_temp':
+        # measured data:
+        # Assign target data and input data
+        target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
+    elif data=='BBM_PowerCell_GT_Suite':
+        # simulated data of model in GT-Suite
+        target_data, input_data_dict, feature_names = assign_multiple_targets(df, target, params_pyhsics, data)
+    else:
+        raise ValueError('Unfortunately, no assignment of data possible')
+    
     # Convert to pytorch tensors
     input_data_tensor = torch.tensor(list(input_data_dict.values()), dtype=torch.float32).T
     target_data_tensor = torch.tensor(target_data, dtype=torch.float32)
@@ -129,14 +137,13 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
 
     return train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names
 
-# Assign input data dict
-def assign_input_and_target_data(dataframe, targets, params_pyhsics, data):
+# Assign input data dict, but more than one target (=output of model)
+def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
 
     # Convert the dataframes to dictionaries
     df_dict = dataframe.to_dict('list')
-
     # Initialize containers for targets and input data
-    targets_data_dict = {}
+    target_data = {}
     input_data_dict = None  # This will be common across all targets
 
     for target in targets:
@@ -146,11 +153,20 @@ def assign_input_and_target_data(dataframe, targets, params_pyhsics, data):
         else:
             raise ValueError(f'Target variable {target} not found in the dataframe!')     
 
+    # Extract feature names and write them to a file
+    feature_names = list(input_data_dict.keys())
+    with open('feature_names.txt', 'w') as file:
+        for feature in feature_names:
+            file.write(f'{feature}\n')
 
+    return target_data, input_data_dict, feature_names
 
+# Assign input data dict
+def assign_input_and_target_data(dataframe, target, params_pyhsics, data):
 
-    
-          
+    # Convert the dataframes to dictionaries
+    df_dict = dataframe.to_dict('list')
+
     # Try to find the target variable in the df_dict
     if target in df_dict:
         target_data = df_dict[target]
@@ -187,7 +203,7 @@ def assign_input_and_target_data(dataframe, targets, params_pyhsics, data):
         for feature in feature_names:
             file.write(f'{feature}\n')
 
-    return targets_data, input_data_dict, feature_names
+    return target_data, input_data_dict, feature_names
 
 # Default input data dict
 def default_input_data_dict(df_dict):
@@ -273,7 +289,29 @@ def anode_dp_input_data_dict(df_dict, params_physics):
     input_data_dict['H2_concentration'] = df_dict['Anode_H2_Concentration'] 
     return input_data_dict
 
-def overall_input_data_dict(df_dict, params_physics):
+def standalone_input_data_dict(df_dict, params_physics):
+    input_data_dict = {}
+    
+    # input_data_dict['name in Python'] = df_dict['name in CSV file']
+    input_data_dict['I_Stack_A'] = df_dict['I_Stack_A']
+    input_data_dict['RH_an_in_percent'] = df_dict['RH_an_in_percent']
+    input_data_dict['RH_cat_in_percent'] = df_dict['RH_cat_in_percent']
+    input_data_dict['stoich_an_1'] = df_dict['stoich_an_1']
+    input_data_dict['stoich_cat_1'] = df_dict['stoich_cat_1']
+    input_data_dict['p_cool_in_bar'] = df_dict['p_cool_in_bar']
+    input_data_dict['p_an_in_bar'] = df_dict['p_an_in_bar']
+    input_data_dict['p_cat_in_bar'] = df_dict['p_cat_in_bar']
+    input_data_dict['T_cat_in_K'] = df_dict['T_cat_in_K']
+    input_data_dict['T_an_in_K'] = df_dict['T_an_in_K']
+    input_data_dict['T_cool_in_K'] = df_dict['T_cool_in_K']
+    input_data_dict['xN2_an_in_frac'] = df_dict['xN2_an_in_frac']
+    input_data_dict['m_dot_cool_in_g_s'] = df_dict['m_dot_cool_in_g_s']
+
+
+    return input_data_dict
+
+
+def componentmodel_input_data_dict(df_dict, params_physics):
     input_data_dict = {}
     
     # input_data_dict['name in Python'] = df_dict['name in CSV file']
@@ -301,8 +339,5 @@ def overall_input_data_dict(df_dict, params_physics):
     input_data_dict['m_dot_cool_in_g_s'] = df_dict['m_dot_cool_in_g_s']
     input_data_dict['m_dot_an_in_calc_g_s'] = df_dict['m_dot_an_in_calc_g_s']
     input_data_dict['m_dot_cat_in_calc_g_s'] = df_dict[ 'm_dot_cat_in_calc_g_s']
- 
-
-
 
     return input_data_dict
