@@ -699,7 +699,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         print("solution not converged")
    
 
-
+ 
     # Evaluate the models with the optimal input
     # Call evaluate_models and store the result in a variable
     results = evaluate_models(result.x)

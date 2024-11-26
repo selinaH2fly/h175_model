@@ -30,7 +30,7 @@ class VariableContainer:
         'H2_dependend_mass', 
         'stack_power_W', 
         'corrected_mass_flow', 
-        'pressure_ratio', 
+        'pressure_ratio', #TODO
         'optimization_converged',
         'compressor_cor_mass_flow_g_s',
         'compressor_pressure_ratio',
