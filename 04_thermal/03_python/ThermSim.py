@@ -257,20 +257,20 @@ class Circuit:
             for name in input_dict:     # finds boundary condition to be varied in eq_unsorted list
                 for i in range(len(self.eq_unsorted)):
                     if '%s = ' %(input_dict[name][0]) in self.eq_unsorted[i][0]:
-                        k = i           # postion of boundary condition in list
+                        input_dict[name].append(i)
 
-            for name in input_dict:
-                for y in input_dict[name][1]:
+            for y in input_dict[name][1]:
+                for name in input_dict:
                     print("Execute architecture with Variable: %s = %f"%(name, y))
-                    self.eq_unsorted[k] = ['%s = %f' %(input_dict[name][0], y)] # changes boundary condition
-                    self.evaluate()
+                    self.eq_unsorted[input_dict[name][3]] = ['%s = %f' %(input_dict[name][0], y)] # changes boundary condition
+                self.evaluate()
 
-                    for j in range(len(self.var_name)):     # saves results in result_dict
-                        for result_name in result_dict:
-                            if self.var_name[j] == result_dict[result_name][0]:
-                                result_dict[result_name][1].append(self.var_res[j])
+                for j in range(len(self.var_name)):     # saves results in result_dict
+                    for result_name in result_dict:
+                        if self.var_name[j] == result_dict[result_name][0]:
+                            result_dict[result_name][1].append(self.var_res[j])
 
-                    self.reset_to_startcond()
+                self.reset_to_startcond()
         else:
             self.evaluate()
 
@@ -399,6 +399,87 @@ class Pipe:
         self.var12 = [self.visco, 0.002, 0.0, np.inf, "m^2/s"]
         self.var13 = [self.rho, 1000, 0.0, np.inf, "kg/m^3"]
         return[self.var1, self.var2, self.var3, self.var4, self.var5, self.var6, self.var7, self.var8, self.var9, self.var10, self.var11, self.var12, self.var13]    
+
+
+class Pipeturn:
+    """
+    Set up a component with pipe 90° characterisitcs:
+    - pressure drop
+    - thermal energy flux conservation
+    - mass
+
+    Args:
+    - i_in: Integer for identifier of input.
+    - i_out: Integer for identifier of output.
+    - comp_name: String for name of component.
+    """
+
+    def __init__(self, i_in, i_out, comp_name):
+        self.p_in = "p_%i"%(i_in)
+        self.T_in = "T_%i"%(i_in)
+        self.Vdot_in = "Vdot_%i"%(i_in)
+        self.p_out = "p_%i"%(i_out)
+        self.T_out = "T_%i"%(i_out)
+        self.Vdot_out = "Vdot_%i"%(i_out)
+        self.delta_p = "delta_p_%s"%(comp_name)
+        self.diameter = "diameter_%s"%(comp_name)
+        self.rho = "rho_%i"%(i_in)
+        self.number = "n_%s"%(comp_name)
+
+    def set_eq(self):
+        """
+        Set up equations for component.
+
+        Returns:
+        - eq1: Equation for pressure characteristics.
+        - eq2: Fetching the density from the CoolProp Library
+        - eq3: Fetching the viscosity from the CoolProp Library
+        - eq4: Blasius Equation for pressure drop in pipe
+        - eq3: Equation for thermal energy flux conservation.
+        - eq5: Equation for Volumeflow conservation
+        - eq6: Massestimation
+        """
+        
+        self.eq1 = "%s = %s - %s"%(self.p_in, self.p_out, self.delta_p)
+        self.eq2 = "%s = cp.PropsSI('D', 'T', %s, 'P', %s * 1.0E+05, 'INCOMP::MEG-50%%')"%(self.rho, self.T_in, self.p_in)
+        self.eq3 = "%s = - %s *  0.3 * %s * %s ** 2 * 2 ** 3 / (3.1415926536 * %s ** 4) * 10 ** (-11)"%(self.delta_p, self.number , self.rho, self.Vdot_in, self.diameter)
+        self.eq4 = "%s = %s"%(self.T_in, self.T_out)
+        self.eq5 = "%s = %s"%(self.Vdot_in, self.Vdot_out)
+        return[self.eq1, self.eq2, self.eq3, self.eq4, self.eq5]
+    
+
+    def set_var(self):
+        """
+        Set up variables for component.
+        
+        Returns:
+        - var1: Name string, initialization value, minimum, maximum and unit string for input pressure.
+        - var2: Name string, initialization value, minimum, maximum and unit string for input temperature.
+        - var3: Name string, initialization value, minimum, maximum and unit string for input volume flow.
+        - var4: Name string, initialization value, minimum, maximum and unit string for output pressure.
+        - var5: Name string, initialization value, minimum, maximum and unit string for output temperature.
+        - var6: Name string, initialization value, minimum, maximum and unit string for output volume flow.
+        - var7: Name string, initialization value, minimum, maximum and unit string for pressure difference.
+        - var8: Name string, initialization value, minimum, maximum and unit string for diameter
+        - var9: Name string, initialization value, minimum, maximum and unit string for length
+        - var10: Name string, initialization value, minimum, maximum and unit string for roughness
+        - var11: Name string, initialization value, minimum, maximum and unit string for mass
+        - var12: Name string, initialization value, minimum, maximum and unit string for visco
+        - var13: Name string, initialization value, minimum, maximum and unit string for density
+        """
+        
+        self.var1 = [self.p_in, 1.0, 0.0, np.inf, "bar"]
+        self.var2 = [self.T_in, 273.15, 0.0, np.inf, "K"]
+        self.var3 = [self.Vdot_in, 1.0, 0.0, np.inf, "l/s"]
+        self.var4 = [self.p_out, 1.0, 0.0, np.inf, "bar"]
+        self.var5 = [self.T_out, 273.15, 0.0, np.inf, "K"]
+        self.var6 = [self.Vdot_out, 1.0, 0.0, np.inf, "l/s"]
+        self.var7 = [self.delta_p, - 1.0, - np.inf, 0.0, "bar"]
+        self.var8 = [self.diameter, 0.5, 0.0, 10, "m"]
+        self.var9 = [self.rho, 1000, 0.0, np.inf, "kg/m^3"]
+        self.var10 = [self.number, 1, 0.0, np.inf, "-"]
+
+        return[self.var1, self.var2, self.var3, self.var4, self.var5, self.var6, self.var7, self.var8, self.var9, self.var10]    
 
 
 class Pump:

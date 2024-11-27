@@ -15,11 +15,11 @@ def initialize(input_dict, result_dict, bc_dict):
         | 2               3           4 |
         |                               v
     splitter1 --> tcv1 --> stack1 --> mixer1 --> pump1 --> splitter2 --.
-        ^      5   ^    6          7          9 12       10       |       |
+        ^      5   ^    6          7          9 12    10       |       |
         |          |                                           |       |
         |          '-------------------------------------------'       |
         |                               8                              |
-        | 1                                                         11 |
+        | 1                                        13      12       11 |
         '------------------------- radiator1 <-------------------------'
     """
 
@@ -44,7 +44,8 @@ def initialize(input_dict, result_dict, bc_dict):
 
     pipe1 = ThermSim.Pipe(11, 12, "pipe1")
     circ.add_comp(pipe1)
-    
+   # pipeturn = ThermSim.Pipeturn(12, 13, "pipeturn")
+    #circ.add_comp(pipeturn)
     radiator1 = ThermSim.Heatsink(12, 1, "radiator1")
     circ.add_comp(radiator1)
     
@@ -56,6 +57,9 @@ def initialize(input_dict, result_dict, bc_dict):
     circ.add_bc("%s = 0.032"%pipe1.diameter)
     circ.add_bc("%s = 5"%pipe1.length)
     circ.add_bc("%s = 0.0016"%pipe1.roughness)
+
+  #  circ.add_bc("%s = 0.032"%pipeturn.diameter)
+   # circ.add_bc("%s = 5"%pipeturn.number)
     # y = 7,8139E-01x2 + 1,3690E-01x
 
 

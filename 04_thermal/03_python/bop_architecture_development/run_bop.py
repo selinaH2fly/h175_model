@@ -3,22 +3,22 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 # Do you want to vary one boundary condition? If not no plots will be made, but results will be safed in excel.
-vary_bc = False
+vary_bc = True
 
 # How do you want to plot?
 # Do you want to compare results of different architectures in one plot (has effect if vary_bc is set True)
 compare_res = False
 # if you don't want to compare architectures in one plot: Do you want to compare all temperatures, all pressures and all flows in each one plot?
-plot_temp_pr_vd = True
+plot_temp_pr_vd = False
 
 # Which Architectures do you want to evaluate? ["bop10", "bop21","bop22", "bop23", "bop24","bop25", "bop26", "bop27","bop31", "bop33", "bop41","bop42"]
-arch_list = ["bop00"]
+arch_list = ["bop24"]
 
 
 if vary_bc is True: # Adjust Input_dict only if you want to vary a boundary condition
     # input_dict = {"Variable_Name": ["Variable_Name in Architecture", [List of Values], "Text for plotting"]}
 
-    input_dict = {"Vdot_in" : ["Vdot_1", [8/60, 10/60, 12/60], "BoP Eingangsvolumenstrom l/s"]}
+    input_dict = {"Vdot_in" : ["Vdot_1", [8/60, 10/60, 12/60, 15/60], "intercooler flow [l/s]"]}
     #input_dict = {"p_in": ["p_1", [1.1, 1.15, 1.2, 1.25, 1.3], "Input Pressure [bar]"]} #1.3, 1.35, 1.4, 1.45, 1.5, 1.55, 1.6
     #input_dict = {"throttle_delta_p" : ["", [0.1, 0.15, 0.2, 0.25, 0.3], "Thottle pressure drop [bar]"]}
 else:
@@ -35,7 +35,7 @@ if critical_operation is True:
                 "Qdot_lvdcdc" : 300,
                 "Qdot_hvdcdc" : 1600,
                 "Qdot_inverter" : 1250,
-                "Qdot_intercooler" : 29000,
+                "Qdot_intercooler" : 24500,
                 "Qdot_compressor" : 1000,
                 "Qdot_evap" : -13500}
 else: 
@@ -80,14 +80,14 @@ for arch in arch_list:      # each architecture is evaluated
         all_result_dict["%s_%s"%(arch,name)] = [result_dict_new[name][0], result_dict_new[name][1], result_dict_new[name][2]]
         excel_dict["%s_%s"%(arch,name)] = result_dict_new[name][1]
 
-#max_len = 0    # fills gap in excel_dict with 0, important for architectures without second pump
-#for name in excel_dict:
- #   list_len = len(excel_dict[name])
-  #  if list_len > max_len:
-   #     max_len = list_len
-#for name in excel_dict:
- #   while len(excel_dict[name]) < max_len:
-  #      excel_dict[name].append(0)
+max_len = 0    # fills gap in excel_dict with 0, important for architectures without second pump
+for name in excel_dict:
+    list_len = len(excel_dict[name])
+    if list_len > max_len:
+        max_len = list_len
+for name in excel_dict:
+    while len(excel_dict[name]) < max_len:
+        excel_dict[name].append(0)
 
 if input_dict is not None:
     for name in input_dict:
@@ -100,7 +100,7 @@ datatoexcel.close()
 if vary_bc is True and compare_res is False and plot_temp_pr_vd is True:        # condition that all temp, vdot and pressure get plottet in one plot
      for input_name in input_dict:                  # just to get the key of input_dict, no loop!
         for arch in arch_list:                      # loops through all arch
-            for result_name in all_result_dict:          # loops through all result
+            for result_name in excel_dict:          # loops through all result
                 if arch in result_name:             # if result matches current arch, it gets plotted
                     if ("vdot" in result_name) or ("Vdot" in result_name):
                         plt.plot(input_dict[input_name][1], all_result_dict[result_name][1], label=all_result_dict[result_name][2])
