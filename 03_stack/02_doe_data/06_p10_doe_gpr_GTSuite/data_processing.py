@@ -125,10 +125,11 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     target_data_std = target_data_tensor.std()
 
     # Normalize the training and test data
-    train_input_tensor = (train_input_tensor - input_data_mean) / input_data_std
-    train_target_tensor = (train_target_tensor - target_data_mean) / target_data_std
-    test_input_tensor = (test_input_tensor - input_data_mean) / input_data_std
-    test_target_tensor = (test_target_tensor - target_data_mean) / target_data_std
+    epsilon = 1e-8 # to avoid nan after normalization
+    train_input_tensor = (train_input_tensor - input_data_mean) / (input_data_std + epsilon)
+    train_target_tensor = (train_target_tensor - target_data_mean) / (target_data_std + epsilon)
+    test_input_tensor = (test_input_tensor - input_data_mean) / (input_data_std + epsilon)
+    test_target_tensor = (test_target_tensor - target_data_mean) / (target_data_std + epsilon)
 
     return train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names
 
@@ -151,11 +152,8 @@ def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
         else:
             if target =='cell_voltage':
                 target_data_dict[target] = df_dict['U_Stack_V']
-            else: 
-                print('error!')   
-              #  raise ValueError(f'Target variable {target} not found in the dataframe!')     
-    # convert dictionary values to list
-    target_data_list = list(target_data_dict.values())
+            else:   
+                raise ValueError(f'Target variable {target} not found in the dataframe!')     
 
     # Extract feature names and write them to a file
     feature_names_input = list(input_data_dict.keys())
