@@ -88,23 +88,24 @@ def load_BBM_PowerCell_DoE():
 def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp'):
 
     # Drop data points from the dataframe with current values below the cutoff value
-    df = df[df['Current'] >= cutoff_current]
-
     # check if measured data or model in GT-Suite should be analyzed
     if data=='high_amp' or data=='high_temp':
+        df = df[df['current'] >= cutoff_current]
         # measured data:
         # Assign target data and input data
         target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
-    elif data=='BBM_PowerCell_GT_Suite':
+    elif data == 'BBM_PowerCell_GT_Suite':
+        df = df[df['Current'] >= cutoff_current]
         # simulated data of model in GT-Suite
         target_data, input_data_dict, feature_names = assign_multiple_targets(df, target, params_pyhsics, data)
     else:
-        raise ValueError('Unfortunately, no assignment of data possible')
-    
-    # Convert to pytorch tensors
+        raise ValueError('Unfortunately, no assignment of data possible')   
+        # Convert to pytorch tensors
     input_data_tensor = torch.tensor(list(input_data_dict.values()), dtype=torch.float32).T
-    target_data_tensor = torch.tensor(target_data, dtype=torch.float32)
-
+    if data=='high_amp' or data=='high_temp':
+        target_data_tensor = torch.tensor(target_data, dtype=torch.float32)
+    elif data == 'BBM_PowerCell_GT_Suite':    
+        target_data_tensor = torch.tensor(list(target_data.values()), dtype=torch.float32).T
     # Randomly split the data into training and testing sets
     train_size = int(0.8 * len(input_data_tensor))
     indices = torch.randperm(len(input_data_tensor))
@@ -134,34 +135,38 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
 # Assign input data dict, but more than one target (=output of model)
 def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
 
+    # ensure targets is a list
+    if isinstance(targets,str):
+        targets=[targets]
     # Convert the dataframes to dictionaries
     df_dict = dataframe.to_dict('list')
-    # Initialize containers for targets and input data
-    target_data = {}
     input_data_dict = None  # This will be common across all targets
+    input_data_dict = componentmodel_input_data_dict(df_dict)
+    # Initialize containers for targets and input data
+    target_data_dict = {}
 
     for target in targets:
         if target in df_dict:
-            target_data[target] = df_dict[target]
-            input_data_dict[target] = componentmodel_input_data_dict(df_dict)
-            #print('first alternative') #debugging   
+            target_data_dict[target] = df_dict[target]
         else:
-            # print('else --') #debugging
-            # check for custom targets
             if target =='cell_voltage':
-                target_data[target] = df_dict['U_Stack_V']
-                input_data_dict[target] = componentmodel_input_data_dict(df_dict)
+                target_data_dict[target] = df_dict['U_Stack_V']
             else: 
                 print('error!')   
-                raise ValueError(f'Target variable {target} not found in the dataframe!')     
+              #  raise ValueError(f'Target variable {target} not found in the dataframe!')     
+    # convert dictionary values to list
+    target_data_list = list(target_data_dict.values())
 
     # Extract feature names and write them to a file
-    feature_names = list(input_data_dict.keys())
-    with open('feature_names.txt', 'w') as file:
-        for feature in feature_names:
+    feature_names_input = list(input_data_dict.keys())
+    feature_names_targets = list(target_data_dict.keys())
+    with open('feature_names_input.txt', 'w') as file:
+        for feature in feature_names_input:
             file.write(f'{feature}\n')
-
-    return target_data, input_data_dict, feature_names
+    with open('feature_names_targets.txt', 'w') as file:
+        for feature in feature_names_targets:
+            file.write(f'{feature}\n')
+    return target_data_dict, input_data_dict, feature_names_input
 
 # Assign input data dict
 def assign_input_and_target_data(dataframe, target, params_pyhsics, data):
