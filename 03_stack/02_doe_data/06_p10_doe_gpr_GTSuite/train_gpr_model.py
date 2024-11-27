@@ -21,6 +21,7 @@ import argparse
 import parameters
 from file_handling import create_experiment_folder
 from gpr_model import ExactGPModel
+from MultitaskGPModel import MultitaskGPModel
 from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, load_BBM_PowerCell_DoE, preprocess_data
 from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance, create_prediction_performance_video
 from partial_dependence_analysis import plot_partial_dependence
@@ -52,19 +53,30 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
             
     train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names = \
         preprocess_data(pd_dataframe, target, cutoff_current, params_pyhsics=_params_pyhsics, data=data)
+    if data == 'high_amp' or data=='high_temp':
+        # Likelihood and model
+        likelihood = gpytorch.likelihoods.GaussianLikelihood()
+        model = ExactGPModel(train_input_tensor, train_target_tensor, likelihood)
 
-    # Likelihood and model
-    likelihood = gpytorch.likelihoods.GaussianLikelihood()
-    model = ExactGPModel(train_input_tensor, train_target_tensor, likelihood)
+        # Load the pretrained model if provided
+        if pretrained_model is not None:
+            my_dir = os.getcwd()
+            pretrained_model_path = os.path.join(Path(my_dir).parents[0], pretrained_model)
+            model.load_state_dict(torch.load(pretrained_model_path))
 
-    # Load the pretrained model if provided
-    if pretrained_model is not None:
-        my_dir = os.getcwd()
-        pretrained_model_path = os.path.join(Path(my_dir).parents[0], pretrained_model)
-        model.load_state_dict(torch.load(pretrained_model_path))
-
-    optimizer = torch.optim.Adam(model.parameters(), lr=_params_training.learning_rate)
-    mll = gpytorch.mlls.ExactMarginalLogLikelihood(likelihood, model)
+        optimizer = torch.optim.Adam(model.parameters(), lr=_params_training.learning_rate)
+        mll = gpytorch.mlls.ExactMarginalLogLikelihood(likelihood, model)
+    elif data == 'BBM_PowerCell_GT_Suite':
+        likelihood = gpytorch.likelihoods.MultitaskGaussianLikelihood(num_tasks=3)
+        model = MultitaskGPModel(train_input_tensor, train_target_tensor, likelihood)
+        # Load the pretrained model if provided
+        if pretrained_model is not None:
+            my_dir = os.getcwd()
+            pretrained_model_path = os.path.join(Path(my_dir).parents[0], pretrained_model)
+            model.load_state_dict(torch.load(pretrained_model_path))
+        # Optimizer and MLL
+        optimizer = torch.optim.Adam(model.parameters(), lr=_params_training.learning_rate)
+        mll = gpytorch.mlls.ExactMarginalLogLikelihood(likelihood, model)    
 
     # List to store the loss values and iterations
     loss_list = []
