@@ -28,11 +28,11 @@ class Compressor:
             if compressor_map is None else (self.compressor_map['reference_pressure_Pa'], self.compressor_map['reference_temperature_K'])
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing
-        if 'Compressor' not in mass_estimator.masses_FCM_depended:
+        if 'Compressor' not in mass_estimator.masses_FCM_power_depended:
             raise ValueError("Component 'Compressor' not found in mass estimator's dependent masses.")
 
         # Retrieve mass data from the mass_estimator instance
-        self.mass_by_power_kg_kW = mass_estimator.masses_FCM_depended['Compressor']
+        self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Compressor']
     
     def calculate_T_out(self) -> float:
         """
@@ -99,13 +99,12 @@ class Compressor:
         map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
         map_mass_flow_g_s= self.compressor_map['corrected_massflow_g_s'].flatten()
         map_efficiency = self.compressor_map['efficiency'].flatten()
-
         # Interpolate the efficiency at the target pressure ratio and mass flow
         efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
                                 (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
 
+        
         return efficiency.item(), [pressure_ratio, corrected_mass_flow_g_s]
-
     def plot_compressor_map(self):
         """
         Plots the compressor map with efficiency contours and highlights the specified operating point
@@ -205,7 +204,6 @@ class Compressor:
 
         corrected_mass_flow_kg_s = self.air_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
             * (self.temperature_in_K / self.reference_temperature_K)**0.5
-
         return corrected_mass_flow_kg_s
 
     def calculate_mass(self)->dict:
@@ -221,6 +219,7 @@ class Compressor:
         compressor_el_power_W = self.calculate_power()
         compressor_mass_mean_kg = self.mass_by_power_kg_kW["mean"] * compressor_el_power_W / 1000
         compressor_mass_sd_kg = self.mass_by_power_kg_kW["sd"] * compressor_el_power_W / 1000
+        
         return {
         "mean": compressor_mass_mean_kg,
         "sd": compressor_mass_sd_kg
@@ -232,5 +231,5 @@ mass_estimator = Mass_Parameters()
 C1 = Compressor(mass_estimator, isentropic_efficiency=0.75, electric_efficiency=0.95, air_mass_flow_kg_s=1.2,
                 temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=2.013e5)
 
-power_el = C1.calculate_power()
-mass = C1.calculate_mass()
+#power_el,_ = C1.calculate_power()
+#mass = C1.calculate_mass()
