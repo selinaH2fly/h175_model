@@ -36,7 +36,9 @@ class VariableContainer:
         'compressor_pressure_ratio',
         'system_power_W',
         "cell_voltage_V", 
-        "system_efficiency"
+        "system_efficiency",
+        "cathode_pressure_drop_bar",
+        "anode_pressure_drop_bar"
     ])
 
     def __init__(self):
@@ -76,7 +78,7 @@ class Physical_Parameters:
     def __init__(self):
 
         self.hydrogen_lhv_voltage_equivalent_V = 1.253
-
+        self.hydrogen_lhv_MJ_kg =  33.33
         self.sea_level_ambient_pressure_bar = 1.01325
         self.sea_level_ambient_temperature_K = 288.15
         self.temperature_lapse_rate_K_m = 0.0065
