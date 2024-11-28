@@ -13,54 +13,108 @@ import numpy as np
 import CoolProp.CoolProp as CP
 from scipy.interpolate import interp1d
 
-
 class Input:
     def __init__(self):
-        # Pressure initialization in bar (bara)
-        self.pressures_bara = {
-            "PTC1": 0.63,  # Ambient pressure for FL120
-            "PTC7": 3,  # Pressure after humidifier, dry
-            "PTC8": 3,  # Pressure before stack
-            "PTC9": 2.7,  # Pressure before stack
-            "PTC14": 0.64,  # Pressure before stack
+        # Stack current levels
+        self.stack_current_levels = [50, 150, 300, 450, 600]
 
-        }
-        self.pressures_bara["PTC5"] = self.pressures_bara["PTC8"] + 0.022  # Pressure after filter
-        self.pressures_bara["PTC4"] = self.pressures_bara["PTC5"] + 0.00004  # Pressure after intercooler, air-liq
-        self.pressures_bara["PTC3"] = self.pressures_bara["PTC4"] + 0.033  # Pressure after intercooler, air-air
-        self.pressures_bara["PTC2"] = self.pressures_bara["PTC3"] + 0.0375 # Pressure after compressor
+        # Initialize data series
+        self.pressures_bara = []
+        self.temperatures_degC = []
+        self.stoich_actual = []
+        self.humidity_rh = []
 
-        # Temperature initialization in degrees Celsius
-        self.temperatures_degC = {
-            "TTC1": 6.3,     # Ambient temperature
-            "TTC8": 75,  # Temperature before stack
-            "TTC9": 82,   # Temperature after stack
-            "T_cool": 60    # Temperature of coolant input to IC air-liq
-        }
-        self.temperatures_degC["TTC10"] = self.temperatures_degC["TTC9"] - 5
-        self.temperatures_degC["TTC4"] = self.temperatures_degC["TTC8"] - 3
+        # Predefined values for PTC7 and PTC8 pressures
+        ptc8_values = [1.1, 1.7, 2.8, 3, 3]
+        ptc9_values = [1.05, 1.5, 2.6, 2.8, 2.7]
 
 
+        # Populate data dynamically for each stack current level
+        for idx, current in enumerate(self.stack_current_levels):
+            # Calculate and store pressures (bara) for each point
+            ptc8 = ptc8_values[idx]
+            ptc7= ptc8
+            ptc5 = ptc8 + 0.022  # Pressure after filter
+            ptc4 = ptc5 + 0.00004  # Pressure after intercooler, air-liquid
+            ptc3 = ptc4 + 0.033  # Pressure after intercooler, air-air
+            ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
-        self.target_RH = 0.55  # Set your default or calculated value here
+            self.pressures_bara.append({
+                "PTC1": 0.63,  # Ambient pressure
+                "PTC2": ptc2,  # Pressure after compressor
+                "PTC3": ptc3,  # Pressure after intercooler, air-air
+                "PTC4": ptc4,  # Pressure after intercooler, air-liquid
+                "PTC5": ptc5,  # Pressure after filter
+                "PTC7": ptc7,  # Pressure after humidifier, dry
+                "PTC8": ptc8_values[idx],  # Pressure after humidifier, dry
+                "PTC9": ptc9_values[idx],  # Pressure before stack
+                "PTC14": 0.64  # Pressure after turbine exhaust
+            })
 
-        # Convert pressures and temperatures
-        self.pressures_Pa = {key: self.convert_pressure(value) for key, value in self.pressures_bara.items()}
-        self.temperatures_K = {key: self.convert_temperature(value) for key, value in self.temperatures_degC.items()}
+            # Predefined values for temperatures based on the relationships in the image
+            ttc8_values = [75] * len(self.stack_current_levels)  # Fixed at 75°C
+            ttc7_values = ttc8_values
+            ttc4_values = [ttc8 - offset for ttc8, offset in zip(ttc8_values, [1, 1.5, 2, 2.5, 3])]
+            ttc5_values = ttc4_values
+            ttc9_values = [60, 60, 65, 75, 82]
+            ttc10_values = [ttc9 - offset for ttc9, offset in zip(ttc9_values, [1, 2, 3, 4, 5])]
 
-#TODO: change following to use convert function from basics_physics when that works
-    '''
-    static method is typically used for utility functions that perform a task in isolation, 
-    such as calculations or conversions that don’t depend on instance data
-    '''
+            # Initialize data series for temperatures
+            self.temperatures_degC = []
+
+            # Populate temperature data dynamically for each stack current level
+            for idx, current in enumerate(self.stack_current_levels):
+                self.temperatures_degC.append({
+                    "TTC1": 6.3,  # Ambient temperature
+                    "TTC4": ttc4_values[idx],  # Derived value
+                    "TTC5": ttc5_values[idx],  # Fixed value
+                    "TTC7": ttc7_values[idx],  # Derived value
+                    "TTC8": ttc8_values[idx],  # Fixed value
+                    "TTC9": ttc9_values[idx],  # Derived from the table
+                    "TTC10": ttc10_values[idx]  # Derived from the table
+                })
+
+            # Add stoichiometry dynamically based on stack current
+            for idx, current in enumerate(self.stack_current_levels):
+                if current == 50:
+                    stoich_value = 3  # Special case for 50 A
+                else:
+                    stoich_value = 1.6  # Default for all other currents
+
+                self.stoich_actual.append({"Stoich": stoich_value})
+
+            # Add humidity (% RH)
+            self.humidity_rh.append({
+                "RH1": 30,  # Ambient RH
+                "RH8": 65 if current < 600 else 55,  # Desired RH before stack
+                "RH9": 99  # RH after stack
+            })
+
+        # Convert pressures and temperatures into standard units
+        self.pressures_Pa = [
+            {
+                key: self.convert_pressure(value)
+                for key, value in pressures.items()
+                if isinstance(value, (int, float))  # Ensure value is numeric
+            }
+            for pressures in self.pressures_bara
+        ]
+
+        self.temperatures_K = [
+            {key: self.convert_temperature(value) for key, value in temperatures.items()}
+            for temperatures in self.temperatures_degC
+        ]
+
     @staticmethod
     def convert_pressure(pressure_bara):
-        """Convert pressure from bar to Pa."""
-        return pressure_bara * 1e5  # 1 bara = 100000 Pa
+        """Convert pressure from bar(a) to Pascals (Pa)."""
+        if not isinstance(pressure_bara, (int, float)):
+            raise TypeError(f"Invalid pressure value: {pressure_bara}. Expected a numeric type.")
+        return pressure_bara * 1e5
 
     @staticmethod
     def convert_temperature(temp_degC):
-        """Convert temperature from Celsius to Kelvin."""
+        """Convert temperature from degrees Celsius to Kelvin."""
         return temp_degC + 273.15
 
 
@@ -335,8 +389,19 @@ class Mass_Parameters:
                       'HV+LV Cable': 0.0}
         }
         # Mass estimates for dependent mass components, change the values as needed
-        self.masses_FCM_depended = {
+        self.masses_FCM_power_depended = {
             'Compressor': {"mean": 0.0, "sd": 0.0},
             'Recirculation_Pump': {"mean": 0.0, "sd": 0.0},
             'Turbine': {"mean": 0.0, "sd": 0.0},
         }
+
+# # Instantiate the Input class
+# inputs = Input()
+#
+# # Debug output to verify
+# for idx, current in enumerate(inputs.stack_current_levels):
+#     print(f"\nStack Current: {current} A")
+#     print("Pressures (bara):", inputs.pressures_bara[idx])
+#     print("Temperatures (°C):", inputs.temperatures_degC[idx])
+#     print("Stoichiometry (g/s):", inputs.stoich_actual[idx])
+#     print("Humidity (% RH):", inputs.humidity_rh[idx])
