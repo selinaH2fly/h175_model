@@ -22,11 +22,14 @@ from plot_power_grid import plot_power_needs #annotate_boxes, format_data_for_pl
 from plot_power_grid_heatflux import plot_power_needs_heatflux
 from plot_h2_supply_vs_systempower import plot_h2_supply_vs_systempower
 from plot_system_efficiency import plot_system_efficiency
+from plot_efficiency_power_perc import plot_eff_power_perc
 from plot_h2_supply_vs_FL import plot_h2_supply_vs_FL
 from plot_system_mass_estimate import plot_system_mass_estimate
 from plot_DoE_envelope_constraint import plot_optimized_parameter_DoE_envelope
 from plot_compressor_map import plot_compressor_map
 from plot_h2_vs_mass import plot_h2_vs_mass
+from plot_specific_power_weighting import plot_spec_power_vs_weighting
+from plot_eff_weighting import plot_eff_vs_weighting
 #%%  
 def filter_converged_points(df, tolerance=4):
     """
@@ -113,7 +116,7 @@ def analyze_data(_file_path1, saving=True):
     fl_set = get_unique_values(df1, 'Flight Level (100x ft)')
     weighting = get_unique_values(df1, 'weighting ([0,1])')
     cellcounts = get_unique_values(df1, 'Specified Cell Count')
-
+    power_constraint = get_unique_values(df1, 'Power Constraint (kW)')
 
     # Split the data
     data = split_data_based_on_cell_count(df1)
@@ -128,11 +131,12 @@ def analyze_data(_file_path1, saving=True):
     'fl_max' : fl_max,
     'weightings': weighting,
     'cellcounts': cellcounts, 
+    'power_constraint': power_constraint,
     'titles' : titles,
     'colors': [ "tab:blue", "tab:orange",  "tab:red"], 
     'markers': ["o", "v", "s"],
     'markers_oL':  ["o","P"],  
-    'show_plot' : True, 
+    'show_plot' : False, 
     }
 
     ########Plot test:   
@@ -218,7 +222,7 @@ def analyze_data(_file_path1, saving=True):
     }
     plot_h2_supply_vs_systempower(plot_params_supply_vs_systempower, params_general, show_plot=params_general['show_plot'], saving=saving)
 
-    ###########PLOT: System eff vs Net Power: Flade Plot, 
+    ###########PLOT: System eff vs Net Power: 
     plot_params_system_efficiency = {
     'title': '', 
     'x_label': 'System Power [kW]', 
@@ -228,6 +232,36 @@ def analyze_data(_file_path1, saving=True):
     }
     plot_system_efficiency(plot_params_system_efficiency, params_general, show_plot=params_general['show_plot'], saving=saving)
     
+    ###########PLOT: System eff vs Power in percent: 
+    plot_params_efficiency_power_perc = {
+    'title': '', 
+    'x_label': 'System Power [%]', 
+    'x_lim': (0,100), 
+    'y_label': 'System Efficiency [-]',
+    'y_lim': (0,1),  
+    }
+    plot_eff_power_perc(plot_params_efficiency_power_perc, params_general, show_plot=params_general['show_plot'], saving=saving)
+
+    ###########PLOT: Stack power vs Weighting Factor: 
+    plot_params_spec_power_vs_weighting = {
+    'title': '', 
+    'x_label': 'Weighting Factor [-]', 
+    'x_lim': get_min_max_values_axes(['weighting ([0,1])'], df1), 
+    'y_label': 'Specific Power [kW/kg]',
+    'y_lim': (1,3),  
+    }
+    plot_spec_power_vs_weighting(plot_params_spec_power_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
+    
+    ###########PLOT: System eff vs Weighting Factor: 
+    plot_efficiency_vs_weighting = {
+    'title': '', 
+    'x_label': 'Weighting Factor [-]', 
+    'x_lim': get_min_max_values_axes(['weighting ([0,1])'], df1), 
+    'y_label': 'Efficiency [-]',
+    'y_lim': (0,1),  
+    }
+    plot_eff_vs_weighting(plot_efficiency_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
+
     #############PLOT: H2 supply vs Flightlevel:
     plot_params_supply_vs_FL = {
         'title': '', 
@@ -329,7 +363,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"..\test_data\optimized_parameters_130-145kW_455-455_100-100ft.csv")
+    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"..\consolidated_30-145kW_400-500_100-100ft__2\optimized_parameters_30-145kW_400-500_100-100ft.csv")
 
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
     args = parser.parse_args()
