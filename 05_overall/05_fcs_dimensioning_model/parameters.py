@@ -30,15 +30,17 @@ class VariableContainer:
         'H2_dependend_mass', 
         'stack_power_W', 
         'corrected_mass_flow', 
-        'pressure_ratio', #TODO
+        'pressure_ratio', #TODO rename? which pressure ratio
         'optimization_converged',
         'compressor_cor_mass_flow_g_s',
         'compressor_pressure_ratio',
         'system_power_W',
+        "specific_power_kW_kg",
         "cell_voltage_V", 
         "system_efficiency",
         "cathode_pressure_drop_bar",
-        "anode_pressure_drop_bar"
+        "anode_pressure_drop_bar",
+        "module_mass_kg"
     ])
 
     def __init__(self):
@@ -100,6 +102,7 @@ class Assumptions:
 
         self.hydrogen_loss_factor = 0.05    # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
+        self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
 
 # TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:

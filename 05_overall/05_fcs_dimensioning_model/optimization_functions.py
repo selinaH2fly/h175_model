@@ -408,14 +408,16 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         power_dependent_mass = sum([compressor_mass_kg, #Compressor + Turbine
                                 rezi_pump_mass_kg, 
                                 coolant_pump_mass_kg,
-                                radiator_mass_kg #if only "Module" masses are wanted: set to 0
+                                #incluce_tank_and_radiator_mass is set in parameters file
+                                radiator_mass_kg if _params_assumptions.incluce_tank_and_radiator_mass else 0 
                                 ])
         
         #Other dependend masses:
         cellcount_dependent_mass = stack.calculate_mass()
-        H2_dependend_mass = tank_mass_wet_kg #if only "Module" masses are wanted: set to 0
-        
-        system_mass_kg = fixed_mass + power_dependent_mass + cellcount_dependent_mass + H2_dependend_mass
+        H2_dependend_mass = tank_mass_wet_kg
+        #incluce_tank_and_radiator_mass is set in parameters file to ex\include Tank and Radiator into system_mass_kg
+        system_mass_kg = fixed_mass + power_dependent_mass + cellcount_dependent_mass + (H2_dependend_mass if _params_assumptions.incluce_tank_and_radiator_mass else 0)
+        module_mass_kg = fixed_mass + sum([compressor_mass_kg, rezi_pump_mass_kg, coolant_pump_mass_kg]) + cellcount_dependent_mass
         
         # %% Return
         ResultModels.update(optimized_input=optimized_input,
@@ -434,6 +436,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                             radiator_heat_flux_W=radiator_heat_flux_W,
                             #masses
                             system_mass_kg=system_mass_kg,
+                            module_mass_kg=module_mass_kg,
                             fixed_mass=fixed_mass, 
                             power_dependent_mass=power_dependent_mass,
                             compressor_mass_kg=compressor_mass_kg, 

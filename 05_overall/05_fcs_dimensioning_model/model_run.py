@@ -54,11 +54,13 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                         - results.reci_pump_power_W    \
                         - results.coolant_pump_power_W
                         
+    specific_power_kW_kg = system_power_W * 1e-3/results.system_mass_kg
+                
     # Load the physical parameters
     params_physics = Physical_Parameters()                   
     system_efficiency = round((system_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
 
-    results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency)
+    results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency,specific_power_kW_kg=specific_power_kW_kg)
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
@@ -69,7 +71,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     print(f"\nOptimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
     print(f"  Hydrogen Supply Rate: {results.hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {1 - multiobjective_weighting})")
-    print(f"  Specific Power: {system_power_W/1000/results.system_mass_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
+    print(f"  Specific Power: {specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
 
     print(f"\nCell Voltage (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):\n  {results.cell_voltage_V:.4f} V\n")
 
