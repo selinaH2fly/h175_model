@@ -113,6 +113,7 @@ def assign_input_and_target_data(dataframe, target, params_pyhsics, data):
         # Check for custom targets
         if target == 'eta_lhv' and data == 'high_amp':
             # TODO Make agnostic to the stack size
+            # lower heating value standard in company
             target_data = [voltage / 275 / params_pyhsics.hydrogen_lhv_voltage_equivalent for voltage in df_dict['voltage']]
             input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
         elif target == 'eta_hhv' and data == 'high_amp':
