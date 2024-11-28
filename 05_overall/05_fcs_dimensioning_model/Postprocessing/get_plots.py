@@ -248,7 +248,7 @@ def analyze_data(_file_path1, saving=True):
     'x_label': 'Weighting Factor [-]', 
     'x_lim': get_min_max_values_axes(['weighting ([0,1])'], df1), 
     'y_label': 'Specific Power [kW/kg]',
-    'y_lim': (1,3),  
+    'y_lim': (1,1.5),  
     }
     plot_spec_power_vs_weighting(plot_params_spec_power_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
     
@@ -363,7 +363,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"..\consolidated_30-145kW_400-500_100-100ft__2\optimized_parameters_30-145kW_400-500_100-100ft.csv")
+    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"..\consolidated_30-145kW_400-500_100-100ft__3\optimized_parameters_30-145kW_400-500_100-100ft.csv")
 
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
     args = parser.parse_args()

@@ -519,7 +519,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         is_inside_anode = alphashape_pressure_anode.contains(Point(x_scaled[[0,7]]))
         pressure_delta = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
         - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
-        return 1 if is_inside_cathode and is_inside_anode and 0.55 >= pressure_delta >= 0.05 else -1
+        return 1 if is_inside_cathode and is_inside_anode and 0.45 >= pressure_delta >= 0.05 else -1
     
     def nlc_DoE_coolant(x):
         x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
@@ -539,7 +539,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Check for DoE constraint setting and define the nonlinear constraints
     nlc_power = NonlinearConstraint(nonlinear_constraint_Power, 0, 1000)
     nlc_temp = NonlinearConstraint(nonlinear_constraint_Temp, 1e-3, np.inf)
-    nlc_anode = NonlinearConstraint(nonlinear_constraint_Anode_Pressure,0.05,0.55)
+    nlc_anode = NonlinearConstraint(nonlinear_constraint_Anode_Pressure,0.05,0.45)
     nlc_DoE_rh = NonlinearConstraint(nlc_DoE_cathode_rh,0, np.inf)
     nlc_DoE_cath_stoich = NonlinearConstraint(nlc_DoE_cathode_stoich,0, np.inf)
     nlc_DoE_stack_pressure = NonlinearConstraint(nlc_DoE_pressure_stack,0, np.inf)

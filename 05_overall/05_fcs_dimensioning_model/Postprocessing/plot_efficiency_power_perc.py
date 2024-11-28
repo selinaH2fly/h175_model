@@ -43,13 +43,13 @@ def plot_eff_power_perc(plot_params, params_general, show_plot, saving=True):
                                 &(df["current_A (Value)"] <= 700)]
                 
                 # Scatter plot for each dataset TODO: magic 33.3 to plot_params
-                scatter = ax.scatter(filtered_df['System Power (kW)']/max_power, 
-                                    (filtered_df['System Power (kW)'] / (filtered_df['Hydrogen Supply Rate (g/s)']* 33.33 * 3600))*1000, 
+                scatter = ax.scatter(filtered_df['System Power (kW)']/max_power*100, 
+                                    filtered_df['system_efficiency'], 
                                     s=100, edgecolor='k', color=color, marker=marker)
                 
                 # Extract x and y data
-                x = filtered_df['System Power (kW)']/max_power
-                y = (filtered_df['System Power (kW)'] / (filtered_df['Hydrogen Supply Rate (g/s)']* 33.33 * 3600))*1000
+                x = filtered_df['System Power (kW)']/max_power*100
+                y =filtered_df['system_efficiency']
                 
                 # Construct the design matrix [x^2, x, 1]
                 A = np.vstack([x**2, x**1, x**0]).T
