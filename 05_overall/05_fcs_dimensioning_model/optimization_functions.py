@@ -208,8 +208,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         - hydrogen_mass_flow_g_s: Computed hydrogen mass flow rate.
         ...
         """
-        
-        from parameters import VariableContainer
 
         # Directly use the namedtuple to create instances
         ResultModels = VariableContainer()
@@ -322,7 +320,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Estimate the anode pressure drop         
         anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, optimized_current_A, optimized_stoich_anode, optimized_pressure_anode_in_bara, optimized_temp_coolant_inlet_degC)
-        
+        anode_pressure_drop_bar = convert(anode_pressure_drop_Pa, "Pa", "bara")
         # Compute the cathode pressure out        
         anode_pressure_out_Pa = convert(optimized_pressure_anode_in_bara,"bara",'Pa') - anode_pressure_drop_Pa
 
@@ -410,30 +408,35 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         power_dependent_mass = sum([compressor_mass_kg, #Compressor + Turbine
                                 rezi_pump_mass_kg, 
                                 coolant_pump_mass_kg,
-                                radiator_mass_kg #if only "Module" masses are wanted: set to 0
+                                #incluce_tank_and_radiator_mass is set in parameters file
+                                radiator_mass_kg if _params_assumptions.incluce_tank_and_radiator_mass else 0 
                                 ])
         
         #Other dependend masses:
         cellcount_dependent_mass = stack.calculate_mass()
-        H2_dependend_mass = tank_mass_wet_kg #if only "Module" masses are wanted: set to 0
-        
-        system_mass_kg = fixed_mass + power_dependent_mass + cellcount_dependent_mass + H2_dependend_mass
+        H2_dependend_mass = tank_mass_wet_kg
+        #incluce_tank_and_radiator_mass is set in parameters file to ex\include Tank and Radiator into system_mass_kg
+        system_mass_kg = fixed_mass + power_dependent_mass + cellcount_dependent_mass + (H2_dependend_mass if _params_assumptions.incluce_tank_and_radiator_mass else 0)
+        module_mass_kg = fixed_mass + sum([compressor_mass_kg, rezi_pump_mass_kg, coolant_pump_mass_kg]) + cellcount_dependent_mass
         
         # %% Return
         ResultModels.update(optimized_input=optimized_input,
                             optimized_cell_voltage_V=optimized_cell_voltage_V,
+                            cell_voltage_V=stack.cell_voltage_V,
+                            hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                            #power
                             compressor_power_W=compressor_power_W,
                             turbine_power_W=turbine_power_W,
                             reci_pump_power_W=reci_pump_power_W,
                             coolant_pump_power_W=coolant_pump_power_W,
-                            
+                            #heat
                             stack_heat_flux_W=stack_heat_flux_W,
                             intercooler_heat_flux_W=intercooler_heat_flux_W,
                             evaporator_heat_flux_W=evaporator_heat_flux_W,
                             radiator_heat_flux_W=radiator_heat_flux_W,
-                            
-                            hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                            #masses
                             system_mass_kg=system_mass_kg,
+                            module_mass_kg=module_mass_kg,
                             fixed_mass=fixed_mass, 
                             power_dependent_mass=power_dependent_mass,
                             compressor_mass_kg=compressor_mass_kg, 
@@ -442,7 +445,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                             radiator_mass_kg=radiator_mass_kg,
                             cellcount_dependent_mass=cellcount_dependent_mass, 
                             H2_dependend_mass=H2_dependend_mass,
-                            cell_voltage_V=stack.cell_voltage_V
+                            #pressures
+                            cathode_pressure_drop_bar = cathode_pressure_drop_bar,
+                            anode_pressure_drop_bar = anode_pressure_drop_bar
                             )
         return ResultModels.result 
 
@@ -677,29 +682,29 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                     tol=_params_optimization.tol, polish=False, init=pop_init(), disp=False)#, workers=20
     
     optimization_converged = result.success
-    print(f'{result.message}')
+    print(f'\n{result.message}\n')
     
     DoE_constraint = np.array([nlc_DoE_cathode_rh(result.x), nlc_DoE_cathode_stoich(result.x),nlc_DoE_pressure_stack(result.x),nlc_DoE_coolant(result.x),nlc_DoE_anode_stoich(result.x)])
     #check convergence criteria 
     if optimization_converged:
         if constraint and all(x > 0 for x in DoE_constraint) and 0<=nonlinear_constraint_Power(result.x)<=1000:
             optimization_converged="True"
-            print("solution converged")
+            print("\n solution converged \n")
         elif constraint and (nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or any(x < 0 for x in DoE_constraint)):
             optimization_converged= "False"
-            print("DoE constraint not converged")
+            print("\n DoE constraint not converged \n")
         elif nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or nonlinear_constraint_Anode_Pressure(result.x)<0.05 or nonlinear_constraint_Temp(result.x)<0:
             optimization_converged= "False"
-            print("DoEconstraint not converged")
+            print("\n DoEconstraint not converged \n")
         else:
             optimization_converged="True"
-            print("solution converged")
+            print("\n solution converged \n")
     else:
         optimization_converged="False"
-        print("solution not converged")
+        print("\n solution not converged \n")
    
 
-
+ 
     # Evaluate the models with the optimal input
     # Call evaluate_models and store the result in a variable
     results = evaluate_models(result.x)
