@@ -26,7 +26,7 @@ from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, loa
 from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance, create_prediction_performance_video
 from partial_dependence_analysis import plot_partial_dependence
 
-def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, data='BBM_PowerCell_GT_Suite'):
+def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, data='BBM_PowerCell'):
     # Load parameters
     _params_training = parameters.Training_Parameters()
     _params_logging = parameters.Logging_Parameters()
@@ -39,14 +39,14 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         torch.manual_seed(_params_training.seed)
 
     # Create a folder to store the training results
-    create_experiment_folder(_params_training=_params_training, _params_logging=_params_logging, data=data)
+    create_experiment_folder(_params_training=_params_training, _params_logging=_params_logging, data=data, target=target)
 
     # Load and assign the data
     if data == 'high_amp':
         pd_dataframe, _ = load_high_amp_doe_data()
     elif data == 'high_temp':
         pd_dataframe, _ = load_high_temp_doe_data()
-    elif data == 'BBM_PowerCell_GT_Suite':
+    elif data == 'BBM_PowerCell':
         pd_dataframe, _ = load_BBM_PowerCell_DoE()
     else:
         raise ValueError('Invalid data selection!')
@@ -66,17 +66,30 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 
         optimizer = torch.optim.Adam(model.parameters(), lr=_params_training.learning_rate)
         mll = gpytorch.mlls.ExactMarginalLogLikelihood(likelihood, model)
-    elif data == 'BBM_PowerCell_GT_Suite':
-        likelihood = gpytorch.likelihoods.MultitaskGaussianLikelihood(num_tasks=3)
-        model = MultitaskGPModel(train_input_tensor, train_target_tensor, likelihood)
+    elif data == 'BBM_PowerCell':
+        # Likelihood and model
+        likelihood = gpytorch.likelihoods.GaussianLikelihood()
+        model = ExactGPModel(train_input_tensor, train_target_tensor, likelihood)
+
         # Load the pretrained model if provided
         if pretrained_model is not None:
             my_dir = os.getcwd()
             pretrained_model_path = os.path.join(Path(my_dir).parents[0], pretrained_model)
             model.load_state_dict(torch.load(pretrained_model_path))
-        # Optimizer and MLL
+
         optimizer = torch.optim.Adam(model.parameters(), lr=_params_training.learning_rate)
-        mll = gpytorch.mlls.ExactMarginalLogLikelihood(likelihood, model)    
+        mll = gpytorch.mlls.ExactMarginalLogLikelihood(likelihood, model)
+   # elif data == 'BBM_PowerCell':
+   #     likelihood = gpytorch.likelihoods.MultitaskGaussianLikelihood(num_tasks=2)
+   #     model = MultitaskGPModel(train_input_tensor, train_target_tensor, likelihood)
+   #     # Load the pretrained model if provided
+   #     if pretrained_model is not None:
+   #         my_dir = os.getcwd()
+   #         pretrained_model_path = os.path.join(Path(my_dir).parents[0], pretrained_model)
+   #         model.load_state_dict(torch.load(pretrained_model_path))
+   #     # Optimizer and MLL
+   #    optimizer = torch.optim.Adam(model.parameters(), lr=_params_training.learning_rate)
+   #     mll = gpytorch.mlls.ExactMarginalLogLikelihood(likelihood, model)    
 
     # List to store the loss values and iterations
     loss_list = []
@@ -150,9 +163,9 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     if data == 'high_amp' or data == 'high_temp':
         for current_value in [200, 300, 400, 500, 600, 700]:
             plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
-    elif data == 'BBM_PowerCell_GT_Suite':
-        for current_value in [50, 300]:
-            plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
+    elif data == 'BBM_PowerCell':
+        for current_value in [50,100,150,200,250,300,350,400,450,500,550,600]:
+            plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='I_Stack_A', fixed_value=current_value)
                 
     # Plot the loss to a new figure
     fig = plt.figure(figsize=(8, 6))
@@ -180,26 +193,41 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 
 
 # Entry point of the script
-if __name__ == '__main__':
-    # define the target groups
-    target_groups = {
-    "group1": ["U_Stack","P_el_kW","P_fuel_kW"],
-    "group2": ["m_dot_cat_out","T_cat_out","RH_cat_out"],
-    "group3": ["RH_an_vol1","RH_an_vol2","RH_an_vol3","RH_an_vol4","RH_an_vol5"]
-    }
-    # Create an ArgumentParser object
-    parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data (simulation in GT-Suite)")
-    #parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
+if __name__ == '__main__':    
+    # single run, single task model
+        # Create an ArgumentParser object
+    parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data (measurement)")
+    parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
     parser.add_argument("-c", "--cutoff", type=float, help="Datapoints below cutoff current are removed from training data", default=20.0)
     parser.add_argument("-m", "--model", type=str, help="Load a pretrained GPR model", default=None)
-    #parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="high_amp")    
-    
-    parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="BBM_PowerCell_GT_Suite")
-    # parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default=["U_Stack","P_el_kW"])
-    
-    # Use the predefined target groups
-    parser.add_argument("-t","--target", type=str, choices=target_groups.keys(), help="Choose a target group: group1, group2, or group3",required=True)
+    parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="high_amp")   
     args = parser.parse_args()
+
 
     # Call the train_gpr_model function                        
     train_gpr_model(args.target, args.cutoff, args.model, args.data)
+   
+   
+    # multitask model
+        # Create an ArgumentParser object
+       # parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data (simulation in GT-Suite)")
+
+        # Use the predefined target groups
+       # # parser.add_argument("-t","--target", type=str, choices=target_groups.keys(), help="Choose a target group: general_performance, anode, cathode, coolant or internal_state",required=False, default = "general_performance")
+       # parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default=["U_Stack","P_el_kW"])
+       # parser.add_argument("-c", "--cutoff", type=float, help="Datapoints below cutoff current are removed from training data", default=20.0)
+       # parser.add_argument("-m", "--model", type=str, help="Load a pretrained GPR model", default=None)
+       # parser.add_argument("--data", type=str, choices=["high_amp","high_temp", "BBM_PowerCell"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="BBM_PowerCell")
+       # args = parser.parse_args()
+       # num_targets=len(args.target)
+        
+        # Call the train_gpr_model function                        
+       # train_gpr_model(args.target, args.cutoff, args.model, args.data)
+        
+       # # Retrieve the selected target group
+       # selected_targets = target_groups[args.target]
+       # print(f"Selected target group ({args.target}): {selected_targets}")
+
+       # # Use the selected targets in the script
+       # # Example: print or process the targets
+       # print(f"Using targets: {selected_targets}")

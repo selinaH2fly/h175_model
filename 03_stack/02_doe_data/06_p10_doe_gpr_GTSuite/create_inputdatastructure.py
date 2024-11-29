@@ -73,8 +73,8 @@ rename_columns = {
     'Average Temperature (Outlet); Part Coolant_outlet'                 :'T_cool_out_K',
     'H2 Anode out; Part RLTCreator-1'                                   :'xH2_an_out_frac',
     'N2 Anode out; Part RLTCreator-1'                                   :'xN2_an_out_frac',
-    'H2Ovap Anode out; Part RLTCreator-1'                               :'xH2Ovap_out_frac',
-    'H2Oliq Anode out; Part RLTCreator-1'                               :'xH2Oliq_out_frac',
+    'H2Ovap Anode out; Part RLTCreator-1'                               :'xH2Ovap_an_out_frac',
+    'H2Oliq Anode out; Part RLTCreator-1'                               :'xH2Oliq_an_out_frac',
     'O2 Cathode out; Part RLTCreator-1'                                 :'xO2_cat_out_frac',
     'N2 Cathode out; Part RLTCreator-1'                                 :'xN2_cat_out_frac',
     'H2Ovap Cathode out; Part RLTCreator-1'                             :'xH2Ovap_cat_out_frac',
@@ -147,10 +147,32 @@ combined_data['m_dot_an_in_liq_g_s']    = combined_data['m_dot_an_in_g_s'] * com
 combined_data['m_dot_cat_in_gas_g_s']   = combined_data['m_dot_cat_in_g_s'] * (1-combined_data['xH2Oliq_cat_in_frac'])
 combined_data['m_dot_cat_in_liq_g_s']   = combined_data['m_dot_cat_in_g_s'] * combined_data['xH2Oliq_cat_in_frac']
 # liquid and gas at outlet
-combined_data['m_dot_an_out_gas_g_s']   = combined_data['m_dot_an_out_g_s'] * (1-combined_data['xH2Oliq_out_frac'])
-combined_data['m_dot_an_out_liq_g_s']   = combined_data['m_dot_an_out_g_s'] * combined_data['xH2Oliq_out_frac']
+combined_data['m_dot_an_out_gas_g_s']   = combined_data['m_dot_an_out_g_s'] * (1-combined_data['xH2Oliq_an_out_frac'])
+combined_data['m_dot_an_out_liq_g_s']   = combined_data['m_dot_an_out_g_s'] * combined_data['xH2Oliq_an_out_frac']
 combined_data['m_dot_cat_out_gas_g_s']  = combined_data['m_dot_cat_out_g_s'] * (1-combined_data['xH2Oliq_cat_out_frac'])
 combined_data['m_dot_cat_out_liq_g_s']  = combined_data['m_dot_cat_out_g_s'] * combined_data['xH2Oliq_cat_out_frac']
+# mass fractions of gas, not of total mass flow (gas+liquid)
+combined_data['xH2Ovap_an_in_frac_gas'] = combined_data['xH2Ovap_an_in_frac'] /(combined_data['xH2Ovap_an_in_frac'] + combined_data['xH2_an_in_frac'] + combined_data['xN2_an_in_frac'])
+combined_data['xH2_an_in_frac_gas']     = combined_data['xH2_an_in_frac'] /(combined_data['xH2Ovap_an_in_frac'] + combined_data['xH2_an_in_frac'] + combined_data['xN2_an_in_frac'])
+combined_data['xN2_an_in_frac_gas']     = combined_data['xN2_an_in_frac'] /(combined_data['xH2Ovap_an_in_frac'] + combined_data['xH2_an_in_frac'] + combined_data['xN2_an_in_frac'])
+
+combined_data['xH2Ovap_cat_in_frac_gas']= combined_data['xH2Ovap_cat_in_frac'] /(combined_data['xH2Ovap_cat_in_frac'] + combined_data['xO2_cat_in_frac'] + combined_data['xN2_cat_in_frac'])
+combined_data['xO2_cat_in_frac_gas']    = combined_data['xO2_cat_in_frac'] /(combined_data['xH2Ovap_cat_in_frac'] + combined_data['xO2_cat_in_frac'] + combined_data['xN2_cat_in_frac'])
+combined_data['xN2_cat_in_frac_gas']    = combined_data['xN2_cat_in_frac'] /(combined_data['xH2Ovap_cat_in_frac'] + combined_data['xO2_cat_in_frac'] + combined_data['xN2_cat_in_frac'])
+
+combined_data['xH2Ovap_an_out_frac_gas']= combined_data['xH2Ovap_an_out_frac'] /(combined_data['xH2Ovap_an_out_frac'] + combined_data['xH2_an_out_frac'] + combined_data['xN2_an_out_frac'])
+combined_data['xH2_an_out_frac_gas']    = combined_data['xH2_an_out_frac'] /(combined_data['xH2Ovap_an_out_frac'] + combined_data['xH2_an_out_frac'] + combined_data['xN2_an_out_frac'])
+combined_data['xN2_an_out_frac_gas']    = combined_data['xN2_an_out_frac'] /(combined_data['xH2Ovap_an_out_frac'] + combined_data['xH2_an_out_frac'] + combined_data['xN2_an_out_frac'])
+
+combined_data['xH2Ovap_cat_out_frac_gas']= combined_data['xH2Ovap_cat_out_frac'] /(combined_data['xH2Ovap_cat_out_frac'] + combined_data['xO2_cat_out_frac'] + combined_data['xN2_cat_out_frac'])
+combined_data['xO2_cat_out_frac_gas']   = combined_data['xO2_cat_out_frac'] /(combined_data['xH2Ovap_cat_out_frac'] + combined_data['xO2_cat_out_frac'] + combined_data['xN2_cat_out_frac'])
+combined_data['xN2_cat_out_frac_gas']   = combined_data['xN2_cat_out_frac'] /(combined_data['xH2Ovap_cat_out_frac'] + combined_data['xO2_cat_out_frac'] + combined_data['xN2_cat_out_frac'])
+
+#combined_data['xH2Ovap_an_out_frac_gas'] = combined_data['xH2Ovap_an_out_frac'] /(combined_data['xH2Ovap_an_out_frac'] + combined_data['xH2_an_out_frac'] + combined_data['xN2_an_out_frac'])
+combined_data['check_cat_in']           = combined_data['xH2Ovap_cat_in_frac_gas'] + combined_data['xO2_cat_in_frac_gas'] + combined_data['xN2_cat_in_frac_gas'] 
+combined_data['check_an_in']            = combined_data['xH2Ovap_an_in_frac_gas']  + combined_data['xH2_an_in_frac_gas'] + combined_data['xN2_an_in_frac_gas'] 
+combined_data['check_an_out']           = combined_data['xH2Ovap_an_out_frac_gas'] + combined_data['xH2_an_out_frac_gas'] + combined_data['xN2_an_out_frac_gas']
+combined_data['check_cat_out']           = combined_data['xH2Ovap_cat_out_frac_gas'] + combined_data['xO2_cat_out_frac_gas'] + combined_data['xN2_cat_out_frac_gas']       
 
 if number_of_complete_run == 1:
     rename_columns = {

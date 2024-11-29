@@ -5,46 +5,87 @@ import torch
 import gpytorch
 from gpr_model import ExactGPModel, GPRModelContainer
 
+## Create and browse to folder for storing experiment results
+#def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp'):
+#    """ Creates new folder to store training and/or optimization results and writes parameters to file. """
+
+#    # create folder to store data for the experiment running
+#    experimentID = 1
+
+#    dirName = "{}_experiment_gpr_doe_model_{}".format(experimentID, data)
+
+#    # if type == 'training':
+#    #     dirName = "{}_gpr_doe_model_training_experiment".format(experimentID)
+#    # elif type == 'optimization':
+#    #     dirName = "{}_gpr_doe_model_optimization_experiment".format(experimentID)
+#    # else:
+#    #     raise ValueError("Invalid experiment type. Choose 'training' or 'optimization'.")
+
+#    # TODO: Check only for the ID, not the whole name    
+#    while os.path.exists(dirName):
+#        experimentID += 1
+#        dirName = "{}_".format(experimentID) + dirName.split('_', 1)[1]
+
+#    os.mkdir(dirName)
+#    shutil.copytree(os.getcwd(), os.path.join(dirName, "Sources_unzipped"),
+#                    ignore=shutil.ignore_patterns('*experiment*', '*consolidated*', 'archive', '.git*', 
+#                                                  '*model*', '../.idea', '__pycache__', 'README*'))
+
+#    os.chdir(dirName)
+#    shutil.make_archive("Sources", 'zip', "Sources_unzipped")
+#    shutil.rmtree("Sources_unzipped")
+#    print(f"\nDirectory for training a GPR model on {data} data, experiment no. {experimentID} created\n")
+
+#    # write paramters to file if they are not None
+#    parameterFile = open("parameterFile.txt", "w")
+#    if _params_model is not None:
+#        parameterFile.write(format(vars(_params_model)) + "\n")
+#    if _params_training is not None:
+#        parameterFile.write(format(vars(_params_training)) + "\n")
+#    if _params_logging is not None:
+#        parameterFile.write(format(vars(_params_logging)))
+#    parameterFile.close()
+
+#    return None
+
 # Create and browse to folder for storing experiment results
-def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp'):
-    """ Creates new folder to store training and/or optimization results and writes parameters to file. """
+def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp', target='voltage'):
+    """Creates a new folder to store training and/or optimization results and writes parameters to a file."""
 
-    # create folder to store data for the experiment running
+    # Initialize experiment ID and folder name
     experimentID = 1
+    #base_folder_name = f"experiment_gpr_doe_model_{data}"
+    base_folder_name = f"model_gpr_model_{data}"
+    dirName = f"{experimentID}_{base_folder_name}_{target}"
 
-    dirName = "{}_experiment_gpr_doe_model_{}".format(experimentID, data)
-
-    # if type == 'training':
-    #     dirName = "{}_gpr_doe_model_training_experiment".format(experimentID)
-    # elif type == 'optimization':
-    #     dirName = "{}_gpr_doe_model_optimization_experiment".format(experimentID)
-    # else:
-    #     raise ValueError("Invalid experiment type. Choose 'training' or 'optimization'.")
-
-    # TODO: Check only for the ID, not the whole name    
+    # Check for existing directories and increment ID
     while os.path.exists(dirName):
         experimentID += 1
-        dirName = "{}_".format(experimentID) + dirName.split('_', 1)[1]
+        dirName = f"{experimentID}_{base_folder_name}"
 
+    # Create the directory and copy source files
     os.mkdir(dirName)
-    shutil.copytree(os.getcwd(), os.path.join(dirName, "Sources_unzipped"),
-                    ignore=shutil.ignore_patterns('*experiment*', '*consolidated*', 'archive', '.git*', 
-                                                  '*model*', '../.idea', '__pycache__', 'README*'))
+    shutil.copytree(
+        os.getcwd(), 
+        os.path.join(dirName, "Sources_unzipped"),
+        ignore=shutil.ignore_patterns('*experiment*', '*consolidated*', 'archive', '.git*', 
+                                      '*model*', '../.idea', '__pycache__', 'README*')
+    )
 
+    # Archive the source files and remove the temporary folder
     os.chdir(dirName)
     shutil.make_archive("Sources", 'zip', "Sources_unzipped")
     shutil.rmtree("Sources_unzipped")
     print(f"\nDirectory for training a GPR model on {data} data, experiment no. {experimentID} created\n")
 
-    # write paramters to file if they are not None
-    parameterFile = open("parameterFile.txt", "w")
-    if _params_model is not None:
-        parameterFile.write(format(vars(_params_model)) + "\n")
-    if _params_training is not None:
-        parameterFile.write(format(vars(_params_training)) + "\n")
-    if _params_logging is not None:
-        parameterFile.write(format(vars(_params_logging)))
-    parameterFile.close()
+    # Write parameters to a file if they are not None
+    with open("parameterFile.txt", "w") as parameterFile:
+        if _params_model is not None:
+            parameterFile.write(format(vars(_params_model)) + "\n")
+        if _params_training is not None:
+            parameterFile.write(format(vars(_params_training)) + "\n")
+        if _params_logging is not None:
+            parameterFile.write(format(vars(_params_logging)))
 
     return None
 
