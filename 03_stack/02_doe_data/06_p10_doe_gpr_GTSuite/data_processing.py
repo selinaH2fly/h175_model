@@ -150,7 +150,7 @@ def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
         if target in df_dict:
             target_data_dict[target] = df_dict[target]
         else:
-            if target =='cell_voltage':
+            if target =='U_Stack':
                 target_data_dict[target] = df_dict['U_Stack_V']
             else:   
                 raise ValueError(f'Target variable {target} not found in the dataframe!')     

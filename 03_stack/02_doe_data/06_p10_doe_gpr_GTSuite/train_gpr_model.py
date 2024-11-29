@@ -147,9 +147,13 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     os.mkdir('partial_dependence_analysis/partial_dependence_data')
 
     # Plot the partial dependence plots
-    for current_value in [200, 300, 400, 500, 600, 700]:
-        plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
-            
+    if data == 'high_amp' or data == 'high_temp':
+        for current_value in [200, 300, 400, 500, 600, 700]:
+            plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
+    elif data == 'BBM_PowerCell_GT_Suite':
+        for current_value in [50, 300]:
+            plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
+                
     # Plot the loss to a new figure
     fig = plt.figure(figsize=(8, 6))
     plt.plot(iterations, loss_list, label='Training Loss')
@@ -172,8 +176,17 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 
     return model, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names
 
+
+
+
 # Entry point of the script
 if __name__ == '__main__':
+    # define the target groups
+    target_groups = {
+    "group1": ["U_Stack","P_el_kW","P_fuel_kW"],
+    "group2": ["m_dot_cat_out","T_cat_out","RH_cat_out"],
+    "group3": ["RH_an_vol1","RH_an_vol2","RH_an_vol3","RH_an_vol4","RH_an_vol5"]
+    }
     # Create an ArgumentParser object
     parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data (simulation in GT-Suite)")
     #parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
@@ -182,7 +195,10 @@ if __name__ == '__main__':
     #parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="high_amp")    
     
     parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="BBM_PowerCell_GT_Suite")
-    parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default=["cell_voltage","P_el_kW","P_fuel_kW"])
+    # parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default=["U_Stack","P_el_kW"])
+    
+    # Use the predefined target groups
+    parser.add_argument("-t","--target", type=str, choices=target_groups.keys(), help="Choose a target group: group1, group2, or group3",required=True)
     args = parser.parse_args()
 
     # Call the train_gpr_model function                        

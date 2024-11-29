@@ -140,6 +140,7 @@ combined_data['T_cool_in_C']            = combined_data['T_cool_in_K']  - 273.15
 combined_data['T_cat_out_C']            = combined_data['T_cat_out_K']  - 273.15
 combined_data['T_an_out_C']             = combined_data['T_an_out_K']   - 273.15
 combined_data['T_cool_out_C']           = combined_data['T_cool_out_K'] - 273.15
+combined_data['U_cell_V']               = combined_data['U_Stack_V'] / 455 # 455 cells per stack
 # liquid and gas at inlet
 combined_data['m_dot_an_in_gas_g_s']    = combined_data['m_dot_an_in_g_s'] * (1-combined_data['xH2Oliq_an_in_frac'])
 combined_data['m_dot_an_in_liq_g_s']    = combined_data['m_dot_an_in_g_s'] * combined_data['xH2Oliq_an_in_frac']
