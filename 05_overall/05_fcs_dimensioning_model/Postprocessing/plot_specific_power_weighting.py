@@ -46,12 +46,12 @@ def plot_spec_power_vs_weighting(plot_params, params_general, show_plot, saving=
                 else:
                     # Scatter plot for each dataset TODO: magic 33.3 to plot_params
                     scatter = ax.scatter(filtered_df['weighting ([0,1])'], 
-                                        filtered_df['System Power (kW)']/filtered_df['System Mass (kg)'], 
+                                        filtered_df['specific_power_kW_kg'], 
                                         s=100, edgecolor='k', color=color, marker=marker)
                     
                     # Extract x and y data
                     x = filtered_df['weighting ([0,1])']
-                    y = filtered_df['System Power (kW)']/filtered_df['System Mass (kg)']
+                    y = filtered_df['specific_power_kW_kg']
                     
                     # Construct the design matrix [x^2, x, 1]
                     A = np.vstack([x**2, x**1, x**0]).T
