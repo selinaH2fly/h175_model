@@ -74,6 +74,11 @@ class Optimization_Parameters:
         self.seed = None                # set random seed for reproducibility
         self.init_cell_voltage = 0.7    # cell voltage for init population
         self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
+
+        # set maxiter to one for pipeline
+        maxiter_env = os.getenv("PIPELINE_MAXITER")
+        if maxiter_env is not None:
+            self.maxiter = int(maxiter_env)
         
 class Physical_Parameters:
      
