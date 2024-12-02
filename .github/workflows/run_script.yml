@@ -23,12 +23,13 @@ jobs:
     steps:
         - name: Check out code
           uses: actions/checkout@v3
-          
+        - name: Print all environment variables
+          run: env    
         - name: Test environment variables
           run: |
               echo "PIPELINE_MAXITER: $PIPELINE_MAXITER"
               echo "PIPELINE_SHOW_PLOT: $PIPELINE_SHOW_PLOT"
-              
+
         - name: Set up Miniconda
           uses: conda-incubator/setup-miniconda@v2
           with:
