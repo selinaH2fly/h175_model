@@ -16,6 +16,9 @@ def filter_data_by_fl_and_weight(df, fl_set, weighting):
     return df
 
 
+def filter_data_by_fl_and_power_constraint(df, fl_set, power_constraint):
+    df = df[(df['Flight Level (100x ft)'] == fl_set) & (df['Power Constraint (kW)'] == power_constraint)]
+    return df
 
 
 def create_plot_save_directory(filename, weighting="None",fl="None", directory=""):

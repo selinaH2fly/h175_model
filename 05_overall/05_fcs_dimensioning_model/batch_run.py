@@ -41,7 +41,7 @@ if __name__ == '__main__':
     #import argparse
 
     parser = argparse.ArgumentParser(description="Main script to call optimize_input_variables.py")
-    parser.add_argument("-p", "--power", type=float, nargs='+', help="Power constraint for input variable optimization", default=[30,150])
+    parser.add_argument("-p", "--power", type=float, nargs='+', help="Power constraint for input variable optimization", default=[30,145])
     parser.add_argument("-n", "--cellcount", type=float, nargs='+', help="Stack cell number for optimizing subject to power constraint", default=[455])
     parser.add_argument("-f", "--flightlevel", type=float,  nargs='+', help="Flight level in 100x feets", default=[100])
     # parser.add_argument("-t", "--turbine", type=str, choices=["True"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
@@ -69,13 +69,13 @@ if __name__ == '__main__':
 
     elif args.testing == "False":
       
-        _step_p = 20
+        _step_p = 15
         _step_c = 50
         _step_fl = 30
         #range_power is ugly deined atm. due to not starting at 0 and want to have inclusive bounds.... maybe there is a better way?
         range_power = np.arange(args.power[0], args.power[1] + 1, _step_p) if (args.power[1] - args.power[0]) % _step_p == 0 else np.append(np.arange(args.power[0], args.power[1], _step_p), args.power[1])
         #range_power = np.array([20, 50, 80, 125, 150, 175])
-        range_cellcount = [400, 455, 500]#np.arange(args.cellcount[0],args.cellcount[1]+_step_c,_step_c)
+        range_cellcount = [455]#np.arange(args.cellcount[0],args.cellcount[1]+_step_c,_step_c)
         range_fl = [100]#np.arange(args.flightlevel[0],args.flightlevel[1]+_step_fl,_step_fl)
         
         # Convert turbine and eol to boolean lists
@@ -83,7 +83,7 @@ if __name__ == '__main__':
         range_eol = [True, False]
         range_map = [args.map]
         range_DoE_constraint = [args.constraint]
-        weighting = [0]
+        weighting = [0,0.2,0.4,0.6,0.8,1]
         #Handle downstream data and plots
         saving = True
         dir_prefix =""
