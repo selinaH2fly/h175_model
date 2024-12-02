@@ -65,6 +65,7 @@ if __name__ == '__main__':
         saving = False
         dir_prefix = "testing__"
         weighting = [0,1]
+        cores = 4
 
     elif args.testing == "False":
       
@@ -86,6 +87,7 @@ if __name__ == '__main__':
         #Handle downstream data and plots
         saving = True
         dir_prefix =""
+        cores = 26
         
     else:
         print("User Error: wrong input for --testing, sould be True/False")
@@ -94,7 +96,7 @@ if __name__ == '__main__':
     parameters = list(itertools.product(range_power, range_cellcount, range_fl, range_turbine, range_map, range_eol, range_DoE_constraint, weighting))
     
     # Start parallel execution using ProcessPoolExecutor
-    max_workers = min(4, len(parameters))  # Define the number of processes based on available resources
+    max_workers = min(cores, len(parameters))  # Define the number of processes based on available resources
     
     with ProcessPoolExecutor(max_workers=max_workers) as executor:
         futures = {executor.submit(run_subprocess, param): param for param in parameters}
