@@ -80,7 +80,6 @@ def check_empty_df(df):
 
 def change_show_plot_pipeline(dict): 
     show_plot_env = os.getenv("PIPELINE_SHOW_PLOT")
-    print("env vari; ", show_plot_env)
     if show_plot_env is not None:
           dict.update({'show_plot': False})
 
@@ -139,10 +138,9 @@ def analyze_data(_file_path1, saving=True):
     'markers_oL':  ["o","P"],  
     'show_plot' : True, 
     }
-    print("davor: ", params_general['show_plot'])
 
     change_show_plot_pipeline(params_general)
-    print("danach; ", params_general['show_plot'])
+
 
     ########Plot test:   
     plot_params_h2_vs_mass = {
