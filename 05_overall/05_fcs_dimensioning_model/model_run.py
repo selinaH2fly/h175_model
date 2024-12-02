@@ -53,8 +53,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                         + results.turbine_power_W     \
                         - results.reci_pump_power_W    \
                         - results.coolant_pump_power_W
-                        
-    specific_power_kW_kg = system_power_W * 1e-3/results.system_mass_kg
+                       
+    specific_power_kW_kg = system_power_W * 1e-3/results.module_mass_kg
                 
     # Load the physical parameters
     params_physics = Physical_Parameters()                   
@@ -71,7 +71,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     print(f"\nOptimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
     print(f"  Hydrogen Supply Rate: {results.hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {1 - multiobjective_weighting})")
-    print(f"  Specific Power: {specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
+    print(f"  Specific Module Power: {specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
 
     print(f"\nCell Voltage (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):\n  {results.cell_voltage_V:.4f} V\n")
 
@@ -117,11 +117,11 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 if __name__ == '__main__':
     # Create an ArgumentParser object
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-p", "--power", type=float, default=160.0, help="Power constraint for input variable optimization")
+    parser.add_argument("-p", "--power", type=float, default=150.0, help="Power constraint for input variable optimization")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="Stack cell number for optimizing subject to power constraint")
-    parser.add_argument("-f", "--flightlevel", type=int, default=120, help="Flight level in 100x feets")
+    parser.add_argument("-f", "--flightlevel", type=int, default=100, help="Flight level in 100x feets")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
-    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable"], default="None", help="Specifies the compressor map to be used (default: None).")
+    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable"], default="Scalable", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
     parser.add_argument("-w", "--weighting", type=float, default=0.0, help="Weighting factor for multiobjective-optimization; 0 -> optimization for efficiency (default), 1 -> optimization for (power-specific) mass.")

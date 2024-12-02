@@ -59,11 +59,11 @@ class Optimization_Parameters:
         self.bounds = [(20, 2e3),       # current_A
                         (30, 120),      # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
                         (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
-                        (1.1, 3.0),     # pressure_cathode_in_bara (p_max = 2.3 barg according to P10 manual)
+                        (1.1, 3.3),     # pressure_cathode_in_bara (p_max = 2.3 barg according to P10 manual)
                         (60, 90),       # temp_coolant_inlet_degC
                         (60, 90),       # temp_coolant_outlet_degC
                         (1,10),         # stoich_anode
-                        (1,5)]          # pressure_anode_in_bara
+                        (1,3.3)]          # pressure_anode_in_bara
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))

@@ -41,7 +41,7 @@ if __name__ == '__main__':
     #import argparse
 
     parser = argparse.ArgumentParser(description="Main script to call optimize_input_variables.py")
-    parser.add_argument("-p", "--power", type=float, nargs='+', help="Power constraint for input variable optimization", default=[30,150])
+    parser.add_argument("-p", "--power", type=float, nargs='+', help="Power constraint for input variable optimization", default=[30,145])
     parser.add_argument("-n", "--cellcount", type=float, nargs='+', help="Stack cell number for optimizing subject to power constraint", default=[455])
     parser.add_argument("-f", "--flightlevel", type=float,  nargs='+', help="Flight level in 100x feets", default=[100])
     # parser.add_argument("-t", "--turbine", type=str, choices=["True"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
@@ -68,7 +68,7 @@ if __name__ == '__main__':
 
     elif args.testing == "False":
       
-        _step_p = 20
+        _step_p = 15
         _step_c = 50
         _step_fl = 30
         #range_power is ugly deined atm. due to not starting at 0 and want to have inclusive bounds.... maybe there is a better way?
@@ -82,7 +82,7 @@ if __name__ == '__main__':
         range_eol = [True, False]
         range_map = [args.map]
         range_DoE_constraint = [args.constraint]
-        weighting = [0]
+        weighting = [0,0.2,0.4,0.6,0.8,1]
         #Handle downstream data and plots
         saving = True
         dir_prefix =""
@@ -94,7 +94,7 @@ if __name__ == '__main__':
     parameters = list(itertools.product(range_power, range_cellcount, range_fl, range_turbine, range_map, range_eol, range_DoE_constraint, weighting))
     
     # Start parallel execution using ProcessPoolExecutor
-    max_workers = min(4, len(parameters))  # Define the number of processes based on available resources
+    max_workers = min(26, len(parameters))  # Define the number of processes based on available resources
     
     with ProcessPoolExecutor(max_workers=max_workers) as executor:
         futures = {executor.submit(run_subprocess, param): param for param in parameters}
