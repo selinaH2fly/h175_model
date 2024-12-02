@@ -78,6 +78,11 @@ def get_min_max_values_axes(axes, df, scale_min=0.9, scale_max=1.1):
 def check_empty_df(df): 
     return df.empty
 
+def change_show_plot_pipeline(dict): 
+    show_plot_env = os.getenv("PIPELINE_SHOW_PLOT")
+    print("env vari; ", show_plot_env)
+    if show_plot_env is not None:
+          dict.update({'show_plot': False})
 
 def analyze_data(_file_path1, saving=True):
     
@@ -132,8 +137,12 @@ def analyze_data(_file_path1, saving=True):
     'colors': [ "tab:blue", "tab:orange",  "tab:red"], 
     'markers': ["o", "v", "s"],
     'markers_oL':  ["o","P"],  
-    'show_plot' : False, 
+    'show_plot' : True, 
     }
+    print("davor: ", params_general['show_plot'])
+
+    change_show_plot_pipeline(params_general)
+    print("danach; ", params_general['show_plot'])
 
     ########Plot test:   
     plot_params_h2_vs_mass = {
