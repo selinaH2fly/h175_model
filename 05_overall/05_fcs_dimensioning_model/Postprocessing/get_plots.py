@@ -78,10 +78,6 @@ def get_min_max_values_axes(axes, df, scale_min=0.9, scale_max=1.1):
 def check_empty_df(df): 
     return df.empty
 
-def get_show_plot_for_pipeline(dict): 
-    show_plot_env = os.getenv("PIPELINE_SHOW_PLOT")
-    if show_plot_env is not None:
-        dict.update({'show_plot': show_plot_env})
 
 def analyze_data(_file_path1, saving=True):
     
@@ -138,10 +134,6 @@ def analyze_data(_file_path1, saving=True):
     'markers_oL':  ["o","P"],  
     'show_plot' : False, 
     }
-
-    get_show_plot_for_pipeline(params_general)
-    print("ich bin show_plot: ", params_general['show_plot'])
-
 
     ########Plot test:   
     plot_params_h2_vs_mass = {
