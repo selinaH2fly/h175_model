@@ -79,6 +79,7 @@ class Optimization_Parameters:
         maxiter_env = os.getenv("PIPELINE_MAXITER")
         if maxiter_env is not None:
             self.maxiter = int(maxiter_env)
+        print("ich bin maxiter: ", maxiter_env)
         
 class Physical_Parameters:
      

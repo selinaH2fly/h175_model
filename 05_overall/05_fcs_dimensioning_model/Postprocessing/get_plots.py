@@ -140,6 +140,7 @@ def analyze_data(_file_path1, saving=True):
     }
 
     get_show_plot_for_pipeline(params_general)
+    print("ich bin show_plot: ", params_general['show_plot'])
 
 
     ########Plot test:   
