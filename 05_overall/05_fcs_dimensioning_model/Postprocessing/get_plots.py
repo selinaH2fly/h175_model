@@ -157,7 +157,7 @@ def analyze_data(_file_path1, saving=True):
     'vmin' : 100, 
     'vmax' : 150
     }
-    plot_h2_vs_mass(plot_params_h2_vs_mass, params_general, show_plot=params_general['show_plot'], saving=saving)
+    #plot_h2_vs_mass(plot_params_h2_vs_mass, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: Polcurves
     plot_params_polarization_curves = {
@@ -188,7 +188,7 @@ def analyze_data(_file_path1, saving=True):
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [130,135,140,145,150], 
+    'power_range' : [90,105,120,135,145], 
     # Adjust labels for the secondary x-axis
     'names': ["Compressor (+)", "Turbine (-)", "Reci. Pump (+)", "Coolant Pump (+)", "Stack (-)"],   
     # List of pd column names of data for components which will be considered.
@@ -207,7 +207,7 @@ def analyze_data(_file_path1, saving=True):
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [130,135,140,145,150], 
+    'power_range' : [90,105,120,135,145], 
     'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)", "Radiator (+)"],   
     'components' :  ["Power Constraint (kW)",
                   "current_A (Value)",
@@ -370,7 +370,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"..\consolidated_30-145kW_455-455_100-100ft__1\optimized_parameters_30-145kW_455-455_100-100ft.csv")
+    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_30-145kW_455-455_120-120ft__1\optimized_parameters_30-145kW_455-455_120-120ft.csv")
 
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
     args = parser.parse_args()
