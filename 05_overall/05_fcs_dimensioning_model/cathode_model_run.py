@@ -85,9 +85,9 @@ class Input:
 
             # Add humidity (% RH)
             self.humidity_rh.append({
-                "RH1": 30,  # Ambient RH
-                "RH8": 65 if current < 600 else 55,  # Desired RH before stack
-                "RH9": 99  # RH after stack
+                "RH1": 0.30,  # Ambient RH
+                "RH8": 0.65 if current < 600 else 0.55,  # Desired RH before stack
+                "RH9": 0.99  # RH after stack
             })
 
         # Convert pressures and temperatures into standard units
