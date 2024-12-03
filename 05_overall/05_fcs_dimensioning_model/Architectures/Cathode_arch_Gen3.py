@@ -7,7 +7,6 @@ and turbines, calculating key outputs such as temperature, pressure, humidity, a
 # System Architecture
 
 # Import custom classes and functions
-import cathode_model_run
 import pandas as pd
 from Components.compressor import Compressor
 from Components.heat_exchanger import Intercooler
@@ -17,6 +16,7 @@ from Components.valve import Valve
 from Components.water_separator import WaterSeparator
 from Components.turbine import Turbine
 from basic_physics import compute_air_mass_flow, compute_reacted_o2_mass_flow_kg_s, icao_atmosphere
+import cathode_model_run
 
 
 # Function to simulate the architecture
@@ -66,9 +66,10 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         electric_efficiency=_params_compressor.electric_efficiency,
         air_mass_flow_kg_s=dry_air_mass_flow_kg_s,
         temperature_in_K=inputs.temperatures_K[current_idx]["TTC1"],  # Use temperature for the current
-        pressure_in_Pa=inputs.pressures_Pa[current_idx]["PTC1"],  # Use pressure for the current
+        #pressure_in_Pa=inputs.pressures_Pa[current_idx]["PTC1"],  # Use pressure for the current
+        pressure_in_Pa=110000,  # fix pressure_in for testing
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC2"],  # Use pressure for the current
-        compressor_map=_params_compressor.compressor_map_VSEC15,
+        compressor_map=_params_compressor.compressor_map_VSEC15 # choose between "compressor_map_VSEC15,compressor_map_Scalable"
     )
 
     # Initialize iterative loop variables for convergence
@@ -86,7 +87,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         # Step 1: Calculate compressor outlet temperature based on current outlet pressure
         compressor.temperature_out_K = compressor.calculate_T_out()
-
+        print(compressor.temperature_out_K)
+        print("Compressor pressure ratio",compressor.pressure_out_Pa/compressor.pressure_in_Pa )
         # Instantiate the intercooler
         intercooler_air_liquid = Intercooler(
             efficiency=_params_intercooler.efficiency,
@@ -181,9 +183,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         print("Warning: Solution did not converge within the maximum number of iterations")
 
     # Proceed with calculations using final conditions
-    compressor.power_W = compressor.calculate_power()
-
-
+    compressor_power_W = compressor.calculate_power()
+    compressor_krpm = round(compressor._interpolate_rpm())
+    print("Compressor rpm in thousands",compressor_krpm)
     # Instantiate the intercooler
     intercooler_air_liquid = Intercooler(
         efficiency=_params_intercooler.efficiency,
@@ -195,6 +197,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         primary_T_out_K=inputs.temperatures_K[current_idx]["TTC4"],  # Temperature after air-liquid intercooler
         primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s  # Mass flow rate from compressor
     )
+
+
 
     # Use the final stored outlet pressure from the iteration
     intercooler_air_liquid.primary_p_out_Pa = intercooler_air_liquid_primary_p_out_Pa
@@ -378,20 +382,26 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     )
     water_separator.pressure_drop = water_separator.get_pressure_drop()
     water_separator.pressure_out = water_separator.pressure_in_Pa - water_separator.pressure_drop
-
+    print("nochmal compressor rpm",compressor_krpm)
     # Instantiate the turbine
     turbine = Turbine(
         mass_estimator=_mass_estimator,
         isentropic_efficiency=_params_turbine.isentropic_efficiency,  # Turbine isentropic efficiency
         temperature_in_K=inputs.temperatures_K[current_idx]["TTC10"],  # Turbine inlet temperature for current_A
         pressure_in_Pa=water_separator.pressure_out,  # Pressure from water separator outlet
-        pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC14"],  # Turbine outlet pressure for current_A
-        air_mass_flow_kg_s=humidifier.wetmassout["total_mass_flow_wet_out"]  # Wet outlet mass flow from humidifier
+        #pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC14"],  # Turbine outlet pressure for current_A
+        pressure_out_Pa=120000,  # Turbine outlet pressure for current_A
+        air_mass_flow_kg_s=humidifier.wetmassout["total_mass_flow_wet_out"],  # Wet outlet mass flow from humidifier
+        turbine_krpm=compressor_krpm, turbine_map=_params_turbine.turbine_map_VSEC15
     )
 
     # Calculate turbine output temperature, efficiency, and power
     turbine.temperature_out_K = turbine.calculate_T_out()
-    turbine.power_W = turbine.calculate_power()
+    #turbine_power_W = turbine.calculate_power()
+    turbine_power_W,turbine_efficiency,turbine_nozzle = turbine.calculate_power_by_map()
+    print("Turbine Power",turbine_power_W)
+    print("Turbine efficiency",turbine_efficiency)
+    print("Turbine nozzle",turbine_nozzle)
 
     # Dictionary to store the results with converted units
     results = {
@@ -399,7 +409,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Compressor Outlet Temperature": f"{compressor.temperature_out_K - 273.15:.2f} °C",
         "Compressor Inlet Pressure": f"{compressor.pressure_in_Pa/ 1e5:.2f} bara",
         "Compressor Outlet Pressure": f"{compressor.pressure_out_Pa / 1e5:.2f} bara",
-        "Compressor Power": f"{compressor.power_W / 1000:.2f} kW",
+        "Compressor Power": f"{compressor_power_W / 1000:.2f} kW",
         "Compressor Air Mass Flow Rate": f"{compressor.air_mass_flow_kg_s * 1000:.2f} g/s",
 
 
@@ -425,9 +435,10 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "Turbine Inlet Temperature": f"{turbine.temperature_in_K - 273.15:.2f} °C",
         "Turbine Outlet Temperature": f"{turbine.temperature_out_K - 273.15:.2f} °C",
-        "Turbine Efficiency": f"{turbine.isentropic_efficiency * 100:.2f} %",
-        "Turbine Power": f"{turbine.power_W / 1000:.2f} kW",
-        "Net Power": f"{(compressor.power_W - turbine.power_W) / 1000:.2f} kW",
+        "Turbine Power": f"{turbine_power_W / 1000:.2f} kW",
+        "Turbine Efficiency": f"{turbine_efficiency * 100:.2f} %",
+        "Turbine Nozzle Position": f"{turbine_nozzle:.2f}",
+        "Net Power": f"{(compressor_power_W - turbine_power_W) / 1000:.2f} kW",
     }
 
     # Return the results dictionary
