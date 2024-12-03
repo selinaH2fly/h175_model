@@ -84,7 +84,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     while not converged and iteration < max_iterations:
         iteration += 1
 
-        # Step 1: Calculate compressor outlet temperature based on current outlet pressure
+        #Calculate compressor outlet temperature based on current outlet pressure
         compressor.temperature_out_K = compressor.calculate_T_out()
 
         # Instantiate the intercooler
@@ -118,7 +118,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         if intercooler_air_liquid.pressure_drop < 0:
             intercooler_air_liquid.pressure_drop = 0
 
-        # Step 3: Set up the air filter with the latest calculated pressure out
+        #Set up the air filter with the latest calculated pressure out
         air_filter = FuelCellAirFilter(
             air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,
             temperature_in_K=intercooler_air_liquid.primary_T_out_K,
@@ -159,7 +159,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         humidifier.dry_air_pressure_in_Pa = humidifier.dry_air_pressure_out_Pa + humidifier.interpolate_dry_pressure_drop()
         humidifier.efficiency = humidifier.get_efficiency()
 
-        # Step 5: Calculate new compressor outlet pressure based on humidifier's dry air inlet pressure
+        #Calculate new compressor outlet pressure based on humidifier's dry air inlet pressure
         new_compressor_pressure_out_Pa = (
                 humidifier.dry_air_pressure_out_Pa +
                 humidifier.interpolate_dry_pressure_drop() +
@@ -171,7 +171,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         intercooler_air_liquid_primary_p_out_Pa = humidifier.dry_air_pressure_in_Pa + air_filter.pressure_drop
         air_filter_pressure_out_Pa = humidifier.dry_air_pressure_in_Pa
 
-        # Step 6: Check convergence
+        #Check convergence
         if abs(compressor.pressure_out_Pa - new_compressor_pressure_out_Pa) < tolerance:
             converged = True
         else:
@@ -255,112 +255,105 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     humidifier.initial_efficiency  = humidifier.get_efficiency()
     humidifier.target_RH = inputs.humidity_rh[current_idx]["RH8"]
-    ##TODO change target rh to a variable
-    # Calculate target vapor transfer to achieve desired RH at Point 8
+    # Target vapor transfer
     target_vapor_transfer_kg_s = humidifier.calculate_target_vapor_transfer(
-        inputs.temperatures_K[current_idx]["TTC8"],  # Temperature corresponding to current_A
-        humidifier.target_RH  # Target relative humidity
-    )
+        humidifier.dry_air_temperature_out_K, humidifier.target_RH)
+    print(f"Target Vapor Transfer: {target_vapor_transfer_kg_s}")
 
     def iterate_for_mixed_RH():
-        current_efficiency = 0.35  # Initial efficiency
-        tolerance = 0.01  # Convergence tolerance for RH
-        max_iterations = 50  # Limit to avoid infinite loops
+        current_efficiency = 0.35
+        tolerance = 0.05
+        max_iterations = 50
 
-        RH_mix = 0  # Default value for RH_mix
-        efficiency_from_map = 0  # Default value for efficiency_from_map
-        m_dot_vap_dry_out = 0  # Default value for vapor dry out
-        updated_vapor_dry_out_kg_s = 0  # Default updated vapor dry out mass flow
-        RH_vapor_dry_out = 0  # Default RH for vapor dry out
-        Valve_vapor_out_kg_s = 0  # Default valve vapor mass flow
-        Valve_air_flow_kg_s = 0  # Default valve air flow mass flow
-        Valve_total_flow_kg_s = 0  # Default valve total flow mass flow
+        RH_mix = 0
+        efficiency_from_map = 0
+        m_dot_vap_dry_out = 0
+        updated_vapor_dry_out_kg_s = 0
+        RH_vapor_dry_out = 0
+        Valve_vapor_out_kg_s = 0
+        Valve_air_flow_kg_s = 0
+        Valve_total_flow_kg_s = 0
 
         for iteration in range(max_iterations):
-            #Calculate vapor dry out based on current efficiency
-            m_dot_vap_dry_out = current_efficiency * humidifier.wetmassin[
-                'm_dot_vap_wet_in']  # Efficiency = vapor dry out / vapor wet in
+            print(f"--- Iteration {iteration + 1} ---")
 
-            target_vapor_transfer_kg_s = humidifier.calculate_target_vapor_transfer(
-                inputs.temperatures_K[current_idx]["TTC8"],  # Temperature corresponding to current_A
-                humidifier.target_RH  # Target relative humidity
-            )
-            # Calculate Valve vapor mass flow using mass balance
-            Valve_vapor_out_kg_s = max(0, target_vapor_transfer_kg_s - m_dot_vap_dry_out)  # Prevent negative valve vapor flow
-            #print("Valve_vapor_out_kg_s:", Valve_vapor_out_kg_s)
+            # Calculate vapor dry out
+            m_dot_vap_dry_out = current_efficiency * humidifier.wetmassin['m_dot_vap_wet_in']
+            print(f"Vapor Dry Out: {m_dot_vap_dry_out}")
 
-            # Calculate Valve air mass flow (using RH, T, P, vapor mass flow)
+            # Valve vapor flow
+            Valve_vapor_out_kg_s = target_vapor_transfer_kg_s - m_dot_vap_dry_out
+            print(f"Valve Vapor Out: {Valve_vapor_out_kg_s}")
+
+            # Valve air flow
             Valve_partial_pressure_vapor_Pa = humidifier.calculate_partial_pressure(
                 humidifier.dry_air_temperature_out_K, humidifier.dry_air_rh_in)
             Valve_Y_out = (0.622 * Valve_partial_pressure_vapor_Pa) / (
-                    humidifier.dry_air_pressure_out_Pa - Valve_partial_pressure_vapor_Pa)  # Specific humidity for Flow 2
-            Valve_air_flow_kg_s = Valve_vapor_out_kg_s / Valve_Y_out  # Air mass flow for Flow 2
+                    humidifier.dry_air_pressure_out_Pa - Valve_partial_pressure_vapor_Pa)
+            Valve_air_flow_kg_s = Valve_vapor_out_kg_s / Valve_Y_out if Valve_Y_out > 0 else 0
+            print(f"Valve_air_flow_kg_s: {Valve_air_flow_kg_s}")
 
-            #  Calculate total flow for Flow 2 (air + vapor)
+            # Total valve flow
             Valve_total_flow_kg_s = Valve_air_flow_kg_s + Valve_vapor_out_kg_s
+            print(f" Valve_total_flow_kg_s: {Valve_total_flow_kg_s}")
 
-            #  Update dry air mass flow for Dry In (given total mass flow for Dry In)
+            #Update total mass flow through humidifier
             humidifier.dry_air_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s - Valve_total_flow_kg_s
+            print(f"Updated Total Dry Air Mass Flow: {humidifier.dry_air_mass_flow_kg_s}")
 
-            dryin_partial_pressure_vapor_Pa = humidifier.calculate_partial_pressure(
-                humidifier.dry_air_temperature_in_K, humidifier.dry_air_rh_in)
-            dryin_Y_out = (0.622 * dryin_partial_pressure_vapor_Pa) / (
-                    humidifier.dry_air_pressure_in_Pa - dryin_partial_pressure_vapor_Pa)
+            # calculate mass flows
+            Dry_In_mass_flows = humidifier.calculate_dry_inlet_mass_flows()
 
-            m_dot_vapor_dry_in = dryin_Y_out * humidifier.dry_air_mass_flow_kg_s
+            # Extract the results
+            m_dot_air_dry_in = Dry_In_mass_flows["m_dot_air_dry_in"]
+            m_dot_vap_dry_in = Dry_In_mass_flows["m_dot_vap_dry_in"]
+            total_mass_flow_dry_in = Dry_In_mass_flows["total_mass_flow_dry_in"]
+            # Print the results
+            print(f"Dry Air Mass Flow (kg/s): {m_dot_air_dry_in:.5f}")
+            print(f"Vapor Mass Flow (kg/s): {m_dot_vap_dry_in:.5f}")
+            print(f"Total Mass Flow (kg/s): {total_mass_flow_dry_in:.5f}")
 
-            m_dot_air_dry_in = humidifier.dry_air_mass_flow_kg_s - m_dot_vapor_dry_in
+            # Efficiency update
+            efficiency_from_map = humidifier.get_efficiency() / 100
+            print(f"Efficiency from Map: {efficiency_from_map}")
 
-            # Step 7: Get updated efficiency from the map based on air flow
-            efficiency_from_map = humidifier.get_efficiency() / 100  # Efficiency based on air flow
-            updated_vapor_dry_out_kg_s = efficiency_from_map * humidifier.wetmassin['m_dot_vap_wet_in']
-
-            # Step 8: Calculate RH for vapor dry out
-            Y_vapor_dry_out = updated_vapor_dry_out_kg_s / m_dot_air_dry_in  # Specific humidity
-
-            # Step 9: Calculate partial vapor pressure (P_vapor) for vapor dry out
-            P_vapor_dry_out = (Y_vapor_dry_out * humidifier.dry_air_pressure_out_Pa) / (
-                    0.622 + Y_vapor_dry_out)  # in Pa
-
-            # Step 10: Calculate RH for vapor dry out
-            P_sat = humidifier.calculate_saturation_pressure(humidifier.dry_air_temperature_out_K)
-            RH_vapor_dry_out = (P_vapor_dry_out / P_sat) * 100  # RH for vapor dry out
-
-            # Step 11: Update RH for the mix (mass balance of vapor and air)
+            # RH mix calculation
             total_vapor_kg_s = m_dot_vap_dry_out + Valve_vapor_out_kg_s
             total_air_kg_s = m_dot_air_dry_in + Valve_air_flow_kg_s
-            Y_mix = total_vapor_kg_s / total_air_kg_s
+            Y_mix = total_vapor_kg_s / total_air_kg_s if total_air_kg_s > 0 else 0
             P_vapor_mix = (Y_mix * humidifier.dry_air_pressure_out_Pa) / (0.622 + Y_mix)
-            RH_mix = (P_vapor_mix / P_sat) * 100  # RH for the mix
+            P_sat = humidifier.calculate_saturation_pressure(humidifier.dry_air_temperature_out_K)
+            RH_mix = (P_vapor_mix / P_sat)
+            print(f"RH Mix: {RH_mix}, Target RH: {humidifier.target_RH}")
 
-            # Check if the mix RH is close enough to the target (convergence condition)
+            # Convergence check
             if abs(RH_mix - humidifier.target_RH) < tolerance:
                 print(f"Converged to target RH {humidifier.target_RH}% after {iteration + 1} iterations.")
                 break
 
-            # Update the efficiency for the next iteration
-            current_efficiency = 0.5 * current_efficiency + 0.5 * efficiency_from_map
+            # Update efficiency
+            current_efficiency = efficiency_from_map
+
+        # Place return and print outside the loop
+        print("Returning values from iterate_for_mixed_RH")
+        print(
+            f"Efficiency: {efficiency_from_map}, Valve Total Flow: {Valve_total_flow_kg_s}, Dry Air Mass Flow: {humidifier.dry_air_mass_flow_kg_s}")
+        return  efficiency_from_map, Valve_vapor_out_kg_s, Valve_total_flow_kg_s,humidifier.dry_air_mass_flow_kg_s
 
 
-        # Return the calculated values, including updated humidifier parameters
-        return RH_mix, efficiency_from_map, Valve_total_flow_kg_s, humidifier.dry_air_mass_flow_kg_s, RH_vapor_dry_out
-
-    # Call the iterate_for_mixed_RH function to get the updated humidifier parameters and RH
-    RH_mix, efficiency_from_map, Valve_vapor_out_kg_s, humidifier.dry_air_mass_flow_kg_s, RH_vapor_dry_out = iterate_for_mixed_RH()
+# Call the iterate_for_mixed_RH function to get the updated humidifier parameters and RH
+    efficiency_from_map, Valve_vapor_out_kg_s, Valve_total_flow_kg_s,humidifier.dry_air_mass_flow_kg_s = iterate_for_mixed_RH()
     humidifier.efficiency = efficiency_from_map
     humidifier.dry_air_mass_flow_kg_s = humidifier.dry_air_mass_flow_kg_s  # Use updated dry air mass flow
+
     humidifier.m_dot_water_trans = humidifier.calculate_water_transfer_rate(humidifier.efficiency)
     humidifier.wetmassout = humidifier.calculate_wet_outlet_mass_flows(humidifier.efficiency)
+    print(f"water : {humidifier.m_dot_water_trans }")
 
-    # Calculate bypass flow
-    humidifier.total_mass_flow_dry_in_kg_s = humidifier.drymassin["total_mass_flow_dry_in"]
-    #print("humidifier.total_mass_flow_dry_in_kg_s:", humidifier.total_mass_flow_dry_in_kg_s)
-    humidifier.total_mass_flow_wet_out_kg_s = humidifier.wetmassout["total_mass_flow_wet_out"]
-    bypass_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s - humidifier.total_mass_flow_dry_in_kg_s
 
     # Instantiate the valve
     valve = Valve(
-        total_air_mass_flow_kg_s=bypass_mass_flow_kg_s,  # Bypass air mass flow
+        total_air_mass_flow_kg_s=Valve_total_flow_kg_s,  # Bypass air mass flow
         pressure_input_pa=humidifier.dry_air_pressure_in_Pa,  # Humidifier dry air inlet pressure
         pressure_output_pa=inputs.pressures_Pa[current_idx]["PTC8"]  # Valve outlet pressure for the current stack level
     )
@@ -417,7 +410,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Humidifier Water Transfer": f"{humidifier.m_dot_water_trans * 1000:.2f} g/s",
         "Humidifier Efficiency": f"{humidifier.efficiency*100:.2f} %",
         "Humidifier Total Wet Outlet Mass Flow": f"{humidifier.wetmassout['total_mass_flow_wet_out'] * 1000:.2f} g/s",
-        "Valve Bypass Flow": f"{bypass_mass_flow_kg_s * 1000:.2f} g/s",
+        "Valve Bypass Flow": f"{Valve_total_flow_kg_s * 1000:.2f} g/s",
         "Valve Position": f"{valve_position:.2f} %",
 
         "Water Separator Pressure Drop": f"{water_separator.pressure_drop / 1e5:.4f} bara",
@@ -434,27 +427,47 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     return results
 
 
+# if __name__ == "__main__":
+#     # Load inputs from cathode_model_run
+#     inputs = cathode_model_run.Input()
+#
+#     # Initialize a list to store results for all current levels
+#     all_results = []
+#
+#     # Loop over each stack current level
+#     for idx, current_A in enumerate(inputs.stack_current_levels):
+#         # Run the simulation for the current level
+#         results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+#
+#         # Add current_A to the results dictionary and reorder to make it the first column
+#         results = {"Current (A)": current_A, **results}
+#
+#         # Append to the list of results
+#         all_results.append(results)
+#
+#     # Convert results to a DataFrame for better presentation
+#     df = pd.DataFrame(all_results)
+#
+#     # Save results to Excel
+#     df.to_excel("simulation_results_all_currents.xlsx", index=False)
+#     print("Simulation results have been saved to 'simulation_results_all_currents.xlsx'")
+
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
 
-    # Initialize a list to store results for all current levels
-    all_results = []
+    # Specify the current level for the simulation (e.g., 50 A)
+    current_A = 600  # Change this value to simulate for a specific current
 
-    # Loop over each stack current level
-    for idx, current_A in enumerate(inputs.stack_current_levels):
-        # Run the simulation for the current level
-        results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+    # Run the simulation for the specified current level
+    results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
 
-        # Add current_A to the results dictionary and reorder to make it the first column
-        results = {"Current (A)": current_A, **results}
+    # Add current_A to the results dictionary and reorder to make it the first column
+    results = {"Current (A)": current_A, **results}
 
-        # Append to the list of results
-        all_results.append(results)
-
-    # Convert results to a DataFrame for better presentation
-    df = pd.DataFrame(all_results)
+    # Convert results to a DataFrame
+    df = pd.DataFrame([results])  # Wrap in a list to create a single-row DataFrame
 
     # Save results to Excel
-    df.to_excel("simulation_results_all_currents.xlsx", index=False)
-    print("Simulation results have been saved to 'simulation_results_all_currents.xlsx'")
+    df.to_excel("simulation_results_single_current.xlsx", index=False)
+    print("Simulation results have been saved to 'simulation_results_single_current.xlsx'")
