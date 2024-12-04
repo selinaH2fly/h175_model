@@ -19,7 +19,7 @@ _params_optimization = Optimization_Parameters()
 
 
 def get_y_range_stoich_anode(y_range, num_columns):
-    return [y_range[0], max(_params_optimization.bounds[num_columns-1])]
+    return [y_range[0], max(_params_optimization.bounds[num_columns-1])*1.1]
 
 # Plot the optimized cathode inlet rel. humidity for each dataset
 def plot_optimized_parameters(plot_params, params_general, data_doe, show_plot, saving=True):
