@@ -18,6 +18,9 @@ from parameters import Optimization_Parameters
 _params_optimization = Optimization_Parameters()
 
 
+def get_y_range_stoich_anode(y_range, num_columns):
+    return [y_range[0], max(_params_optimization.bounds[num_columns-1])*1.1]
+
 # Plot the optimized cathode inlet rel. humidity for each dataset
 def plot_optimized_parameters(plot_params, params_general, data_doe, show_plot, saving=True):
     """
@@ -68,7 +71,9 @@ def plot_optimized_parameters(plot_params, params_general, data_doe, show_plot, 
             # plot min/max bounds according to parameters.py
             lower_bound = ax.axhline(min(_params_optimization.bounds[num_columns-1]), color='black', linestyle='--', label=f'{var} Bounds', zorder=0)
             upper_bound = ax.axhline(max(_params_optimization.bounds[num_columns-1]), color='black', linestyle='--', zorder=0)
-            
+            if plot_params['opt_parameters'] == 'stoich_anode (Value)': 
+                y_range = get_y_range_stoich_anode(y_range, num_columns)
+
             # Scatter plot with color based on 'System Power (kW)'
             scatter_bol = ax.scatter(df_bol['current_A (Value)'], 
                                     df_bol[plot_params['opt_parameters']], 
@@ -88,7 +93,7 @@ def plot_optimized_parameters(plot_params, params_general, data_doe, show_plot, 
                                     cmap='viridis', norm=norm, 
                         edgecolor='k', s=100, marker=markers[1], label='EoL', zorder=1)
 
-            yrange = ax.get_ylim()[1] - ax.get_ylim()[0]  # Höhe der y-Achse
+            yrange = ax.get_ylim()[1] - ax.get_ylim()[0]
             offset = 0.11 * yrange  
 
             for x, y, value in zip(df_eol['current_A (Value)'], df_eol[plot_params['opt_parameters']], df_eol['System Power (kW)']):
