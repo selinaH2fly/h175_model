@@ -46,8 +46,8 @@ class Input:
                 "PTC4": ptc4,  # Pressure after intercooler, air-liquid
                 "PTC5": ptc5,  # Pressure after filter
                 "PTC7": ptc7,  # Pressure after humidifier, dry
-                "PTC8": ptc8_values[idx],  # Pressure after humidifier, dry
-                "PTC9": ptc9_values[idx],  # Pressure before stack
+                "PTC8": ptc8_values[idx],  # Pressure before stack
+                "PTC9": ptc9_values[idx],  # Pressure after stack
                 "PTC14": 0.64  # Pressure after turbine exhaust
             })
 
@@ -291,6 +291,8 @@ class AirFilterParameters:
         # Pressure loss to mass flow map, thousand lpm
         self.pressure_loss_map_pa = [135.85,175.4,220.76,273.58,315.09,358,409,454,501,526.4]
         self.mass_flow_map_lpm = [4.16,5,6,7,8,9,10,11,12,12.6]
+        self.dry_air_rh_in = 0.3
+
 
 class HumidifierParameters:
 
