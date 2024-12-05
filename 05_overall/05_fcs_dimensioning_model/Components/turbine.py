@@ -50,8 +50,8 @@ class Turbine:
         inputs = (expansion_ratio_input, corrected_massflow_input, self.turbine_krpm)
         
         # interpolate data for efficiency and nozzle position
-        efficiency_interp = griddata(points, efficiency_values, inputs, method='linear')
-        nozzle_position_interp = griddata(points, nozzle_position_values, inputs, method='linear')
+        efficiency_interp = griddata(points, efficiency_values, inputs, method='linear',fill_value=0)
+        nozzle_position_interp = griddata(points, nozzle_position_values, inputs, method='linear',fill_value=0)
         
         # calculate turbine power
         specific_enthalpy_in_J_kg = CP.PropsSI('H', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
