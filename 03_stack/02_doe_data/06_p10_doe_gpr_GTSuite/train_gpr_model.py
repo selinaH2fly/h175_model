@@ -26,7 +26,7 @@ from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, loa
 from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance, create_prediction_performance_video
 from partial_dependence_analysis import plot_partial_dependence
 
-def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, data='BBM_PowerCell'):
+def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, data='BBM_PowerCell',usecase='embedded'):
     # Load parameters
     _params_training = parameters.Training_Parameters()
     _params_logging = parameters.Logging_Parameters()
@@ -52,7 +52,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         raise ValueError('Invalid data selection!')
             
     train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names = \
-        preprocess_data(pd_dataframe, target, cutoff_current, params_pyhsics=_params_pyhsics, data=data)
+        preprocess_data(pd_dataframe, target, cutoff_current, params_pyhsics=_params_pyhsics, data=data,usecase=usecase)
     if data == 'high_amp' or data=='high_temp':
         # Likelihood and model
         likelihood = gpytorch.likelihoods.GaussianLikelihood()

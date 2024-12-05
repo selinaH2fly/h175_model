@@ -85,7 +85,7 @@ def load_BBM_PowerCell_DoE():
     return df, units
 
 # Preprocess the data
-def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp'):
+def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp',usecase='embedded'):
 
     # Drop data points from the dataframe with current values below the cutoff value
     # check if measured data or model in GT-Suite should be analyzed
@@ -98,7 +98,7 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
         df = df[df['Current'] >= cutoff_current]
         # simulated data of model in GT-Suite
       #  target_data, input_data_dict, feature_names = assign_multiple_targets(df, target, params_pyhsics, data)
-        target_data, input_data_dict, feature_names = assign_input_and_target_data_componentmodel(df, target, params_pyhsics, data)
+        target_data, input_data_dict, feature_names = assign_input_and_target_data_componentmodel(df, target, params_pyhsics, data,usecase)
     else:
         raise ValueError('Unfortunately, no assignment of data possible')   
         # Convert to pytorch tensors
@@ -168,11 +168,14 @@ def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
     return target_data_dict, input_data_dict, feature_names_input
 
 # Assign input data dict of sequential component model
-def assign_input_and_target_data_componentmodel(dataframe, target, params_pyhsics, data):
+def assign_input_and_target_data_componentmodel(dataframe, target, params_pyhsics, data,usecase):
 
     # Convert the dataframes to dictionaries
     df_dict = dataframe.to_dict('list')
-    input_data_dict = componentmodel_input_data_dict(df_dict)
+    if usecase == "embedded":
+        input_data_dict = componentmodel_input_data_dict(df_dict)
+    elif usecase == "standalone":
+        input_data_dict = standalone_input_data_dict(df_dict)
     # Try to find the target variable in the df_dict
     if target in df_dict:
         target_data = df_dict[target]

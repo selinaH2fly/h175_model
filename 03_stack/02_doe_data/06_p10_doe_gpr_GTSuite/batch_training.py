@@ -22,12 +22,7 @@ from train_gpr_model import train_gpr_model
 # Entry point of the script
 if __name__ == '__main__':
     # batch run, single task model
-    parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data (measurement)")
-    # parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
-    parser.add_argument("-c", "--cutoff", type=float, help="Datapoints below cutoff current are removed from training data", default=20.0)
-    parser.add_argument("-m", "--model", type=str, help="Load a pretrained GPR model", default=None)
-    parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="BBM_PowerCell") 
-    args = parser.parse_args()
+
     # define the target groups
     target_groups = {
     "debug": ["U_Stack"],
@@ -50,12 +45,25 @@ if __name__ == '__main__':
     # Validate group selection
     if group not in target_groups:
         print(f"Invalid group '{group}'. Please select from general_performance, anode_outlet, cathode_outlet, coolant_outlet or internal_state.")
+   # prompt user to select component model or standalone model
+    print("Please select if this model should be used standalone or as a component model embedded into a system model")
+    usecase = input("Enter standalone or embedded: ")
+    # validate usecase
+    if usecase != "standalone" and usecase !="embedded":
+            print("Invalid use case selected")
+    parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data (measurement)")
+    # parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
+    parser.add_argument("-c", "--cutoff", type=float, help="Datapoints below cutoff current are removed from training data", default=20.0)
+    parser.add_argument("-m", "--model", type=str, help="Load a pretrained GPR model", default=None)
+    parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="BBM_PowerCell") 
+    parser.add_argument("--usecase", type=str, choices =["standalone", "embedded"], default = "embedded")
+    args = parser.parse_args()        
    # sequentially process each target in the group
     selected_group = target_groups[group]
     for target in selected_group:
         start_dir = os.getcwd()
         print(f"Processing target: {target}")
-        train_gpr_model(target, args.cutoff, args.model, args.data)
+        train_gpr_model(target, args.cutoff, args.model, args.data, args.usecase)
         os.chdir(start_dir)
     print('-*'*50) 
     print(f"batch training of {group} is completed") 
