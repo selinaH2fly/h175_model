@@ -321,37 +321,15 @@ def anode_dp_input_data_dict(df_dict, params_physics):
     input_data_dict['H2_concentration'] = df_dict['Anode_H2_Concentration'] 
     return input_data_dict
 
-def standalone_input_data_dict(df_dict, params_physics):
-    input_data_dict = {}
-    
-    # input_data_dict['name in Python'] = df_dict['name in CSV file']
-    input_data_dict['I_Stack_A'] = df_dict['I_Stack_A']
-    input_data_dict['RH_an_in_percent'] = df_dict['RH_an_in_percent']
-    input_data_dict['RH_cat_in_percent'] = df_dict['RH_cat_in_percent']
-    input_data_dict['stoich_an_1'] = df_dict['stoich_an_1']
-    input_data_dict['stoich_cat_1'] = df_dict['stoich_cat_1']
-    input_data_dict['p_cool_in_bar'] = df_dict['p_cool_in_bar']
-    input_data_dict['p_an_in_bar'] = df_dict['p_an_in_bar']
-    input_data_dict['p_cat_in_bar'] = df_dict['p_cat_in_bar']
-    input_data_dict['T_cat_in_K'] = df_dict['T_cat_in_K']
-    input_data_dict['T_an_in_K'] = df_dict['T_an_in_K']
-    input_data_dict['T_cool_in_K'] = df_dict['T_cool_in_K']
-    input_data_dict['xN2_an_in_frac'] = df_dict['xN2_an_in_frac']
-    input_data_dict['m_dot_cool_in_g_s'] = df_dict['m_dot_cool_in_g_s']
-
-
-    return input_data_dict
-
-
 def componentmodel_input_data_dict(df_dict):
     input_data_dict = {}
     
     # input_data_dict['name in Python'] = df_dict['name in CSV file']
     input_data_dict['I_Stack_A']            = df_dict['I_Stack_A']
-    input_data_dict['RH_an_in_percent']     = df_dict['RH_an_in_percent']
-    input_data_dict['RH_cat_in_percent']    = df_dict['RH_cat_in_percent']
-    input_data_dict['stoich_an_1']          = df_dict['stoich_an_1']
-    input_data_dict['stoich_cat_1']         = df_dict['stoich_cat_1']
+   # input_data_dict['RH_an_in_percent']     = df_dict['RH_an_in_percent']
+   # input_data_dict['RH_cat_in_percent']    = df_dict['RH_cat_in_percent']
+   # input_data_dict['stoich_an_1']          = df_dict['stoich_an_1']
+   # input_data_dict['stoich_cat_1']         = df_dict['stoich_cat_1']
     input_data_dict['p_cool_in_bara']       = df_dict['p_cool_in_bara']
     input_data_dict['p_an_in_bara']         = df_dict['p_an_in_bara']
     input_data_dict['p_cat_in_bara']        = df_dict['p_cat_in_bara']
@@ -372,5 +350,35 @@ def componentmodel_input_data_dict(df_dict):
     input_data_dict['m_dot_an_in_gas_g_s']  = df_dict['m_dot_an_in_gas_g_s']
     input_data_dict['m_dot_an_in_liq_g_s']  = df_dict['m_dot_an_in_liq_g_s']
     input_data_dict['m_dot_cat_in_gas_g_s'] = df_dict['m_dot_cat_in_gas_g_s']
+    input_data_dict['m_dot_cat_in_liq_g_s'] = df_dict['m_dot_cat_in_liq_g_s']
+    return input_data_dict
+
+def standalone_input_data_dict(df_dict):
+    input_data_dict = {}
+    
+    # input_data_dict['name in Python'] = df_dict['name in CSV file']
+    input_data_dict['I_Stack_A']            = df_dict['I_Stack_A']
+    input_data_dict['RH_an_in_percent']     = df_dict['RH_an_in_percent']
+    input_data_dict['RH_cat_in_percent']    = df_dict['RH_cat_in_percent']
+    input_data_dict['stoich_an_1']          = df_dict['stoich_an_1']
+    input_data_dict['stoich_cat_1']         = df_dict['stoich_cat_1']
+    input_data_dict['p_cool_in_bara']       = df_dict['p_cool_in_bara']
+    input_data_dict['p_an_in_bara']         = df_dict['p_an_in_bara']
+    input_data_dict['p_cat_in_bara']        = df_dict['p_cat_in_bara']
+    input_data_dict['T_cat_in_K']           = df_dict['T_cat_in_K']
+    input_data_dict['T_an_in_K']            = df_dict['T_an_in_K']
+    input_data_dict['T_cool_in_K']          = df_dict['T_cool_in_K']
+    #input_data_dict['xH2_an_in_frac_gas']       = df_dict['xH2_an_in_frac']
+    input_data_dict['xN2_an_in_frac_gas']       = df_dict['xN2_an_in_frac']
+    #input_data_dict['xH2Ovap_an_in_frac_gas']   = df_dict['xH2Ovap_an_in_frac']
+   
+    #input_data_dict['xO2_cat_in_frac_gas']      = df_dict['xO2_cat_in_frac']
+    #input_data_dict['xN2_cat_in_frac_gas']      = df_dict['xN2_cat_in_frac']
+    #input_data_dict['xH2Ovap_cat_in_frac_gas']  = df_dict['xH2Ovap_cat_in_frac']
+    
+  #  input_data_dict['m_dot_an_in_g_s']      = df_dict['m_dot_an_in_g_s']
+  #  input_data_dict['m_dot_cat_in_g_s']     = df_dict['m_dot_cat_in_g_s']
+    input_data_dict['m_dot_cool_in_g_s']    = df_dict['m_dot_cool_in_g_s']
+    input_data_dict['m_dot_an_in_liq_g_s']  = df_dict['m_dot_an_in_liq_g_s']
     input_data_dict['m_dot_cat_in_liq_g_s'] = df_dict['m_dot_cat_in_liq_g_s']
     return input_data_dict

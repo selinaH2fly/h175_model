@@ -35,7 +35,7 @@ if __name__ == '__main__':
     "general_performance": ["U_Stack","P_el_kW","P_fuel_kW"],
     "anode_outlet": ["m_dot_an_out_gas_g_s","p_an_out_bara","T_an_out_K","xH2Ovap_an_out_frac_gas","xH2_an_out_frac_gas","xN2_an_out_frac_gas","m_dot_an_out_liq_g_s"],
     "cathode_outlet": ["m_dot_cat_out_gas_g_s","p_cat_out_bara","T_cat_out_K","xN2_cat_out_frac_gas","xO2_cat_out_frac_gas","m_dot_cat_out_liq_g_s","xH2Ovap_cat_out_frac_gas"],
-    "coolant_outlet": ["m_dot_cool_out_g_s","T_cool_out_K","p_cool_out_bara"],
+    "coolant_outlet": ["T_cool_out_K","p_cool_out_bara"],
     "internal_state": ["RH_an_vol1_percent","RH_an_vol2_percent","RH_an_vol3_percent","RH_an_vol4_percent","RH_an_vol5_percent","RH_cat_vol1_percent","RH_cat_vol2_percent","RH_cat_vol3_percent","RH_cat_vol4_percent","RH_cat_vol5_percent","water_mem_vol1_1","water_mem_vol2_1","water_mem_vol3_1","water_mem_vol4_1","water_mem_vol5_1"],
     "all": ["U_Stack","P_el_kW","P_fuel_kW","m_dot_an_out_gas_g_s","m_dot_an_out_liq_g_s","p_an_out_bara","T_an_out_K","xH2Ovap_an_out_frac_gas","xH2_an_out_frac_gas","xN2_an_out_frac_gas","m_dot_cat_out_gas_g_s","m_dot_cat_out_liq_g_s","p_cat_out_bara","T_cat_out_K","xH2Ovap_cat_out_frac_gas","xN2_cat_out_frac_gas","xO2_cat_out_frac_gas","m_dot_cool_out_g_s","T_cool_out_K","p_cool_out_bara","RH_an_vol1_percent","RH_an_vol2_percent","RH_an_vol3_percent","RH_an_vol4_percent","RH_an_vol5_percent","RH_cat_vol1_percent","RH_cat_vol2_percent","RH_cat_vol3_percent","RH_cat_vol4_percent","RH_cat_vol5_percent","water_mem_vol1_1","water_mem_vol2_1","water_mem_vol3_1","water_mem_vol4_1","water_mem_vol5_1"]
     }
