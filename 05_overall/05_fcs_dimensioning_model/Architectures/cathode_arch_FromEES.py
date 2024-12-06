@@ -147,7 +147,7 @@ def simulate_cathode_architecture(flight_level, compressor_map=None, stoich_cath
     dry_air_DPT_out_K = humidifier.calculate_dewpoint(humidifier.dry_air_temperature_out_K,humidifier.dry_air_pressure_out_Pa,humidifier.dry_air_rh_out)
     wet_air_DPT_in_K = humidifier.calculate_dewpoint(humidifier.wet_air_temperature_in_K,humidifier.wet_air_pressure_in_Pa,humidifier.wet_air_rh_in)
     # Calculate efficiency of the humidifier
-    efficiency = humidifier.calculate_efficiency()
+    efficiency = humidifier.get_efficiency()
 
     # Calculate water transfer mass flow
     m_dot_water_trans = humidifier.calculate_water_transfer()
