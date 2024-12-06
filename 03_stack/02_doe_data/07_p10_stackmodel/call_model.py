@@ -36,34 +36,83 @@ from predict_with_gpr_model import predict_with_gpr_model
 
 
 ### entry into script
-# Load the model
-gpr_model = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_U_Stack.pth"))
 
-# Define new input values (must match feature dimensions)
-I_Stack_A = 10     
-p_cool_in_bara=3       
-p_an_in_bara=3     
-p_cat_in_bara=2.5        
-T_cat_in_K=343       
-T_an_in_K=343        
-T_cool_in_K=343  
-xH2_an_in_frac_gas=0.8           
-xN2_an_in_frac_gas=0.1
-xH2Ovap_an_in_frac_gas=0.1            
-xO2_cat_in_frac_gas=0.2
-xN2_cat_in_frac_gas=0.7
-xH2Ovap_cat_in_frac_gas=0.1
-m_dot_cool_in_g_s=200
-m_dot_an_in_gas_g_s=4
-m_dot_an_in_liq_g_s=0
-m_dot_cat_in_gas_g_s=40
-m_dot_cat_in_liq_g_s=0
+# Define input values (must match feature dimensions)
+I_Stack_A               = 100   
+p_cool_in_bara          = 3       
+p_an_in_bara            = 3     
+p_cat_in_bara           = 2.5        
+T_cat_in_K              = 343       
+T_an_in_K               = 343        
+T_cool_in_K             = 343  
+xH2_an_in_frac_gas      = 0.8           
+xN2_an_in_frac_gas      = 0.1
+xH2Ovap_an_in_frac_gas  = 0.1            
+xO2_cat_in_frac_gas     = 0.2
+xN2_cat_in_frac_gas     = 0.7
+xH2Ovap_cat_in_frac_gas = 0.1
+m_dot_cool_in_g_s       = 2000
+m_dot_an_in_gas_g_s     = 4
+m_dot_an_in_liq_g_s     = 0
+m_dot_cat_in_gas_g_s    = 40
+m_dot_cat_in_liq_g_s    = 0
 
-input_values = [[I_Stack_A,p_cool_in_bara ,p_an_in_bara,p_cat_in_bara,T_cat_in_K,T_an_in_K,T_cool_in_K,xH2_an_in_frac_gas,xN2_an_in_frac_gas,xH2Ovap_an_in_frac_gas,xO2_cat_in_frac_gas,xN2_cat_in_frac_gas,xH2Ovap_cat_in_frac_gas,m_dot_cool_in_g_s,m_dot_an_in_gas_g_s,m_dot_an_in_liq_g_s,m_dot_cat_in_gas_g_s,m_dot_cat_in_liq_g_s]]
 
-# Make predictions
-# mean, lower, upper = predict_with_gpr_model(gpr_model, input_values)
-mean = predict_with_gpr_model(gpr_model, input_values)
-print("Mean prediction:", mean)
+RH_an_in_percent        = 70
+RH_cat_in_percent       = 70
+stoich_an_1             = 1.6
+stoich_cat_1            = 1.6
+print('Please select if you want to use the embedded stack model or standalone version')
+version = input("Enter embedded or standalone: ")
+if version != "embedded" and version != "standalone":
+    raise ValueError ("Invalid model selection")
+if version == "embedded":
+    # embedded model
+    # Load the model
+    gpr_model = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_U_Stack_embedded.pth"))
+    I_Stack_norm            = I_Stack_A / gpr_model.input_data_mean[0]
+    p_cool_in_norm          = p_cool_in_bara / gpr_model.input_data_mean[1]    
+    p_an_in_norm            = p_an_in_bara / gpr_model.input_data_mean[2]
+    p_cat_in_norm           = p_cat_in_bara / gpr_model.input_data_mean[3]    
+    T_cat_in_norm           = T_cat_in_K / gpr_model.input_data_mean[4] 
+    T_an_in_norm            = T_an_in_K / gpr_model.input_data_mean[5]
+    T_cool_in_norm          = T_cool_in_K / gpr_model.input_data_mean[6]
+    xH2_an_in_gas_norm      = xH2_an_in_frac_gas / gpr_model.input_data_mean[7]
+    xN2_an_in_gas_norm      = xN2_an_in_frac_gas / gpr_model.input_data_mean[8]
+    xH2Ovap_an_in_gas_norm  = xH2Ovap_an_in_frac_gas / gpr_model.input_data_mean[9]
+    xO2_cat_in_gas_norm     = xO2_cat_in_frac_gas / gpr_model.input_data_mean[10]
+    xN2_cat_in_gas_norm     = xN2_cat_in_frac_gas / gpr_model.input_data_mean[11]
+    xH2Ovap_cat_in_gas_norm = xH2Ovap_cat_in_frac_gas / gpr_model.input_data_mean[12]
+    m_dot_cool_in_norm      = m_dot_cool_in_g_s / gpr_model.input_data_mean[13]
+    m_dot_an_in_gas_norm    = m_dot_an_in_gas_g_s    / gpr_model.input_data_mean[14]
+    m_dot_an_in_liq_norm    = m_dot_an_in_liq_g_s    / (gpr_model.input_data_mean[15]+1e-8)
+    m_dot_cat_in_gas_norm   = m_dot_cat_in_gas_g_s   / gpr_model.input_data_mean[16]
+    m_dot_cat_in_liq_norm   = m_dot_cat_in_liq_g_s   / (gpr_model.input_data_mean[17]+1e-8)
+    
+    input_values = [[I_Stack_norm,p_cool_in_norm ,p_an_in_norm,p_cat_in_norm,T_cat_in_norm,T_an_in_norm,T_cool_in_norm,xH2_an_in_gas_norm,xN2_an_in_gas_norm,xH2Ovap_an_in_gas_norm,xO2_cat_in_gas_norm,xN2_cat_in_gas_norm,xH2Ovap_cat_in_gas_norm,m_dot_cool_in_norm,m_dot_an_in_gas_norm,m_dot_an_in_liq_norm,m_dot_cat_in_gas_norm,m_dot_cat_in_liq_norm]]
+    mean = predict_with_gpr_model(gpr_model, input_values)
+    print("Mean prediction:", mean)
+elif version == "standalone":
+    # standalone model
+    gpr_model = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_U_Stack_standalone.pth"))
+    I_Stack_norm            = I_Stack_A / gpr_model.input_data_mean[0]
+    RH_an_in_norm           = RH_an_in_percent / gpr_model.input_data_mean[1]
+    RH_cat_in_norm          = RH_cat_in_percent / gpr_model.input_data_mean[2]
+    stoich_an_norm            = stoich_an_1 / gpr_model.input_data_mean[3]
+    stoich_cat_norm            = stoich_cat_1 /gpr_model.input_data_mean[4]
+    p_cool_in_norm          = p_cool_in_bara / gpr_model.input_data_mean[5]    
+    p_an_in_norm            = p_an_in_bara / gpr_model.input_data_mean[6]
+    p_cat_in_norm           = p_cat_in_bara / gpr_model.input_data_mean[7] 
+    T_cat_in_norm           = T_cat_in_K / gpr_model.input_data_mean[8] 
+    T_an_in_norm            = T_an_in_K / gpr_model.input_data_mean[9]
+    T_cool_in_norm          = T_cool_in_K / gpr_model.input_data_mean[10]
+    xN2_an_in_gas_norm      = xN2_an_in_frac_gas / gpr_model.input_data_mean[11]
+    m_dot_cool_in_norm      = m_dot_cool_in_g_s / gpr_model.input_data_mean[12]
+    m_dot_an_in_liq_norm    = m_dot_an_in_liq_g_s / (gpr_model.input_data_mean[13]+1e-8)
+    m_dot_cat_in_liq_norm   = m_dot_cat_in_liq_g_s / (gpr_model.input_data_mean[14]+1e-8)
+
+    input_values = [[I_Stack_norm,RH_an_in_norm,RH_cat_in_norm,stoich_an_norm,stoich_cat_norm,p_cool_in_norm ,p_an_in_norm,p_cat_in_norm,T_cat_in_norm,T_an_in_norm,T_cool_in_norm,xN2_an_in_gas_norm,m_dot_cool_in_norm,m_dot_an_in_liq_norm,m_dot_cat_in_liq_norm]]
+    mean = predict_with_gpr_model(gpr_model, input_values)
+    print("Mean prediction:", mean)
 #print("Lower bound of confidence interval:", lower)
 #print("Upper bound of confidence interval:", upper)

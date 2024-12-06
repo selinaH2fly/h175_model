@@ -352,8 +352,6 @@ def componentmodel_input_data_dict(df_dict):
     input_data_dict['m_dot_cool_in_g_s']    = df_dict['m_dot_cool_in_g_s']
     input_data_dict['m_dot_an_in_gas_g_s']  = df_dict['m_dot_an_in_gas_g_s']
     input_data_dict['m_dot_an_in_liq_g_s']  = df_dict['m_dot_an_in_liq_g_s']
-    input_data_dict['m_dot_cat_in_gas_g_s'] = df_dict['m_dot_cat_in_gas_g_s']
-    input_data_dict['m_dot_cat_in_liq_g_s'] = df_dict['m_dot_cat_in_liq_g_s']
     return input_data_dict
 
 def standalone_input_data_dict(df_dict):
@@ -382,6 +380,4 @@ def standalone_input_data_dict(df_dict):
   #  input_data_dict['m_dot_an_in_g_s']      = df_dict['m_dot_an_in_g_s']
   #  input_data_dict['m_dot_cat_in_g_s']     = df_dict['m_dot_cat_in_g_s']
     input_data_dict['m_dot_cool_in_g_s']    = df_dict['m_dot_cool_in_g_s']
-    input_data_dict['m_dot_an_in_liq_g_s']  = df_dict['m_dot_an_in_liq_g_s']
-    input_data_dict['m_dot_cat_in_liq_g_s'] = df_dict['m_dot_cat_in_liq_g_s']
     return input_data_dict

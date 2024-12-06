@@ -4,7 +4,7 @@ import pandas as pd
 number_of_complete_run = 2
 
 # Define the directory containing CSV files
-folder_path = r"C:\Users\tobias.goosmann\Documents\GIT\h175model\03_stack\02_doe_data\06_p10_doe_gpr_GTSuite\simulationresult_GTSuite"
+folder_path = r"C:\Users\tobias.goosmann\Documents\GIT\h175_model\03_stack\02_doe_data\06_p10_doe_gpr_GTSuite\simulationresult_GTSuite"
 csv_files = [file for file in os.listdir(folder_path) if file.endswith('.csv')]
 
 # check if there are any CSV files
