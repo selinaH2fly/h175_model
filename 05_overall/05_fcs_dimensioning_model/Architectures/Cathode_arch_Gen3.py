@@ -80,6 +80,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Initial guess for intercooler outlet pressure
     intercooler_air_liquid_primary_p_out_Pa = inputs.pressures_Pa[current_idx]["PTC4"]
     air_filter_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC4"]
+    # Initialize humidifier before the loop
+    humidifier = None
+    Valve_total_flow_kg_s = None  # Or 0.0 if that's appropriate for your logic
 
     while not converged and iteration < max_iterations:
         iteration += 1
@@ -264,6 +267,29 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Proceed with calculations using final conditions
     compressor.power_W = compressor.calculate_power()
 
+    if humidifier is not None:
+        print(f"Humidifier efficiency: {humidifier.efficiency}")
+    else:
+        print("The loop did not run or the humidifier was not instantiated.")
+
+    print(f"Final compressor outlet pressure: {compressor.pressure_out_Pa} Pa")
+    print(f"Final intercooler outlet pressure: {intercooler_air_liquid_primary_p_out_Pa} Pa")
+    print(f"Final humidifier dry air mass flow rate: {humidifier.dry_air_mass_flow_kg_s} kg/s")
+    print(f"Final efficiency: {humidifier.efficiency}")
+
+    # Re-instantiate components with final conditions for accuracy in outputs
+    intercooler_air_liquid = Intercooler(
+        efficiency=_params_intercooler.efficiency,
+        effectiveness=_params_intercooler.effectiveness,
+        primary_fluid="Air",
+        coolant_fluid="INCOMP::MEG-50%",
+        primary_p_in_Pa=compressor.pressure_out_Pa,  # Compressor outlet pressure
+        primary_T_in_K=compressor.temperature_out_K,  # Compressor outlet temperature
+        primary_T_out_K=inputs.temperatures_K[current_idx]["TTC4"],  # Temperature after air-liquid intercooler
+        primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s,  # Mass flow from compressor
+        coolant_mdot_in_kg_s=_params_intercooler.coolant_mdot_in_kg_s,  # Coolant mass flow rate
+        coolant_T_in_K=inputs.temperatures_K[current_idx]["TTC5"]  # Coolant inlet temperature (if defined as TTC5)
+    )
 
     # Use the final stored outlet pressure from the iteration
     intercooler_air_liquid.primary_p_out_Pa = intercooler_air_liquid_primary_p_out_Pa
@@ -284,11 +310,19 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     intercooler_air_liquid.primary_Qdot_W = intercooler_air_liquid.calculate_heat_flux()
 
+    # Instantiate the air filter with an initial guess for pressure_out_Pa
+    air_filter = FuelCellAirFilter(
+        air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,
+        temperature_in_K=intercooler_air_liquid.primary_T_out_K,
+        temperature_out_K=intercooler_air_liquid.primary_T_out_K,
+        pressure_in_Pa=intercooler_air_liquid.primary_p_out_Pa,
+        pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC4"] , # Provide an initial value for pressure_out_Pa
+        relative_humidity=_params_humidifier.dry_air_rh_in
+    )
     # Calculate pressure drop based on initial or updated conditions
     air_filter.pressure_drop = air_filter.get_pressure_drop()
     if air_filter.pressure_drop < 0:
         air_filter.pressure_drop = 0
-
 
     humidifier.m_dot_water_trans = humidifier.calculate_water_transfer_rate(humidifier.efficiency)
     humidifier.wetmassout = humidifier.calculate_wet_outlet_mass_flows(humidifier.efficiency)
@@ -296,6 +330,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # calculate wet out mass flows
     humidifier.wetmassout= humidifier.calculate_wet_outlet_mass_flows(humidifier.efficiency)
     humidifier.total_mass_flow_wet_out = humidifier.wetmassout["total_mass_flow_wet_out"]
+    condensed_water = humidifier.calculate_condensed_water_wet_out(humidifier.efficiency)
+
+    print(f"Condensed Water at Wet Outlet: {condensed_water * 1000:.2f} g/s")
 
     # Instantiate the valve
     valve = Valve(
