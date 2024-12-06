@@ -9,6 +9,8 @@ and turbines, calculating key outputs such as temperature, pressure, humidity, a
 # Import custom classes and functions
 import cathode_model_run
 import pandas as pd
+from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 from Components.compressor import Compressor
 from Components.heat_exchanger import Intercooler
 from Components.filter import FuelCellAirFilter
@@ -265,11 +267,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     # Proceed with calculations using final conditions
     compressor.power_W = compressor.calculate_power()
-
-    if humidifier is not None:
-        print(f"Humidifier efficiency: {humidifier.efficiency}")
-    else:
-        print("The loop did not run or the humidifier was not instantiated.")
+    #
+    # if humidifier is not None:
+    #     print(f"Humidifier efficiency: {humidifier.efficiency}")
+    # else:
+    #     print("The loop did not run or the humidifier was not instantiated.")
 
 
     # Re-instantiate components with final conditions for accuracy in outputs
@@ -403,6 +405,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Return the results dictionary
     return results
 
+
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
@@ -411,7 +414,7 @@ if __name__ == "__main__":
     all_results = {}
 
     # Loop over each stack current level
-    for current_A in inputs.stack_current_levels:
+    for idx, current_A in enumerate(inputs.stack_current_levels):
         # Run the simulation for the current level
         results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
 
@@ -424,12 +427,38 @@ if __name__ == "__main__":
     # Convert results to a DataFrame with variables as rows
     df = pd.DataFrame.from_dict(all_results, orient="index")
 
-    # Set the column names to the current levels
+    # Set the column headers to the current values
     df.columns = inputs.stack_current_levels
 
+    # Drop the "Current (A)" row if it exists (just in case it was added previously)
+    if "Current (A)" in df.index:
+        df = df.drop("Current (A)")
+
     # Save results to Excel
-    df.to_excel("simulation_results_all_currents.xlsx", index=True, header=True)
-    print("Simulation results have been saved to 'simulation_results_all_currents.xlsx'")
+    output_file = "simulation_results_all_currents_transposed.xlsx"
+    df.to_excel(output_file, index=True, header=True)
+
+    # Adjust column widths using openpyxl
+    wb = load_workbook(output_file)
+    ws = wb.active
+
+    # Set column widths based on the maximum length of data in each column
+    for col in ws.columns:
+        max_length = 0
+        col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
+        for cell in col:
+            try:
+                if cell.value:
+                    max_length = max(max_length, len(str(cell.value)))
+            except Exception:
+                pass
+        adjusted_width = max_length + 2  # Add some padding
+        ws.column_dimensions[col_letter].width = adjusted_width
+
+    # Save the adjusted Excel file
+    wb.save(output_file)
+
+    print(f"Simulation results have been saved to '{output_file}' with adjusted column widths.")
 
 
 # if __name__ == "__main__":
