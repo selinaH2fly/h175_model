@@ -500,7 +500,34 @@ class MoistExchanger:
 
         return RH_wet_out
 
+    def calculate_condensed_water_wet_out(self, eta):
+        """
+        Calculate the condensed water at the wet outlet of the humidifier.
 
+        Parameters:
+        - eta: Efficiency of the humidifier (fraction, e.g., 0.85 for 85%).
+
+        Returns:
+        - condensed_water_kg_s: The mass flow rate of condensed water at the wet outlet (kg/s).
+        """
+        # Calculate wet outlet mass flows
+        wet_outlet_flows = self.calculate_wet_outlet_mass_flows(eta)
+        m_dot_air_wet_out = wet_outlet_flows["m_dot_air_wet_out"]
+        m_dot_vap_wet_out = wet_outlet_flows["m_dot_vap_wet_out"]
+
+        # Calculate the saturation vapor pressure at the wet outlet temperature
+        p_sat_wet_out = self.calculate_saturation_pressure(self.wet_air_temperature_out_K)
+
+        # Calculate the maximum specific humidity (Y) for saturated air
+        Y_max_wet_out = 0.622 * p_sat_wet_out / (self.wet_air_pressure_out_Pa - p_sat_wet_out)
+
+        # Calculate the maximum vapor mass flow rate for saturated air
+        m_dot_vap_max_wet_out = m_dot_air_wet_out * Y_max_wet_out
+
+        # Calculate the condensed water mass flow rate
+        condensed_water_kg_s = max(0, m_dot_vap_wet_out - m_dot_vap_max_wet_out)
+
+        return condensed_water_kg_s
 
 
 class Humidifier(MoistExchanger):
@@ -512,27 +539,39 @@ class Humidifier(MoistExchanger):
 
 #TODO check the numerical value of heat transfer again!
 
-# Initialize a Humidifier instance with specific parameters
-humidifier = Humidifier(
-    dry_air_mass_flow_kg_s=0.101,  # Dry air mass flow rate in kg/s
-    o2_mass_flow_rate=0.0052,      # Oxygen mass flow rate in kg/s
-    dry_air_temperature_in_K=348, # Dry air inlet temperature in Kelvin (75°C)
-    dry_air_pressure_in_Pa=314878, # Dry air inlet pressure in Pa
-    dry_air_rh_in=0.3,             # Dry air relative humidity at inlet
-    dry_air_temperature_out_K=351, # Dry air outlet temperature in Kelvin (78°C)
-    dry_air_pressure_out_Pa=300000, # Dry air outlet pressure in Pa
-    wet_air_temperature_in_K=355,   # Wet air inlet temperature in Kelvin (82°C)
-    wet_air_pressure_in_Pa=270000,  # Wet air inlet pressure in Pa
-    wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
-    wet_air_temperature_out_K=350,  # Wet air outlet temperature in Kelvin (77°C)
-)
-
-# Calculate heat transfer
-heat_transfer = humidifier.calculate_heat_transfer()
-
-# Display results
-print(f"Heat Transfer - Dry Air: {heat_transfer['q_dry_air']:.2f} W")
-print(f"Heat Transfer - Vapor: {heat_transfer['q_vapor']:.2f} W")
-print(f"Latent Heat Transfer: {heat_transfer['q_latent']:.2f} W")
-print(f"Total Heat Transfer: {heat_transfer['total_heat_transfer']:.2f} W")
+# # Initialize a Humidifier instance with specific parameters
+# humidifier = Humidifier(
+#     dry_air_mass_flow_kg_s=0.1564,  # Dry air mass flow rate in kg/s
+#     o2_mass_flow_rate=0.0052,       # Oxygen mass flow rate in kg/s
+#     dry_air_temperature_in_K=348,   # Dry air inlet temperature in Kelvin (75°C)
+#     dry_air_pressure_in_Pa=314878,  # Dry air inlet pressure in Pa
+#     dry_air_rh_in=0.3,              # Dry air relative humidity at inlet
+#     dry_air_temperature_out_K=348,  # Dry air outlet temperature in Kelvin (78°C)
+#     dry_air_pressure_out_Pa=300000, # Dry air outlet pressure in Pa
+#     wet_air_temperature_in_K=355,   # Wet air inlet temperature in Kelvin (82°C)
+#     wet_air_pressure_in_Pa=270000,  # Wet air inlet pressure in Pa
+#     wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
+#     wet_air_temperature_out_K=350,  # Wet air outlet temperature in Kelvin (77°C)
+# )
+#
+# # Calculate the humidifier efficiency
+# efficiency = humidifier.get_efficiency() / 100  # Efficiency as a fraction
+#
+# # Calculate the condensed water at the wet outlet
+# condensed_water_kg_s = humidifier.calculate_condensed_water_wet_out(efficiency)
+#
+# # Display the condensed water value in g/s
+# print(f"Condensed Water at Wet Outlet: {condensed_water_kg_s * 1000:.2f} g/s")
+#
+# # Optional: Other calculations
+# heat_transfer = humidifier.calculate_heat_transfer()
+# target_vapor_transfer_kg_s = humidifier.calculate_target_vapor_transfer(
+#     humidifier.dry_air_temperature_out_K, 0.55
+# )
+#
+# # Display results
+# print(f"Heat Transfer - Dry Air: {heat_transfer['q_dry_air']:.2f} W")
+# print(f"Heat Transfer - Vapor: {heat_transfer['q_vapor']:.2f} W")
+# print(f"Latent Heat Transfer: {heat_transfer['q_latent']:.2f} W")
+# print(f"Target Vapor Transfer: {target_vapor_transfer_kg_s * 1000:.2f} g/s")
 
