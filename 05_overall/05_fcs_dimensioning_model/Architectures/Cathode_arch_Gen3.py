@@ -137,12 +137,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             air_filter.pressure_drop = 0
         air_filter_pressure_out_Pa = air_filter.pressure_in_Pa - air_filter.pressure_drop
 
-        # Determine the index for the current_A in stack_current_levels
-        current_idx = inputs.stack_current_levels.index(current_A)
-
-        # Determine the index for the current_A in stack_current_levels
-        current_idx = inputs.stack_current_levels.index(current_A)
-
         # Instantiate the humidifier
         humidifier = Humidifier(
             dry_air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,  # Mass flow rate from intercooler
@@ -180,6 +174,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             Valve_vapor_out_kg_s = 0
             Valve_air_flow_kg_s = 0
             Valve_total_flow_kg_s = 0
+            total_mass_flow_dry_out = 0  # Initialize here to avoid reference errors
 
             for iteration in range(max_iterations):
 
@@ -210,6 +205,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
                 m_dot_vap_dry_in = Dry_In_mass_flows["m_dot_vap_dry_in"]
                 total_mass_flow_dry_in = Dry_In_mass_flows["total_mass_flow_dry_in"]
 
+                m_dot_air_dry_out= m_dot_air_dry_in
+                total_mass_flow_dry_out = m_dot_air_dry_out + m_dot_vap_dry_out
+
                 # Efficiency update
                 efficiency_from_map = humidifier.get_efficiency() / 100
 
@@ -231,12 +229,13 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
             # Place return and print outside the loop
 
-            return efficiency_from_map, Valve_vapor_out_kg_s, Valve_total_flow_kg_s, humidifier.dry_air_mass_flow_kg_s
+            return efficiency_from_map, Valve_vapor_out_kg_s, Valve_total_flow_kg_s, total_mass_flow_dry_out,humidifier.dry_air_mass_flow_kg_s
 
         # Call the iterate_for_mixed_RH function to get the updated humidifier parameters and RH
-        efficiency_from_map, Valve_vapor_out_kg_s, Valve_total_flow_kg_s, humidifier.dry_air_mass_flow_kg_s = iterate_for_mixed_RH(target_vapor_kg_s)
+        efficiency_from_map, Valve_vapor_out_kg_s, Valve_total_flow_kg_s, total_mass_flow_dry_out,humidifier.dry_air_mass_flow_kg_s = iterate_for_mixed_RH(target_vapor_kg_s)
         humidifier.efficiency = efficiency_from_map
         humidifier.dry_air_mass_flow_kg_s = humidifier.dry_air_mass_flow_kg_s  # Use updated dry air mass flow
+        humidifier.dry_out_mass_flow_kg_s = total_mass_flow_dry_out
 
         # Convert dry air mass flow rate from kg/s to standard liters per minute
         humidifier.dry_mass_flow_slpm = humidifier.convert_kg_s_to_slpm(dry_air_mass_flow_kg_s)
@@ -272,10 +271,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     else:
         print("The loop did not run or the humidifier was not instantiated.")
 
-    print(f"Final compressor outlet pressure: {compressor.pressure_out_Pa} Pa")
-    print(f"Final intercooler outlet pressure: {intercooler_air_liquid_primary_p_out_Pa} Pa")
-    print(f"Final humidifier dry air mass flow rate: {humidifier.dry_air_mass_flow_kg_s} kg/s")
-    print(f"Final efficiency: {humidifier.efficiency}")
 
     # Re-instantiate components with final conditions for accuracy in outputs
     intercooler_air_liquid = Intercooler(
@@ -332,8 +327,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     humidifier.total_mass_flow_wet_out = humidifier.wetmassout["total_mass_flow_wet_out"]
     condensed_water = humidifier.calculate_condensed_water_wet_out(humidifier.efficiency)
 
-    print(f"Condensed Water at Wet Outlet: {condensed_water * 1000:.2f} g/s")
-
     # Instantiate the valve
     valve = Valve(
         total_air_mass_flow_kg_s=Valve_total_flow_kg_s,  # Bypass air mass flow
@@ -369,11 +362,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Calculate turbine output temperature, efficiency, and power
     turbine.temperature_out_K = turbine.calculate_T_out()
     turbine.power_W = turbine.calculate_power()
-    print(f"Current: {current_A}")
-    print(f"air_mass_flow_kg_s: {turbine.air_mass_flow_kg_s}")
-
-
-
 
     # Dictionary to store the results with converted units
     results = {
@@ -395,7 +383,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "Humidifier Dry Air Inlet Pressure": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.2f} bara",
         "Humidifier Wet Air Outlet Pressure": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.2f} bara",
-        "Humidifier Total Dry Outlet Mass Flow": f"{humidifier.dry_air_mass_flow_kg_s * 1000:.2f} g/s",
+        "Humidifier Total Dry Outlet Mass Flow": f"{humidifier.dry_out_mass_flow_kg_s * 1000:.2f} g/s",
         "Humidifier Water Transfer": f"{humidifier.m_dot_water_trans * 1000:.2f} g/s",
         "Humidifier Efficiency": f"{humidifier.efficiency*100:.2f} %",
         "Humidifier Total Wet Outlet Mass Flow": f"{humidifier.wetmassout['total_mass_flow_wet_out'] * 1000:.2f} g/s",
@@ -415,31 +403,34 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Return the results dictionary
     return results
 
-
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
 
-    # Initialize a list to store results for all current levels
-    all_results = []
+    # Initialize a dictionary to store results for all current levels
+    all_results = {}
 
     # Loop over each stack current level
-    for idx, current_A in enumerate(inputs.stack_current_levels):
+    for current_A in inputs.stack_current_levels:
         # Run the simulation for the current level
         results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
 
-        # Add current_A to the results dictionary and reorder to make it the first column
-        results = {"Current (A)": current_A, **results}
+        # Store results in a dictionary where each key corresponds to a variable
+        for key, value in results.items():
+            if key not in all_results:
+                all_results[key] = []
+            all_results[key].append(value)
 
-        # Append to the list of results
-        all_results.append(results)
+    # Convert results to a DataFrame with variables as rows
+    df = pd.DataFrame.from_dict(all_results, orient="index")
 
-    # Convert results to a DataFrame for better presentation
-    df = pd.DataFrame(all_results)
+    # Set the column names to the current levels
+    df.columns = inputs.stack_current_levels
 
     # Save results to Excel
-    df.to_excel("simulation_results_all_currents.xlsx", index=False)
+    df.to_excel("simulation_results_all_currents.xlsx", index=True, header=True)
     print("Simulation results have been saved to 'simulation_results_all_currents.xlsx'")
+
 
 # if __name__ == "__main__":
 #     # Load inputs from cathode_model_run
