@@ -85,7 +85,7 @@ def load_BBM_PowerCell_DoE():
     return df, units
 
 # Preprocess the data
-def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp',usecase='embedded'):
+def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp',usecase='embedded', internal = 0):
 
     # Drop data points from the dataframe with current values below the cutoff value
     # check if measured data or model in GT-Suite should be analyzed
@@ -98,7 +98,7 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
         df = df[df['Current'] >= cutoff_current]
         # simulated data of model in GT-Suite
       #  target_data, input_data_dict, feature_names = assign_multiple_targets(df, target, params_pyhsics, data)
-        target_data, input_data_dict, feature_names = assign_input_and_target_data_componentmodel(df, target, params_pyhsics, data,usecase)
+        target_data, input_data_dict, feature_names = assign_input_and_target_data_componentmodel(df, target, params_pyhsics, data,usecase, internal)
     else:
         raise ValueError('Unfortunately, no assignment of data possible')   
         # Convert to pytorch tensors
@@ -168,14 +168,18 @@ def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
     return target_data_dict, input_data_dict, feature_names_input
 
 # Assign input data dict of sequential component model
-def assign_input_and_target_data_componentmodel(dataframe, target, params_pyhsics, data,usecase):
+def assign_input_and_target_data_componentmodel(dataframe, target, params_pyhsics, data,usecase,internal):
 
     # Convert the dataframes to dictionaries
     df_dict = dataframe.to_dict('list')
-    if usecase == "embedded":
+    if usecase == "embedded" and internal == 0:
         input_data_dict = componentmodel_input_data_dict(df_dict)
-    elif usecase == "standalone":
+    elif usecase == "embedded" and internal == 1:
+        input_data_dict = componentmodel_internal_input_data_dict(df_dict)
+    elif usecase == "standalone" and internal == 0:
         input_data_dict = standalone_input_data_dict(df_dict)
+    elif usecase == "standalone" and internal == 1:
+        input_data_dict = standalone_internal_input_data_dict(df_dict)
     # Try to find the target variable in the df_dict
     if target in df_dict:
         target_data = df_dict[target]
@@ -353,6 +357,42 @@ def componentmodel_input_data_dict(df_dict):
     input_data_dict['m_dot_an_in_gas_g_s']  = df_dict['m_dot_an_in_gas_g_s']
     input_data_dict['m_dot_an_in_liq_g_s']  = df_dict['m_dot_an_in_liq_g_s']
     return input_data_dict
+def componentmodel_internal_input_data_dict(df_dict):
+    input_data_dict = {}
+    
+    # input_data_dict['name in Python'] = df_dict['name in CSV file']
+    input_data_dict['I_Stack_A']                = df_dict['I_Stack_A']
+   # input_data_dict['RH_an_in_percent']     = df_dict['RH_an_in_percent']
+   # input_data_dict['RH_cat_in_percent']    = df_dict['RH_cat_in_percent']
+   # input_data_dict['stoich_an_1']          = df_dict['stoich_an_1']
+   # input_data_dict['stoich_cat_1']         = df_dict['stoich_cat_1']
+    input_data_dict['p_cool_in_bara']           = df_dict['p_cool_in_bara']
+    input_data_dict['p_an_in_bara']             = df_dict['p_an_in_bara']
+    input_data_dict['p_cat_in_bara']            = df_dict['p_cat_in_bara']
+    input_data_dict['T_cat_in_K']               = df_dict['T_cat_in_K']
+    input_data_dict['T_an_in_K']                = df_dict['T_an_in_K']
+    input_data_dict['T_cool_in_K']              = df_dict['T_cool_in_K']
+    input_data_dict['xH2_an_in_frac_gas']       = df_dict['xH2_an_in_frac']
+    input_data_dict['xN2_an_in_frac_gas']       = df_dict['xN2_an_in_frac']
+    input_data_dict['xH2Ovap_an_in_frac_gas']   = df_dict['xH2Ovap_an_in_frac']
+   
+    input_data_dict['xO2_cat_in_frac_gas']      = df_dict['xO2_cat_in_frac']
+    input_data_dict['xN2_cat_in_frac_gas']      = df_dict['xN2_cat_in_frac']
+    input_data_dict['xH2Ovap_cat_in_frac_gas']  = df_dict['xH2Ovap_cat_in_frac']
+    
+  #  input_data_dict['m_dot_an_in_g_s']      = df_dict['m_dot_an_in_g_s']
+  #  input_data_dict['m_dot_cat_in_g_s']     = df_dict['m_dot_cat_in_g_s']
+    input_data_dict['m_dot_cool_in_g_s']        = df_dict['m_dot_cool_in_g_s']
+    input_data_dict['m_dot_an_in_gas_g_s']      = df_dict['m_dot_an_in_gas_g_s']
+    input_data_dict['m_dot_an_in_liq_g_s']      = df_dict['m_dot_an_in_liq_g_s']
+    input_data_dict['T_an_out_K']               = df_dict['T_an_out_K']
+    input_data_dict['T_cat_out_K']              = df_dict['T_cat_out_K']
+    input_data_dict['T_cool_out_K']             = df_dict['T_cool_out_K']
+    input_data_dict['p_an_out_bara']            = df_dict['p_an_out_bara']
+    input_data_dict['p_cat_out_bara']           = df_dict['p_cat_out_bara']
+    input_data_dict['p_cool_out_bara']          = df_dict['p_cool_out_bara']     
+    return input_data_dict
+
 
 def standalone_input_data_dict(df_dict):
     input_data_dict = {}
@@ -380,4 +420,38 @@ def standalone_input_data_dict(df_dict):
   #  input_data_dict['m_dot_an_in_g_s']      = df_dict['m_dot_an_in_g_s']
   #  input_data_dict['m_dot_cat_in_g_s']     = df_dict['m_dot_cat_in_g_s']
     input_data_dict['m_dot_cool_in_g_s']    = df_dict['m_dot_cool_in_g_s']
+    return input_data_dict
+
+def standalone_internal_input_data_dict(df_dict):
+    input_data_dict = {}
+    
+    # input_data_dict['name in Python'] = df_dict['name in CSV file']
+    input_data_dict['I_Stack_A']            = df_dict['I_Stack_A']
+    input_data_dict['RH_an_in_percent']     = df_dict['RH_an_in_percent']
+    input_data_dict['RH_cat_in_percent']    = df_dict['RH_cat_in_percent']
+    input_data_dict['stoich_an_1']          = df_dict['stoich_an_1']
+    input_data_dict['stoich_cat_1']         = df_dict['stoich_cat_1']
+    input_data_dict['p_cool_in_bara']       = df_dict['p_cool_in_bara']
+    input_data_dict['p_an_in_bara']         = df_dict['p_an_in_bara']
+    input_data_dict['p_cat_in_bara']        = df_dict['p_cat_in_bara']
+    input_data_dict['T_cat_in_K']           = df_dict['T_cat_in_K']
+    input_data_dict['T_an_in_K']            = df_dict['T_an_in_K']
+    input_data_dict['T_cool_in_K']          = df_dict['T_cool_in_K']
+    #input_data_dict['xH2_an_in_frac_gas']       = df_dict['xH2_an_in_frac']
+    input_data_dict['xN2_an_in_frac_gas']       = df_dict['xN2_an_in_frac']
+    #input_data_dict['xH2Ovap_an_in_frac_gas']   = df_dict['xH2Ovap_an_in_frac']
+   
+    #input_data_dict['xO2_cat_in_frac_gas']      = df_dict['xO2_cat_in_frac']
+    #input_data_dict['xN2_cat_in_frac_gas']      = df_dict['xN2_cat_in_frac']
+    #input_data_dict['xH2Ovap_cat_in_frac_gas']  = df_dict['xH2Ovap_cat_in_frac']
+    
+  #  input_data_dict['m_dot_an_in_g_s']      = df_dict['m_dot_an_in_g_s']
+  #  input_data_dict['m_dot_cat_in_g_s']     = df_dict['m_dot_cat_in_g_s']
+    input_data_dict['m_dot_cool_in_g_s']    = df_dict['m_dot_cool_in_g_s']
+    input_data_dict['T_an_out_K']           = df_dict['T_an_out_K']
+    input_data_dict['T_cat_out_K']          = df_dict['T_cat_out_K']
+    input_data_dict['T_cool_out_K']         = df_dict['T_cool_out_K']
+    input_data_dict['p_an_out_bara']        = df_dict['p_an_out_bara']
+    input_data_dict['p_cat_out_bara']       = df_dict['p_cat_out_bara']
+    input_data_dict['p_cool_out_bara']      = df_dict['p_cool_out_bara'] 
     return input_data_dict

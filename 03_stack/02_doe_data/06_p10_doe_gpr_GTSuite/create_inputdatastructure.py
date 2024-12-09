@@ -191,7 +191,7 @@ else:
 
 print(combined_data)
 # save combined data to a new CSV
-output_path = r"C:\Users\tobias.goosmann\Documents\GIT\h175model\03_stack\02_doe_data\06_p10_doe_gpr_GTSuite\data_input_training\DoE_data_BBM_PowerCell_GTSuite.csv"
+output_path = r"C:\Users\tobias.goosmann\Documents\GIT\h175_model\03_stack\02_doe_data\06_p10_doe_gpr_GTSuite\data_input_training\DoE_data_BBM_PowerCell_GTSuite.csv"
 # output_path = r"C:\Users\tobias.goosmann\Documents\Python_tutorials\genbasics"
 combined_data.to_csv(output_path,index=False)
 print(f"Combined data saved to {output_path}")

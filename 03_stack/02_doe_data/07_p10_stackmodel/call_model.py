@@ -38,7 +38,7 @@ from predict_with_gpr_model import predict_with_gpr_model
 ### entry into script
 
 # Define input values (must match feature dimensions)
-I_Stack_A               = 100   
+I_Stack_A               = 50  
 p_cool_in_bara          = 3       
 p_an_in_bara            = 3     
 p_cat_in_bara           = 2.5        
@@ -108,10 +108,8 @@ elif version == "standalone":
     T_cool_in_norm          = T_cool_in_K / gpr_model.input_data_mean[10]
     xN2_an_in_gas_norm      = xN2_an_in_frac_gas / gpr_model.input_data_mean[11]
     m_dot_cool_in_norm      = m_dot_cool_in_g_s / gpr_model.input_data_mean[12]
-    m_dot_an_in_liq_norm    = m_dot_an_in_liq_g_s / (gpr_model.input_data_mean[13]+1e-8)
-    m_dot_cat_in_liq_norm   = m_dot_cat_in_liq_g_s / (gpr_model.input_data_mean[14]+1e-8)
 
-    input_values = [[I_Stack_norm,RH_an_in_norm,RH_cat_in_norm,stoich_an_norm,stoich_cat_norm,p_cool_in_norm ,p_an_in_norm,p_cat_in_norm,T_cat_in_norm,T_an_in_norm,T_cool_in_norm,xN2_an_in_gas_norm,m_dot_cool_in_norm,m_dot_an_in_liq_norm,m_dot_cat_in_liq_norm]]
+    input_values = [[I_Stack_norm,RH_an_in_norm,RH_cat_in_norm,stoich_an_norm,stoich_cat_norm,p_cool_in_norm ,p_an_in_norm,p_cat_in_norm,T_cat_in_norm,T_an_in_norm,T_cool_in_norm,xN2_an_in_gas_norm,m_dot_cool_in_norm]]
     mean = predict_with_gpr_model(gpr_model, input_values)
     print("Mean prediction:", mean)
 #print("Lower bound of confidence interval:", lower)
