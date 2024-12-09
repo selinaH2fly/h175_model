@@ -6,9 +6,9 @@ name: Python application
 on:
 ####Ändern zu dev !!!!!!!!!!!!
   push:
-    branches: [ "TMS-80-CICD-via-Git-for-pyFCM" ]
+    branches: [ "dev" ]
   pull_request:
-    branches: [ "TMS-80-CICD-via-Git-for-pyFCM" ]
+    branches: [ "dev" ]
 
 permissions:
   contents: read
