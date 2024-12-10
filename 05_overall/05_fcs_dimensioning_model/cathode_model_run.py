@@ -100,6 +100,17 @@ class Input:
                     "RH9": 0.99 # RH after stack
                 })
 
+            # Predefined compressor isentropic efficiency values for different conditions
+            compressor_eta_values = [30, 40, 50, 60, 65, 70, 75, 75]  # Efficiency in percentage
+
+            # Initialize data series for compressor efficiency
+            self.compressor_efficiency = []
+
+            # Populate efficiency data dynamically for each stack current level
+            for idx, current in enumerate(self.stack_current_levels):
+                self.compressor_efficiency.append({
+                    "Compressor Efficiency (%)": compressor_eta_values[idx]
+                })
 
         # Convert pressures and temperatures into standard units
         self.pressures_Pa = [
