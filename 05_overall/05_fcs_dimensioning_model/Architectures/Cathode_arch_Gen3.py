@@ -57,9 +57,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Calculate dry air mass flow based on stoich_cathode and stack current
     dry_air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=stoich_cathode, current_A=current_A,
                                                    cellcount=cellcount)
+
     # Calculate the oxygen mass flow rate consumed in the stack
     depleted_o2 = compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
-    # Print the depleted oxygen mass flow
     #print(f"Depleted O2 Mass Flow: {depleted_o2:.6f} kg/s")
     # Get the index of the current level
     current_idx = inputs.stack_current_levels.index(current_A)
@@ -149,6 +149,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         # Instantiate the humidifier
         humidifier = Humidifier(
             dry_air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,  # Mass flow rate from intercooler
+            stack_air_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s,
             o2_mass_flow_rate=depleted_o2,  # Oxygen mass flow rate
             dry_air_temperature_in_K=intercooler_air_liquid.primary_T_out_K,  # Temperature after intercooler
             dry_air_rh_in=_params_humidifier.dry_air_rh_in,  # Relative humidity of dry air inlet
@@ -162,6 +163,12 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         # Calculate the humidifier's dry and wet inlet mass flows
         humidifier.drymassin = humidifier.calculate_dry_inlet_mass_flows()
+        m_dot_air_dry_in = humidifier.drymassin["m_dot_air_dry_in"]
+
+        # Calculate wet inlet flows
+        wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
+        m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
+        m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
 
         humidifier.initial_efficiency = humidifier.get_efficiency()
         humidifier.target_RH = inputs.humidity_rh[current_idx]["RH8"]/100
@@ -211,7 +218,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
                 # Update total mass flow through humidifier
                 humidifier.dry_air_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s - Valve_total_flow_kg_s
-                #print(f"humidifier.dry_air_mass_flow_kg_s : {humidifier.dry_air_mass_flow_kg_s :.6f}")
+               # print(f"humidifier.dry_air_mass_flow_kg_s : {humidifier.dry_air_mass_flow_kg_s :.6f}")
 
                 # calculate mass flows
                 Dry_In_mass_flows = humidifier.calculate_dry_inlet_mass_flows()
@@ -258,7 +265,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         humidifier.dry_air_mass_flow_kg_s = humidifier.dry_air_mass_flow_kg_s  # Use updated dry air mass flow
 
         humidifier.dry_out_mass_flow_kg_s = total_mass_flow_dry_out
-        #print(f"loopDry Air out Mass Flow (kg/s): {humidifier.dry_out_mass_flow_kg_s:.6f}")
 
         # Convert dry air mass flow rate from kg/s to standard liters per minute
         humidifier.dry_mass_flow_slpm = humidifier.convert_kg_s_to_slpm(dry_air_mass_flow_kg_s)
@@ -356,20 +362,12 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     m_dot_air_dry_in = dry_inlet_flows["m_dot_air_dry_in"]
     m_dot_vap_dry_in = dry_inlet_flows["m_dot_vap_dry_in"]
 
-
-    # Calculate wet inlet flows
-    wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
-    m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
-    m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
-
-
     humidifier.m_dot_water_trans = humidifier.calculate_water_transfer_rate(humidifier.efficiency)
-
-    humidifier.wetmassout = humidifier.calculate_wet_outlet_mass_flows(humidifier.efficiency)
 
     # calculate wet out mass flows
     humidifier.wetmassout= humidifier.calculate_wet_outlet_mass_flows(humidifier.efficiency)
     humidifier.total_mass_flow_wet_out = humidifier.wetmassout["total_mass_flow_wet_out"]
+
     condensed_water = humidifier.calculate_condensed_water_wet_out(humidifier.efficiency)
 
     # Instantiate the valve
@@ -430,7 +428,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Humidifier Dry Air Inlet Pressure": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.2f} bara",
         "Humidifier Wet Air Outlet Pressure": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.2f} bara",
         "Humidifier Total Dry Outlet Mass Flow": f"{humidifier.dry_out_mass_flow_kg_s * 1000:.2f} g/s",
-        #"Humidifier Water Transfer": f"{humidifier.m_dot_water_trans * 1000:.2f} g/s",
+        "Humidifier Water Transfer": f"{humidifier.m_dot_water_trans * 1000:.2f} g/s",
         "Humidifier Efficiency": f"{humidifier.efficiency*100:.2f} %",
         "Humidifier Total Wet Outlet Mass Flow": f"{humidifier.wetmassout['total_mass_flow_wet_out'] * 1000:.2f} g/s",
         "Valve Bypass Flow": f"{Valve_total_flow_kg_s * 1000:.2f} g/s",
@@ -449,25 +447,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Return the results dictionary
     return results
 
-if __name__ == "__main__":
-    # Load inputs from cathode_model_run
-    inputs = cathode_model_run.Input()
-
-    # Specify the current level for the simulation (e.g., 50 A)
-    current_A = 20  # Change this value to simulate for a specific current
-
-    # Run the simulation for the specified current level
-    results = simulate_cathode_architecture(flight_level=50, inputs=inputs, current_A=current_A)
-
-    # Add current_A to the results dictionary
-    results = {"Current (A)": f"{current_A} A", **results}
-
-    # Display results in column format
-    print("\nSimulation Results :")
-    print("-" * 50)
-    for key, value in results.items():
-        print(f"{key:<40}: {value}")
-    print("-" * 50)
 
 
 
@@ -532,10 +511,18 @@ if __name__ == "__main__":
     inputs = cathode_model_run.Input()
 
     # Specify the current level for the simulation (e.g., 50 A)
-    current_A = 20  # Adjust this value to run for a specific current
+    current_A = 600 # Adjust this value to run for a specific current
 
     # Run the simulation for the specified current level
     results = simulate_cathode_architecture(flight_level=50, inputs=inputs, current_A=current_A)
+
+    # Display the results in a readable format
+    print("\nSimulation Results:")
+    print("-" * 50)
+    for key, value in results.items():
+        print(f"{key:<40}: {value}")
+    print("-" * 50)
+
 
     # Convert results to a DataFrame
     df = pd.DataFrame([results])  # Wrap in a list to create a single-row DataFrame
@@ -565,3 +552,6 @@ if __name__ == "__main__":
     wb.save(output_file)
 
     print(f"Simulation results for {current_A} A have been saved to '{output_file}'")
+
+
+
