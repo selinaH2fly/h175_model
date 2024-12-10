@@ -96,6 +96,19 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     train_target_tensor = (train_target_tensor - target_data_mean) / target_data_std
     test_input_tensor = (test_input_tensor - input_data_mean) / input_data_std
     test_target_tensor = (test_target_tensor - target_data_mean) / target_data_std
+    
+    # Create a shuffled dataset
+    dataset = torch.utils.data.TensorDataset(model_in_tensor_normalized, model_out_tensor_normalized)
+    dataset_size = len(dataset)
+    indices = list(range(dataset_size))
+    random.shuffle(indices)
+
+    # Create data samplers for the training and testing sets
+    train_sampler = torch.utils.data.SubsetRandomSampler(indices[:split_index])
+    test_sampler = torch.utils.data.SubsetRandomSampler(indices[split_index:])
+    
+    # Create a dataloader
+    trainloader = torch.utils.data.DataLoader(dataset, batch_size=_params_training.batch_size, sampler=train_sampler)
 
     return train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names
 

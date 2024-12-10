@@ -62,11 +62,11 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
                             hidden_layer_sizes=[_params_model.hidden_layer_size_1, _params_model.hidden_layer_size_2],
                             dropout_prob=_params_training.dropout_prob)
 
-    # Load the pretrained model if provided
-    if pretrained_model is not None:
-        my_dir = os.getcwd()
-        pretrained_model_path = os.path.join(Path(my_dir).parents[0], pretrained_model)
-        model.load_state_dict(torch.load(pretrained_model_path))
+#    # Load the pretrained model if provided
+#    if pretrained_model is not None:
+#        my_dir = os.getcwd()
+#        pretrained_model_path = os.path.join(Path(my_dir).parents[0], pretrained_model)
+#        model.load_state_dict(torch.load(pretrained_model_path))
 
     # Define the loss function and the optimizer
     criterion = nn.MSELoss()
