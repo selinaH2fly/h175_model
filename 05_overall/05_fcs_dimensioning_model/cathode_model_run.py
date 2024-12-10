@@ -15,8 +15,8 @@ from scipy.interpolate import interp1d
 
 class Input:
     def __init__(self):
-        # Stack current levels
-        self.stack_current_levels = [50, 150, 300, 450, 600]
+        # Stack current levels FL50
+        self.stack_current_levels = [20,50,92,208,372,453,561,600]
 
         # Initialize data series
         self.pressures_bara = []
@@ -25,8 +25,8 @@ class Input:
         self.humidity_rh = []
 
         # Predefined values for PTC7 and PTC8 pressures
-        ptc8_values = [1.1, 1.7, 2.8, 3, 3]
-        ptc9_values = [1.05, 1.5, 2.6, 2.8, 2.7]
+        ptc8_values = [1.1,1.1,1.15,1.3,2.3,2.6,2.6,2.6]
+        ptc9_values = [1.0195,1.0525,1.1201,1.2097,2.2047,2.4924,2.4507,2.4539]
 
 
         # Populate data dynamically for each stack current level
@@ -40,7 +40,7 @@ class Input:
             ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
             self.pressures_bara.append({
-                "PTC1": 0.63,  # Ambient pressure
+                "PTC1": 0.833,  # Ambient pressure
                 "PTC2": ptc2,  # Pressure after compressor
                 "PTC3": ptc3,  # Pressure after intercooler, air-air
                 "PTC4": ptc4,  # Pressure after intercooler, air-liquid
@@ -48,16 +48,16 @@ class Input:
                 "PTC7": ptc7,  # Pressure after humidifier, dry
                 "PTC8": ptc8_values[idx],  # Pressure before stack
                 "PTC9": ptc9_values[idx],  # Pressure after stack
-                "PTC14": 0.64  # Pressure after turbine exhaust
+                "PTC14": 0.843  # Pressure after turbine exhaust
             })
 
             # Predefined values for temperatures based on the relationships in the image
-            ttc8_values = [75] * len(self.stack_current_levels)  # Fixed at 75°C
+            ttc8_values = [75 if current != 20 else 70 for current in self.stack_current_levels]
             ttc7_values = ttc8_values
-            ttc4_values = [ttc8 - offset for ttc8, offset in zip(ttc8_values, [1, 1.5, 2, 2.5, 3])]
+            ttc4_values = ttc7_values
             ttc5_values = ttc4_values
-            ttc9_values = [60, 60, 65, 75, 82]
-            ttc10_values = [ttc9 - offset for ttc9, offset in zip(ttc9_values, [1, 2, 3, 4, 5])]
+            ttc9_values = [60, 60, 65, 75, 75, 82, 82, 82]
+            ttc10_values = ttc9_values
 
             # Initialize data series for temperatures
             self.temperatures_degC = []
@@ -65,7 +65,7 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    "TTC1": 6.3,  # Ambient temperature
+                    "TTC1": 30.3,  # Ambient temperature
                     "TTC4": ttc4_values[idx],  # Derived value
                     "TTC5": ttc5_values[idx],  # Fixed value
                     "TTC7": ttc7_values[idx],  # Derived value
@@ -83,12 +83,20 @@ class Input:
 
                 self.stoich_actual.append({"Stoich": stoich_value})
 
-            # Add humidity (% RH)
-            self.humidity_rh.append({
-                "RH1": 0.30,  # Ambient RH
-                "RH8": 0.65 if current < 600 else 0.55,  # Desired RH before stack
-                "RH9": 0.99  # RH after stack
-            })
+            # Predefined values for RH based on the relationships in the image
+            rh8_values = [49, 73, 81, 72, 68, 67, 75, 72]  
+
+            # Initialize data series for humidity
+            self.humidity_rh = []
+
+            # Populate humidity data dynamically for each stack current level
+            for idx, current in enumerate(self.stack_current_levels):
+                self.humidity_rh.append({
+                    "RH1": 0.30,  # Ambient RH
+                    "RH8": rh8_values[idx],  # Adjusted based on current
+                    "RH9": 0.99 # RH after stack
+                })
+
 
         # Convert pressures and temperatures into standard units
         self.pressures_Pa = [
