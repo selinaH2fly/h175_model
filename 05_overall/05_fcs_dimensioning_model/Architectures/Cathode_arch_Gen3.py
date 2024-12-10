@@ -550,7 +550,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "simulation_results_all_currents_FL50.xlsx"
+    output_file = "simulation_results_all_currents_FL120.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
