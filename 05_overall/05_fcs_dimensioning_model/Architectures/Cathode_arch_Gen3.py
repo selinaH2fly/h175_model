@@ -19,6 +19,44 @@ from Components.valve import Valve
 from Components.water_separator import WaterSeparator
 from Components.turbine import Turbine
 from basic_physics import compute_air_mass_flow, compute_reacted_o2_mass_flow_kg_s, icao_atmosphere
+import CoolProp.HumidAirProp as HAP  # Ensure this library is installed or replace with an alternative
+
+
+##TODO shift to basic physic??
+def calculate_relative_humidity(T_K, P_Pa, m_vapor_kg_s, m_total_kg_s):
+    """
+    Calculate relative humidity (RH) given temperature, pressure, vapor mass flow, and total mass flow.
+
+    Args:
+    - T_K (float): Temperature in Kelvin.
+    - P_Pa (float): Total pressure in Pascal.
+    - m_vapor_kg_s (float): Mass flow of water vapor in kg/s.
+    - m_total_kg_s (float): Total mass flow (dry air + vapor) in kg/s.
+
+    Returns:
+    - RH (float): Relative humidity as a percentage.
+    """
+    # Convert temperature to Celsius
+    T_C = T_K - 273.15
+
+    # Calculate humidity ratio (Y)
+    m_dry_air_kg_s = m_total_kg_s - m_vapor_kg_s
+    if m_dry_air_kg_s <= 0:
+        raise ValueError("Dry air mass flow must be greater than zero.")
+    Y = m_vapor_kg_s / m_dry_air_kg_s
+
+    # Calculate vapor pressure (P_vapor)
+    P_vapor_Pa = (Y * P_Pa) / (0.622 + Y)
+
+    # Calculate saturation pressure (P_sat) using Antoine's equation
+    A, B, C = 8.07131, 1730.63, 233.426
+    P_sat_mmHg = 10 ** (A - (B / (C + T_C)))
+    P_sat_Pa = P_sat_mmHg * 133.322
+
+    # Calculate relative humidity (RH)
+    RH = (P_vapor_Pa / P_sat_Pa) * 100 if P_sat_Pa > 0 else 0
+    return RH
+
 
 
 # Function to simulate the architecture
@@ -309,6 +347,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     # Proceed with calculations using final conditions
     compressor.power_W = compressor.calculate_power()
+
 
     #
     # if humidifier is not None:
