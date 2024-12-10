@@ -73,18 +73,21 @@ class Input:
                     "TTC9": ttc9_values[idx],  # Derived from the table
                     "TTC10": ttc10_values[idx]  # Derived from the table
                 })
+            # Predefined stoichiometry values based on stack current levels
+            stoich_values = [5.0, 2.9, 1.82, 1.6, 1.6, 1.6, 1.6,
+                             1.6]  # Corresponds to the provided stack current levels
 
-            # Add stoichiometry dynamically based on stack current
+            # Initialize data series for stoichiometry
+            self.stoich_actual = []
+
+            # Populate stoichiometry data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
-                if current == 50:
-                    stoich_value = 3  # Special case for 50 A
-                else:
-                    stoich_value = 1.6  # Default for all other currents
-
-                self.stoich_actual.append({"Stoich": stoich_value})
+                self.stoich_actual.append({
+                    "Stoich": stoich_values[idx]  # Match the stoichiometry value to the stack current level
+                })
 
             # Predefined values for RH based on the relationships in the image
-            rh8_values = [49, 73, 81, 72, 68, 67, 75, 72]  
+            rh8_values = [49, 73, 81, 72, 68, 67, 75, 72]
 
             # Initialize data series for humidity
             self.humidity_rh = []
