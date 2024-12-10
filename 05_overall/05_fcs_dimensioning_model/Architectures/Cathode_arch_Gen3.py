@@ -22,6 +22,7 @@ from basic_physics import compute_air_mass_flow, compute_reacted_o2_mass_flow_kg
 import CoolProp.HumidAirProp as HAP  # Ensure this library is installed or replace with an alternative
 
 
+
 ##TODO shift to basic physic??
 def calculate_relative_humidity(T_K, P_Pa, m_vapor_kg_s, m_total_kg_s):
     """
@@ -118,6 +119,28 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         compressor_map=None,
     )
 
+    #Calculate mass flow of water vapor given temperature, pressure, RH, and total mass flow.
+    compressor.RH_in = inputs.humidity_rh[current_idx]["RH1"]
+    # Antoine equation constants for water (valid for 0°C to 100°C)
+    A, B, C = 8.07131, 1730.63, 233.426
+
+    # Calculate saturation vapor pressure in mmHg
+    T_C = compressor.temperature_in_K - 273.15  # Convert to Celsius
+    P_sat_mmHg = 10 ** (A - (B / (C + T_C)))
+
+    # Convert saturation pressure to Pascals
+    P_sat_Pa = P_sat_mmHg * 133.322
+
+    # Calculate partial vapor pressure (P_vapor)
+    P_vapor_Pa = (compressor.RH_in / 100) * P_sat_Pa
+
+    # Calculate humidity ratio (Y)
+    Y = (0.622 * P_vapor_Pa) / (compressor.pressure_in_Pa- P_vapor_Pa)
+
+    # Calculate vapor mass flow (m_vapor)
+    compressor.m_vapor_kg_s = (Y * compressor.air_mass_flow_kg_s) / (1 + Y)
+
+
     # Initialize iterative loop variables for convergence
     tolerance = 1e-3
     max_iterations = 50
@@ -190,12 +213,12 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             stack_air_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s,
             o2_mass_flow_rate=depleted_o2,  # Oxygen mass flow rate
             dry_air_temperature_in_K=intercooler_air_liquid.primary_T_out_K,  # Temperature after intercooler
-            dry_air_rh_in=_params_humidifier.dry_air_rh_in,  # Relative humidity of dry air inlet
+            dry_air_rh_in=inputs.humidity_rh[current_idx]["RH1"],  # Relative humidity of dry air inlet
             dry_air_temperature_out_K=inputs.temperatures_K[current_idx]["TTC7"],  # Dry air outlet temperature
             dry_air_pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC7"],  # Dry air pressure after humidifier
             wet_air_temperature_in_K=inputs.temperatures_K[current_idx]["TTC9"],  # Wet air inlet temperature
             wet_air_pressure_in_Pa=inputs.pressures_Pa[current_idx]["PTC9"],  # Wet air inlet pressure
-            wet_air_rh_in=_params_humidifier.dry_air_rh_in,  # Relative humidity of wet air inlet
+            wet_air_rh_in=inputs.humidity_rh[current_idx]["RH9"],  # Relative humidity of wet air inlet
             wet_air_temperature_out_K=inputs.temperatures_K[current_idx]["TTC10"]  # Wet air outlet temperature
         )
 
@@ -247,7 +270,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
                 Valve_Y_out = (0.622 * Valve_partial_pressure_vapor_Pa) / (
                         humidifier.dry_air_pressure_out_Pa - Valve_partial_pressure_vapor_Pa)
                 Valve_air_flow_kg_s = Valve_vapor_out_kg_s / Valve_Y_out if Valve_Y_out > 0 else 0
-                print(f"Valve_air_flow_kg_s  : {Valve_air_flow_kg_s:.6f}")
+                # print(f"Valve_air_flow_kg_s  : {Valve_air_flow_kg_s:.6f}")
 
                 # Total valve flow
                 Valve_total_flow_kg_s = Valve_air_flow_kg_s + Valve_vapor_out_kg_s
@@ -258,12 +281,12 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
                         "Warning: Valve_total_flow_kg_s exceeds intercooler_air_liquid.primary_mdot_in_kg_s. Adjusting...")
                     Valve_total_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s
 
-                print(f"Valve_total_flow_kg_s : {Valve_total_flow_kg_s:.6f}")
+                # print(f"Valve_total_flow_kg_s : {Valve_total_flow_kg_s:.6f}")
 
                 # Update total mass flow through humidifier
                 humidifier.dry_air_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s - Valve_total_flow_kg_s
-                print(f"intercooler_air_liquid.primary_mdot_in_kg_s: {intercooler_air_liquid.primary_mdot_in_kg_s:.6f}")
-                print(f"humidifier.dry_air_mass_flow_kg_s: {humidifier.dry_air_mass_flow_kg_s:.6f}")
+                # print(f"intercooler_air_liquid.primary_mdot_in_kg_s: {intercooler_air_liquid.primary_mdot_in_kg_s:.6f}")
+                # print(f"humidifier.dry_air_mass_flow_kg_s: {humidifier.dry_air_mass_flow_kg_s:.6f}")
 
                 # calculate mass flows
                 Dry_In_mass_flows = humidifier.calculate_dry_inlet_mass_flows()
@@ -348,7 +371,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Proceed with calculations using final conditions
     compressor.power_W = compressor.calculate_power()
 
-
+    compressor.RH = calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s,dry_air_mass_flow_kg_s)
     #
     # if humidifier is not None:
     #     print(f"Humidifier efficiency: {humidifier.efficiency}")
