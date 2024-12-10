@@ -200,25 +200,32 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
                 #print(f"m_dot_vap_dry_out : {m_dot_vap_dry_out:.6f}")
 
                 # Valve vapor flow
-                Valve_vapor_out_kg_s = target_vapor_kg_s - m_dot_vap_dry_out
+                Valve_vapor_out_kg_s = max(0, target_vapor_kg_s - m_dot_vap_dry_out)
                 #print(f"Valve_vapor_out_kg_s : {Valve_vapor_out_kg_s  :.6f}")
                 #print(f"target_vapor_kg_s : {target_vapor_kg_s:.6f}")
-
                 # Valve air flow
                 Valve_partial_pressure_vapor_Pa = humidifier.calculate_partial_pressure(
                     humidifier.dry_air_temperature_out_K, humidifier.dry_air_rh_in)
                 Valve_Y_out = (0.622 * Valve_partial_pressure_vapor_Pa) / (
                         humidifier.dry_air_pressure_out_Pa - Valve_partial_pressure_vapor_Pa)
                 Valve_air_flow_kg_s = Valve_vapor_out_kg_s / Valve_Y_out if Valve_Y_out > 0 else 0
-                #print(f"Valve_air_flow_kg_s  : {Valve_air_flow_kg_s   :.6f}")
+                print(f"Valve_air_flow_kg_s  : {Valve_air_flow_kg_s:.6f}")
 
                 # Total valve flow
                 Valve_total_flow_kg_s = Valve_air_flow_kg_s + Valve_vapor_out_kg_s
-                #print(f"Valve_total_flow_kg_s : {Valve_total_flow_kg_s :.6f}")
+
+                # Ensure Valve_total_flow_kg_s does not exceed primary_mdot_in_kg_s
+                if Valve_total_flow_kg_s > intercooler_air_liquid.primary_mdot_in_kg_s:
+                    print(
+                        "Warning: Valve_total_flow_kg_s exceeds intercooler_air_liquid.primary_mdot_in_kg_s. Adjusting...")
+                    Valve_total_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s
+
+                print(f"Valve_total_flow_kg_s : {Valve_total_flow_kg_s:.6f}")
 
                 # Update total mass flow through humidifier
                 humidifier.dry_air_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s - Valve_total_flow_kg_s
-               # print(f"humidifier.dry_air_mass_flow_kg_s : {humidifier.dry_air_mass_flow_kg_s :.6f}")
+                print(f"intercooler_air_liquid.primary_mdot_in_kg_s: {intercooler_air_liquid.primary_mdot_in_kg_s:.6f}")
+                print(f"humidifier.dry_air_mass_flow_kg_s: {humidifier.dry_air_mass_flow_kg_s:.6f}")
 
                 # calculate mass flows
                 Dry_In_mass_flows = humidifier.calculate_dry_inlet_mass_flows()
@@ -427,6 +434,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "Humidifier Dry Air Inlet Pressure": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.2f} bara",
         "Humidifier Wet Air Outlet Pressure": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.2f} bara",
+        "Humidifier Total Dry Inlet Mass Flow": f"{humidifier.dry_air_mass_flow_kg_s  * 1000:.2f} g/s",
         "Humidifier Total Dry Outlet Mass Flow": f"{humidifier.dry_out_mass_flow_kg_s * 1000:.2f} g/s",
         "Humidifier Water Transfer": f"{humidifier.m_dot_water_trans * 1000:.2f} g/s",
         "Humidifier Efficiency": f"{humidifier.efficiency*100:.2f} %",
@@ -450,86 +458,38 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
 
 
-# #
-# if __name__ == "__main__":
-#     # Load inputs from cathode_model_run
-#     inputs = cathode_model_run.Input()
 #
-#     # Initialize a dictionary to store results for all current levels
-#     all_results = {}
-#
-#     # Loop over each stack current level
-#     for idx, current_A in enumerate(inputs.stack_current_levels):
-#         # Run the simulation for the current level
-#         results = simulate_cathode_architecture(flight_level=50, inputs=inputs, current_A=current_A)
-#
-#         # Store results in a dictionary where each key corresponds to a variable
-#         for key, value in results.items():
-#             if key not in all_results:
-#                 all_results[key] = []
-#             all_results[key].append(value)
-#
-#     # Convert results to a DataFrame with variables as rows
-#     df = pd.DataFrame.from_dict(all_results, orient="index")
-#
-#     # Set the column headers to the current values
-#     df.columns = inputs.stack_current_levels
-#
-#     # Drop the "Current (A)" row if it exists (just in case it was added previously)
-#     if "Current (A)" in df.index:
-#         df = df.drop("Current (A)")
-#
-#     # Save results to Excel
-#     output_file = "simulation_results_all_currents_FL50.xlsx"
-#     df.to_excel(output_file, index=True, header=True)
-#
-#     # Adjust column widths using openpyxl
-#     wb = load_workbook(output_file)
-#     ws = wb.active
-#
-#     # Set column widths based on the maximum length of data in each column
-#     for col in ws.columns:
-#         max_length = 0
-#         col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
-#         for cell in col:
-#             try:
-#                 if cell.value:
-#                     max_length = max(max_length, len(str(cell.value)))
-#             except Exception:
-#                 pass
-#         adjusted_width = max_length + 2  # Add some padding
-#         ws.column_dimensions[col_letter].width = adjusted_width
-#
-#     # Save the adjusted Excel file
-#     wb.save(output_file)
-#
-#     print(f"Simulation results have been saved to '{output_file}'")
-
-
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
 
-    # Specify the current level for the simulation (e.g., 50 A)
-    current_A = 600 # Adjust this value to run for a specific current
+    # Initialize a dictionary to store results for all current levels
+    all_results = {}
 
-    # Run the simulation for the specified current level
-    results = simulate_cathode_architecture(flight_level=50, inputs=inputs, current_A=current_A)
+    # Loop over each stack current level
+    for idx, current_A in enumerate(inputs.stack_current_levels):
+        # Run the simulation for the current level
+        results = simulate_cathode_architecture(flight_level=50, inputs=inputs, current_A=current_A)
 
-    # Display the results in a readable format
-    print("\nSimulation Results:")
-    print("-" * 50)
-    for key, value in results.items():
-        print(f"{key:<40}: {value}")
-    print("-" * 50)
+        # Store results in a dictionary where each key corresponds to a variable
+        for key, value in results.items():
+            if key not in all_results:
+                all_results[key] = []
+            all_results[key].append(value)
 
+    # Convert results to a DataFrame with variables as rows
+    df = pd.DataFrame.from_dict(all_results, orient="index")
 
-    # Convert results to a DataFrame
-    df = pd.DataFrame([results])  # Wrap in a list to create a single-row DataFrame
+    # Set the column headers to the current values
+    df.columns = inputs.stack_current_levels
+
+    # Drop the "Current (A)" row if it exists (just in case it was added previously)
+    if "Current (A)" in df.index:
+        df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = f"simulation_results_current_{current_A}_FL50.xlsx"
-    df.to_excel(output_file, index=False)
+    output_file = "simulation_results_all_currents_FL50.xlsx"
+    df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
     wb = load_workbook(output_file)
@@ -551,7 +511,55 @@ if __name__ == "__main__":
     # Save the adjusted Excel file
     wb.save(output_file)
 
-    print(f"Simulation results for {current_A} A have been saved to '{output_file}'")
+    print(f"Simulation results have been saved to '{output_file}'")
 
+#
+# if __name__ == "__main__":
+#     # Load inputs from cathode_model_run
+#     inputs = cathode_model_run.Input()
+#
+#     # Specify the current level for the simulation (e.g., 50 A)
+#     current_A = 372 # Adjust this value to run for a specific current
+#
+#     # Run the simulation for the specified current level
+#     results = simulate_cathode_architecture(flight_level=50, inputs=inputs, current_A=current_A)
+#
+#     # Display the results in a readable format
+#     print("\nSimulation Results:")
+#     print("-" * 50)
+#     for key, value in results.items():
+#         print(f"{key:<40}: {value}")
+#     print("-" * 50)
+#
+#
+#     # Convert results to a DataFrame
+#     df = pd.DataFrame([results])  # Wrap in a list to create a single-row DataFrame
+#
+#     # Save results to Excel
+#     output_file = f"simulation_results_current_{current_A}_FL50.xlsx"
+#     df.to_excel(output_file, index=False)
+#
+#     # Adjust column widths using openpyxl
+#     wb = load_workbook(output_file)
+#     ws = wb.active
+#
+#     # Set column widths based on the maximum length of data in each column
+#     for col in ws.columns:
+#         max_length = 0
+#         col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
+#         for cell in col:
+#             try:
+#                 if cell.value:
+#                     max_length = max(max_length, len(str(cell.value)))
+#             except Exception:
+#                 pass
+#         adjusted_width = max_length + 2  # Add some padding
+#         ws.column_dimensions[col_letter].width = adjusted_width
+#
+#     # Save the adjusted Excel file
+#     wb.save(output_file)
+#
+#     print(f"Simulation results for {current_A} A have been saved to '{output_file}'")
+#
 
 
