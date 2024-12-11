@@ -62,33 +62,34 @@ class Menu(ctk.CTkFrame):
         self.create_other_widgets()
 
     def update_labels(self, value, name):
-        label = getattr(self, f"label_{name}")
-        label.configure(text=f"{name}: {value:.2f}")  # Wert des Sliders auf 2 Nachkommastellen runden
+        label = self.widgets[f"label_{name}"]
+        label.configure(text=f"{name}: {value:.2f}")  
         self.widgets[f"slider_{name}"] = float(value)
-        #print("neu: ", self.widgets)
 
-        #print(f"Slider für {name} geändert auf Wert: {value:.2f}")
 
-    def get_features_values(self, value, name):
-        label = getattr(self, f"label_{name}")
-        label.configure(text=f"{name}: {value:.2f}")  # Wert des Sliders auf 2 Nachkommastellen runden
-        print(f"Slider für {name} geändert auf Wert: {value:.2f}")
-        
+    
+
+    def combobox_callback(self, choice):
+        self.widgets["fixed Value"] = choice
+
+
     def create_widgets_variables(self, feature_names):
-        # Dynamische Erstellung der Slider und Labels
+        label_combobox = ctk.CTkLabel(master=self, text="choose your fixed Value")
+        label_combobox.pack(padx=20, pady=(5, 5))  
+        combobox = ctk.CTkComboBox(master=self, values=feature_names, command=self.combobox_callback)
+        combobox.pack(padx=20, pady=(10, 10))  
+
         for i in feature_names:
-            # Erstelle Label
+
             label = ctk.CTkLabel(master=self, text=f"{i}: 50")
-            label.pack(padx=20, pady=(10, 10))  # Label mit Abstand
+            label.pack(padx=20, pady=(5, 5))  
 
-            # Erstelle Slider
             slider = ctk.CTkSlider(master=self, from_=0, to=100, number_of_steps=100)
-            slider.pack(padx=20, pady=(10, 10))  # Slider mit Abstand
+            slider.pack(padx=20, pady=(5, 5)) 
 
-            # Speichere das Label-Slider-Paar im Dictionary
             self.widgets[f"slider_{i}"] = slider.get()
-            setattr(self, f"label_{i}", label)
-            setattr(self, f"slider_{i}", slider)
+            self.widgets[f"label_{i}"] = label
+           
             slider.configure(command=lambda value, name=i: self.update_labels(value, name))
 
         self.pack(expand=True)
@@ -111,8 +112,10 @@ class Menu(ctk.CTkFrame):
         self.destroy()  
     
     def run_plot(self):
-
-        print(self.widgets)
+        if 'fixed Value' in self.widgets:
+            print(self.widgets)
+        else: 
+            print("choose your fixed value!!")
         return self.widgets
     
     def create_other_widgets(self): 
@@ -156,62 +159,3 @@ class Main(ctk.CTkFrame):
         #canvas.draw()
         #canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=1)
         pass
-
-
-
-""" def plot_pdp_in_gui():
-    set_appearance_mode("dark")
-    app = CTk()
-    app.geometry("1200x400")
-
-
-
-
-
-    def update_label(value):
-        current_A_label.configure(text=f"Curr A: {int(float(value))}")
-        print(int(float(value)))
-
-    frame_1 = CTkFrame(master=app, height= app.winfo_height()*0.95, width = app.winfo_width()*0.66)
-    frame_1.grid(row=0, column=0, sticky="nsew", padx=50, pady=50)
-
-
-    current_A_label = CTkLabel(master=frame_1, font=("Arial Bold", 20), text="Curr A: 50")
-    current_A_label.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="w")
-
-    current_A_slider = CTkSlider(master=frame_1, from_=0, to=100, command=update_label)
-    current_A_slider.grid(row=2, column=0, padx=20, pady=(0, 20), sticky="w")
-
-    stoich_anode_label = CTkLabel(master=frame_1, font=("Arial Bold", 20), text="Stoich anode: 50")
-    stoich_anode_label.grid(row=3, column=0, padx=20, pady=(0, 20), sticky="w")
-
-    stoich_anode_slider = CTkSlider(master=frame_1, from_=0, to=100)
-    stoich_anode_slider.grid(row=4, column=0, padx=20, pady=(0, 20), sticky="w")
-    # Hauptfenster ausführen
-    app.mainloop()
-
-
-plot_pdp_in_gui()
-"""
-
-
-
-
-
-
-""" 
-    frame_2 = CTkFrame(master=app, fg_color="#606190")
-    frame_2.grid(row=0, column=1, padx=50, pady=50)
-
-    CTkLabel(master=frame_2, text="Section 2", font=("Arial Bold", 20), justify="left").pack(expand=True, pady=(30, 15))
-    CTkRadioButton(master=frame_2, text="Setting 1", fg_color="#ffffff", border_color="#ffffff").pack(expand=True, side="left", padx=20, pady=(20, 50))
-    CTkRadioButton(master=frame_2, text="Setting 2", fg_color="#ffffff", border_color="#ffffff").pack(expand=True, side="left", padx=20, pady=(20, 50))
-    CTkRadioButton(master=frame_2, text="Setting 3", fg_color="#ffffff", border_color="#ffffff").pack(expand=True, side="left", padx=20, pady=(20, 50))
-
-    frame_3 = CTkFrame(master=app, fg_color="#4EAC7D")
-    frame_3.grid(row=1, column=1)
-
-    CTkLabel(master=frame_3, text="Section 3", font=("Arial Bold", 20), justify="left").pack(expand=True, pady=(30, 15))
-    CTkEntry(master=frame_3, placeholder_text="Enter your username", width=400).pack(expand=True, pady=15, padx=20)
-    CTkEntry(master=frame_3, placeholder_text="Enter your password", width=400).pack(expand=True, pady=15, padx=20)
-    CTkButton(master=frame_3, text="Login").pack(expand=True, fill="both", pady=(30, 15), padx=30) """
