@@ -317,9 +317,50 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         reci_pump.temperature_in_K = convert(optimized_temp_coolant_outlet_degC,"degC","K")
         reci_pump.pressure_out_Pa = convert(optimized_pressure_anode_in_bara,"bara",'Pa')    # reci_out == anode_in \approx: cathode_in + 0.2 bar (cf. PowerLayout); TODO: include p_anode_in in cell voltage model
         reci_pump.stoich_anode = optimized_stoich_anode                                                 # TODO: include anode stoichiometry in cell voltage model
+        reci_pump.fixed_recirculation_ratio=70/30
+        # %% Consumed hydrogen mass flow rate
 
-        # Estimate the anode pressure drop         
-        anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, optimized_current_A, optimized_stoich_anode, optimized_pressure_anode_in_bara, optimized_temp_coolant_inlet_degC)
+        # Compute the hydrogen mass flow rate (supply = const. * consumption)
+        #specific stack consupmtion for lambda=1
+        hydrogen_consumption_rate_stack_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
+            (2 * (physical_constants['Faraday constant'][0])) * 1000
+        # hydrogen supply by optimized lambda value
+        hydrogen_supply_by_lambda = hydrogen_consumption_rate_stack_g_s*optimized_stoich_anode
+
+        
+        # Estimate the anode pressure drop
+        #calculate reci pump volume flow in liter per minute
+        if reci_pump.fixed_recirculation_ratio is None:
+            hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = reci_pump.calculate_flows()
+        else:
+            hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = reci_pump.calculate_flows_fixed_recirculation_ratio(reci_pump.fixed_recirculation_ratio)
+        
+        hydrogen_reci_g_s = hydrogen_recirculated_mol_s*CP.PropsSI('M', 'Hydrogen')
+        hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda-hydrogen_reci_g_s
+        print("Forced H2 by lambda in",hydrogen_supply_by_lambda)
+        print("H2 supplied by tank",hydrogen_supply_rate_g_s)
+        H2_density = CP.PropsSI("D", "T", convert(optimized_temp_coolant_inlet_degC,"degC","K"), "P", convert(optimized_pressure_anode_in_bara,"bara",'Pa'), "Hydrogen")
+        print("H2 density", H2_density)
+        N2_density = CP.PropsSI("D", "T", convert(optimized_temp_coolant_inlet_degC,"degC","K"), "P", convert(optimized_pressure_anode_in_bara,"bara",'Pa'), "Nitrogen")
+        print("N2 density", N2_density)
+
+        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*CP.PropsSI("M", "Hydrogen")/H2_density*60000
+        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*CP.PropsSI("M", "Nitrogen")/N2_density*60000
+        print("H2_lpm_reci",hydrogen_recirculated_lpm )
+        print("N2_lpm_reci",nitrogen_recirculated_lpm )    
+        reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
+        #calculate flow from tank in liter per minute
+        hydrogen_supply_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
+        nitrogen_supply_lpm = hydrogen_supply_lpm/(_params_stack.H2_concentration_fix/100)*(1-_params_stack.H2_concentration_fix/100)
+        print("H2_lpm_tank",hydrogen_supply_lpm )
+        print("N2_lpm_tank",nitrogen_supply_lpm )
+
+        tank_anode_volume_flow_in_lpm = hydrogen_supply_lpm+nitrogen_supply_lpm
+
+        # calculate total anode stack flow in lpm
+        total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_lpm
+        
+        anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, optimized_current_A, total_anode_stack_flow_in_nlpm)
         anode_pressure_drop_bar = convert(anode_pressure_drop_Pa, "Pa", "bara")
         # Compute the cathode pressure out        
         anode_pressure_out_Pa = convert(optimized_pressure_anode_in_bara,"bara",'Pa') - anode_pressure_drop_Pa
@@ -372,12 +413,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Compute heat flux of intercooler
         intercooler_heat_flux_W = intercooler.calculate_heat_flux("primary")
         
-        # %% Consumed hydrogen mass flow rate
-
-        # Compute the hydrogen mass flow rate (supply = const. * consumption)
-        hydrogen_consumption_rate_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
-            (2 * (physical_constants['Faraday constant'][0])) * 1000
-        hydrogen_supply_rate_g_s = hydrogen_consumption_rate_g_s * (1 + _params_assumptions.hydrogen_loss_factor)
         
         # %% Evaporator:
         evaporator.primary_T_in_K = _params_evaporator.primary_T_in_K

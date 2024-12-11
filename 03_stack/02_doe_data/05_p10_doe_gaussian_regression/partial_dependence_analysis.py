@@ -69,16 +69,13 @@ def plot_partial_dependence(model, train_x_tensor, feature_names, target='voltag
 
     # Number of features
     num_features = len(feature_names)
-
     # Create subplots with 2 columns
     fig, axes = plt.subplots(int(np.ceil(num_features / 2)), 2, figsize=(12, 12))
-
     # Adjust the layout
     fig.subplots_adjust(hspace=2)
 
     # Create figure title
     fig.suptitle('GPR DoE Model - Partial Dependence Plots')
-
     # Loop through each feature and plot its partial dependence TODO: Make agnostic to the number of features
     for i in range(num_features):
         if i != fixed_feature_index:  # Skip the fixed feature
@@ -91,7 +88,10 @@ def plot_partial_dependence(model, train_x_tensor, feature_names, target='voltag
             pdp = pdp * np.array(target_normalization[1]) + np.array(target_normalization[0])
 
             # Plot the partial dependence
-            ax = axes[i // 2, i % 2]
+            if int(np.ceil(num_features / 2))==1:
+                ax = axes[i]
+            else:
+                ax = axes[i // 2, i % 2]
             ax.plot(grid, pdp)
 
             # Set the axes labels
@@ -105,9 +105,14 @@ def plot_partial_dependence(model, train_x_tensor, feature_names, target='voltag
                 writer = csv.writer(file)
                 writer.writerows(zip(grid, pdp))
         else:
-            # Write the fixed feature value in the subplot in bold
-            ax = axes[i // 2, i % 2]
-            ax.text(0.5, 0.5, f'{fixed_feature} fixed at {fixed_value}', horizontalalignment='center', verticalalignment='center', transform=ax.transAxes, fontsize=12, fontweight='bold')
+            if int(np.ceil(num_features / 2))==1:
+                ax = axes[i]
+                ax.text(0.5, 0.5, f'{fixed_feature} fixed at {fixed_value}', horizontalalignment='center', verticalalignment='center', transform=ax.transAxes, fontsize=12, fontweight='bold')
+
+            else:
+                # Write the fixed feature value in the subplot in bold
+                ax = axes[i // 2, i % 2]
+                ax.text(0.5, 0.5, f'{fixed_feature} fixed at {fixed_value}', horizontalalignment='center', verticalalignment='center', transform=ax.transAxes, fontsize=12, fontweight='bold')
 
 
     # Remove empty subplot (if any)
