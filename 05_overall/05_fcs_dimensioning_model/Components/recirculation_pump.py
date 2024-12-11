@@ -134,7 +134,6 @@ class Recirculation_Pump:
 
         hydrogen_consumption_mol_s = self.current_A*self.n_cell/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
         hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*0.95    # recirculated hydrogen; mol/s
-
         nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/recirculation_ratio
 
         return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s

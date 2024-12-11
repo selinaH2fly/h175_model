@@ -324,8 +324,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         #specific stack consupmtion for lambda=1
         hydrogen_consumption_rate_stack_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
             (2 * (physical_constants['Faraday constant'][0])) * 1000
+        
         # hydrogen supply by optimized lambda value
-        hydrogen_supply_by_lambda = hydrogen_consumption_rate_stack_g_s*optimized_stoich_anode
+        hydrogen_supply_by_lambda_g_s = hydrogen_consumption_rate_stack_g_s*optimized_stoich_anode
 
         
         # Estimate the anode pressure drop
@@ -335,26 +336,26 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         else:
             hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = reci_pump.calculate_flows_fixed_recirculation_ratio(reci_pump.fixed_recirculation_ratio)
         
-        hydrogen_reci_g_s = hydrogen_recirculated_mol_s*CP.PropsSI('M', 'Hydrogen')
-        hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda-hydrogen_reci_g_s
-        print("Forced H2 by lambda in",hydrogen_supply_by_lambda)
-        print("H2 supplied by tank",hydrogen_supply_rate_g_s)
+        # transform reci gas in g_s --> PropsSI delivers in kg/Mol
+        hydrogen_reci_g_s = hydrogen_recirculated_mol_s*CP.PropsSI('M', 'Hydrogen')*1000
+        nitrogen_reci_g_s = nitrogen_recirculated_mol_s*CP.PropsSI('M', 'Nitrogen')*1000
+        # calculate hydrogen supply rate delivered by tank
+        hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s-hydrogen_reci_g_s
+        
+        # define densities for H2 and N2. at anode inlet temperature/pressure --> PropsSI delivers in kg/m^3
         H2_density = CP.PropsSI("D", "T", convert(optimized_temp_coolant_inlet_degC,"degC","K"), "P", convert(optimized_pressure_anode_in_bara,"bara",'Pa'), "Hydrogen")
-        print("H2 density", H2_density)
         N2_density = CP.PropsSI("D", "T", convert(optimized_temp_coolant_inlet_degC,"degC","K"), "P", convert(optimized_pressure_anode_in_bara,"bara",'Pa'), "Nitrogen")
-        print("N2 density", N2_density)
+        
+        # transform g_s in liter_per_minute (lpm)
+        hydrogen_recirculated_lpm = hydrogen_reci_g_s/(H2_density*1000)*60000
+        nitrogen_recirculated_lpm = nitrogen_reci_g_s/(N2_density*1000)*60000
 
-        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*CP.PropsSI("M", "Hydrogen")/H2_density*60000
-        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*CP.PropsSI("M", "Nitrogen")/N2_density*60000
-        print("H2_lpm_reci",hydrogen_recirculated_lpm )
-        print("N2_lpm_reci",nitrogen_recirculated_lpm )    
+        # define total reci-pump volume flow at Stack inlet
         reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
-        #calculate flow from tank in liter per minute
+        
+        #calculate volume flow from tank in liter per minute at anode inlet for H2 and N2
         hydrogen_supply_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
         nitrogen_supply_lpm = hydrogen_supply_lpm/(_params_stack.H2_concentration_fix/100)*(1-_params_stack.H2_concentration_fix/100)
-        print("H2_lpm_tank",hydrogen_supply_lpm )
-        print("N2_lpm_tank",nitrogen_supply_lpm )
-
         tank_anode_volume_flow_in_lpm = hydrogen_supply_lpm+nitrogen_supply_lpm
 
         # calculate total anode stack flow in lpm
