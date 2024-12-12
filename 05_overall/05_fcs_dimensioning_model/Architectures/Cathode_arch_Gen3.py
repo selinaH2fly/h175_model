@@ -356,6 +356,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         humidifier.wet_pressure_drop = max(0, humidifier.interpolate_wet_pressure_drop())
         humidifier.wet_air_pressure_out_Pa = humidifier.wet_air_pressure_in_Pa - humidifier.wet_pressure_drop
 
+        # humidifier.wet_air_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC10"] //Sea Level
+
         # Ensure dry pressure drop is not negative
         humidifier.dry_pressure_drop = max(0, humidifier.interpolate_dry_pressure_drop())
         humidifier.dry_air_pressure_in_Pa = humidifier.dry_air_pressure_out_Pa + humidifier.dry_pressure_drop
@@ -499,8 +501,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     results = {
         "Compressor Inlet Temperature (°C)": f"{compressor.temperature_in_K - 273.15:.2f}",
         "Compressor Outlet Temperature (°C)": f"{compressor.temperature_out_K - 273.15:.2f}",
-        "Compressor Inlet Pressure (bara)": f"{compressor.pressure_in_Pa / 1e5:.2f}",
-        "Compressor Outlet Pressure (bara)": f"{compressor.pressure_out_Pa / 1e5:.2f}",
+        "Compressor Inlet Pressure (bara)": f"{compressor.pressure_in_Pa / 1e5:.4f}",
+        "Compressor Outlet Pressure (bara)": f"{compressor.pressure_out_Pa / 1e5:.4f}",
         "Compressor Inlet Relative Humidity (%)": f"{compressor.RH_in:.2f}",
         "Compressor Efficiency (%)": f"{compressor.isentropic_efficiency*100:.2f}",
         "Compressor Outlet Relative Humidity (%)": f"{compressor.RH_out:.2f}",
@@ -516,20 +518,20 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "Air Filter Pressure Drop (bara)": f"{air_filter.pressure_drop / 1e5:.4f}",
 
-        "Humidifier Dry Air Inlet Pressure (bara)": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.2f}",
-        "Humidifier Wet Air Outlet Pressure (bara)": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.2f}",
+        "Humidifier Dry Air Inlet Pressure (bara)": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.4f}",
+        "Humidifier Wet Air Outlet Pressure (bara)": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.4f}",
         "Humidifier Total Dry Inlet Mass Flow (g/s)": f"{humidifier.dry_air_mass_flow_kg_s * 1000:.2f}",
         "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.dry_out_mass_flow_kg_s * 1000:.2f}",
         "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
         "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
-        "Stack Inlet Target RH (%)": f"{humidifier.target_RH :.2f}",
-        "Stack Inlet Actual RH (%)": f"{humidifier.RH_mix:.2f}",
+        "Stack Inlet Target RH (%)": f"{humidifier.target_RH*100 :.2f}",
+        "Stack Inlet Actual RH (%)": f"{humidifier.RH_mix*100:.2f}",
         "Humidifier Total Wet Outlet Mass Flow (g/s)": f"{humidifier.wetmassout['total_mass_flow_wet_out'] * 1000:.2f}",
         "Valve Bypass Flow (g/s)": f"{Valve_total_flow_kg_s * 1000:.2f}",
         "Valve Position (%)": f"{valve_position:.2f}",
 
         "Water Separator Pressure Drop (bara)": f"{water_separator.pressure_drop / 1e5:.4f}",
-        "Water Separator Outlet Pressure (bara)": f"{water_separator.pressure_out / 1e5:.2f}",
+        "Water Separator Outlet Pressure (bara)": f"{water_separator.pressure_out / 1e5:.4f}",
 
         "Turbine Inlet Temperature (°C)": f"{turbine.temperature_in_K - 273.15:.2f}",
         "Turbine Outlet Temperature (°C)": f"{turbine.temperature_out_K - 273.15:.2f}",
@@ -574,7 +576,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "simulation_results_all_currents_FL120.xlsx"
+    output_file = "simulation_results_all_currents_NEW_FL50.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
