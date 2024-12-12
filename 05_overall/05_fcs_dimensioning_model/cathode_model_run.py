@@ -27,6 +27,7 @@ class Input:
         # Predefined values for PTC7 and PTC8 pressures
         ptc8_values = [1.1,1.1,1.15,1.3,2.3,2.6,2.6,2.6]
         ptc9_values = [1.0195,1.0525,1.1201,1.2097,2.2047,2.4924,2.4507,2.4539]
+        # ptc10_values = [1.01345,1.014245,1.01435,1.04,2.04,2.32,2.28,2.29]
 
 
         # Populate data dynamically for each stack current level
@@ -40,7 +41,9 @@ class Input:
             ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
             self.pressures_bara.append({
-                "PTC1": 0.833,  # Ambient pressure
+                "PTC1": 0.63,  # Ambient pressure for FL120
+                # "PTC1": 0.833,  # Ambient pressure for FL50
+                # "PTC1": 1.003,  # Ambient pressure for sea level
                 "PTC2": ptc2,  # Pressure after compressor
                 "PTC3": ptc3,  # Pressure after intercooler, air-air
                 "PTC4": ptc4,  # Pressure after intercooler, air-liquid
@@ -48,11 +51,23 @@ class Input:
                 "PTC7": ptc7,  # Pressure after humidifier, dry
                 "PTC8": ptc8_values[idx],  # Pressure before stack
                 "PTC9": ptc9_values[idx],  # Pressure after stack
-                "PTC14": 0.843  # Pressure after turbine exhaust
+                # "PTC10": ptc10_values[idx],  # Pressure after stack
+
+                "PTC14": 0.64, # Pressure after turbine exhaust
+                # "PTC14": 0.843,  # Pressure after turbine exhaust,FL50
+                # "PTC14": 1.013 # Pressure after turbine exhaust,sea level
             })
 
             # Predefined values for temperatures based on the relationships in the image
             ttc8_values = [75 if current != 20 else 70 for current in self.stack_current_levels]
+            # ttc8_values = [
+            #     67.5 if current == 20 else
+            #     60.70 if current == 50 else
+            #     64.88 if current == 92 else
+            #     75
+            #     for current in self.stack_current_levels
+            # ]
+
             ttc7_values = ttc8_values
             ttc4_values = ttc7_values
             ttc5_values = ttc4_values
@@ -65,7 +80,9 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    "TTC1": 30.3,  # Ambient temperature
+                    "TTC1": 16.3,  # Ambient temperature for FL120
+                    # "TTC1": 30.3,  # Ambient temperature for FL50
+                    # "TTC1": 40,  # Ambient temperature for sea level
                     "TTC4": ttc4_values[idx],  # Derived value
                     "TTC5": ttc5_values[idx],  # Fixed value
                     "TTC7": ttc7_values[idx],  # Derived value
@@ -86,7 +103,7 @@ class Input:
                     "Stoich": stoich_values[idx]  # Match the stoichiometry value to the stack current level
                 })
 
-            # Predefined values for RH based on the relationships in the image
+            # Predefined values for RH_out based on the relationships in the image
             rh8_values = [49, 73, 81, 72, 68, 67, 75, 72]
 
             # Initialize data series for humidity
@@ -95,9 +112,9 @@ class Input:
             # Populate humidity data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.humidity_rh.append({
-                    "RH1": 0.30,  # Ambient RH
+                    "RH1": 30,  # Ambient RH_out
                     "RH8": rh8_values[idx],  # Adjusted based on current
-                    "RH9": 0.99 # RH after stack
+                    "RH9": 99 # RH_out after stack
                 })
 
             # Predefined compressor isentropic efficiency values for different conditions
@@ -362,26 +379,47 @@ class WaterSeparatorParameters:
         self.pressure_loss_map_hpa = [0.0, 0.0, 2.04, 5.0, 9.6, 15, 22.6, 31.078, 40, 51, 64.8]
         self.mass_flow_map_m3_min = [0,1,2,3,4,5,6,7,8,9,10]
 
-
-
 class ValveParameters:
     def __init__(self):
-        """
-        This class contains the empirical data for the bypass valve opening percentages and
-        the corresponding mass flow rates in g/s, represented in dictionary format.
-        """
-        # Data from the T50 Test Result for Fully Closed to Full Open
-        self.pwm = [6, 20, 30, 40, 50, 60, 70, 80, 90, 94]  # PWM percentages
-        self.mechanical_angle = [0.8, 14, 23.4, 32.8, 42.2, 51.5, 60.9, 70.3, 79.7, 83.5]  # Mechanical angles
-        self.can_control = [10, 166, 278, 389, 501, 611, 722, 834, 945, 990]  # CAN control values
+        self.pwm = [6, 20, 30, 40, 50, 60, 70, 80, 90, 94]
+        self.mechanical_angle = [0.8, 14, 23.4, 32.8, 42.2, 51.5, 60.9, 70.3, 79.7, 83.5]
+        self.can_control = [10, 166, 278, 389, 501, 611, 722, 834, 945, 990]
 
         # Pressure drop data (kPa) for different conditions
         self.pressure_1kpa = [0.00, 8.70, 16.21, 23.40, 32.90, 43.60, 56.80, 70.70, 78.60, 78.70]
         self.pressure_2kpa = [0.00, 11.80, 22.30, 33.18, 46.00, 61.50, 79.60, 98.18, 110.00, 112.00]
-        self.pressure_5kpa = [0.00, 19.06, 36.70, 51.50, 73.20, 124.80, np.nan, np.nan, np.nan, np.nan]
-        self.pressure_10kpa = [0.00, 26.28, 52.50, 74.00, 169.70, 186.70, np.nan, np.nan, np.nan, np.nan]
-        self.pressure_20kpa = [0.00, 35.28, 69.60, np.nan, 252.20, np.nan, np.nan, np.nan, np.nan, np.nan]
+        self.pressure_5kpa = fill_nan_with_interpolation([0.00, 19.06, 36.70, 51.50, 73.20, 124.80, np.nan, np.nan, np.nan, np.nan])
+        self.pressure_10kpa = fill_nan_with_interpolation([0.00, 26.28, 52.50, 74.00, 169.70, 186.70, np.nan, np.nan, np.nan, np.nan])
+        self.pressure_20kpa = fill_nan_with_interpolation([0.00, 35.28, 69.60, np.nan, 252.20, np.nan, np.nan, np.nan, np.nan, np.nan])
         self.pressure_30kpa = [0.00, 40.19, 227.50, 261.00, 282.60, 295.20, 303.30, 305.00, 311.00, 311.80]
+
+        # Validate processed arrays
+        arrays_to_validate = [
+            self.pressure_1kpa,
+            self.pressure_2kpa,
+            self.pressure_5kpa,
+            self.pressure_10kpa,
+            self.pressure_20kpa,
+            self.pressure_30kpa
+        ]
+
+        for array_name, array in zip(["1kpa", "2kpa", "5kpa", "10kpa", "20kpa", "30kpa"], arrays_to_validate):
+            if np.any(np.isnan(array)):
+                raise ValueError(f"{array_name} pressure array contains NaN values after processing: {array}")
+
+def fill_nan_with_interpolation(array):
+    """Interpolate NaN values in the given array."""
+    array = np.array(array)
+    if np.any(np.isnan(array)):
+        nan_indices = np.isnan(array)
+        valid_indices = ~nan_indices
+        if np.any(valid_indices):  # Ensure there are valid values to interpolate
+            array[nan_indices] = np.interp(
+                np.flatnonzero(nan_indices),
+                np.flatnonzero(valid_indices),
+                array[valid_indices]
+            )
+    return array
 
 ##TODO It should be omitted
 class Mass_Parameters:
@@ -428,4 +466,4 @@ class Mass_Parameters:
 #     print("Pressures (bara):", inputs.pressures_bara[idx])
 #     print("Temperatures (°C):", inputs.temperatures_degC[idx])
 #     print("Stoichiometry (g/s):", inputs.stoich_actual[idx])
-#     print("Humidity (% RH):", inputs.humidity_rh[idx])
+#     print("Humidity (% RH_out):", inputs.humidity_rh[idx])
