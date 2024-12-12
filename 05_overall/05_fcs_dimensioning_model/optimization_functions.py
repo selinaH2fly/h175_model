@@ -338,7 +338,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         nitrogen_reci_g_s = nitrogen_recirculated_mol_s*CP.PropsSI('M', 'Nitrogen')*1000
         # calculate hydrogen supply rate delivered by tank
         hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s-hydrogen_reci_g_s
-        
+        hydrogen_supply_by_lambda = hydrogen_supply_rate_g_s/hydrogen_consumption_rate_stack_g_s
         # define densities for H2 and N2. at anode inlet temperature/pressure --> PropsSI delivers in kg/m^3
         H2_density = CP.PropsSI("D", "T", convert(optimized_temp_coolant_inlet_degC,"degC","K"), "P", convert(optimized_pressure_anode_in_bara,"bara",'Pa'), "Hydrogen")
         N2_density = CP.PropsSI("D", "T", convert(optimized_temp_coolant_inlet_degC,"degC","K"), "P", convert(optimized_pressure_anode_in_bara,"bara",'Pa'), "Nitrogen")
@@ -361,12 +361,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, optimized_current_A, total_anode_stack_flow_in_nlpm)
         anode_pressure_drop_bar = convert(anode_pressure_drop_Pa, "Pa", "bara")
         # Compute the anode pressure out        
-        #anode_pressure_out_bar = optimized_pressure_anode_in_bara - anode_pressure_drop_bar
         anode_pressure_out_Pa = convert(optimized_pressure_anode_in_bara,"bara",'Pa') - anode_pressure_drop_Pa
-        #print("Pressure Anode in", optimized_pressure_anode_in_bara)
-        #print("Pressure Anode out", anode_pressure_out_Pa/10e5)
-        #print("pressure stack delta in",optimized_pressure_anode_in_bara-optimized_pressure_cathode_in_bara)
-        #print("pressure stack delta out",anode_pressure_out_Pa/10e5-cathode_pressure_out_bar)
         
         # Estimate the BoP pressure drop in the recirculation loop
         #anode_BoP_pressure_drop_Pa = reci_pump.calculate_BoP_pressure_drop()
@@ -462,6 +457,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                             optimized_cell_voltage_V=optimized_cell_voltage_V,
                             cell_voltage_V=stack.cell_voltage_V,
                             hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                            hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
                             #power
                             compressor_power_W=compressor_power_W,
                             turbine_power_W=turbine_power_W,
@@ -485,7 +481,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                             H2_dependend_mass=H2_dependend_mass,
                             #pressures
                             cathode_pressure_drop_bar = cathode_pressure_drop_bar,
-                            anode_pressure_drop_bar = anode_pressure_drop_bar
+                            anode_pressure_drop_bar = anode_pressure_drop_bar                            
                             )
         return ResultModels.result 
 
