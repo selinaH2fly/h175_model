@@ -258,6 +258,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         stack_heat_flux_W = stack.calculate_heat_flux()
         
 # %% Compressor and Turbine
+        ## Compressor 
 
         # Set compressor attributes
         compressor.air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
@@ -265,36 +266,39 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor.temperature_out_K = compressor.calculate_T_out()
         # Calculate compressor power
         compressor_power_W = compressor.calculate_power()
+        
+        ## cathode pressure drop for turbine
+        #calculate air density after compressor
+        Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
+        #calculate volume flow in cathode
+        cathode_stack_flow_in_nlpm = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)/Air_density_kg_m3*60000
+
+        # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
+        current_for_dp_normalized = (optimized_current_A - cathode_pressure_drop_model.input_data_mean[0]) / \
+            cathode_pressure_drop_model.input_data_std[0]
+        cathode_stack_flow_in_nlpm_for_dp_normalized = (cathode_stack_flow_in_nlpm - cathode_pressure_drop_model.input_data_mean[1]) / \
+            cathode_pressure_drop_model.input_data_std[1]
+        
+        pressure_drop_model_input = torch.tensor([current_for_dp_normalized, cathode_stack_flow_in_nlpm_for_dp_normalized], dtype=torch.float).unsqueeze(0)
+
+        # Evaluate the cathode pressure drop model
+        cathode_pressure_drop_model.model.eval()
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
+
+        # Denormalize
+        cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
+            + cathode_pressure_drop_model.target_data_mean
+        
+        # Limit the cathode pressure drop to be non-negative
+        cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
+        
+        # Compute the cathode pressure out        
+        cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
+
 
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
-            #calculate air density after compressor
-            Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
-            #calculate volume flow in cathode
-            cathode_stack_flow_in_nlpm = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)/Air_density_kg_m3*60000
-
-            # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
-            current_for_dp_normalized = (optimized_current_A - cathode_pressure_drop_model.input_data_mean[0]) / \
-                cathode_pressure_drop_model.input_data_std[0]
-            cathode_stack_flow_in_nlpm_for_dp_normalized = (cathode_stack_flow_in_nlpm - cathode_pressure_drop_model.input_data_mean[1]) / \
-                cathode_pressure_drop_model.input_data_std[1]
-          
-            pressure_drop_model_input = torch.tensor([current_for_dp_normalized, cathode_stack_flow_in_nlpm_for_dp_normalized], dtype=torch.float).unsqueeze(0)
-
-            # Evaluate the cathode pressure drop model
-            cathode_pressure_drop_model.model.eval()
-            with torch.no_grad(), gpytorch.settings.fast_pred_var():
-                cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
-
-            # Denormalize
-            cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
-                + cathode_pressure_drop_model.target_data_mean
-            
-            # Limit the cathode pressure drop to be non-negative
-            cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
-            
-            # Compute the cathode pressure out        
-            cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
             # Set turbine attributes
             turbine.air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
             turbine.pressure_in_Pa     = max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)
@@ -531,9 +535,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
     
     def nonlinear_constraint_Anode_Pressure(x):
+        result_models = evaluate_models(x)
+        pressure_delta_stack_in = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
+        - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
+        pressure_delta_stack_out = ((x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))+result_models.anode_pressure_drop_bar) \
+        - ((x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3])+result_models.cathode_pressure_drop_bar))
+        return 1 if 0.45 >= pressure_delta_stack_in >= 0.05 and 0.45 >= pressure_delta_stack_out >= 0.05 else -1
 
-        return (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
-            - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
 
     def nlc_DoE_cathode_rh(x):
         x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
@@ -576,7 +584,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Check for DoE constraint setting and define the nonlinear constraints
     nlc_power = NonlinearConstraint(nonlinear_constraint_Power, 0, 1000)
     nlc_temp = NonlinearConstraint(nonlinear_constraint_Temp, 1e-3, np.inf)
-    nlc_anode = NonlinearConstraint(nonlinear_constraint_Anode_Pressure,0.05,0.45)
+    nlc_anode = NonlinearConstraint(nonlinear_constraint_Anode_Pressure,0, np.inf)
     nlc_DoE_rh = NonlinearConstraint(nlc_DoE_cathode_rh,0, np.inf)
     nlc_DoE_cath_stoich = NonlinearConstraint(nlc_DoE_cathode_stoich,0, np.inf)
     nlc_DoE_stack_pressure = NonlinearConstraint(nlc_DoE_pressure_stack,0, np.inf)

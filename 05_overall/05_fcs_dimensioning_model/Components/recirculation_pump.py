@@ -39,7 +39,7 @@ class Recirculation_Pump:
         self.stoich_anode = stoich_anode
         self.nominal_BoP_pressure_drop = nominal_BoP_pressure_drop_Pa
         self.fixed_recirculation_ratio = fixed_recirculation_ratio
-
+        self.fixed_recirculation_efficiency = 0.75
         # TODO: No constant parameters in the class definition. Move to parameters.py
         self.stoich_0 = 1                            # stoich_0 1.02-1.05 "lost als H2 aus system = ~5%" TODO: rather specify the recirculation ratio!
         self.hydrogen_concentration_supply = 1          # H2 concentration in tank
@@ -106,7 +106,7 @@ class Recirculation_Pump:
         """
 
         hydrogen_consumption_mol_s = self.current_A*self.n_cell/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
-        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*0.95    # recirculated hydrogen; mol/s
+        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*self.fixed_recirculation_efficiency    # recirculated hydrogen; mol/s
 
         # Nitrogen diffusion flow in stack; TODO: check the formula as it gives very low values
         nitrogen_diffusion_mol_s = (1.2578 * math.log(self.current_A) - 2.6091)* \
@@ -133,7 +133,7 @@ class Recirculation_Pump:
         - recirculation_ratio: Fixed volumetric ratio of recirculated hydrogen/nitrogen."""
 
         hydrogen_consumption_mol_s = self.current_A*self.n_cell/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
-        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*0.85    # recirculated hydrogen; mol/s
+        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*self.fixed_recirculation_efficiency    # recirculated hydrogen; mol/s
         nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/recirculation_ratio
 
         return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
