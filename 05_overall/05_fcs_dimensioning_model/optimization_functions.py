@@ -268,19 +268,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
+            #calculate air density after compressor
+            Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
+            #calculate volume flow in cathode
+            cathode_stack_flow_in_nlpm = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)/Air_density_kg_m3*60000
 
             # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
             current_for_dp_normalized = (optimized_current_A - cathode_pressure_drop_model.input_data_mean[0]) / \
                 cathode_pressure_drop_model.input_data_std[0]
-            stoichiometry_for_dp_normalized = (optimized_stoich_cathode - cathode_pressure_drop_model.input_data_mean[1]) / \
+            cathode_stack_flow_in_nlpm_for_dp_normalized = (cathode_stack_flow_in_nlpm - cathode_pressure_drop_model.input_data_mean[1]) / \
                 cathode_pressure_drop_model.input_data_std[1]
-            pressure_for_dp_normalized = (optimized_pressure_cathode_in_bara - cathode_pressure_drop_model.input_data_mean[2]) / \
-                cathode_pressure_drop_model.input_data_std[2]
-            temperature_for_dp_normalized = (optimized_temp_coolant_inlet_degC - cathode_pressure_drop_model.input_data_mean[3]) / \
-                cathode_pressure_drop_model.input_data_std[3]
-            
-            pressure_drop_model_input = torch.tensor([current_for_dp_normalized, stoichiometry_for_dp_normalized, pressure_for_dp_normalized,
-                                                      temperature_for_dp_normalized], dtype=torch.float).unsqueeze(0)
+          
+            pressure_drop_model_input = torch.tensor([current_for_dp_normalized, cathode_stack_flow_in_nlpm_for_dp_normalized], dtype=torch.float).unsqueeze(0)
 
             # Evaluate the cathode pressure drop model
             cathode_pressure_drop_model.model.eval()
@@ -296,12 +295,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             
             # Compute the cathode pressure out        
             cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
-
             # Set turbine attributes
             turbine.air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
             turbine.pressure_in_Pa     = max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)
             turbine.temperature_in_K   = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
-            
             # Compute the turbine power        
             turbine_power_W = turbine.calculate_power()
             
@@ -363,9 +360,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, optimized_current_A, total_anode_stack_flow_in_nlpm)
         anode_pressure_drop_bar = convert(anode_pressure_drop_Pa, "Pa", "bara")
-        # Compute the cathode pressure out        
+        # Compute the anode pressure out        
+        #anode_pressure_out_bar = optimized_pressure_anode_in_bara - anode_pressure_drop_bar
         anode_pressure_out_Pa = convert(optimized_pressure_anode_in_bara,"bara",'Pa') - anode_pressure_drop_Pa
-
+        #print("Pressure Anode in", optimized_pressure_anode_in_bara)
+        #print("Pressure Anode out", anode_pressure_out_Pa/10e5)
+        #print("pressure stack delta in",optimized_pressure_anode_in_bara-optimized_pressure_cathode_in_bara)
+        #print("pressure stack delta out",anode_pressure_out_Pa/10e5-cathode_pressure_out_bar)
+        
         # Estimate the BoP pressure drop in the recirculation loop
         #anode_BoP_pressure_drop_Pa = reci_pump.calculate_BoP_pressure_drop()
 
@@ -491,7 +493,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
      #       coolant_pump_power_W, hydrogen_supply_rate_g_s, system_mass_kg
 
 # %% Optimization
-
+    
     # Define the objective function for optimization
     def objective_function(x):
 
@@ -550,12 +552,15 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         return 1 if is_inside else -1
 
     def nlc_DoE_pressure_stack(x):
+        result_models = evaluate_models(x)
         x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
         is_inside_cathode = alphashape_pressure_cathode.contains(Point(x_scaled[[0,3]]))
         is_inside_anode = alphashape_pressure_anode.contains(Point(x_scaled[[0,7]]))
-        pressure_delta = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
+        pressure_delta_stack_in = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
         - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
-        return 1 if is_inside_cathode and is_inside_anode and 0.45 >= pressure_delta >= 0.05 else -1
+        pressure_delta_stack_out = ((x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))+result_models.anode_pressure_drop_bar) \
+        - ((x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3])+result_models.cathode_pressure_drop_bar))
+        return 1 if is_inside_cathode and is_inside_anode and 0.45 >= pressure_delta_stack_in >= 0.05 and 0.45 >= pressure_delta_stack_out >= 0.05 else -1
     
     def nlc_DoE_coolant(x):
         x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
