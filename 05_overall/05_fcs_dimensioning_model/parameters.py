@@ -101,6 +101,10 @@ class Physical_Parameters:
         #TODO: we would need to integrate for each T and p along the heating process to get cp
         #Docu: https://h2fly.atlassian.net/browse/HWI-428?focusedCommentId=13070
         self.mean_cp_H2 = 14500 #J/kg.K for 20K --> 300K
+        
+        # norm volume in m^3/mol
+        self.norm_volume = 22.41396954e-3
+        
 
 class Assumptions:
         

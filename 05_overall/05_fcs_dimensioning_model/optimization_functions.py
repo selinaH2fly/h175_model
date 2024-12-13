@@ -337,8 +337,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         else:
             hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = reci_pump.calculate_flows_fixed_recirculation_ratio(reci_pump.fixed_recirculation_ratio)
         
-        # norm volume in m^3/mol
-        norm_volume = 22.41396954e-3
         # transform reci gas in g_s --> PropsSI delivers in kg/Mol
         hydrogen_reci_g_s = hydrogen_recirculated_mol_s*CP.PropsSI('M', 'Hydrogen')*1000
 
@@ -350,8 +348,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         H2_density = CP.PropsSI("D", "T", 273.15, "P", 101325, "Hydrogen")
         
         # transform mol_s in liter_per_minute (lpm)
-        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*norm_volume*60000 #hydrogen_reci_g_s/(H2_density*1000)*60000
-        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*norm_volume*60000  #nitrogen_reci_g_s/(N2_density*1000)*60000
+        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 #hydrogen_reci_g_s/(H2_density*1000)*60000
+        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  #nitrogen_reci_g_s/(N2_density*1000)*60000
 
         # define total reci-pump volume flow at Stack inlet
         reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
