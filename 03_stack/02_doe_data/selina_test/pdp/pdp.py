@@ -8,9 +8,8 @@ import time
 
 class PartialDependencePlotter:
     #def __init__(self, parent, model_container, input):
-    def __init__(self, target, model_container, input):
+    def __init__(self, target, model_container):
 
-        ####TARGET irgendwo änders hin machen -->ÄNDERN
         self.target = target
         self.model = model_container.model
         self.train_inputs = model_container.model.train_inputs[0]
@@ -21,7 +20,7 @@ class PartialDependencePlotter:
         self.target_data_mean = model_container.target_data_mean
         self.target_data_std = model_container.target_data_std
         self.feature_ranges = None
-        self.input = input
+        self.input = None
 
     def get_feature_ranges(self, features, X): 
         result_dict = {}

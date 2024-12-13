@@ -18,8 +18,7 @@ class App(ctk.CTk):
         feature_names = model_container.feature_names 
 
         # widgets
-        self.menu = Menu(self, feature_names, pdp_plotter)
-        #self.pdp = pdp.pdp.PartialDependencePlotter(self, model_container, self.menu.widget_dict)
+        self.menu = Menu(self, pdp_plotter)
         self.main = Main(self, self.menu, model)
 
         self.mainloop()
@@ -56,12 +55,16 @@ class FeatureManager:
         return input_value, input_data_mean, input_data_std
 
 class Menu(ctk.CTkFrame):
-    def __init__(self, parent, feature_names, pdp_plotter):
+    def __init__(self, parent, pdp_plotter):
         super().__init__(parent)
         self.pdp_plotter=pdp_plotter
+        self.feature_names = self.pdp_plotter.feature_names
+        self.feature_ranges = self.pdp_plotter.feature_ranges
+        self.input = self.pdp_plotter.input
         self.widget_dict = {}  
-        self.widget_dict["fixed Value"] = feature_names[0]
-        self.create_widgets_variables(feature_names, pdp_plotter)
+        self.widget_dict["fixed Value"] =  self.feature_names[0]
+
+        self.create_widgets_variables()
         self.create_other_widgets()
 
     def update_labels(self, value, name):
@@ -76,21 +79,32 @@ class Menu(ctk.CTkFrame):
         self.widget_dict["fixed Value"] = choice
 
 
-    def create_widgets_variables(self, feature_names, pdp_plotter):
-        feature_ranges = pdp_plotter.feature_ranges
+    def create_widgets_variables(self):
+
 
         label_combobox = ctk.CTkLabel(master=self, text="choose your fixed Value")
         label_combobox.pack(padx=20, pady=(5, 5))  
-        combobox = ctk.CTkComboBox(master=self, values=feature_names, command=self.combobox_callback)
+        combobox = ctk.CTkComboBox(master=self, values=self.feature_names, command=self.combobox_callback)
         combobox.pack(padx=20, pady=(10, 10))  
 
-        for i in feature_names:
+        for i in self.feature_names:
 
-            label = ctk.CTkLabel(master=self, text=f"{i}: 50")
-            label.pack(padx=20, pady=(5, 5))  
+            frame = ctk.CTkFrame(master=self)
+            frame.pack(padx=20, pady=10, fill="x")
+            label = ctk.CTkLabel(master=frame, text=f"{i}: {self.input[i]}")
+            label.pack(pady=(5, 5))  
 
-            slider = ctk.CTkSlider(master=self, from_=feature_ranges[i][0], to=feature_ranges[i][1], number_of_steps=100)
-            slider.pack(padx=20, pady=(5, 5)) 
+
+
+
+
+            slider = ctk.CTkSlider(master=frame, from_=self.feature_ranges[i][0], to=self.feature_ranges[i][1], number_of_steps=100)
+            slider.pack() 
+            min_label = ctk.CTkLabel(master=frame, text=str(self.feature_ranges[i][0]), font=("Arial", 14, "bold"))
+            min_label.pack(side="left", padx=20)
+
+            max_label = ctk.CTkLabel(master=frame, text=str(self.feature_ranges[i][1]), font=("Arial", 14, "bold"))
+            max_label.pack(side="right",padx=20)
 
             self.widget_dict[f"slider_{i}"] = slider.get()
             self.widget_dict[f"label_{i}"] = label
