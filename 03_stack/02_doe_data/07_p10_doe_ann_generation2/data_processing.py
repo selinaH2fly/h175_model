@@ -2,6 +2,8 @@ import os
 from pathlib import Path
 import pandas as pd
 import torch
+import random
+import parameters
 
 # Load the high amp DoE data
 def load_high_amp_doe_data():
@@ -61,8 +63,10 @@ def load_high_temp_doe_data():
     return df, units
 
 # Preprocess the data
-def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp'):
-
+def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, params_training = None, data='high_amp'):
+    #params_model = parameters.Model_Parameters()
+    params_training = parameters.Training_Parameters()
+    #params_logging = parameters.Logging_Parameters() 
     # Drop data points from the dataframe with current values below the cutoff value
     df = df[df['current'] >= cutoff_current]
 
@@ -70,14 +74,14 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
 
     # Convert to pytorch tensors
-    input_data_tensor = torch.tensor(list(input_data_dict.values()), dtype=torch.float32).T
-    target_data_tensor = torch.tensor(target_data, dtype=torch.float32)
+    input_data_tensor   = torch.tensor(list(input_data_dict.values()), dtype=torch.float32).T
+    target_data_tensor  = torch.tensor(target_data, dtype=torch.float32)
 
     # Randomly split the data into training and testing sets
-    train_size = int(0.8 * len(input_data_tensor))
-    indices = torch.randperm(len(input_data_tensor))
-    train_indices = indices[:train_size]
-    test_indices = indices[train_size:]
+    train_size      = int(0.8 * len(input_data_tensor))
+    indices         = torch.randperm(len(input_data_tensor))
+    train_indices   = indices[:train_size]
+    test_indices    = indices[train_size:]
 
     train_input_tensor = input_data_tensor[train_indices]
     train_target_tensor = target_data_tensor[train_indices]
@@ -98,19 +102,23 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     test_target_tensor = (test_target_tensor - target_data_mean) / target_data_std
     
     # Create a shuffled dataset
-    dataset = torch.utils.data.TensorDataset(model_in_tensor_normalized, model_out_tensor_normalized)
+    dataset = torch.utils.data.TensorDataset(train_input_tensor, train_target_tensor)
     dataset_size = len(dataset)
     indices = list(range(dataset_size))
     random.shuffle(indices)
-
+    
+    # Split the dataset into training and testing sets
+    split_ratio = params_training.split_ratio
+    split_index = int(split_ratio * dataset_size)
     # Create data samplers for the training and testing sets
     train_sampler = torch.utils.data.SubsetRandomSampler(indices[:split_index])
     test_sampler = torch.utils.data.SubsetRandomSampler(indices[split_index:])
+    #_params_training = parameters.Training_Parameters()
     
     # Create a dataloader
-    trainloader = torch.utils.data.DataLoader(dataset, batch_size=_params_training.batch_size, sampler=train_sampler)
+    trainloader = torch.utils.data.DataLoader(dataset, batch_size=params_training.batch_size, sampler=train_sampler)
 
-    return train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names
+    return train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names, trainloader, dataset, train_sampler, test_sampler
 
 # Assign input data dict
 def assign_input_and_target_data(dataframe, target, params_pyhsics, data):

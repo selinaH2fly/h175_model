@@ -1,4 +1,5 @@
 import torch.nn as nn
+import torch.nn.functional as F
 
 # Define a neural network class
 class ANN_Stack_Model(nn.Module):

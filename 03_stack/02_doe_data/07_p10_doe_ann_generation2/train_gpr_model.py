@@ -24,7 +24,7 @@ import parameters
 from file_handling import create_experiment_folder
 from ann_model import ANN_Stack_Model
 from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, preprocess_data
-from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance, create_prediction_performance_video
+from prediction_performance_evaluation import eval_prediction_performance, plot_model_performance, create_prediction_performance_video
 from partial_dependence_analysis import plot_partial_dependence
 
 def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, data='high_amp'):
@@ -32,7 +32,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     _params_model = parameters.Model_Parameters()
     _params_training = parameters.Training_Parameters()
     _params_logging = parameters.Logging_Parameters()
-    # _params_pyhsics = parameters.Physical_Parameters()
+    _params_pyhsics = parameters.Physical_Parameters()
 
     # Set the random seed for reproducibility
     if _params_training.seed is not None:
@@ -51,14 +51,20 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     else:
         raise ValueError('Invalid data selection!')
             
-    train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names = \
-        preprocess_data(pd_dataframe, target, cutoff_current, params_pyhsics=_params_pyhsics, data=data)
+    train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names, trainloader, dataset, train_sampler, test_sampler = \
+        preprocess_data(pd_dataframe, target, cutoff_current, params_pyhsics=_params_pyhsics,params_training=_params_training, data=data)
 
-    # Create a dataloader
-    trainloader = torch.utils.data.DataLoader(dataset, batch_size=_params_training.batch_size, sampler=train_sampler)
 
     # Instantiate the network with size of input and output layer according to the data
-    model = ANN_Stack_Model(num_inputs=len(train_input_tensor), num_outputs=len(train_target_tensor),
+    #model = ANN_Stack_Model(num_inputs=len(train_input_tensor), num_outputs=len(train_target_tensor),
+    #                        hidden_layer_sizes=[_params_model.hidden_layer_size_1, _params_model.hidden_layer_size_2],
+    #                        dropout_prob=_params_training.dropout_prob)
+    if train_target_tensor.dim() > 1:
+        model = ANN_Stack_Model(num_inputs=train_input_tensor.size(1), num_outputs=train_target_tensor.size(1),
+                            hidden_layer_sizes=[_params_model.hidden_layer_size_1, _params_model.hidden_layer_size_2],
+                            dropout_prob=_params_training.dropout_prob)
+    elif train_target_tensor.dim() == 1:
+        model = ANN_Stack_Model(num_inputs=train_input_tensor.size(1), num_outputs=train_target_tensor.dim(),
                             hidden_layer_sizes=[_params_model.hidden_layer_size_1, _params_model.hidden_layer_size_2],
                             dropout_prob=_params_training.dropout_prob)
 
@@ -81,7 +87,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     average_loss = []
 
     # Training loop
-    training_iterations = int(_params_training.iterations)
+    training_iterations = int(_params_training.epochs)
     for i in range(training_iterations):
         epoch_loss = 0
         model.train()
@@ -111,15 +117,15 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         if i % _params_logging.log_interval == 0:
 
             # Plot the model performance
-            plot_prediction_performance(model, likelihood, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
-            plot_prediction_performance(model, likelihood, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
+            plot_model_performance(model, dataset, data_sampler=train_sampler, denormalize_min=train_target_tensor.min(axis=0)[0], denormalize_max=train_target_tensor.max(axis=0)[0], epoch=i, test=False)
+            plot_model_performance(model, dataset, data_sampler=test_sampler, denormalize_min=test_target_tensor.min(axis=0)[0], denormalize_max=test_target_tensor.max(axis=0)[0], epoch=i, test=True)
 
-            # Compute the test loss
-            test_loss = eval_prediction_performance(model, likelihood, mll, test_input_tensor, test_target_tensor)
-            print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}')
-            loss_list.append(loss.item())
-            test_loss_list.append(test_loss.item())
-            iterations.append(i)
+            # # Compute the test loss
+            # test_loss = eval_prediction_performance(model, likelihood, mll, test_input_tensor, test_target_tensor)
+            # print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}')
+            # loss_list.append(loss.item())
+            # test_loss_list.append(test_loss.item())
+            # iterations.append(i)
 
         loss.backward()
         optimizer.step() # the actual update step!
@@ -128,8 +134,8 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     i = i + 1
     if i % _params_logging.log_interval == 0:
 
-        plot_prediction_performance(model, likelihood, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
-        plot_prediction_performance(model, likelihood, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
+        plot_model_performance(model, dataset, data_sampler=train_sampler, denormalize_min=model_out_tensor.min(axis=0)[0], denormalize_max=model_out_tensor.max(axis=0)[0], epoch=epoch, test=False)
+        plot_model_performance(model, dataset, data_sampler=test_sampler, denormalize_min=model_out_tensor.min(axis=0)[0], denormalize_max=model_out_tensor.max(axis=0)[0], epoch=epoch, test=True)
 
         test_loss = eval_prediction_performance(model, likelihood, mll, test_input_tensor, test_target_tensor)
         print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}\n')
