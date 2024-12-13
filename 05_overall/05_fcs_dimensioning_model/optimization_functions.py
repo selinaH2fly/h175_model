@@ -354,10 +354,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # define total reci-pump volume flow at Stack inlet
         reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
         
-        #calculate volume flow from tank in liter per minute at anode inlet for H2 and N2
-        hydrogen_supply_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
-        nitrogen_supply_lpm = hydrogen_supply_lpm/(_params_stack.H2_concentration_fix/100)*(1-_params_stack.H2_concentration_fix/100)
-        tank_anode_volume_flow_in_lpm = hydrogen_supply_lpm+nitrogen_supply_lpm
+        #calculate volume flow from tank in liter per minute at anode inlet for H2 
+        tank_anode_volume_flow_in_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
 
         # calculate total anode stack flow in lpm
         total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_lpm
@@ -534,6 +532,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         return (x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
             - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
     
+   
     def nonlinear_constraint_Anode_Pressure(x):
         result_models = evaluate_models(x)
         pressure_delta_stack_in = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
