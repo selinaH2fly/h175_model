@@ -104,7 +104,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 
             # Forward pass, backward pass, and optimize
             outputs = model(inputs)
-            loss = criterion(outputs, targets)
+            loss = criterion(outputs, targets.unsqueeze(1))
             loss.backward()
             optimizer.step()
 
@@ -142,8 +142,8 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     i = i + 1
     if i % _params_logging.log_interval == 0:
 
-        plot_prediction_performance(model, dataset, data_sampler=train_sampler, denormalize_min=train_target_tensor.min(axis=0)[0], denormalize_max=train_target_tensor.max(axis=0)[0], epoch=i, test=False)
-        plot_prediction_performance(model, dataset, data_sampler=test_sampler, denormalize_min=train_target_tensor.min(axis=0)[0], denormalize_max=train_target_tensor.max(axis=0)[0], epoch=i, test=True)
+            plot_prediction_performance(model, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
+            plot_prediction_performance(model, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
 
         # test_loss = eval_prediction_performance(model, mll, test_input_tensor, test_target_tensor)
         # print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}\n')
@@ -166,6 +166,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     }
     torch.save(model_dict,'ann_model.pt')
     # torch.save(model.state_dict(), "ann_doe_mode_final.pt")
+    torch.save(model_dict, f'ann_model_{target}.pt')  
 
     # Save the loss values and the corresponding iteration values to a dat file
     with open('loss_values.dat', 'w', newline='') as file:
