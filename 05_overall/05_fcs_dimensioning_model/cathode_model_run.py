@@ -357,13 +357,22 @@ class HumidifierParameters:
             5000: 42.0
         }
 
-        # Pressure drop map (in kPa) for dry and wet sides based on dry air flow rate (sLPM)
+        # folded membrane: Pressure drop map (in kPa) for dry and wet sides based on dry air flow rate (sLPM)
+
         self.pressure_drop_map = {
-            2000: {"dry_side": 2.2, "wet_side": 1.8},
-            3000: {"dry_side": 3.6, "wet_side": 3.0},
-            4000: {"dry_side": 5.6, "wet_side": 5.1},
-            5000: {"dry_side": 7.7, "wet_side": 7.5}
+            1715: {"dry_side": 3.647, "wet_side": 3.16},
+            3185: {"dry_side": 4.255, "wet_side": 3.951},
+            5172: {"dry_side": 4.924, "wet_side": 5.653},
+            6907: {"dry_side": 6.444, "wet_side": 8.207},
+            8324: {"dry_side": 8.693, "wet_side": 9.605}
         }
+        # Pressure drop map (in kPa) for dry and wet sides based on dry air flow rate (sLPM)
+        # self.pressure_drop_map = {
+        #     2000: {"dry_side": 2.2, "wet_side": 1.8},
+        #     3000: {"dry_side": 3.6, "wet_side": 3.0},
+        #     4000: {"dry_side": 5.6, "wet_side": 5.1},
+        #     5000: {"dry_side": 7.7, "wet_side": 7.5}
+        # }
 
         # Approach dew temperature (°C) for highest dry air flow rate
         self.approach_dew_temperature = 15.6
