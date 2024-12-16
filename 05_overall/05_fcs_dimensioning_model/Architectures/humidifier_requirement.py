@@ -98,7 +98,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     # Calculate the oxygen mass flow rate consumed in the stack
     depleted_o2 = compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
-    #print(f"Depleted O2 Mass Flow: {depleted_o2:.6f} kg/s")
+    print(f"Depleted O2 Mass Flow: {depleted_o2:.6f} kg/s")
     # Get the index of the current level
     current_idx = inputs.stack_current_levels.index(current_A)
 
@@ -235,6 +235,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         # Ensure wet pressure drop is not negative
         humidifier.wet_pressure_drop = max(0, humidifier.interpolate_wet_pressure_drop())
         humidifier.wet_air_pressure_out_Pa = humidifier.wet_air_pressure_in_Pa - humidifier.wet_pressure_drop
+        # humidifier.wet_air_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC10"]
 
         # humidifier.wet_air_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC10"] //Sea Level
 
@@ -318,6 +319,13 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     if air_filter.pressure_drop < 0:
         air_filter.pressure_drop = 0
 
+
+    print(f"intercooler_air_liquid.RH: {intercooler_air_liquid.RH :.6f}")
+    print(f"intercooler_air_liquid.primary_T_out_K: {intercooler_air_liquid.primary_T_out_K:.6f}")
+
+    humidifier.dry_air_pressure_in_Pa = humidifier.dry_air_pressure_out_Pa + humidifier.dry_pressure_drop
+    print(f"humidifier.dry_air_pressure_in_Pa : {humidifier.dry_air_pressure_in_Pa :.6f}")
+
     # Calculate the humidifier's dry and wet inlet mass flows
     humidifier.drymassin = humidifier.calculate_dry_inlet_mass_flows()
     humidifier.m_dot_air_dry_in = humidifier.drymassin["m_dot_air_dry_in"]
@@ -343,10 +351,10 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Target vapor transfer
     humidifier.target_vapor_kg_s = humidifier.calculate_target_vapor_transfer(
         humidifier.dry_air_temperature_out_K, humidifier.target_RH)
-    print(f"humidifier.target_vapor_kg_s: {humidifier.target_vapor_kg_s * 1000:.6f}")
+    print(f"humidifier.target_vapor_g_s: {humidifier.target_vapor_kg_s * 1000:.6f}")
 
     humidifier.efficiency = humidifier.target_vapor_kg_s / humidifier.m_dot_vap_wet_in
-    print(f"humidifier.efficiency : {humidifier.efficiency :.6f}")
+    print(f"humidifier.efficiency : {humidifier.efficiency *100 :.6f}")
 
     # Calculate dry outlet flows
 
@@ -372,6 +380,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     humidifier.condensed_water = humidifier.calculate_condensed_water_wet_out(humidifier.efficiency)
     print(f"humidifier.condensed_water: {humidifier.condensed_water * 1000:.6f}")
+    # humidifier.wet_air_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC10"]
 
     # Instantiate the water separator with the humidifier's wet outlet conditions
     # Instantiate the water separator
@@ -419,15 +428,16 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Intercooler Air-Liquid Primary(Warm) Outlet Relative Humidity (%)": f"{intercooler_air_liquid.RH:.2f}",
         "Intercooler Air-Liquid Secondary(Cold) Inlet Temperature (°C)": f"{intercooler_air_liquid.coolant_temperature_in_K - 273.15:.2f}",
 
-        "Air Filter Pressure Drop (bara)": f"{air_filter.pressure_drop / 1e5:.6f}",
+        "Air Filter Pressure Drop (bara)": f"{air_filter.pressure_drop / 1e5:.4f}",
 
         "Humidifier Dry Air Inlet Pressure (bara)": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.4f}",
+        "Humidifier Wet Air Outlet Pressure (bara)": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.4f}",
         "Humidifier Total Dry Inlet Mass Flow (g/s)": f"{humidifier.dry_air_mass_flow_kg_s * 1000:.2f}",
-        "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_dry_out* 1000:.2f}",
+        "Humidifier  Dry Air Outlet Mass Flow (g/s)": f"{humidifier.m_dot_air_dry_out * 1000:.2f}",
         "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
         "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
         "Humidifier Total Wet Outlet Mass Flow (g/s)": f"{humidifier.wetmassout['total_mass_flow_wet_out'] * 1000:.2f}",
-        "Humidifier Wet Air Outlet Pressure (bara)": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.4f}",
+
 
         "Water Separator Pressure Drop (bara)": f"{water_separator.pressure_drop / 1e5:.4f}",
         "Water Separator Outlet Pressure (bara)": f"{water_separator.pressure_out / 1e5:.4f}",
@@ -442,13 +452,43 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Return the results dictionary
     return results
 
+    # # Dictionary to store the results with units in variable names
+    # results = {
+    #
+    #     "Humidifier Dry Air InletRelative Humidity (%)": f"{intercooler_air_liquid.RH:.2f}",
+    #     "Humidifier Dry Air Inlet Temperature (°C)": f"{intercooler_air_liquid.primary_T_out_K - 273.15:.2f}",
+    #
+    #     "Humidifier Dry Air Inlet Pressure (bara)": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.4f}",
+    #     "Humidifier Total Inlet Dry Mass Flow (g/s)": f"{humidifier.dry_air_mass_flow_kg_s * 1000:.2f}",
+    #     "Humidifier  Air Inlet Dry Mass Flow (g/s)": f"{humidifier.m_dot_air_dry_in * 1000:.2f}",
+    #     "Humidifier  Vapor Inlet Dry Mass Flow (g/s)": f"{humidifier.m_dot_vap_dry_in * 1000:.2f}",
+    #
+    #     "Humidifier Total Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_in * 1000:.2f}",
+    #     "Humidifier  Air Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_air_wet_in  * 1000:.2f}",
+    #     "Humidifier  Vapor Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_vap_wet_in* 1000:.2f}",
+    #
+    #     "Humidifier  Dry Air Outlet Mass Flow (g/s)": f"{humidifier.m_dot_air_dry_out * 1000:.2f}",
+    #     "Humidifier  Vapor Outlet Mass Flow (g/s)": f"{humidifier.m_dot_vap_dry_out * 1000:.2f}",
+    #     "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_dry_out* 1000:.2f}",
+    #
+    #     "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
+    #
+    #     "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
+    #
+    #     "Humidifier Total Wet Outlet Mass Flow (g/s)": f"{humidifier.wetmassout['total_mass_flow_wet_out'] * 1000:.2f}",
+    #
+    # }
+
+    # # Return the results dictionary
+    # return results
+
 
 # if __name__ == "__main__":
 #     # Load inputs from cathode_model_run
 #     inputs = cathode_model_run.Input()
 #
 #     # Specify the current level for the simulation (e.g., 50 A)
-#     current_A = 600 # Change this value to simulate for a specific current
+#     current_A = 20 # Change this value to simulate for a specific current
 #
 #     # Run the simulation for the specified current level
 #     results = simulate_cathode_architecture(flight_level=50, inputs=inputs, current_A=current_A)
@@ -462,11 +502,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 #     # for key, value in results.items():
 #     #     print(f"{key:<40}: {value}")
 #     # print("-" * 50)
-# #
-
-
-
 #
+
+
+
+
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
@@ -496,7 +536,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "simulation_results_all_currents_RH_FL120.xlsx"
+    output_file = "Hum_red_FL120.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
@@ -516,6 +556,6 @@ if __name__ == "__main__":
         adjusted_width = max_length + 2  # Add some padding
         ws.column_dimensions[col_letter].width = adjusted_width
 
-#
+
 
 

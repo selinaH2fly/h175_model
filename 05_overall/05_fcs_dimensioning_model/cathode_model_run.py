@@ -59,7 +59,20 @@ class Input:
             })
 
             # Predefined values for temperatures based on the relationships in the image
-            ttc8_values = [75 if current != 20 else 70 for current in self.stack_current_levels]
+            ttc8_mapping = {
+                20: 53,
+                50: 53,
+                92: 56,
+                208: 68,
+                372: 64,
+                453: 72,
+                561: 72,
+                600: 75,
+            }
+
+            ttc8_values = [ttc8_mapping.get(current, 50) for current in self.stack_current_levels]
+
+            # ttc8_values = [50 if current != 20 else 53 for current in self.stack_current_levels]
             # ttc8_values = [
             #     67.5 if current == 20 else
             #     60.70 if current == 50 else
@@ -104,7 +117,8 @@ class Input:
                 })
 
             # Predefined values for RH_out based on the relationships in the image
-            rh8_values = [49, 73, 81, 72, 68, 67, 75, 72]
+            # rh8_values = [49, 73, 81, 72, 68, 67, 75, 72]
+            rh8_values = [65, 65, 65, 65, 65,65, 65, 55]
 
             # Initialize data series for humidity
             self.humidity_rh = []
