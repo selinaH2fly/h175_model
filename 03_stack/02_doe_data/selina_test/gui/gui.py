@@ -2,12 +2,15 @@ import customtkinter as ctk
 import tkinter as tk
 import pdp.pdp
 import torch
+import customtkinter as ctk
+from matplotlib.figure import Figure
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 ctk.set_appearance_mode('dark')
 ctk.set_default_color_theme('dark-blue')
 
 class App(ctk.CTk): 
-    def __init__(self, title, size, model_container, pdp_plotter):
+    def __init__(self, title, size, model_container, pdp_plotter, fig):
 
         # main setup
         super().__init__()
@@ -16,10 +19,10 @@ class App(ctk.CTk):
 
         model = model_container.model
         feature_names = model_container.feature_names 
-
+        self.fig = fig
         # widgets
         self.menu = Menu(self, pdp_plotter)
-        self.main = Main(self, self.menu, model)
+        self.main = Main(self, self.menu, model, fig)
 
         self.mainloop()
 
@@ -146,7 +149,7 @@ class Menu(ctk.CTkFrame):
         self.run_Button.pack(padx=20, pady=(0, 20))
 
 class Main(ctk.CTkFrame): 
-    def __init__(self, parent, menu, model):
+    def __init__(self, parent, menu, model, fig):
         super().__init__(parent)    
         self.menu = menu
         self.place(relx=0.3, y=0, relwidth=0.7, relheight=1)
@@ -155,12 +158,11 @@ class Main(ctk.CTkFrame):
         
 
         frame = ctk.CTkFrame(master=self)
-        label = ctk.CTkLabel(master = frame, text = "plot", bg_color='red')
-        label.pack(expand=True, fill='both')
+        #label = ctk.CTkLabel(master = frame, text = "plot", bg_color='red')
+        #label.pack(expand=True, fill='both')
         frame.pack(side='left', expand=True, fill='both', padx=20, pady=20)
+        self.plot_plots(fig, frame)
 
-        values = self.get_feature_values()
-        self.calc_pdp(values)
 
     def create_border(self):
         self.outer_frame = ctk.CTkFrame(master=self, fg_color="gray")  
@@ -170,12 +172,10 @@ class Main(ctk.CTkFrame):
     def get_feature_values(self): 
         return self.menu.widget_dict
 
-        
-    def calc_pdp(self, values):
-        pass
 
-    def create_plots(self):
-        #canvas = ctk.FigureCanvasTkAgg(fig, master=self)  # A tk.DrawingArea.
-        #canvas.draw()
-        #canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=1)
+
+    def plot_plots(self, fig, frame):
+        canvas = FigureCanvasTkAgg(fig, master=frame)
+        canvas_widget = canvas.get_tk_widget()
+        canvas_widget.pack(fill="both", expand=True)
         pass
