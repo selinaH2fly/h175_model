@@ -134,6 +134,7 @@ class MoistExchanger:
         """
         # Calculate saturation pressure for the given temperature
         p_sat = self.calculate_saturation_pressure(t)
+
         # Calculate partial pressure using saturation pressure and relative humidity
         p_vap = p_sat * rh
         return p_vap
@@ -221,7 +222,7 @@ class MoistExchanger:
         - vapor_mass_flow (float): Mass flow rate of water vapor in kg/s
         """
         # Calculate specific humidity (omega) using CoolProp
-        specific_humidity = HAPropsSI('HumRat', 'T', t, 'P', p, 'RH', rh)
+        specific_humidity = HAPropsSI('HumRat', 'T', t, 'P', p, 'RH_out', rh)
 
         # Calculate the mass flow rate of water vapor
         vapor_mass_flow = specific_humidity * air_mass_flow
@@ -232,7 +233,7 @@ class MoistExchanger:
         """
         Calculate the wet inlet mass flow based on the stack inlet air mass flow,
         the reacted O2 mass flow, and the relative humidity at the wet inlet
-        (99% RH).
+        (99% RH_out).
         """
         # Use stack inlet air mass flow directly
         m_dot_air_stack_in = self.stack_air_mass_flow_kg_s
@@ -240,7 +241,7 @@ class MoistExchanger:
         # Adjust for depleted O2 at the wet inlet
         m_dot_air_wet_in = m_dot_air_stack_in - self.o2_mass_flow_rate
 
-        # Target partial pressure of vapor for 99% RH at the wet inlet
+        # Target partial pressure of vapor for 99% RH_out at the wet inlet
         P_vapor = self.calculate_partial_pressure(self.wet_air_temperature_in_K, 0.99)
 
         # Calculate partial pressure of dry air
@@ -249,7 +250,7 @@ class MoistExchanger:
         # Calculate specific humidity (vapor mass per unit dry air mass) at wet inlet
         specific_humidity_wet_in = 0.622 * (P_vapor / P_air_wet)
 
-        # Calculate vapor mass flow at 99% RH
+        # Calculate vapor mass flow at 99% RH_out
         m_dot_vap_wet_in = m_dot_air_wet_in * specific_humidity_wet_in
 
         # Calculate the total wet inlet mass flow
@@ -341,7 +342,9 @@ class MoistExchanger:
         Y_wet_in = 0.622 * P_vapor_wet / (self.wet_air_pressure_in_Pa - P_vapor_wet)
 
         # Calculate water transfer rate
-        water_transfer_rate = efficiency * (m_dot_air_wet_in * Y_wet_in - m_dot_air_dry_in * Y_dry_in)
+        # water_transfer_rate = efficiency * (m_dot_air_wet_in * Y_wet_in - m_dot_air_dry_in * Y_dry_in)
+
+        water_transfer_rate = efficiency * m_dot_vap_wet_in  - m_dot_vap_dry_in
 
         # Ensure the water transfer rate is not negative
         water_transfer_rate = max(0, water_transfer_rate)
@@ -351,24 +354,22 @@ class MoistExchanger:
 
     def calculate_target_vapor_transfer(self, t, target_rh):
         """
-        Calculate the target vapor transfer rate required to achieve a specified RH at a given
+        Calculate the target vapor transfer rate required to achieve a specified RH_out at a given
         temperature and pressure.
 
         Parameters:
-        - target_rh: Target relative humidity as a fraction (e.g., 0.50 for 50% RH)
+        - target_rh: Target relative humidity as a fraction (e.g., 0.50 for 50% RH_out)
 
         Returns:
-        - target_vapor_transfer_kg_s: Required vapor transfer rate in kg/s to achieve the target RH
+        - target_vapor_transfer_kg_s: Required vapor transfer rate in kg/s to achieve the target RH_out
         """
         dry_inlet_flows = self.calculate_dry_inlet_mass_flows()
         m_dot_air_dry_in = dry_inlet_flows["m_dot_air_dry_in"]
 
-
-        # Calculate the partial pressure of water vapor for the target RH
+        # Calculate the partial pressure of water vapor for the target RH_out
         p_vapor_target_Pa = self.calculate_partial_pressure(t,target_rh)
 
         specific_humidity_Y = 0.622 * p_vapor_target_Pa / (self.dry_air_pressure_out_Pa  - p_vapor_target_Pa)
-
         total_mass_flow_kg_s = m_dot_air_dry_in / (1 - specific_humidity_Y)
         vapor_mass_flow_kg_s = specific_humidity_Y * m_dot_air_dry_in
 
