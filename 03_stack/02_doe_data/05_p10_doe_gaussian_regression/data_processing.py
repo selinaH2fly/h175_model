@@ -193,11 +193,10 @@ def cathode_dp_input_data_dict(df_dict, params_physics):
 
     return input_data_dict
 
-# Helper function for calculating the relative humidity TODO: Check this function!
-def calculate_relative_humidity(dewpoint_degC, air_temp_degC):
+# Helper function for calculating the relative humidity
+def calculate_relative_humidity(dewpoint_degC, gas_temp_degC):
     """
-    Calculate the relative humidity using the PowerCell formula from dewpoint temperature and actual temperature.
-    TODO: Check if the formula is valid for h2/n2 mixtures (i.e., anode supply) as well.
+    Calculate the relative humidity using the PowerCell formula (cf. Subscript_H2Fly DOE_231128_SOC.xlsx) from dewpoint temperature and actual temperature.
     
     Returns:
     float: Relative humidity in percentage.
