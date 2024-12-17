@@ -1,6 +1,8 @@
 import numpy as np
 import CoolProp.HumidAirProp as HAP
 import CoolProp as CP
+from scipy.interpolate import interp1d
+
 from cathode_model_run import PhysicalParameters, AirFilterParameters
 
 
@@ -58,6 +60,8 @@ class FuelCellAirFilter:
 
         return density_humid_air
 
+    from scipy.interpolate import interp1d
+
     def get_pressure_drop(self):
         """
         Convert mass flow to volumetric flow rate in thousands of liters per minute,
@@ -75,38 +79,46 @@ class FuelCellAirFilter:
         # Convert mass flow from kg/s to m³/min using updated density, then to thousand l/min
         volume_flow_thousand_l_min = (self.air_mass_flow_kg_s / air_density_kg_m3) * 60
 
-        # Interpolate pressure drop in Pa
-        pressure_drop_Pa = np.interp(
-            volume_flow_thousand_l_min,
+        # Create an interpolator with extrapolation
+        interpolator = interp1d(
             self.parameters.mass_flow_map_lpm,
-            self.parameters.pressure_loss_map_pa
+            self.parameters.pressure_loss_map_pa,
+            fill_value="extrapolate",
+            bounds_error=False
         )
+
+        # Interpolate or extrapolate pressure drop in Pa
+        pressure_drop_Pa = interpolator(volume_flow_thousand_l_min)
 
         return pressure_drop_Pa
 
+
+# #
 # # Example usage of FuelCellAirFilter class
 #
 # # Define example input parameters
-# example_air_mass_flow_kg_s = 0.0224       # Air mass flow in kg/s
-# example_temperature_in_K = 273+80          # Air temperature in Kelvin
-# example_pressure_in_Pa = 13256          # Air pressure in Pascals
-# example_relative_humidity = 0.3         # Relative humidity (0.9 represents 90%)
+# example_air_mass_flow_kg_s = 155/1000     # Air mass flow in kg/s
+# example_temperature_in_K = 273+59.61        # Air temperature in Kelvin
+# example_pressure_in_Pa = 134000          # Air pressure in Pascals
+# example_relative_humidity = 3/100        # Relative humidity (0.9 represents 90%)
 #
 # # Initialize the FuelCellAirFilter instance
 # air_filter = FuelCellAirFilter(
 #     air_mass_flow_kg_s=example_air_mass_flow_kg_s,
 #     temperature_in_K=example_temperature_in_K,
+#     temperature_out_K=273+75,
 #     pressure_in_Pa=example_pressure_in_Pa,
+#     pressure_out_Pa=110000+534,
 #     relative_humidity=example_relative_humidity
 # )
 #
 # # Calculate the pressure drop across the air filter
 # primary_pressure_drop = air_filter.get_pressure_drop()
 # print(f"Calculated Pressure Drop: {primary_pressure_drop:.2f} Pa")
-#
-# # Calculate the density of humid air using two methods
-# density = air_filter.calculate_density()
-# check_density = air_filter.calculate_density()
-#
-# # # Display the results
-# print(f"Density of humid air (calculated): {density:.3f} kg/m³")
+
+# # # Calculate the density of humid air using two methods
+# # density = air_filter.calculate_density()
+# # check_density = air_filter.calculate_density()
+# #
+# # # # Display the results
+# # print(f"Density of humid air (calculated): {density:.3f} kg/m³")
