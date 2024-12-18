@@ -1,105 +1,90 @@
 import customtkinter as ctk 
 import tkinter as tk
+
+from matplotlib import pyplot as plt
+from matplotlib.animation import FuncAnimation
 import pdp.pdp
 import torch
 import customtkinter as ctk
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from pdp.pdp import  PartialDependencePlotter
 
 ctk.set_appearance_mode('dark')
 ctk.set_default_color_theme('dark-blue')
 
 class App(ctk.CTk): 
-    def __init__(self, title, size, model_container, pdp_plotter, fig):
+    def __init__(self, title, size, model_container, pdp_plotter, fig, axes):
 
         # main setup
         super().__init__()
         self.title(title)
         self.geometry(f'{size[0]}x{size[1]}')
 
-        model = model_container.model
-        feature_names = model_container.feature_names 
+        self.pdp_plotter = pdp_plotter
+        self.model_container = model_container
         self.fig = fig
+        self.axes= axes
+
         # widgets
-        self.menu = Menu(self, pdp_plotter)
-        self.main = Main(self, self.menu, model, fig)
+        self.menu = Menu(self, self.model_container, self.pdp_plotter, self.fig, self.axes)
+        self.main = Main(self, self.menu, self.model_container, self.pdp_plotter, self.fig, self.axes)
 
         self.mainloop()
 
 
 
-class FeatureManager:
-    def __init__(self, feature_ranges, default_values, feature_names):
-        self.feature_ranges = feature_ranges  # Dict with {feature: (min, max)}
-        self.default_values = default_values  # Dict with {feature: default_value}
-        self.current_values = default_values.copy()
-        self.feature_names = feature_names
 
-    def set_feature_value(self, feature, value):
-        if feature in self.feature_ranges:
-            min_val, max_val = self.feature_ranges[feature]
-            if min_val <= value <= max_val:
-                self.current_values[feature] = value
-            else:
-                raise ValueError(f"Value for {feature} must be in range {min_val} to {max_val}.")
-        else:
-            raise KeyError(f"Feature {feature} not found.")
-
-    def get_feature_value(self, feature):
-        return self.current_values.get(feature, None)
-    
-    def get_normalized_values(values, features): 
-        input_data_dict = dict(zip(features, values))
-        input_data_tensor = torch.tensor(list(input_data_dict.values()), dtype=torch.float32).T
-        input_data_mean = input_data_tensor.mean(dim=0)
-        input_data_std = input_data_tensor.std(dim=0)
-        input_value = (input_data_tensor - input_data_mean) / input_data_std
-
-        return input_value, input_data_mean, input_data_std
 
 class Menu(ctk.CTkFrame):
-    def __init__(self, parent, pdp_plotter):
+    def __init__(self, parent, model_container, pdp_plotter, fig, axes):
         super().__init__(parent)
-        self.pdp_plotter=pdp_plotter
-        self.feature_names = self.pdp_plotter.feature_names
-        self.feature_ranges = self.pdp_plotter.feature_ranges
-        self.input = self.pdp_plotter.input
-        self.widget_dict = {}  
-        self.widget_dict["fixed Value"] =  self.feature_names[0]
+        self.model_container=model_container
+        self.target = pdp_plotter.target
+        self.feature_ranges = pdp_plotter.feature_ranges
+        self.input = pdp_plotter.input
+        self.fig = fig
+        self.axes= axes
+        self.slider_dict = {}  
+        self.label_dict = {}  
 
         self.create_widgets_variables()
         self.create_other_widgets()
-
-    def update_labels(self, value, name):
-        label = self.widget_dict[f"label_{name}"]
-        label.configure(text=f"{name}: {value:.2f}")  
-        self.widget_dict[f"slider_{name}"] = float(value)
-
-
     
+    def update_label_slider_value(self, value, name): 
+        label = self.label_dict[f"label_{name}"]
+        label.configure(text=f"{name}: {value:.2f}")  
+        self.slider_dict[f"{name}"] = float(value)
 
-    def combobox_callback(self, choice):
-        self.widget_dict["fixed Value"] = choice
+    def get_new_pdp_plotter_values(self): 
+        pdp_plotter_new = PartialDependencePlotter(self.target, 100, self.feature_ranges, self.slider_dict)
+        grids, pdps = pdp_plotter_new.calc_pdp(self.model_container)        
+        return grids, pdps, pdp_plotter_new
+    
+    def update_plot(self):
+        grids, pdps, pdp_plotter_new = self.get_new_pdp_plotter_values()
+        for ax, grid, pred in zip(self.axes, grids, pdps):  
+            for artist in ax.lines:
+                artist.remove()
+            line = ax.plot(grid,pred, c='blue', alpha = 0.5)  
+        
+        self.fig.canvas.draw() 
+        return line        
+
+
+    def change_slider(self, value, name):
+        self.update_label_slider_value(value, name)
+        self.update_plot()
 
 
     def create_widgets_variables(self):
 
-
-        label_combobox = ctk.CTkLabel(master=self, text="choose your fixed Value")
-        label_combobox.pack(padx=20, pady=(5, 5))  
-        combobox = ctk.CTkComboBox(master=self, values=self.feature_names, command=self.combobox_callback)
-        combobox.pack(padx=20, pady=(10, 10))  
-
-        for i in self.feature_names:
+        for i in self.model_container.model.feature_names:
 
             frame = ctk.CTkFrame(master=self)
             frame.pack(padx=20, pady=10, fill="x")
             label = ctk.CTkLabel(master=frame, text=f"{i}: {self.input[i]}")
             label.pack(pady=(5, 5))  
-
-
-
-
 
             slider = ctk.CTkSlider(master=frame, from_=self.feature_ranges[i][0], to=self.feature_ranges[i][1], number_of_steps=100)
             slider.pack() 
@@ -109,49 +94,36 @@ class Menu(ctk.CTkFrame):
             max_label = ctk.CTkLabel(master=frame, text=str(self.feature_ranges[i][1]), font=("Arial", 14, "bold"))
             max_label.pack(side="right",padx=20)
 
-            self.widget_dict[f"slider_{i}"] = slider.get()
-            self.widget_dict[f"label_{i}"] = label
+            self.slider_dict[f"{i}"] = slider.get()
+            self.label_dict[f"label_{i}"] = label
            
-            slider.configure(command=lambda value, name=i: self.update_labels(value, name))
+            slider.configure(command=lambda value, name=i: self.change_slider(value, name))
 
         self.pack(expand=True)
-        # 30% breite, 100 % Höhe
         self.place(x=0, y=0, relwidth=0.3, relheight=1)
-
-
-        #self.create_widgets(feature_names)
-        #self.create_layout()
-
-    def update_label(self, value):
-        self.current_A_label.configure(text=f"Curr A: {int(float(value))}")
-        print(int(float(value)))
-        return int(float(value))
-    
 
     
     def _quit(self):
-        self.quit()     # stops mainloop
+        self.quit()   
         self.destroy()  
     
-    def run_plot(self):
-        if 'fixed Value' in self.widget_dict:
-            print(self.widget_dict)
-
-        else: 
-            print("choose your fixed value!!")
-        return self.widget_dict
+    def save_plot(self):
+        pass
     
     def create_other_widgets(self): 
 
         self.quit_button = ctk.CTkButton(master=self, text="Quit", command=self._quit)
-        self.run_Button = ctk.CTkButton(master=self, font=("Arial Bold", 15), text="create Plot", command=self.run_plot)
+        self.run_Button = ctk.CTkButton(master=self, font=("Arial Bold", 15), text="save Plot", command=self.save_plot)
         self.quit_button.pack(side=tk.BOTTOM)
         self.run_Button.pack(padx=20, pady=(0, 20))
 
 class Main(ctk.CTkFrame): 
-    def __init__(self, parent, menu, model, fig):
+    def __init__(self, parent, menu, model, pdp_plotter, fig, axes):
         super().__init__(parent)    
+
         self.menu = menu
+        self.fig = fig
+        self.axes = axes
         self.place(relx=0.3, y=0, relwidth=0.7, relheight=1)
 
         self.create_border()
@@ -169,8 +141,6 @@ class Main(ctk.CTkFrame):
         vertical_margin = 10
         self.outer_frame.place(x=0, y=vertical_margin, relwidth=0.005,  relheight=1)
 
-    def get_feature_values(self): 
-        return self.menu.widget_dict
 
 
 
@@ -178,4 +148,3 @@ class Main(ctk.CTkFrame):
         canvas = FigureCanvasTkAgg(fig, master=frame)
         canvas_widget = canvas.get_tk_widget()
         canvas_widget.pack(fill="both", expand=True)
-        pass

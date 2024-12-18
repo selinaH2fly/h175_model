@@ -6,52 +6,31 @@ import matplotlib.pyplot as plt
 import time
 from sklearn.inspection import PartialDependenceDisplay
 
-
-class PartialDependencePlotter:
+from model.model import Modelcontainer
+class PartialDependencePlotter(Modelcontainer):
     #def __init__(self, parent, model_container, input):
-    def __init__(self, target, model_container):
+    def __init__(self, target, grid_resolution, feature_ranges, input):
+        #super().__init__(parent)    
 
         self.target = target
-        self.model = model_container.model
+        """
         self.train_inputs = model_container.model.train_inputs[0]
 
         self.feature_names = model_container.feature_names 
         self.input_data_mean = model_container.input_data_mean, 
         self.input_data_std = model_container.input_data_std, 
         self.target_data_mean = model_container.target_data_mean
-        self.target_data_std = model_container.target_data_std
-        self.feature_ranges = None
-        self.input = None
+        self.target_data_std = model_container.target_data_std"""
+        self.grid_resolution = grid_resolution
 
-    def get_feature_ranges(self, features, X): 
-        result_dict = {}
-        X = X.numpy()
-        transposed_X = X.T
-        for index, value in enumerate(features): 
-            #########RRRUUUUUNDEN 
-            #####
-            #####
-            result_dict[value] = [(transposed_X[index].min()), (transposed_X[index].max())] 
-            #########RRRUUUUUNDEN 
-            #####
-            #####
-        return result_dict
+        self.feature_ranges = feature_ranges
+        self.input = input
+
 
 
     def set_default_values(self, data: dict) -> dict:
         return ({key: (value[0] + value[1]) / 2 for key, value in data.items()})
 
-    def get_normalization(self, mean, std): 
-        if isinstance(mean, tuple):
-            mean = mean[0] 
-        if isinstance(std, tuple):
-            std = std[0] 
-        return (mean, std)
-
-    def denormalize_input(self, normalization): 
-        #targets = target_tensor.numpy() * target_normalization[1].numpy() + target_normalization[0].numpy()
-        #X_temp_new_norm =  (input_denormalized - normalization[0]) / normalization[1]
-        return self.train_inputs * normalization[1]  + normalization[0]
 
 
     def normalize_tensor(self, array, normalization): 
@@ -64,47 +43,82 @@ class PartialDependencePlotter:
         predictions_denormalized = predictions *target_normalization[1].numpy() + target_normalization[0].numpy()
         return predictions_denormalized
 
-    def create_subplots(self, num_features):
+    def create_subplots(self, num_features, model):
         fig, axes = plt.subplots(int(np.ceil(num_features / 2)), 2, figsize=(12, 12))
+        axes = axes.flatten()
+
         fig.subplots_adjust(hspace=2)
         fig.suptitle('GPR DoE Model - Partial Dependence Plots')
+        for ax, name in zip(axes, model.model.feature_names):  
+            ax.set_xlabel(f"{name}")
+            ax.set_ylabel(f'{self.target}')
         return fig, axes
 
 
-    def calc_pdp(self, input, feature_range, grid_resolution, input_normalization, target_normalization): 
+    def calc_pdp(self,model_container): 
         grids = []
         pdps=[]
-        for (index, value)in enumerate(input):
-            fixed_values = [v for k, v in input.items() if k != value]
+        for (index, value)in enumerate(self.input):
+            fixed_values = [v for k, v in self.input.items() if k != value]
             #array = np.array(fixed_values).reshape(1, len(fixed_values))
 
-            range_curr_feature = feature_range[value]
-            print(f"Current Key: {value}")
-            print(f"range_curr_feature: {range_curr_feature}")
-            print(f"Other Values: {fixed_values}")
-            grid = np.linspace(range_curr_feature[0], range_curr_feature[1], grid_resolution)
-            tiled_fixed_values = np.tile(fixed_values, (grid_resolution, 1))
+            range_curr_feature = self.feature_ranges[value]
+            #print(f"Current Key: {value}")
+            #print(f"range_curr_feature: {range_curr_feature}")
+            #print(f"Other Values: {fixed_values}")
+            grid = np.linspace(range_curr_feature[0], range_curr_feature[1], self.grid_resolution)
+            tiled_fixed_values = np.tile(fixed_values, (self.grid_resolution, 1))
             merged_array = np.hstack([tiled_fixed_values[:, :index], grid[:, None], tiled_fixed_values[:, index:]])
             
             # normalize for model
-            merged_array_normalized = self.normalize_tensor(merged_array, input_normalization)
+            merged_array_normalized = self.normalize_tensor(merged_array, model_container.input_normalization)
 
             # Convert to torch tensor
             merged_tensor = torch.tensor(merged_array_normalized, dtype=torch.float)
 
             # Compute the predictions
-            self.model.eval()
+            model_container.model.model.eval()
             with torch.no_grad(), gpytorch.settings.fast_pred_var():
-                predictions =  self.model(merged_tensor).mean.numpy()
+                predictions =  model_container.model.model(merged_tensor).mean.numpy()
 
             
-            prediction_denormalized= self.denormalize_preds(predictions, target_normalization)
+            prediction_denormalized= self.denormalize_preds(predictions, model_container.target_normalization)
             grids.append(grid)
             pdps.append(prediction_denormalized)
         return grids, pdps
 
-    def plot_pdps(self, grids, pdps, axes, names):
-        for ax, grid, pred, name in zip(axes, grids, pdps, names):  
-            ax.set_title(f"{name}")
-            ax.plot(grid, pred)
+    def plot_pdps(self, grids, pdps, axes, model):
+        for ax, grid, pred, name in zip(axes, grids, pdps, model.model.feature_names):  
+            #ax.set_xlabel(f"{name}")
+            line, = ax.plot(grid, pred)
+            #ax.set_ylabel(f'{self.target}')
+        plt.tight_layout()
+
         return axes
+    
+    
+    def plot_pdps_TEST(self, axes, model):
+        lines = []
+        for ax, name in zip(axes, model.model.feature_names):
+            line, = ax.plot([], [], label=f"{name}")
+            #ax.set_xlabel(f"{name}")
+            #ax.set_ylabel(f"{self.target}")
+            #ax.legend()
+            lines.append(line)
+        return lines
+
+        
+    def get_feature_ranges(self, features, X): 
+        result_dict = {}
+        X = X[0] if isinstance(X, tuple) else X
+        X = X.numpy()
+        transposed_X = X.T
+        for index, value in enumerate(features): 
+            #########RRRUUUUUNDEN 
+            #####
+            #####
+            result_dict[value] = [(transposed_X[index].min()), (transposed_X[index].max())] 
+            #########RRRUUUUUNDEN 
+            #####
+            #####
+        return result_dict
