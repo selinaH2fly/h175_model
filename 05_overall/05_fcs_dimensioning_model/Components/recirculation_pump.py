@@ -39,7 +39,7 @@ class Recirculation_Pump:
         self.stoich_anode = stoich_anode
         self.nominal_BoP_pressure_drop = nominal_BoP_pressure_drop_Pa
         self.fixed_recirculation_ratio = fixed_recirculation_ratio
-        self.fixed_recirculation_efficiency = 0.85
+        self.fixed_recirculation_efficiency = 0.90 #Set via Eq. lambda_suppy = (1-fixed_recirculation_efficiency)*Lambda_anode + fixed_recirculation_efficiency
         # TODO: No constant parameters in the class definition. Move to parameters.py
         self.stoich_0 = 1                            # stoich_0 1.02-1.05 "lost als H2 aus system = ~5%" TODO: rather specify the recirculation ratio!
         self.hydrogen_concentration_supply = 1          # H2 concentration in tank

@@ -41,6 +41,7 @@ class VariableContainer:
         "system_efficiency",
         "cathode_pressure_drop_bar",
         "anode_pressure_drop_bar",
+        "thermal_pressure_drop_bar",
         "module_mass_kg"
     ])
 
@@ -63,12 +64,12 @@ class Optimization_Parameters:
                         (1.1, 3.3),     # pressure_cathode_in_bara (p_max = 2.3 barg according to P10 manual)
                         (60, 90),       # temp_coolant_inlet_degC
                         (60, 90),       # temp_coolant_outlet_degC
-                        (1,10),         # stoich_anode
-                        (1,3.3)]          # pressure_anode_in_bara
+                        (1.5,10),       # stoich_anode
+                        (1,3.3)]        # pressure_anode_in_bara
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 1000             # maximum number of iterations
+        self.maxiter = 750             # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
         self.recombination = 0.9        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'

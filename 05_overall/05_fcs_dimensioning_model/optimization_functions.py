@@ -253,7 +253,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Compute the pressure drop across the stack
         stack_pressure_drop_Pa = stack.calculate_pressure_drop_cooling() # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
-        
+            
         # Compute heat produced by the stack:
         stack_heat_flux_W = stack.calculate_heat_flux()
         
@@ -454,6 +454,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         system_mass_kg = fixed_mass + power_dependent_mass + cellcount_dependent_mass + (H2_dependend_mass if _params_assumptions.incluce_tank_and_radiator_mass else 0)
         module_mass_kg = fixed_mass + sum([compressor_mass_kg, rezi_pump_mass_kg, coolant_pump_mass_kg]) + cellcount_dependent_mass
         
+        thermal_pressure_drop_Pa = stack_pressure_drop_Pa #+ radiator_pressure_drop_Pa
+        thermal_pressure_drop_bar = convert(thermal_pressure_drop_Pa, "Pa", "bar")
         # %% Return
         ResultModels.update(optimized_input=optimized_input,
                             optimized_cell_voltage_V=optimized_cell_voltage_V,
@@ -483,7 +485,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                             H2_dependend_mass=H2_dependend_mass,
                             #pressures
                             cathode_pressure_drop_bar = cathode_pressure_drop_bar,
-                            anode_pressure_drop_bar = anode_pressure_drop_bar                            
+                            anode_pressure_drop_bar = anode_pressure_drop_bar,
+                            thermal_pressure_drop_bar = thermal_pressure_drop_bar
                             )
         return ResultModels.result 
 
