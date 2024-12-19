@@ -20,7 +20,7 @@ class PartialDependencePlotter(Modelcontainer):
 
 
     def set_default_values(self, data: dict) -> dict:
-        return ({key: (value[0] + value[1]) / 2 for key, value in data.items()})
+        return ({key: round((value[0] + value[1]) / 2, 2) for key, value in data.items()})
 
 
 
@@ -97,7 +97,7 @@ class PartialDependencePlotter(Modelcontainer):
             #########RRRUUUUUNDEN 
             #####
             #####
-            result_dict[value] = [(transposed_X[index].min()), (transposed_X[index].max())] 
+            result_dict[value] = [round((transposed_X[index].min()), 2), round((transposed_X[index].max()), 2)] 
             #########RRRUUUUUNDEN 
             #####
             #####
