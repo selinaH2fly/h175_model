@@ -53,10 +53,17 @@ class Menu(ctk.CTkFrame):
         self.label_dict = {}  
 
         self.create_widgets_variables()
-        self.create_save_btn()
-        self.create_quit_btn()
+        self.create_btn()
 
-    
+
+    def create_btn(self): 
+        frame = ctk.CTkFrame(master=self)
+        frame.pack(side="bottom", fill="x")
+        #frame.pack(padx=20, pady=10,  side=tk.BOTTOM)
+
+        self.create_save_btn(frame)
+        self.create_quit_btn(frame)
+
     def update_label_slider_value(self, value, name): 
         label = self.label_dict[f"label_{name}"]
         label.configure(text=f"{name}: {value:.2f}")  
@@ -86,12 +93,20 @@ class Menu(ctk.CTkFrame):
         self.update_label_slider_value(value, name)
         self.update_plot()
 
+    def create_scrollbar(self): 
+        scrollable_frame = ctk.CTkScrollableFrame(self)
+        scrollable_frame.pack(side="left", padx=10)
+        scrollable_frame.place(relwidth=1, relheight=0.8)
+
+        return scrollable_frame
+
 
     def create_widgets_variables(self):
+        outer_frame = self.create_scrollbar()
 
         for i in self.model_container.model.feature_names:
 
-            frame = ctk.CTkFrame(master=self)
+            frame = ctk.CTkFrame(master=outer_frame)
             frame.pack(padx=20, pady=10, fill="x")
             label = ctk.CTkLabel(master=frame, text=f"{i}: {self.input[i]}")
             label.pack(pady=(5, 5))  
@@ -110,7 +125,7 @@ class Menu(ctk.CTkFrame):
             slider.configure(command=lambda value, name=i: self.change_slider(value, name))
 
         self.pack(expand=True)
-        self.place(x=0, y=0, relwidth=0.3, relheight=1)
+        self.place(x=0, y=0, relwidth=0.2, relheight=1)
 
     
  
@@ -119,16 +134,18 @@ class Menu(ctk.CTkFrame):
         print("we are working on it :)")
         pass
     
-    def create_save_btn(self): 
-        self.save_Button = ctk.CTkButton(master=self, font=("Arial Bold", 15, "bold"), text="save Plot", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.save_plot)
+    def create_save_btn(self, frame): 
+
+        self.save_Button = ctk.CTkButton(master=frame, font=("Arial Bold", 15, "bold"), text="save Plot", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.save_plot)
         self.save_Button.pack(padx=20, pady=(0, 20))
 
     def _quit(self):
         self.quit()   
         self.destroy() 
 
-    def create_quit_btn(self): 
-        self.quit_button = ctk.CTkButton(master=self,font=("Arial Bold", 15, "bold"), text="Quit",text_color=COLORS["text"], fg_color=COLORS["primary"],hover_color=COLORS['hover'], command=self._quit)
+    def create_quit_btn(self, frame): 
+
+        self.quit_button = ctk.CTkButton(master=frame,font=("Arial Bold", 15, "bold"), text="Quit",text_color=COLORS["text"], fg_color=COLORS["primary"],hover_color=COLORS['hover'], command=self._quit)
         self.quit_button.pack(side=tk.BOTTOM)
 
 class Main(ctk.CTkFrame): 
@@ -138,9 +155,9 @@ class Main(ctk.CTkFrame):
         self.menu = menu
         self.fig = fig
         self.axes = axes
-        self.place(relx=0.3, y=0, relwidth=0.7, relheight=1)
+        self.place(relx=0.2, y=0, relwidth=0.8, relheight=1)
 
-        self.create_border()
+        #self.create_border()
         
 
         frame = ctk.CTkFrame(master=self)

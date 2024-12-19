@@ -43,6 +43,8 @@ class PartialDependencePlotter(Modelcontainer):
         for ax, name in zip(axes, model.model.feature_names):  
             ax.set_xlabel(f"{name}")
             ax.set_ylabel(f'{self.target}')
+            ax.grid(True, zorder=1)
+
         return fig, axes
 
 
@@ -80,7 +82,6 @@ class PartialDependencePlotter(Modelcontainer):
             extra_y = np.interp(curr_value, grid, pred)  
             ax.plot(grid, pred, c= COLORS['primary'])
             ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
-            ax.grid(True, zorder=1)
         plt.tight_layout()
 
         return axes
