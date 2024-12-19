@@ -12,16 +12,20 @@ from  model.model import Modelcontainer
 
 if __name__ == "__main__":
 
+    ## set title and grid_resolution
+    title = 'GPR DoE Model - Partial Dependence Plots'
+    grid_resolution = 100
+
+
+
     # load model
     model_container = Modelcontainer("05_overall/05_fcs_dimensioning_model/Trained_Models/gpr_model_cell_voltage.pth")
     # get normalizations
     model_container.input_normalization = model_container.get_normalization(model_container.model.input_data_mean, model_container.model.input_data_std)
     model_container.target_normalization = model_container.get_normalization(model_container.model.target_data_mean, model_container.model.target_data_std) 
-    
-    #start_pdp(gpr_model_cell_voltage, target)
-    
+        
     # PDP Plotter 
-    pdp_plotter = PartialDependencePlotter('voltage', 100, None, None)
+    pdp_plotter = PartialDependencePlotter('voltage', grid_resolution, None, None)
 
 
 
@@ -40,11 +44,13 @@ if __name__ == "__main__":
     num_features = len(model_container.model.feature_names)
 
     # Create subplots with 2 columns
-    fig, axes = pdp_plotter.create_subplots(num_features, model_container)
+    fig, axes = pdp_plotter.create_subplots(title, num_features, model_container)
 
+    # calc pdp and grids
     grids, pdps = pdp_plotter.calc_pdp(model_container)
-    axes = pdp_plotter.plot_pdps(grids, pdps, axes)
+    # first plot with default values  
+    pdp_plotter.plot_pdps(grids, pdps, axes)
 
     
     
-    app = App('Partial Dependency Plot', (1200, 1200), model_container,pdp_plotter, fig, axes)
+    app = App(title, (1200, 1200), model_container,pdp_plotter, fig, axes)

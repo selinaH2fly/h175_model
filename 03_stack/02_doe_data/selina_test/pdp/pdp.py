@@ -10,21 +10,10 @@ from model.model import Modelcontainer
 from gui.config import *
 
 class PartialDependencePlotter(Modelcontainer):
-    #def __init__(self, parent, model_container, input):
     def __init__(self, target, grid_resolution, feature_ranges, input):
-        #super().__init__(parent)    
 
         self.target = target
-        """
-        self.train_inputs = model_container.model.train_inputs[0]
-
-        self.feature_names = model_container.feature_names 
-        self.input_data_mean = model_container.input_data_mean, 
-        self.input_data_std = model_container.input_data_std, 
-        self.target_data_mean = model_container.target_data_mean
-        self.target_data_std = model_container.target_data_std"""
         self.grid_resolution = grid_resolution
-
         self.feature_ranges = feature_ranges
         self.input = input
 
@@ -45,12 +34,12 @@ class PartialDependencePlotter(Modelcontainer):
         predictions_denormalized = predictions *target_normalization[1].numpy() + target_normalization[0].numpy()
         return predictions_denormalized
 
-    def create_subplots(self, num_features, model):
+    def create_subplots(self, title, num_features, model):
         fig, axes = plt.subplots(int(np.ceil(num_features / 2)), 2, figsize=(12, 12))
         axes = axes.flatten()
 
         fig.subplots_adjust(hspace=2)
-        fig.suptitle('GPR DoE Model - Partial Dependence Plots')
+        fig.suptitle(title)
         for ax, name in zip(axes, model.model.feature_names):  
             ax.set_xlabel(f"{name}")
             ax.set_ylabel(f'{self.target}')

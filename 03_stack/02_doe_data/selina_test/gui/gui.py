@@ -46,6 +46,7 @@ class Menu(ctk.CTkFrame):
         self.target = pdp_plotter.target
         self.feature_ranges = pdp_plotter.feature_ranges
         self.input = pdp_plotter.input
+        self.grid_resolution = pdp_plotter.grid_resolution
         self.fig = fig
         self.axes= axes
         self.slider_dict = {}  
@@ -62,7 +63,7 @@ class Menu(ctk.CTkFrame):
         self.slider_dict[f"{name}"] = float(value)
 
     def get_new_pdp_plotter_values(self): 
-        pdp_plotter_new = PartialDependencePlotter(self.target, 100, self.feature_ranges, self.slider_dict)
+        pdp_plotter_new = PartialDependencePlotter(self.target, self.grid_resolution, self.feature_ranges, self.slider_dict)
         grids, pdps = pdp_plotter_new.calc_pdp(self.model_container)        
         return grids, pdps, pdp_plotter_new
     
