@@ -7,16 +7,16 @@ F = 96485  # Faraday's constant (C/mol)
 M_air = 0.02897  # Molar mass of air (kg/mol)
 T_ref = 298.15  # Reference temperature (K)
 P_ref = 101325  # Reference pressure (Pa)
-M_O2 = 0.21  # Molar fraction of oxygen in air
+O2_fraction = 0.21  # Molar fraction of oxygen in air
 M_H2 = 0.002016  # Molar mass of hydrogen in kg/mol
 M_N2 = 0.0280134  # Molar mass of nitrogen in kg/mol
 
 
 # Operating points data from the table
 data = [
-    {"current": 20, "stoich": 8.4, "H2/N2": (90, 10), "P_cathode_in": 110000, "T": 333.15},
-    {"current": 300, "stoich": 2.0, "H2/N2": (80, 20), "P_cathode_in": 200000, "T": 333.15},
-    {"current": 600, "stoich": 1.5, "H2/N2": (70, 30), "P_cathode_in": 260000, "T": 333.15},
+    {"current": 20, "stoich": 7.4, "H2/N2": (90, 10), "P_cathode_in": 110000, "T": 333.15},
+    {"current": 300, "stoich": 1.0, "H2/N2": (80, 20), "P_cathode_in": 200000, "T": 333.15},
+    {"current": 600, "stoich": 0.5, "H2/N2": (70, 30), "P_cathode_in": 260000, "T": 333.15},
 ]
 
 # Given values
@@ -50,11 +50,14 @@ for point in data:
     print(f"m_dot_total: { m_dot_total:.4f} g/s")
 
     # Pressure ratio
-    P_ratio = P_anode_out / P_anode_in
-    print(f"P_anode_out: { P_anode_out:.4f} g/s")
+    P_ratio = P_anode_in/P_anode_out
+    print(f"P_anode_out: { P_anode_out:.4f} bar")
 
     # Corrected mass flow in g/s
-    m_dot_corr = m_dot_total / np.sqrt(point["T"] / T_ref) * (P_ref / P_anode_out)
+    # m_dot_corr = m_dot_total * (P_ref / P_anode_out)/ np.sqrt(point["T"] / T_ref)
+    m_dot_corr = m_dot_total * (P_ref / P_anode_out) * ((point["T"] / T_ref) ** 0.5)
+
+
 
     results_h2_n2.append({
         "current": point["current"],
@@ -77,18 +80,22 @@ for point in data:
     # Use the corrected formula to calculate air flow rates
     air_flow_mol_s = (
         point["current"] * N_cells * point["stoich"]
-        / (4 * F * M_O2)
+        / (4 * F * O2_fraction)
     )
     air_flow_kg_s = air_flow_mol_s * M_air
 
     # Total air mass flow in g/s
     m_dot_air_total = air_flow_kg_s * 1000  # Convert to g/s
+    print(f"m_dot_air_total: { m_dot_air_total :.4f} g/s")
 
     # Pressure ratio for air
-    P_ratio_air = P_anode_out / P_anode_in
+    P_ratio_air =P_anode_in/P_anode_out
+    print(f"P_anode_out: {P_anode_out:.4f} g/s")
 
     # Corrected mass flow in g/s for air
-    m_dot_corr_air = m_dot_air_total / np.sqrt(point["T"] / T_ref) * (P_ref / P_anode_out)
+    m_dot_corr_air = m_dot_air_total * (P_ref / P_anode_out) * ((point["T"] / T_ref) ** 0.5)
+
+    print(f"m_dot_corr_air: {m_dot_corr_air:.4f} g/s")
 
     results_air.append({
         "current": point["current"],
