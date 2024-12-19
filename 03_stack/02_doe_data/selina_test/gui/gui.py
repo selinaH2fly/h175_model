@@ -13,6 +13,9 @@ from pdp.pdp import  PartialDependencePlotter
 ctk.set_appearance_mode('dark')
 ctk.set_default_color_theme('dark-blue')
 
+
+from gui.config import *
+
 class App(ctk.CTk): 
     def __init__(self, title, size, model_container, pdp_plotter, fig, axes):
 
@@ -49,7 +52,9 @@ class Menu(ctk.CTkFrame):
         self.label_dict = {}  
 
         self.create_widgets_variables()
-        self.create_other_widgets()
+        self.create_save_btn()
+        self.create_quit_btn()
+
     
     def update_label_slider_value(self, value, name): 
         label = self.label_dict[f"label_{name}"]
@@ -63,13 +68,17 @@ class Menu(ctk.CTkFrame):
     
     def update_plot(self):
         grids, pdps, pdp_plotter_new = self.get_new_pdp_plotter_values()
-        for ax, grid, pred in zip(self.axes, grids, pdps):  
-            for artist in ax.lines:
-                artist.remove()
-            line = ax.plot(grid,pred, c='blue', alpha = 0.5)  
+        #for ax, grid, pred in zip(self.axes, grids, pdps):  
+        #    for artist in ax.lines:
+        #        artist.remove()
+        #    line = ax.plot(grid,pred, c='blue', alpha = 0.5)  
         
+
+        axes = pdp_plotter_new.plot_pdps(grids, pdps, self.axes)
+
+
         self.fig.canvas.draw() 
-        return line        
+        return axes        
 
 
     def change_slider(self, value, name):
@@ -86,7 +95,7 @@ class Menu(ctk.CTkFrame):
             label = ctk.CTkLabel(master=frame, text=f"{i}: {self.input[i]}")
             label.pack(pady=(5, 5))  
 
-            slider = ctk.CTkSlider(master=frame, from_=self.feature_ranges[i][0], to=self.feature_ranges[i][1], number_of_steps=100)
+            slider = ctk.CTkSlider(master=frame,  button_hover_color=COLORS['hover'], button_color=COLORS['primary'], from_=self.feature_ranges[i][0], to=self.feature_ranges[i][1], number_of_steps=100)
             slider.pack() 
             min_label = ctk.CTkLabel(master=frame, text=str(self.feature_ranges[i][0]), font=("Arial", 14, "bold"))
             min_label.pack(side="left", padx=20)
@@ -103,19 +112,23 @@ class Menu(ctk.CTkFrame):
         self.place(x=0, y=0, relwidth=0.3, relheight=1)
 
     
-    def _quit(self):
-        self.quit()   
-        self.destroy()  
+ 
     
     def save_plot(self):
+        print("we are working on it :)")
         pass
     
-    def create_other_widgets(self): 
+    def create_save_btn(self): 
+        self.save_Button = ctk.CTkButton(master=self, font=("Arial Bold", 15, "bold"), text="save Plot", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.save_plot)
+        self.save_Button.pack(padx=20, pady=(0, 20))
 
-        self.quit_button = ctk.CTkButton(master=self, text="Quit", command=self._quit)
-        self.run_Button = ctk.CTkButton(master=self, font=("Arial Bold", 15), text="save Plot", command=self.save_plot)
+    def _quit(self):
+        self.quit()   
+        self.destroy() 
+
+    def create_quit_btn(self): 
+        self.quit_button = ctk.CTkButton(master=self,font=("Arial Bold", 15, "bold"), text="Quit",text_color=COLORS["text"], fg_color=COLORS["primary"],hover_color=COLORS['hover'], command=self._quit)
         self.quit_button.pack(side=tk.BOTTOM)
-        self.run_Button.pack(padx=20, pady=(0, 20))
 
 class Main(ctk.CTkFrame): 
     def __init__(self, parent, menu, model, pdp_plotter, fig, axes):

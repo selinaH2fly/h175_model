@@ -7,6 +7,8 @@ import time
 from sklearn.inspection import PartialDependenceDisplay
 
 from model.model import Modelcontainer
+from gui.config import *
+
 class PartialDependencePlotter(Modelcontainer):
     #def __init__(self, parent, model_container, input):
     def __init__(self, target, grid_resolution, feature_ranges, input):
@@ -60,12 +62,9 @@ class PartialDependencePlotter(Modelcontainer):
         pdps=[]
         for (index, value)in enumerate(self.input):
             fixed_values = [v for k, v in self.input.items() if k != value]
-            #array = np.array(fixed_values).reshape(1, len(fixed_values))
 
             range_curr_feature = self.feature_ranges[value]
-            #print(f"Current Key: {value}")
-            #print(f"range_curr_feature: {range_curr_feature}")
-            #print(f"Other Values: {fixed_values}")
+
             grid = np.linspace(range_curr_feature[0], range_curr_feature[1], self.grid_resolution)
             tiled_fixed_values = np.tile(fixed_values, (self.grid_resolution, 1))
             merged_array = np.hstack([tiled_fixed_values[:, :index], grid[:, None], tiled_fixed_values[:, index:]])
@@ -80,32 +79,22 @@ class PartialDependencePlotter(Modelcontainer):
             model_container.model.model.eval()
             with torch.no_grad(), gpytorch.settings.fast_pred_var():
                 predictions =  model_container.model.model(merged_tensor).mean.numpy()
-
-            
             prediction_denormalized= self.denormalize_preds(predictions, model_container.target_normalization)
             grids.append(grid)
             pdps.append(prediction_denormalized)
         return grids, pdps
 
-    def plot_pdps(self, grids, pdps, axes, model):
-        for ax, grid, pred, name in zip(axes, grids, pdps, model.model.feature_names):  
-            #ax.set_xlabel(f"{name}")
-            line, = ax.plot(grid, pred)
-            #ax.set_ylabel(f'{self.target}')
+    def plot_pdps(self, grids, pdps, axes):
+        for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()):  
+            for artist in ax.lines:
+                artist.remove()
+            extra_y = np.interp(curr_value, grid, pred)  
+            ax.plot(grid, pred, c= COLORS['primary'])
+            ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
         plt.tight_layout()
 
         return axes
-    
-    
-    def plot_pdps_TEST(self, axes, model):
-        lines = []
-        for ax, name in zip(axes, model.model.feature_names):
-            line, = ax.plot([], [], label=f"{name}")
-            #ax.set_xlabel(f"{name}")
-            #ax.set_ylabel(f"{self.target}")
-            #ax.legend()
-            lines.append(line)
-        return lines
+  
 
         
     def get_feature_ranges(self, features, X): 

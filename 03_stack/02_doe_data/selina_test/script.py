@@ -10,10 +10,6 @@ from pdp.pdp import  PartialDependencePlotter
 from  model.model import Modelcontainer
 
 
-
-
-
-
 if __name__ == "__main__":
 
     # load model
@@ -47,7 +43,7 @@ if __name__ == "__main__":
     fig, axes = pdp_plotter.create_subplots(num_features, model_container)
 
     grids, pdps = pdp_plotter.calc_pdp(model_container)
-    axes = pdp_plotter.plot_pdps(grids, pdps, axes, model_container)
+    axes = pdp_plotter.plot_pdps(grids, pdps, axes)
 
     
     
