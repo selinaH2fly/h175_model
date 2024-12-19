@@ -62,30 +62,30 @@ def load_gpr_model(file_path):
 
 
 
-current_A_values = [50,100,200,300,400,450,500,550,600,650]
-cathode_rh_in_perc = 64.24
-stoich_cathode = 1.45
-pressure_cathode_in_bara = 2.45
-temp_coolant_inlet_degC = 70
-temp_coolant_outlet_degC = 77.468
-stoich_anode = 1.5
-pressure_anode_in_bara = 2.4
-
-current_A_measured = 630
-voltage_V_measured = 169.132/275
-
-
 # current_A_values = [50,100,200,300,400,450,500,550,600,650]
-# cathode_rh_in_perc = 36.15
-# stoich_cathode = 3
-# pressure_cathode_in_bara = 2.8
-# temp_coolant_inlet_degC = 65
-# temp_coolant_outlet_degC = 68.417
-# stoich_anode = 2.3
-# pressure_anode_in_bara = 2.45
+# cathode_rh_in_perc = 64.24
+# stoich_cathode = 1.45
+# pressure_cathode_in_bara = 2.45
+# temp_coolant_inlet_degC = 70
+# temp_coolant_outlet_degC = 77.468
+# stoich_anode = 1.5
+# pressure_anode_in_bara = 2.4
 
-# current_A_measured = 300
-# voltage_V_measured = 202.693/275
+# current_A_measured = 630
+# voltage_V_measured = 169.132/275
+
+
+current_A_values = [50,100,200,300,400,450,500,550,600,650]
+cathode_rh_in_perc = 36.15
+stoich_cathode = 3
+pressure_cathode_in_bara = 2.8
+temp_coolant_inlet_degC = 65
+temp_coolant_outlet_degC = 68.417
+stoich_anode = 2.3
+pressure_anode_in_bara = 2.45
+
+current_A_measured = 300
+voltage_V_measured = 202.693/275
 
 ## ann model
 # load the saved dictionary

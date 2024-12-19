@@ -128,11 +128,14 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
             plot_prediction_performance(model, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
 
             # # Compute the test loss
-            # test_loss = eval_prediction_performance(model, likelihood, mll, test_input_tensor, test_target_tensor)
-            # print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}')
-            # loss_list.append(loss.item())
-            # test_loss_list.append(test_loss.item())
-            # iterations.append(i)
+            output_test = model(test_input_tensor)
+            test_loss = criterion(output_test,test_target_tensor.unsqueeze(1))
+            # test_loss = eval_prediction_performance(model, test_input_tensor, test_target_tensor)
+            # def eval_prediction_performance(model, mll, input_tensor, target_tensor):
+            print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}')
+            loss_list.append(loss.item())
+            test_loss_list.append(test_loss.item())
+            iterations.append(i)
 
        # from  
        # # loss.backward()
@@ -187,7 +190,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     plt.plot(iterations, loss_list, label='Training Loss')
     plt.plot(iterations, test_loss_list, label='Validation Loss')    
     plt.xlabel('Iterations')
-    plt.ylabel('MLL Loss')
+    plt.ylabel('Loss')
     plt.yscale('log')
     plt.legend()
     plt.grid(True, zorder=1)

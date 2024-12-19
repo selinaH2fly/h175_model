@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import cv2
 import warnings
 from gpytorch.utils.warnings import GPInputWarning
+import torch.nn as nn
 
 # Plot the model performance
 def plot_prediction_performance(model, input_tensor, target_tensor, iteration, target="voltage", target_normalization=(0, 1), test=True):
@@ -80,14 +81,18 @@ def plot_prediction_performance(model, input_tensor, target_tensor, iteration, t
 
     plt.close()
 
+def custom_loss(output,target):
+    return torch.mean((output-target)**2)
+
+
 # Evaluate the model performance
-def eval_prediction_performance(model, mll, input_tensor, target_tensor):
+def eval_prediction_performance(model, input_tensor, target_tensor):
 
     model.eval()
 
     with torch.no_grad():
         val_output = model(input_tensor)
-        val_loss = -mll(val_output, target_tensor)
+        val_loss = custom_loss(val_output, target_tensor)
 
     return val_loss
 
