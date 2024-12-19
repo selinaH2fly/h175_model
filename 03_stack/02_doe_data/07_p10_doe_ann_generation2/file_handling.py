@@ -12,7 +12,7 @@ def create_experiment_folder(_params_model=None, _params_training=None, _params_
     # create folder to store data for the experiment running
     experimentID = 1
 
-    dirName = "{}_experiment_gpr_doe_model_{}".format(experimentID, data)
+    dirName = "{}_experiment_ann_doe_model_{}".format(experimentID, data)
 
     # if type == 'training':
     #     dirName = "{}_gpr_doe_model_training_experiment".format(experimentID)
@@ -34,7 +34,7 @@ def create_experiment_folder(_params_model=None, _params_training=None, _params_
     os.chdir(dirName)
     shutil.make_archive("Sources", 'zip', "Sources_unzipped")
     shutil.rmtree("Sources_unzipped")
-    print(f"\nDirectory for training a GPR model on {data} data, experiment no. {experimentID} created\n")
+    print(f"\nDirectory for training a ann model on {data} data, experiment no. {experimentID} created\n")
 
     # write paramters to file if they are not None
     parameterFile = open("parameterFile.txt", "w")
