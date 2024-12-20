@@ -181,9 +181,9 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     os.mkdir('partial_dependence_analysis/partial_dependence_plots')
     os.mkdir('partial_dependence_analysis/partial_dependence_data')
 
-    # # Plot the partial dependence plots
-    # for current_value in [200, 300, 400, 500, 600, 700]:
-    #     plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
+    # Plot the partial dependence plots
+    for current_value in [200, 300, 400, 500, 600, 700]:
+        plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
             
     # Plot the loss to a new figure
     fig = plt.figure(figsize=(8, 6))
@@ -202,7 +202,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     create_prediction_performance_video(test=True)
     create_prediction_performance_video(test=False)
 
-    print(f'\nTraining of the Gaussian process regression model for target variable {target} is completed!')
+    print(f'\nTraining of the artificial neural network model for target variable {target} is completed!')
     print('___________________________________________________________________________________________\n')
 
     return model, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names

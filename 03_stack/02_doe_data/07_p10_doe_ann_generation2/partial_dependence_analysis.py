@@ -41,10 +41,13 @@ def partial_dependence(model, X, feature_index, fixed_feature_index=None, fixed_
     
     # Compute the predictions
     model.eval()
-    with torch.no_grad(), gpytorch.settings.fast_pred_var():
-        predictions = model(X_temp).mean()
-        # predictions = model(X_temp).mean.numpy()
+    # with torch.no_grad(), gpytorch.settings.fast_pred_var():
+    #     predictions = model(X_temp).mean()
+    #     # predictions = model(X_temp).mean.numpy()
     
+    with torch.no_grad(): #disable gradient computation
+        predictions = model(X_temp)
+
     # Average the predictions across the samples for each grid value
     pdp = predictions.reshape(grid_resolution, X.shape[0]).mean(axis=1)
     
