@@ -76,14 +76,7 @@ class Menu(ctk.CTkFrame):
     
     def update_plot(self):
         grids, pdps, pdp_plotter_new = self.get_new_pdp_plotter_values()
-        #for ax, grid, pred in zip(self.axes, grids, pdps):  
-        #    for artist in ax.lines:
-        #        artist.remove()
-        #    line = ax.plot(grid,pred, c='blue', alpha = 0.5)  
-        
-
         axes = pdp_plotter_new.plot_pdps(grids, pdps, self.axes)
-
 
         self.fig.canvas.draw() 
         return axes        
@@ -93,6 +86,9 @@ class Menu(ctk.CTkFrame):
         self.update_label_slider_value(value, name)
         self.update_plot()
 
+
+
+
     def create_scrollbar(self): 
         scrollable_frame = ctk.CTkScrollableFrame(self)
         scrollable_frame.pack(side="left", padx=10)
@@ -100,6 +96,11 @@ class Menu(ctk.CTkFrame):
 
         return scrollable_frame
 
+    def change_entry(self, event, name):
+        current_value = float(event.widget.get())  # Aktuellen Text aus dem Entry-Widget lesen
+        #print(f"Feature {name}: {current_value}")  # Verarbeiten oder anzeigen
+        self.update_label_slider_value(current_value, name)
+        self.update_plot()
 
     def create_widgets_variables(self):
         outer_frame = self.create_scrollbar()
@@ -110,6 +111,10 @@ class Menu(ctk.CTkFrame):
             frame.pack(padx=20, pady=10, fill="x")
             label = ctk.CTkLabel(master=frame, text=f"{i}: {self.input[i]}")
             label.pack(pady=(5, 5))  
+            entry = ctk.CTkEntry(master=frame, width=50)
+            entry.pack(pady=(5, 5)) 
+
+            #entry.configure(command=lambda value, name=i: self.change_entry(value, name))
 
             slider = ctk.CTkSlider(master=frame,  button_hover_color=COLORS['hover'], button_color=COLORS['primary'], from_=self.feature_ranges[i][0], to=self.feature_ranges[i][1], number_of_steps=100)
             slider.pack() 
@@ -123,6 +128,8 @@ class Menu(ctk.CTkFrame):
             self.label_dict[f"label_{i}"] = label
            
             slider.configure(command=lambda value, name=i: self.change_slider(value, name))
+            entry.bind("<KeyRelease>", lambda event, name=i: self.change_entry(event, name))
+
 
         self.pack(expand=True)
         self.place(x=0, y=0, relwidth=0.2, relheight=1)
