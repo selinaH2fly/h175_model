@@ -82,11 +82,16 @@ class Menu(ctk.CTkFrame):
         return axes        
 
 
-    def change_slider(self, value, name):
+    def change_slider(self, value, name, entry_list):
+        entry = self.get_object_by_name(name, entry_list)
         self.update_label_slider_value(value, name)
+        entry.set_entry_value(value, entry)
+
         self.update_plot()
 
 
+    def update_slider_value(self, value, slider):
+        slider.set(value) 
 
 
     def create_scrollbar(self): 
@@ -95,29 +100,37 @@ class Menu(ctk.CTkFrame):
         scrollable_frame.place(relwidth=1, relheight=0.8)
 
         return scrollable_frame
+    
+    def get_object_by_name(self,name, list): 
+        for ele in list: 
+            if ele.name == name:
+                return ele
 
-    def change_entry(self, event, name):
-        current_value = float(event.widget.get())  # Aktuellen Text aus dem Entry-Widget lesen
-        #print(f"Feature {name}: {current_value}")  # Verarbeiten oder anzeigen
+    def change_entry(self, event, name, slider_list):
+        current_value = float(event.widget.get())  
+        slider = self.get_object_by_name(name, slider_list)
+        self.update_slider_value(current_value, slider)
         self.update_label_slider_value(current_value, name)
         self.update_plot()
 
     def create_widgets_variables(self):
         outer_frame = self.create_scrollbar()
-
+        slider_list=[]
+        entry_list=[]
         for i in self.model_container.model.feature_names:
 
             frame = ctk.CTkFrame(master=outer_frame)
             frame.pack(padx=20, pady=10, fill="x")
             label = ctk.CTkLabel(master=frame, text=f"{i}: {self.input[i]}")
             label.pack(pady=(5, 5))  
-            entry = ctk.CTkEntry(master=frame, width=50)
+            entry = CustomEntry(master=frame, name = i, width=50, placeholder_text=f"{self.input[i]}")
             entry.pack(pady=(5, 5)) 
+            entry_list.append(entry)
 
-            #entry.configure(command=lambda value, name=i: self.change_entry(value, name))
 
-            slider = ctk.CTkSlider(master=frame,  button_hover_color=COLORS['hover'], button_color=COLORS['primary'], from_=self.feature_ranges[i][0], to=self.feature_ranges[i][1], number_of_steps=100)
+            slider = CustomSlider(master=frame, name = i, button_hover_color=COLORS['hover'], button_color=COLORS['primary'], from_=self.feature_ranges[i][0], to=self.feature_ranges[i][1], number_of_steps=100)
             slider.pack() 
+            slider_list.append(slider)
             min_label = ctk.CTkLabel(master=frame, text=str(self.feature_ranges[i][0]), font=("Arial", 14, "bold"))
             min_label.pack(side="left", padx=20)
 
@@ -127,8 +140,8 @@ class Menu(ctk.CTkFrame):
             self.slider_dict[f"{i}"] = slider.get()
             self.label_dict[f"label_{i}"] = label
            
-            slider.configure(command=lambda value, name=i: self.change_slider(value, name))
-            entry.bind("<KeyRelease>", lambda event, name=i: self.change_entry(event, name))
+            slider.configure(command=lambda value, name=i: self.change_slider(value, name, entry_list))
+            entry.bind("<FocusOut>", lambda event, name=i: self.change_entry(event, name, slider_list))
 
 
         self.pack(expand=True)
@@ -155,6 +168,18 @@ class Menu(ctk.CTkFrame):
         self.quit_button = ctk.CTkButton(master=frame,font=("Arial Bold", 15, "bold"), text="Quit",text_color=COLORS["text"], fg_color=COLORS["primary"],hover_color=COLORS['hover'], command=self._quit)
         self.quit_button.pack(side=tk.BOTTOM)
 
+class CustomSlider(ctk.CTkSlider):
+    def __init__(self, master, name, **kwargs):
+        super().__init__(master, **kwargs)
+        self.name = name 
+
+class CustomEntry(ctk.CTkEntry):
+    def __init__(self, master, name, **kwargs):
+        super().__init__(master, **kwargs)
+        self.name = name 
+    def set_entry_value(self, value, entry):
+        entry.delete(0, 'end')  
+        entry.insert(0, value)  
 class Main(ctk.CTkFrame): 
     def __init__(self, parent, menu, model, pdp_plotter, fig, axes):
         super().__init__(parent)    
