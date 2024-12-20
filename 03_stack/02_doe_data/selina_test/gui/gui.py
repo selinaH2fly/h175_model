@@ -52,7 +52,7 @@ class Menu(ctk.CTkFrame):
         self.slider_dict = {}  
         self.label_dict = {}  
 
-        self.create_widgets_variables()
+        self.create_feature_widgets()
         self.create_btn()
 
 
@@ -67,7 +67,7 @@ class Menu(ctk.CTkFrame):
     def update_label_slider_value(self, value, name): 
         label = self.label_dict[f"label_{name}"]
         label.configure(text=f"{name}: {value:.2f}")  
-        self.slider_dict[f"{name}"] = float(value)
+        self.slider_dict[f"{name}"] = round(float(value), 2)
 
     def get_new_pdp_plotter_values(self): 
         pdp_plotter_new = PartialDependencePlotter(self.target, self.grid_resolution, self.feature_ranges, self.slider_dict)
@@ -90,8 +90,6 @@ class Menu(ctk.CTkFrame):
         self.update_plot()
 
 
-    def update_slider_value(self, value, slider):
-        slider.set(value) 
 
 
     def create_scrollbar(self): 
@@ -102,18 +100,18 @@ class Menu(ctk.CTkFrame):
         return scrollable_frame
     
     def get_object_by_name(self,name, list): 
-        for ele in list: 
-            if ele.name == name:
-                return ele
+        return next((ele for ele in list if ele.name == name), None)
+
 
     def change_entry(self, event, name, slider_list):
-        current_value = float(event.widget.get())  
+        current_value = round(float(event.widget.get()),2)  
         slider = self.get_object_by_name(name, slider_list)
-        self.update_slider_value(current_value, slider)
+        slider.set(current_value) 
         self.update_label_slider_value(current_value, name)
         self.update_plot()
 
-    def create_widgets_variables(self):
+
+    def create_feature_widgets(self):
         outer_frame = self.create_scrollbar()
         slider_list=[]
         entry_list=[]
@@ -155,7 +153,6 @@ class Menu(ctk.CTkFrame):
         pass
     
     def create_save_btn(self, frame): 
-
         self.save_Button = ctk.CTkButton(master=frame, font=("Arial Bold", 15, "bold"), text="save Plot", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.save_plot)
         self.save_Button.pack(padx=20, pady=(0, 20))
 
@@ -164,7 +161,6 @@ class Menu(ctk.CTkFrame):
         self.destroy() 
 
     def create_quit_btn(self, frame): 
-
         self.quit_button = ctk.CTkButton(master=frame,font=("Arial Bold", 15, "bold"), text="Quit",text_color=COLORS["text"], fg_color=COLORS["primary"],hover_color=COLORS['hover'], command=self._quit)
         self.quit_button.pack(side=tk.BOTTOM)
 
@@ -177,9 +173,10 @@ class CustomEntry(ctk.CTkEntry):
     def __init__(self, master, name, **kwargs):
         super().__init__(master, **kwargs)
         self.name = name 
+
     def set_entry_value(self, value, entry):
         entry.delete(0, 'end')  
-        entry.insert(0, value)  
+        entry.insert(0, round(value, 2))  
 class Main(ctk.CTkFrame): 
     def __init__(self, parent, menu, model, pdp_plotter, fig, axes):
         super().__init__(parent)    
