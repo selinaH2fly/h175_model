@@ -9,6 +9,9 @@ import os, sys
 from pdp.pdp import  PartialDependencePlotter
 from  model.model import Modelcontainer
 
+#400 (curr A), 70 (relative Feuchte), 1.6 (stoich cathode), temp in 60, temp out 69, stoich anode 1.5, pressure anode 3.0, pressure cathode 2.67 (curr A), 70 (relative Feuchte), 1.6 (stoich cathode), temp in 60, temp out 69, stoich anode 1.5, pressure anode 3.0, pressure cathode 2.67        
+
+
 
 if __name__ == "__main__":
 

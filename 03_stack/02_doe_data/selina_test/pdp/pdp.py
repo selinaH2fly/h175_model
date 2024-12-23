@@ -82,6 +82,9 @@ class PartialDependencePlotter(Modelcontainer):
             extra_y = np.interp(curr_value, grid, pred)  
             ax.plot(grid, pred, c= COLORS['primary'])
             ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
+            ax.set_ylim(0, 1)
+            ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1])
+
         plt.tight_layout()
 
         return axes
