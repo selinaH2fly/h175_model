@@ -1,3 +1,4 @@
+from tkinter import filedialog
 import customtkinter as ctk 
 import tkinter as tk
 
@@ -149,8 +150,9 @@ class Menu(ctk.CTkFrame):
  
     
     def save_plot(self):
-        print("we are working on it :)")
-        pass
+        filepath = filedialog.asksaveasfilename(defaultextension=".png", filetypes=[("PNG", "*.png"), ("JPEG", "*.jpg"), ("PDF", "*.pdf")])
+        if filepath:
+            self.fig.savefig(filepath)
     
     def create_save_btn(self, frame): 
         self.save_Button = ctk.CTkButton(master=frame, font=("Arial Bold", 15, "bold"), text="save Plot", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.save_plot)
