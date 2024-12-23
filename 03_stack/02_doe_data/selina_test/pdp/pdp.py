@@ -76,12 +76,17 @@ class PartialDependencePlotter(Modelcontainer):
         return grids, pdps
 
     def plot_pdps(self, grids, pdps, axes):
-        for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()):  
+        for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()): 
+            value_text = round(curr_value, 2) 
             for artist in ax.lines:
                 artist.remove()
+            for text in ax.texts:
+                text.remove()
             extra_y = np.interp(curr_value, grid, pred)  
             ax.plot(grid, pred, c= COLORS['primary'])
             ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
+            ax.text(value_text, extra_y + 0.1, str(value_text), ha='center', va='bottom', color='black')
+
             ax.set_ylim(0, 1)
             ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1])
 
