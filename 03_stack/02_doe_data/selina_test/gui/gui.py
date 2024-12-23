@@ -155,7 +155,7 @@ class Menu(ctk.CTkFrame):
             self.fig.savefig(filepath)
     
     def create_save_btn(self, frame): 
-        self.save_Button = ctk.CTkButton(master=frame, font=("Arial Bold", 15, "bold"), text="save Plot", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.save_plot)
+        self.save_Button = ctk.CTkButton(master=frame, font=("Arial Bold", 15, "bold"), text="Save Plot", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.save_plot)
         self.save_Button.pack(padx=20, pady=(0, 20))
 
     def _quit(self):
