@@ -36,10 +36,10 @@ class PartialDependencePlotter(Modelcontainer):
         return predictions_denormalized
 
     def create_subplots(self, title, num_features, model):
-        fig, axes = plt.subplots(int(np.ceil(num_features / 2)), 2, figsize=(12, 12))
+        fig, axes = plt.subplots(int(np.ceil(num_features / 2)), 2, figsize=(15, 15))
         axes = axes.flatten()
 
-        fig.subplots_adjust(hspace=2)
+        fig.subplots_adjust(hspace=0.2)
         fig.suptitle(title)
         for ax, name in zip(axes, model.model.feature_names):  
             ax.set_xlabel(f"{name}")
@@ -75,7 +75,12 @@ class PartialDependencePlotter(Modelcontainer):
             grids.append(grid)
             pdps.append(predictions)
         return grids, pdps
+    def set_axes(self, ax):
+           # y_min, y_max = ax.get_ylim()
+           # yticks = [y_min + i * (y_max - y_min) / 3 for i in range(4)]
+           # ax.set_yticks(yticks)
 
+            pass
     def plot_pdps(self, grids, pdps, axes, figure):
         for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()): 
             value_text = round(curr_value, 2) 
@@ -86,12 +91,12 @@ class PartialDependencePlotter(Modelcontainer):
             extra_y = np.interp(curr_value, grid, pred)  
             ax.plot(grid, pred, c= COLORS['primary'])
             ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
-            ax.text(value_text, extra_y + 0.1, str(value_text), ha='center', va='bottom', color='black')
+            #ax.text(value_text, extra_y + 0.05, str(value_text), ha='center', va='bottom', color='black')
 
-            ax.set_ylim(0, 1)
-            ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1])
-            #zoom_factory(ax)
-        #panhandler(figure)
+
+            self.set_axes(ax)
+
+
 
         plt.tight_layout()
         #plt.show()

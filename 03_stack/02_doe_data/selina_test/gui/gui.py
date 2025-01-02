@@ -2,7 +2,7 @@
 import tkinter as tk
 import customtkinter as ctk
 
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 
 from pdp.pdp import  PartialDependencePlotter
 
@@ -50,11 +50,8 @@ class Menu(ctk.CTkFrame):
 
         self.create_feature_widgets()
         self.create_btn()
-        self.create_axes_scale()
 
-    def create_axes_scale(self): 
-        frame = ctk.CTkFrame(master=self)
-        frame.pack(side="bottom", fill="x")
+   
 
     def create_btn(self): 
         frame = ctk.CTkFrame(master=self)
@@ -77,9 +74,13 @@ class Menu(ctk.CTkFrame):
     def update_plot(self):
         grids, pdps, pdp_plotter_new = self.get_new_pdp_plotter_values()
         axes = pdp_plotter_new.plot_pdps(grids, pdps, self.axes, self.fig)
+        #saved_ylim = [ax.get_ylim() for ax in self.axes]
+
+        #for ax, ylim in zip(self.axes, saved_ylim):
+        #    ax.set_ylim(ylim)
 
         self.fig.canvas.draw() 
-        return axes        
+
 
 
     def change_slider(self, value, name, entry_list):
@@ -91,13 +92,6 @@ class Menu(ctk.CTkFrame):
 
 
 
-
-    def create_scrollbar(self): 
-        scrollable_frame = ctk.CTkScrollableFrame(self)
-        scrollable_frame.pack(side="left", padx=10)
-        scrollable_frame.place(relwidth=1, relheight=0.8)
-
-        return scrollable_frame
     
     def get_object_by_name(self,name, list): 
         return next((ele for ele in list if ele.name == name), None)
@@ -112,7 +106,8 @@ class Menu(ctk.CTkFrame):
 
 
     def create_feature_widgets(self):
-        outer_frame = self.create_scrollbar()
+        outer_frame = CustomScrollableFrame(master=self, name="scrollable_menu")
+        outer_frame.place_frame()
         slider_list=[]
         entry_list=[]
         for i in self.model_container.model.feature_names:
@@ -170,6 +165,15 @@ class CustomSlider(ctk.CTkSlider):
         super().__init__(master, **kwargs)
         self.name = name 
 
+class CustomScrollableFrame(ctk.CTkScrollableFrame):
+    def __init__(self, master, name, **kwargs):
+        super().__init__(master, **kwargs)
+        self.name = name 
+
+    def place_frame(self, height=0.8):
+        self.pack(padx=10)
+        self.place(relwidth=1, relheight=height)
+
 class CustomEntry(ctk.CTkEntry):
     def __init__(self, master, name, **kwargs):
         super().__init__(master, **kwargs)
@@ -181,21 +185,23 @@ class CustomEntry(ctk.CTkEntry):
 class Main(ctk.CTkFrame): 
     def __init__(self, parent, menu, model, pdp_plotter, fig, axes):
         super().__init__(parent)    
-
+        self.feature_ranges = pdp_plotter.feature_ranges
         self.menu = menu
         self.fig = fig
         self.axes = axes
         self.place(relx=0.2, y=0, relwidth=0.8, relheight=1)
 
         #self.create_border()
-        
+        outer_frame = CustomScrollableFrame(master=self, name="scrollable_main")
+        outer_frame.place_frame(height=1)
+
 
         frame = ctk.CTkFrame(master=self)
         #label = ctk.CTkLabel(master = frame, text = "plot", bg_color='red')
-        #label.pack(expand=True, fill='both')
-        frame.pack(side='left', expand=True, fill='both', padx=20, pady=20)
-        self.plot_plots(fig, frame)
 
+        frame.pack(side='left', expand=True, fill='both', padx=20, pady=20)
+        self.create_canvas_and_toolbar(fig, frame)
+        #self.create_navigation_toolbar(fig, outer_frame, canvas)
 
     def create_border(self):
         self.outer_frame = ctk.CTkFrame(master=self, fg_color="gray")  
@@ -205,7 +211,41 @@ class Main(ctk.CTkFrame):
 
 
 
-    def plot_plots(self, fig, frame):
+    def create_canvas_and_toolbar(self, fig, frame):
+ 
+
         canvas = FigureCanvasTkAgg(fig, master=frame)
+        toolbar = NavigationToolbar2Tk(canvas, frame)
+        toolbar.update()
+        toolbar.pack(side="top", fill="x")
         canvas_widget = canvas.get_tk_widget()
         canvas_widget.pack(fill="both", expand=True)
+
+        self.fig.canvas.mpl_connect("draw_event", self.on_draw)
+        self.fig.canvas.mpl_connect("button_release_event", self.on_release)
+
+    def on_draw(self, event):
+        saved_ylim = [ax.get_ylim() for ax in self.axes]
+
+        for range, ax, ylim in zip(self.feature_ranges.values(), self.axes, saved_ylim):
+            ax.set_xlim(range)
+            #ax.set_ylim(ylim)
+
+    def on_release(self, event):
+        if event.inaxes:
+            new_ylim = event.inaxes.get_ylim()
+        for range, ax in zip(self.feature_ranges.values(), self.axes):
+            ax.set_xlim(range)
+            if new_ylim: 
+                ax.set_ylim(new_ylim)
+
+        self.fig.canvas.draw_idle()
+
+        
+
+    def create_navigation_toolbar(self, fig, frame, canvas):
+        toolbar = NavigationToolbar2Tk(FigureCanvasTkAgg(fig, frame), frame)
+        toolbar.update()
+        toolbar.pack(side="top", fill="x")
+        canvas.draw()
+   
