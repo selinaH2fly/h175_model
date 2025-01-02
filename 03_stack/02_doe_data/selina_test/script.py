@@ -11,7 +11,7 @@ if __name__ == "__main__":
     print("Start Main..")
 
     ## set title and grid_resolution
-    title = 'GPR DoE Model - Partial Dependence Plots'
+    title = 'localized partial dependence analysis'
     grid_resolution = 100
 
 
