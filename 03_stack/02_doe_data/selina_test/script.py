@@ -1,11 +1,5 @@
 
-import gpytorch
-from matplotlib import pyplot as plt
-import numpy as np
-from sklearn.inspection import PartialDependenceDisplay
-import torch
 from gui.gui import App
-import os, sys
 from pdp.pdp import  PartialDependencePlotter
 from  model.model import Modelcontainer
 
@@ -14,15 +8,19 @@ from  model.model import Modelcontainer
 
 
 if __name__ == "__main__":
+    print("Start Main..")
 
     ## set title and grid_resolution
     title = 'GPR DoE Model - Partial Dependence Plots'
     grid_resolution = 100
 
 
+    print("Load Model..")
 
     # load model
-    model_container = Modelcontainer("05_overall/05_fcs_dimensioning_model/Trained_Models/gpr_model_cell_voltage.pth")
+    model_container = Modelcontainer("Trained_Models/gpr_model_cell_voltage.pth")
+
+#    model_container = Modelcontainer("05_overall/05_fcs_dimensioning_model/Trained_Models/gpr_model_cell_voltage.pth")
     # get normalizations
     model_container.input_normalization = model_container.get_normalization(model_container.model.input_data_mean, model_container.model.input_data_std)
     model_container.target_normalization = model_container.get_normalization(model_container.model.target_data_mean, model_container.model.target_data_std) 
@@ -52,8 +50,9 @@ if __name__ == "__main__":
     # calc pdp and grids
     grids, pdps = pdp_plotter.calc_pdp(model_container)
     # first plot with default values  
-    pdp_plotter.plot_pdps(grids, pdps, axes)
+    pdp_plotter.plot_pdps(grids, pdps, axes, fig)
 
     
-    
+    print("Start GUI..")
+
     app = App(title, (1200, 1200), model_container,pdp_plotter, fig, axes)
