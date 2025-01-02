@@ -1,10 +1,11 @@
+
 import numpy as np
 import torch
-import csv
 import gpytorch
+
+import matplotlib
+
 import matplotlib.pyplot as plt
-import time
-from sklearn.inspection import PartialDependenceDisplay
 
 from model.model import Modelcontainer
 from gui.config import *
@@ -46,36 +47,36 @@ class PartialDependencePlotter(Modelcontainer):
             ax.grid(True, zorder=1)
 
         return fig, axes
+    def _create_grid(self, feature_name):
+        range_curr_feature = self.feature_ranges[feature_name]
+        return np.linspace(range_curr_feature[0], range_curr_feature[1], self.grid_resolution)
 
+    def _merge_arrays(self, fixed_values, grid, index):
+        tiled_fixed_values = np.tile(fixed_values, (self.grid_resolution, 1))
+        return np.hstack([tiled_fixed_values[:, :index], grid[:, None], tiled_fixed_values[:, index:]])
+    
+    def _predict(self, model_container, merged_array):
+        merged_array_normalized = self.normalize_tensor(merged_array, model_container.input_normalization)
+        merged_tensor = torch.tensor(merged_array_normalized, dtype=torch.float)
+        model_container.model.model.eval()
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            predictions = model_container.model.model(merged_tensor).mean.numpy()
+        return self.denormalize_preds(predictions, model_container.target_normalization)
 
     def calc_pdp(self,model_container): 
         grids = []
         pdps=[]
         for (index, value)in enumerate(self.input):
             fixed_values = [v for k, v in self.input.items() if k != value]
+            grid = self._create_grid(value)
+            merged_array = self._merge_arrays(fixed_values, grid, index)
+            predictions = self._predict(model_container, merged_array)
 
-            range_curr_feature = self.feature_ranges[value]
-
-            grid = np.linspace(range_curr_feature[0], range_curr_feature[1], self.grid_resolution)
-            tiled_fixed_values = np.tile(fixed_values, (self.grid_resolution, 1))
-            merged_array = np.hstack([tiled_fixed_values[:, :index], grid[:, None], tiled_fixed_values[:, index:]])
-            
-            # normalize for model
-            merged_array_normalized = self.normalize_tensor(merged_array, model_container.input_normalization)
-
-            # Convert to torch tensor
-            merged_tensor = torch.tensor(merged_array_normalized, dtype=torch.float)
-
-            # Compute the predictions
-            model_container.model.model.eval()
-            with torch.no_grad(), gpytorch.settings.fast_pred_var():
-                predictions =  model_container.model.model(merged_tensor).mean.numpy()
-            prediction_denormalized= self.denormalize_preds(predictions, model_container.target_normalization)
             grids.append(grid)
-            pdps.append(prediction_denormalized)
+            pdps.append(predictions)
         return grids, pdps
 
-    def plot_pdps(self, grids, pdps, axes):
+    def plot_pdps(self, grids, pdps, axes, figure):
         for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()): 
             value_text = round(curr_value, 2) 
             for artist in ax.lines:
@@ -89,10 +90,12 @@ class PartialDependencePlotter(Modelcontainer):
 
             ax.set_ylim(0, 1)
             ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1])
+            #zoom_factory(ax)
+        #panhandler(figure)
 
         plt.tight_layout()
-
-        return axes
+        #plt.show()
+        return axes, figure
   
 
         
