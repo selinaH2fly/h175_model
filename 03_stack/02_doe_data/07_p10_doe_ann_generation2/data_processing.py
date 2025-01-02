@@ -152,7 +152,8 @@ def assign_input_and_target_data(dataframe, target, params_pyhsics, data):
         elif target == 'anode_pressure_drop':
             target_data = [pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_anode_inlet'], df_dict['pressure_anode_outlet'])]
             input_data_dict = anode_dp_input_data_dict(df_dict, params_pyhsics)
-
+        elif target == 'IRIS_targets':
+            input_data_dict = IRIS_input_data_dict(df_dict,params_pyhsics)
         else:
             raise ValueError(f'Target variable {target} not found in the dataframe!')
 
