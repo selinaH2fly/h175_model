@@ -1,14 +1,9 @@
-from tkinter import filedialog
-import customtkinter as ctk 
-import tkinter as tk
 
-from matplotlib import pyplot as plt
-from matplotlib.animation import FuncAnimation
-import pdp.pdp
-import torch
+import tkinter as tk
 import customtkinter as ctk
-from matplotlib.figure import Figure
+
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
 from pdp.pdp import  PartialDependencePlotter
 
 ctk.set_appearance_mode('dark')
@@ -55,7 +50,11 @@ class Menu(ctk.CTkFrame):
 
         self.create_feature_widgets()
         self.create_btn()
+        self.create_axes_scale()
 
+    def create_axes_scale(self): 
+        frame = ctk.CTkFrame(master=self)
+        frame.pack(side="bottom", fill="x")
 
     def create_btn(self): 
         frame = ctk.CTkFrame(master=self)
@@ -77,7 +76,7 @@ class Menu(ctk.CTkFrame):
     
     def update_plot(self):
         grids, pdps, pdp_plotter_new = self.get_new_pdp_plotter_values()
-        axes = pdp_plotter_new.plot_pdps(grids, pdps, self.axes)
+        axes = pdp_plotter_new.plot_pdps(grids, pdps, self.axes, self.fig)
 
         self.fig.canvas.draw() 
         return axes        
@@ -150,7 +149,7 @@ class Menu(ctk.CTkFrame):
  
     
     def save_plot(self):
-        filepath = filedialog.asksaveasfilename(defaultextension=".png", filetypes=[("PNG", "*.png"), ("JPEG", "*.jpg"), ("PDF", "*.pdf")])
+        filepath = tk.filedialog.asksaveasfilename(defaultextension=".png", filetypes=[("PNG", "*.png"), ("JPEG", "*.jpg"), ("PDF", "*.pdf")])
         if filepath:
             self.fig.savefig(filepath)
     
