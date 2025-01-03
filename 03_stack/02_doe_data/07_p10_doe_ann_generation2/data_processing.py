@@ -71,11 +71,24 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     df = df[df['current'] >= cutoff_current]
 
     # Assign target data and input data
-    target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
-
+    # single target (e.g. only cell voltage)
+    if target in ('cell_voltage','cathode_pressure_drop','anode_pressure_drop','eta_lhv'):
+        target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
+    elif target == ['cell_voltage',
+                  'delta_pressure_cat_mbar',
+                  'T_cat_out_degC',
+                  'RH_cat_out_perc',
+                  'delta_pressure_an_mbar',
+                  'T_an_out_degC',
+                  'delta_pressure_cool_mbar',
+                  'T_an_out_degC']:
+        target_data, input_data_dict, feature_names = assign_multiple_targets(df, target, params_pyhsics, data)
+    else:
+        raise ValueError ('invalid number of targets selected')
     # Convert to pytorch tensors
     input_data_tensor   = torch.tensor(list(input_data_dict.values()), dtype=torch.float32).T
     target_data_tensor  = torch.tensor(target_data, dtype=torch.float32)
+    # target_data_tensor = torch.tensor(list(target_data.values()), dtype=torch.float32).T
 
     # Randomly split the data into training and testing sets
     train_size      = int(0.8 * len(input_data_tensor))
@@ -152,10 +165,10 @@ def assign_input_and_target_data(dataframe, target, params_pyhsics, data):
         elif target == 'anode_pressure_drop':
             target_data = [pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_anode_inlet'], df_dict['pressure_anode_outlet'])]
             input_data_dict = anode_dp_input_data_dict(df_dict, params_pyhsics)
-        elif target == 'IRIS_targets':
-            input_data_dict = IRIS_input_data_dict(df_dict,params_pyhsics)
+
         else:
             raise ValueError(f'Target variable {target} not found in the dataframe!')
+    
 
     # Extract feature names and write them to a file
     feature_names = list(input_data_dict.keys())
@@ -163,6 +176,49 @@ def assign_input_and_target_data(dataframe, target, params_pyhsics, data):
         for feature in feature_names:
             file.write(f'{feature}\n')
 
+    return target_data, input_data_dict, feature_names
+
+def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
+    # 2 major changes: new input variables in IRIS used and multiple output parameter
+    # Convert the dataframes to dictionaries
+    df_dict = dataframe.to_dict('list')
+    input_data_dict = IRIS_input_data_dict(df_dict, params_pyhsics) # new input variables in IRIS
+
+    # ensure targets is a list
+    if isinstance(targets,str):
+        targets=[targets]
+    # target_data_dict = {}
+    target_data_list = []
+    for target in targets:
+        if target in df_dict:
+            target_data_list.append(df_dict[target])
+        else:
+            if target == 'cell_voltage':
+                target_data_list.append(df_dict.get('metis_CVM_Cell_Voltage_Mean',[]))
+            elif target == 'delta_pressure_cat_mbar':
+                target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_cathode_inlet'], df_dict['pressure_cathode_outlet'])])
+            elif target == 'T_cat_out_degC':
+                target_data_list.append(df_dict['temp_cathode_outlet'])
+            elif target == 'RH_cat_out_perc':
+                target_data_list.append(df_dict['RH_Cathode_Outlet'])
+            elif target == 'delta_pressure_an_mbar':
+                target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_anode_inlet'], df_dict['pressure_anode_outlet'])])
+            elif target == 'T_an_out_degC':
+                target_data_list.append(df_dict.get('temp_anode_outlet',[]))
+            elif target == 'delta_pressure_cool_mbar':
+                target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_coolant_inlet'], df_dict['pressure_coolant_outlet'])])
+            elif target == 'T_cool_out_degC':
+                target_data_list.append(df_dict.get('temp_coolant_outlet',[]))
+            else:
+                raise ValueError(f'Target variable {target} not found in the dataframe!')
+    # convert the list of lists to a 2D structure (row per sample, column per target)
+    target_data = list(zip(*target_data_list)) 
+  
+    # Extract feature names and write them to a file
+    feature_names = list(input_data_dict.keys())
+    with open('feature_names.txt', 'w') as file:
+        for feature in feature_names:
+            file.write(f'{feature}\n')
     return target_data, input_data_dict, feature_names
 
 # Default input data dict
@@ -265,4 +321,4 @@ def IRIS_input_data_dict(df_dict, params_physics):
 
     input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet']
     input_data_dict['flow_coolant_lpm'] = df_dict['flow_coolant']
-    
+    return input_data_dict 

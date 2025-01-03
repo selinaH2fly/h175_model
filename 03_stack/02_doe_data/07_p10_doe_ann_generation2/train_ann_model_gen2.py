@@ -104,7 +104,11 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 
             # Forward pass, backward pass, and optimize
             outputs = model(inputs)
-            loss = criterion(outputs, targets.unsqueeze(1))
+            if targets.ndim == 1:
+                targets=targets.unsqueeze(1) # reshape target tensor(1D) to [batch_size,1]
+            elif targets.ndim == 3 and targets.size(1) == 1: #multi-target case with extra dimension
+                targets = targets.squeeze(1) # remove the unnecessary singleton dimension
+            loss = criterion(outputs, targets)
             loss.backward()
             optimizer.step()
 
@@ -129,7 +133,12 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 
             # # Compute the test loss
             output_test = model(test_input_tensor)
-            test_loss = criterion(output_test,test_target_tensor.unsqueeze(1))
+            if test_target_tensor.ndim == 1:
+                test_target_tensor=test_target_tensor.unsqueeze(1) # reshape target tensor(1D) to [batch_size,1]
+            elif test_target_tensor.ndim == 3 and test_target_tensor.size(1) == 1: #multi-target case with extra dimension
+                test_target_tensor = test_target_tensor.squeeze(1) # remove the unnecessary singleton dimension
+            # test_loss = criterion(output_test,test_target_tensor.unsqueeze(1))
+            test_loss = criterion(output_test,test_target_tensor)
             # test_loss = eval_prediction_performance(model, test_input_tensor, test_target_tensor)
             # def eval_prediction_performance(model, mll, input_tensor, target_tensor):
             print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}')
@@ -211,12 +220,27 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 if __name__ == '__main__':
     # Create an ArgumentParser object
     parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data")
-    parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
+    #parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
     parser.add_argument("-c", "--cutoff", type=float, help="Datapoints below cutoff current are removed from training data", default=20.0)
-    parser.add_argument("-m", "--model", type=str, help="Load a pretrained GPR model", default=None)
+    parser.add_argument("-m", "--model", type=str, help="Load a pretrained ANN model", default=None)
     parser.add_argument("--data", type=str, choices=["high_amp","high_temp"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="high_amp")
 
-    args = parser.parse_args()
+    target_selected = input("Enter target of training (options: 'cell_voltage', 'cathode_pressure_drop', 'anode_pressure_drop','eta_lhv','IRIS'):")
+    if target_selected == 'IRIS':
+        target = ['cell_voltage',
+                  'delta_pressure_cat_mbar',
+                  'T_cat_out_degC',
+                  'RH_cat_out_perc',
+                  'delta_pressure_an_mbar',
+                  'T_an_out_degC',
+                  'delta_pressure_cool_mbar',
+                  'T_an_out_degC']
+    elif target_selected in ['cell_voltage','cathode_pressure_drop','anode_pressure_drop','eta_lhv']:
+        target = target_selected 
+    else:
+        raise ValueError(f'Invalid target variable selected.')
 
+    args = parser.parse_args()
     # Call the train_gpr_model function                        
-    train_gpr_model(args.target, args.cutoff, args.model, args.data)
+    #train_gpr_model(args.target, args.cutoff, args.model, args.data)
+    train_gpr_model(target, args.cutoff, args.model, args.data)
