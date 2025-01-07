@@ -24,8 +24,8 @@ import parameters
 from file_handling import create_experiment_folder
 from ann_model import ANN_Stack_Model
 from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, preprocess_data
-from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance, plot_model_performance, create_prediction_performance_video
-from partial_dependence_analysis import plot_partial_dependence
+from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance, plot_prediction_performance_multi_target, plot_model_performance, create_prediction_performance_video, create_prediction_performance_video_multiple_target
+from partial_dependence_analysis import plot_partial_dependence, plot_partial_dependence_multi_target
 
 def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, data='high_amp'):
     # Load parameters
@@ -127,9 +127,12 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 
         if i % _params_logging.log_interval == 0:
 
+            plot_prediction_performance_multi_target(model, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
+            plot_prediction_performance_multi_target(model, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
+
             # Plot the model performance
-            plot_prediction_performance(model, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
-            plot_prediction_performance(model, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
+            #plot_prediction_performance(model, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
+            #plot_prediction_performance(model, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
 
             # # Compute the test loss
             output_test = model(test_input_tensor)
@@ -154,8 +157,10 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     i = i + 1
     if i % _params_logging.log_interval == 0:
 
-            plot_prediction_performance(model, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
-            plot_prediction_performance(model, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
+          #  plot_prediction_performance(model, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
+          #  plot_prediction_performance(model, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
+            plot_prediction_performance_multi_target(model, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
+            plot_prediction_performance_multi_target(model, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
 
         # test_loss = eval_prediction_performance(model, mll, test_input_tensor, test_target_tensor)
         # print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}\n')
@@ -176,9 +181,15 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         'train_input_tensor': train_input_tensor,
         'train_target_tensor': train_target_tensor
     }
-    torch.save(model_dict,'ann_model.pt')
-    # torch.save(model.state_dict(), "ann_doe_mode_final.pt")
-    torch.save(model_dict, f'ann_model_{target}.pt')  
+        # Determine whether we're handling single or multiple targets
+    if isinstance(target, list):  # Multi-target case
+        torch.save(model_dict,'ann_model_multi_target.pt')
+        # torch.save(model.state_dict(), "ann_doe_mode_final.pt")
+        torch.save(model_dict, f'ann_model_multi_target.pt') 
+    else: # single target
+        torch.save(model_dict,'ann_model.pt')
+        # torch.save(model.state_dict(), "ann_doe_mode_final.pt")
+        torch.save(model_dict, f'ann_model_{target}.pt')  
 
     # Save the loss values and the corresponding iteration values to a dat file
     with open('loss_values.dat', 'w', newline='') as file:
@@ -190,9 +201,14 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     os.mkdir('partial_dependence_analysis/partial_dependence_plots')
     os.mkdir('partial_dependence_analysis/partial_dependence_data')
 
+  #  # Plot the partial dependence plots
+  #  for current_value in [200, 300, 400, 500, 600, 700]:
+  #      plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
+
     # Plot the partial dependence plots
-    for current_value in [200, 300, 400, 500, 600, 700]:
-        plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
+    # for current_value in [200, 300, 400, 500, 600, 700]:
+    for current_value in [200, 300]:
+        plot_partial_dependence_multi_target(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
             
     # Plot the loss to a new figure
     fig = plt.figure(figsize=(8, 6))
@@ -208,8 +224,10 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
     plt.close()
 
     # Create a video from the model performance snapshots
-    create_prediction_performance_video(test=True)
-    create_prediction_performance_video(test=False)
+   # create_prediction_performance_video(test=True)
+   # create_prediction_performance_video(test=False)
+    create_prediction_performance_video_multiple_target(test=True,target=target)
+    create_prediction_performance_video_multiple_target(test=False,target=target)
 
     print(f'\nTraining of the artificial neural network model for target variable {target} is completed!')
     print('___________________________________________________________________________________________\n')
@@ -228,13 +246,13 @@ if __name__ == '__main__':
     target_selected = input("Enter target of training (options: 'cell_voltage', 'cathode_pressure_drop', 'anode_pressure_drop','eta_lhv','IRIS'):")
     if target_selected == 'IRIS':
         target = ['cell_voltage',
-                  'delta_pressure_cat_mbar',
-                  'T_cat_out_degC',
+                  'press_cat_out_bara',
+                  'Temp_cat_out_degC',
                   'RH_cat_out_perc',
-                  'delta_pressure_an_mbar',
-                  'T_an_out_degC',
-                  'delta_pressure_cool_mbar',
-                  'T_an_out_degC']
+                  'press_an_out_bara',
+                  'Temp_an_out_degC',
+                  'press_cool_out_bara',
+                  'Temp_cool_out_degC']
     elif target_selected in ['cell_voltage','cathode_pressure_drop','anode_pressure_drop','eta_lhv']:
         target = target_selected 
     else:

@@ -7,6 +7,114 @@ import warnings
 from gpytorch.utils.warnings import GPInputWarning
 import torch.nn as nn
 
+
+def plot_prediction_performance_multi_target(
+    model, 
+    input_tensor, 
+    target_tensor, 
+    iteration, 
+    target,  # Can be a single target (str) or list of targets
+    target_normalization,  # Tuple: (target_data_mean, target_data_std)
+    test=True
+):
+    """
+    Handles both single and multi-target cases dynamically.
+    """
+    # Unpack target normalization
+    target_data_mean, target_data_std = target_normalization
+
+    model.eval()
+    with torch.no_grad():
+        predictions = model(input_tensor).numpy()  # Forward pass through the model
+
+    # Determine whether we're handling single or multiple targets
+    if isinstance(target, list):  # Multi-target case
+        for i, target_name in enumerate(target):
+            # Extract specific target predictions and corresponding true values
+            target_predictions = predictions[:, i]
+            target_true = target_tensor[:, i]
+
+            # Pass the target-specific data to the plotting function
+            plot_single_target_performance(
+                target_name, target_predictions, target_true, iteration, 
+                (target_data_mean[i], target_data_std[i]), test
+            )
+    else:  # Single-target case
+        target_name = target
+        target_predictions = predictions
+        target_true = target_tensor
+
+        # Pass the single-target data to the plotting function
+        plot_single_target_performance(
+            target_name, target_predictions, target_true, iteration, 
+            (target_data_mean, target_data_std), test
+        )
+
+
+def plot_single_target_performance(
+    target, predictions, targets, iteration, target_normalization, test=True
+):
+    """
+    Helper function to plot and save performance for a single target.
+    """
+    mean, std = target_normalization  # Extract mean and std for the target
+
+    # Denormalize the target tensor and the predictions
+    targets = targets.numpy() * std.numpy() + mean.numpy()
+    predictions = predictions * std.numpy() + mean.numpy()
+
+    # Initialize plot
+    f, ax = plt.subplots(1, 1)
+    mgr = plt.get_current_fig_manager()
+    mgr.resize(720, 720)
+
+    # Set the title
+    ax.set_title(f'Model Performance Snapshot Test Data - Iteration: {iteration}') if test else ax.set_title(f'Model Performance Snapshot Training Data - Iteration: {iteration}')
+
+    # Set the labels
+    ax.set_xlabel(f'{target} Targets')
+    ax.set_ylabel(f'{target} Predictions')
+
+    # Set axis limits to min and max values of the targets + 10% (rounded to nearest 0.1)
+    y_min = np.floor((np.min(targets) * 0.9) * 10) / 10
+    y_max = np.ceil((np.max(targets) * 1.1) * 10) / 10
+    ax.set_xlim([y_min, y_max])
+    ax.set_ylim([y_min, y_max])
+
+    # Set the aspect ratio to be equal
+    ax.grid(True, zorder=1)
+
+    # Plot the diagonal line
+    ax.plot([y_min, y_max], [y_min, y_max], 'k--', lw=2)
+
+    # Plot target vs. predictions
+    ax.plot(targets, predictions, 'o', label='Training Data', color='blue')
+
+    # Compute the RMS error, R2 score, max error
+    rms_error = np.sqrt(np.mean((targets - predictions) ** 2))
+    r2_score = np.corrcoef(targets.flatten(), predictions.flatten())[0, 1] ** 2
+    max_error = np.max(np.abs(targets - predictions))
+
+    # Add text to the plot
+    ax.text(
+        0.05, 0.95, 
+        f'RMS Error: {rms_error:.4f}\nMax Error: {max_error:.4f}\nR2 Score: {r2_score:.4f}', 
+        horizontalalignment='left', 
+        verticalalignment='top', 
+        transform=ax.transAxes, 
+        fontsize=10,
+        bbox=dict(facecolor='white', alpha=0.8, edgecolor='none', pad=3.0)  # Add background color
+    )
+
+    # Save the figure to the model performance snapshots folder
+    path = 'model_performance_snapshots/test' if test else 'model_performance_snapshots/train'
+    target_path = os.path.join(path, target)
+    os.makedirs(target_path, exist_ok=True)
+    plt.savefig(f'{target_path}/model_performance_snapshot_{iteration}.png', dpi=300, bbox_inches='tight')
+
+    plt.close()
+
+
 # Plot the model performance
 def plot_prediction_performance(model, input_tensor, target_tensor, iteration, target="voltage", target_normalization=(0, 1), test=True):
 
@@ -239,5 +347,80 @@ def create_prediction_performance_video(test=True):
 
     # Change the current working directory back to the experiment folder
     os.chdir("../..")
+
+    return None
+
+
+def create_prediction_performance_video_multiple_target(test=True, target=None):
+    """
+    Creates prediction performance videos for the specified targets.
+    Handles folder structure: model_performance_snapshots/test/<target> or
+    model_performance_snapshots/train/<target>.
+    
+    Parameters:
+        test (bool): If True, process test data; if False, process train data.
+        target (list): List of targets to process (e.g., ['cell_voltage', 'press_an_out_bara']).
+    """
+    if not target or not isinstance(target, list):
+        raise ValueError("A valid target list must be provided as a list of strings.")
+
+    # Define the base folder and mode (test/train)
+    # base_path = 'model_performance_snapshots'
+    base_path = 'snapshots'
+    mode_folder = 'test' if test else 'train'
+
+    # Loop through each target to process
+    for current_target in target:
+        # Construct the path for the current target
+        target_path = os.path.join(base_path, mode_folder, current_target)
+
+        # Check if the directory exists
+        if not os.path.exists(target_path):
+            raise FileNotFoundError(f"Directory does not exist: {target_path}")
+
+        # Change to the target directory
+        print(f"Processing target: {current_target}")
+        print(f"Changing directory to: {target_path}")
+        os.chdir(target_path)
+
+        # Set the output video file name
+        output_video = f"model_performance_evolution_{mode_folder}_{current_target}.avi"
+
+        # Define the frame rate
+        frame_rate = 5  # Adjust as needed
+
+        # Get a list of the PNG files in the folder
+        frame_files = sorted(
+            [f for f in os.listdir(target_path) if f.startswith("snapshot")],
+            key=lambda x: int(''.join(filter(str.isdigit, os.path.splitext(x)[0])))
+        )
+
+        # Ensure there are frames to process
+        if not frame_files:
+            print(f"No frames found for target: {current_target}")
+            os.chdir("../../..")  # Return to the experiment folder
+            continue
+
+        # Extract frame size from the first frame
+        frame_path = os.path.join(target_path, frame_files[0])
+        frame = cv2.imread(frame_path)
+        height, width, _ = frame.shape
+
+        # Initialize VideoWriter
+        fourcc = 0  # Choose appropriate codec if needed
+        out = cv2.VideoWriter(output_video, fourcc, frame_rate, (width, height))
+
+        # Loop through the PNG frames and add them to the video
+        for frame_file in frame_files:
+            frame_path = os.path.join(target_path, frame_file)
+            frame = cv2.imread(frame_path)
+            out.write(frame)
+
+        # Release the VideoWriter
+        out.release()
+        print(f"Video creation complete for target: {current_target}")
+
+        # Change back to the base folder
+        os.chdir("../../..")
 
     return None

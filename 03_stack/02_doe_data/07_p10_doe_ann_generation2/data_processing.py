@@ -75,13 +75,13 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     if target in ('cell_voltage','cathode_pressure_drop','anode_pressure_drop','eta_lhv'):
         target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
     elif target == ['cell_voltage',
-                  'delta_pressure_cat_mbar',
-                  'T_cat_out_degC',
+                  'press_cat_out_bara',
+                  'Temp_cat_out_degC',
                   'RH_cat_out_perc',
-                  'delta_pressure_an_mbar',
-                  'T_an_out_degC',
-                  'delta_pressure_cool_mbar',
-                  'T_an_out_degC']:
+                  'press_an_out_bara',
+                  'Temp_an_out_degC',
+                  'press_cool_out_bara',
+                  'Temp_cool_out_degC']:
         target_data, input_data_dict, feature_names = assign_multiple_targets(df, target, params_pyhsics, data)
     else:
         raise ValueError ('invalid number of targets selected')
@@ -105,8 +105,16 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     # Get means and standard deviations for normalization
     input_data_mean = input_data_tensor.mean(dim=0)
     input_data_std = input_data_tensor.std(dim=0)
-    target_data_mean = target_data_tensor.mean()
-    target_data_std = target_data_tensor.std()
+    #target_data_mean = target_data_tensor.mean()
+    #target_data_std = target_data_tensor.std()
+
+    # Handle single-target and multi-target cases for normalization
+    if target_data_tensor.ndim == 2:  # Multi-target case
+        target_data_mean = target_data_tensor.mean(dim=0)  # Vector of means
+        target_data_std = target_data_tensor.std(dim=0)    # Vector of std deviations
+    else:  # Single-target case
+        target_data_mean = target_data_tensor.mean()  # Scalar mean
+        target_data_std = target_data_tensor.std()    # Scalar std deviation
 
     # Normalize the training and test data
     train_input_tensor = (train_input_tensor - input_data_mean) / input_data_std
@@ -194,21 +202,27 @@ def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
             target_data_list.append(df_dict[target])
         else:
             if target == 'cell_voltage':
-                target_data_list.append(df_dict.get('metis_CVM_Cell_Voltage_Mean',[]))
-            elif target == 'delta_pressure_cat_mbar':
-                target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_cathode_inlet'], df_dict['pressure_cathode_outlet'])])
-            elif target == 'T_cat_out_degC':
+                target_data_list.append(df_dict['metis_CVM_Cell_Voltage_Mean'])
+            elif target == 'press_cat_out_bara':
+                press_cat_out_bara = [value + 1 for value in df_dict['pressure_cathode_outlet']]
+                target_data_list.append(press_cat_out_bara)
+                #target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_cathode_inlet'], df_dict['pressure_cathode_outlet'])])
+            elif target == 'Temp_cat_out_degC':
                 target_data_list.append(df_dict['temp_cathode_outlet'])
             elif target == 'RH_cat_out_perc':
                 target_data_list.append(df_dict['RH_Cathode_Outlet'])
-            elif target == 'delta_pressure_an_mbar':
-                target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_anode_inlet'], df_dict['pressure_anode_outlet'])])
-            elif target == 'T_an_out_degC':
-                target_data_list.append(df_dict.get('temp_anode_outlet',[]))
-            elif target == 'delta_pressure_cool_mbar':
-                target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_coolant_inlet'], df_dict['pressure_coolant_outlet'])])
-            elif target == 'T_cool_out_degC':
-                target_data_list.append(df_dict.get('temp_coolant_outlet',[]))
+            elif target == 'press_an_out_bara':
+                press_an_out_bara = [value + 1 for value in df_dict['pressure_anode_outlet']]
+                target_data_list.append(press_an_out_bara)
+                # target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_anode_inlet'], df_dict['pressure_anode_outlet'])])
+            elif target == 'Temp_an_out_degC':
+                target_data_list.append(df_dict['temp_anode_outlet'])
+            elif target == 'press_cool_out_bara':
+                press_cool_out_bara = [value + 1 for value in df_dict['pressure_coolant_outlet']]
+                target_data_list.append(press_cool_out_bara)
+                #target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_coolant_inlet'], df_dict['pressure_coolant_outlet'])])
+            elif target == 'Temp_cool_out_degC':
+                target_data_list.append(df_dict['temp_coolant_outlet'])
             else:
                 raise ValueError(f'Target variable {target} not found in the dataframe!')
     # convert the list of lists to a 2D structure (row per sample, column per target)
