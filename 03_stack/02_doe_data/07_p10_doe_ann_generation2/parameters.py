@@ -3,7 +3,7 @@ import numpy as np
 class Training_Parameters:
 
     def __init__(self):
-        self.epochs = 1000 # 10000 # 5000000/100
+        self.epochs = 20000 # 5000000/100
         self.batch_size = 4
         self.learning_rate = 1e-4
         self.split_ratio = 0.8

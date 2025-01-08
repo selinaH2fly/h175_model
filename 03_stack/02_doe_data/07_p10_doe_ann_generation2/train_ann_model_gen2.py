@@ -245,7 +245,7 @@ if __name__ == '__main__':
 
     target_selected = input("Enter target of training (options: 'cell_voltage', 'cathode_pressure_drop', 'anode_pressure_drop','eta_lhv','IRIS'):")
     if target_selected == 'IRIS':
-        target = ['cell_voltage',
+        target = ['cell_voltage_V',
                   'press_cat_out_bara',
                   'Temp_cat_out_degC',
                   'RH_cat_out_perc',

@@ -74,7 +74,7 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     # single target (e.g. only cell voltage)
     if target in ('cell_voltage','cathode_pressure_drop','anode_pressure_drop','eta_lhv'):
         target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
-    elif target == ['cell_voltage',
+    elif target == ['cell_voltage_V',
                   'press_cat_out_bara',
                   'Temp_cat_out_degC',
                   'RH_cat_out_perc',
@@ -201,7 +201,7 @@ def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
         if target in df_dict:
             target_data_list.append(df_dict[target])
         else:
-            if target == 'cell_voltage':
+            if target == 'cell_voltage_V':
                 target_data_list.append(df_dict['metis_CVM_Cell_Voltage_Mean'])
             elif target == 'press_cat_out_bara':
                 press_cat_out_bara = [value + 1 for value in df_dict['pressure_cathode_outlet']]

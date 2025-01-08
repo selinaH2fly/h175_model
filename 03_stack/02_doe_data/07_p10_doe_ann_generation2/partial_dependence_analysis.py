@@ -403,7 +403,11 @@ def plot_partial_dependence_multi_target(
             # Denormalize grid and PDP
             grid = grid * input_data_std_np[i] + input_data_mean_np[i]
             pdp = pdp[:, j] if pdp.ndim > 1 else pdp
-            pdp = pdp * target_data_std_np[j] + target_data_mean_np[j]
+            if target_data_std_np.ndim ==0: # single target case
+                pdp= pdp * target_data_std_np + target_data_std_np
+            else: # multiple target case
+                pdp = pdp * target_data_std_np[j] + target_data_mean_np[j]
+            # pdp = pdp * target_data_std_np[j] + target_data_mean_np[j]
 
             # Plot
             ax.plot(grid, pdp, label=f'{current_target}')

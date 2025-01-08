@@ -351,76 +351,154 @@ def create_prediction_performance_video(test=True):
     return None
 
 
+# def create_prediction_performance_video_multiple_target(test=True, target=None):
+#     """
+#     Creates prediction performance videos for the specified targets.
+#     Handles folder structure: model_performance_snapshots/test/<target> or
+#     model_performance_snapshots/train/<target>.
+    
+#     Parameters:
+#         test (bool): If True, process test data; if False, process train data.
+#         target (list): List of targets to process (e.g., ['cell_voltage', 'press_an_out_bara']).
+#     """
+#     if not target or not isinstance(target, list):
+#         raise ValueError("A valid target list must be provided as a list of strings.")
+
+#     # Define the base folder and mode (test/train)
+#     # base_path = 'model_performance_snapshots'
+#     base_path = 'snapshots'
+#     mode_folder = 'test' if test else 'train'
+
+#     # Loop through each target to process
+#     for current_target in target:
+#         # Construct the path for the current target
+#         target_path = os.path.join(base_path, mode_folder, current_target)
+
+#         # Check if the directory exists
+#         if not os.path.exists(target_path):
+#             raise FileNotFoundError(f"Directory does not exist: {target_path}")
+
+#         # Change to the target directory
+#         print(f"Processing target: {current_target}")
+#         print(f"Changing directory to: {target_path}")
+#         os.chdir(target_path)
+
+#         # Set the output video file name
+#         output_video = f"model_performance_evolution_{mode_folder}_{current_target}.avi"
+
+#         # Define the frame rate
+#         frame_rate = 5  # Adjust as needed
+
+#         # Get a list of the PNG files in the folder
+#         frame_files = sorted(
+#             [f for f in os.listdir(target_path) if f.startswith("snapshot")],
+#             key=lambda x: int(''.join(filter(str.isdigit, os.path.splitext(x)[0])))
+#         )
+
+#         # Ensure there are frames to process
+#         if not frame_files:
+#             print(f"No frames found for target: {current_target}")
+#             os.chdir("../../..")  # Return to the experiment folder
+#             continue
+
+#         # Extract frame size from the first frame
+#         frame_path = os.path.join(target_path, frame_files[0])
+#         frame = cv2.imread(frame_path)
+#         height, width, _ = frame.shape
+
+#         # Initialize VideoWriter
+#         fourcc = 0  # Choose appropriate codec if needed
+#         out = cv2.VideoWriter(output_video, fourcc, frame_rate, (width, height))
+
+#         # Loop through the PNG frames and add them to the video
+#         for frame_file in frame_files:
+#             frame_path = os.path.join(target_path, frame_file)
+#             frame = cv2.imread(frame_path)
+#             out.write(frame)
+
+#         # Release the VideoWriter
+#         out.release()
+#         print(f"Video creation complete for target: {current_target}")
+
+#         # Change back to the base folder
+#         os.chdir("../../..")
+
+#     return None
+
+
+
 def create_prediction_performance_video_multiple_target(test=True, target=None):
     """
     Creates prediction performance videos for the specified targets.
-    Handles folder structure: model_performance_snapshots/test/<target> or
-    model_performance_snapshots/train/<target>.
+    Handles folder structure: snapshots/test/<target> or snapshots/train/<target>.
     
     Parameters:
         test (bool): If True, process test data; if False, process train data.
-        target (list): List of targets to process (e.g., ['cell_voltage', 'press_an_out_bara']).
+        target (str or list): Single target as a string or list of targets (e.g., ['cell_voltage', 'press_an_out_bara']).
     """
-    if not target or not isinstance(target, list):
-        raise ValueError("A valid target list must be provided as a list of strings.")
+    if not target:
+        raise ValueError("A valid target or list of targets must be provided.")
+    
+    # Ensure target is a list
+    if isinstance(target, str):
+        target = [target]
 
     # Define the base folder and mode (test/train)
-    # base_path = 'model_performance_snapshots'
-    base_path = 'snapshots'
+    base_path = 'model_performance_snapshots'
     mode_folder = 'test' if test else 'train'
 
-    # Loop through each target to process
+    # Define the folder where the videos will be saved
+    output_folder = os.path.dirname(base_path)  # Parent directory of 'snapshots'
+
     for current_target in target:
         # Construct the path for the current target
         target_path = os.path.join(base_path, mode_folder, current_target)
 
-        # Check if the directory exists
         if not os.path.exists(target_path):
-            raise FileNotFoundError(f"Directory does not exist: {target_path}")
-
-        # Change to the target directory
-        print(f"Processing target: {current_target}")
-        print(f"Changing directory to: {target_path}")
-        os.chdir(target_path)
-
-        # Set the output video file name
-        output_video = f"model_performance_evolution_{mode_folder}_{current_target}.avi"
-
-        # Define the frame rate
-        frame_rate = 5  # Adjust as needed
-
-        # Get a list of the PNG files in the folder
-        frame_files = sorted(
-            [f for f in os.listdir(target_path) if f.startswith("snapshot")],
-            key=lambda x: int(''.join(filter(str.isdigit, os.path.splitext(x)[0])))
-        )
-
-        # Ensure there are frames to process
-        if not frame_files:
-            print(f"No frames found for target: {current_target}")
-            os.chdir("../../..")  # Return to the experiment folder
+            print(f"Directory does not exist: {target_path}")
             continue
 
-        # Extract frame size from the first frame
+        print(f"Processing target: {current_target}")
+
+        # Set the output video file name in the parent folder
+        output_video = os.path.join(
+            output_folder, f"model_performance_evolution_{mode_folder}_{current_target}.avi"
+        )
+
+        # Frame rate
+        frame_rate = 5
+
+        # Get a list of PNG files in the folder
+        frame_files = sorted(
+            [f for f in os.listdir(target_path) if f.endswith(".png")],
+            key=lambda x: int(''.join(filter(str.isdigit, os.path.splitext(x)[0])) or 0)
+        )
+
+        if not frame_files:
+            print(f"No frames found for target: {current_target}")
+            continue
+
+        # Read the first frame to determine frame size
         frame_path = os.path.join(target_path, frame_files[0])
         frame = cv2.imread(frame_path)
+        if frame is None:
+            print(f"Error reading the first frame: {frame_path}")
+            continue
         height, width, _ = frame.shape
 
         # Initialize VideoWriter
-        fourcc = 0  # Choose appropriate codec if needed
+        fourcc = cv2.VideoWriter_fourcc(*'XVID')
         out = cv2.VideoWriter(output_video, fourcc, frame_rate, (width, height))
 
-        # Loop through the PNG frames and add them to the video
         for frame_file in frame_files:
             frame_path = os.path.join(target_path, frame_file)
             frame = cv2.imread(frame_path)
-            out.write(frame)
+            if frame is not None:
+                out.write(frame)
+            else:
+                print(f"Skipped invalid frame: {frame_path}")
 
-        # Release the VideoWriter
         out.release()
-        print(f"Video creation complete for target: {current_target}")
-
-        # Change back to the base folder
-        os.chdir("../../..")
+        print(f"Video creation complete: {output_video}")
 
     return None
