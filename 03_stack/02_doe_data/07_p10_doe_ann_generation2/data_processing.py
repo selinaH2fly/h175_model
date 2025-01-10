@@ -333,6 +333,7 @@ def IRIS_input_data_dict(df_dict, params_physics):
     input_data_dict['H2_concentration'] = df_dict['Anode_H2_Concentration'] 
     input_data_dict['stoich_anode'] = df_dict['anode_stoich']
 
-    input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet']
+    input_data_dict['pressure_coolant_in_bara'] = [pressure_barg + params_physics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_coolant_inlet']]
+    input_data_dict['temp_coolant_inl_degC'] = df_dict['temp_coolant_inlet']
     input_data_dict['flow_coolant_lpm'] = df_dict['flow_coolant']
     return input_data_dict 
