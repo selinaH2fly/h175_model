@@ -3,6 +3,7 @@ import tkinter as tk
 import customtkinter as ctk
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+from  model.model import Modelcontainer
 
 from pdp.pdp import  PartialDependencePlotter
 
@@ -19,6 +20,7 @@ class App(ctk.CTk):
         super().__init__()
         self.title(title)
         self.geometry(f'{size[0]}x{size[1]}')
+        self.model_update_callback = None
 
         self.pdp_plotter = pdp_plotter
         self.model_container = model_container
@@ -29,15 +31,31 @@ class App(ctk.CTk):
         self.menu = Menu(self, self.model_container, self.pdp_plotter, self.fig, self.axes)
         self.main = Main(self, self.menu, self.model_container, self.pdp_plotter, self.fig, self.axes)
 
-        self.mainloop()
 
 
-
+    
+    def set_model_update_callback(self, callback):
+       # self.model_update_callback = callback
+       # print("Callback has been set.")  # Debugging statement
+        pass
+    
+    def get_new_model_path(self):
+        filepath = tk.filedialog.askopenfilename(
+            title="Wähle eine Datei aus",  # Titel des Dialogs
+            filetypes=[( "PyTorch-Modelldateien", "*.pth")]
+        )
+        if filepath:
+                print(f"Ausgewählte Datei: {filepath}")  # Pfad der ausgewählten Datei anzeigen
+                #if self.model_update_callback:
+                #    self.model_update_callback(filepath)  # Call the callback with the new model path
+                
+              
 
 
 class Menu(ctk.CTkFrame):
-    def __init__(self, parent, model_container, pdp_plotter, fig, axes):
-        super().__init__(parent)
+    def __init__(self, master, model_container, pdp_plotter, fig, axes):
+        super().__init__(master)
+        self.master = master
         self.model_container=model_container
         self.target = pdp_plotter.target
         self.feature_ranges = pdp_plotter.feature_ranges
@@ -58,13 +76,10 @@ class Menu(ctk.CTkFrame):
         frame.pack(side="bottom", fill="x")
         #frame.pack(padx=20, pady=10,  side=tk.BOTTOM)
 
-        self.create_save_btn(frame)
+        self.create_load_model_btn(frame)
         self.create_quit_btn(frame)
 
-    def update_label_slider_value(self, value, name): 
-        label = self.label_dict[f"label_{name}"]
-        label.configure(text=f"{name}: {value:.2f}")  
-        self.slider_dict[f"{name}"] = round(float(value), 2)
+
 
     def get_new_pdp_plotter_values(self): 
         pdp_plotter_new = PartialDependencePlotter(self.target, self.grid_resolution, self.feature_ranges, self.slider_dict)
@@ -81,7 +96,10 @@ class Menu(ctk.CTkFrame):
 
         self.fig.canvas.draw() 
 
-
+    def update_label_slider_value(self, value, name): 
+        label = self.label_dict[f"label_{name}"]
+        label.configure(text=f"{name}: {value:.2f}")  
+        self.slider_dict[f"{name}"] = round(float(value), 2)
 
     def change_slider(self, value, name, entry_list):
         entry = self.get_object_by_name(name, entry_list)
@@ -140,16 +158,23 @@ class Menu(ctk.CTkFrame):
         self.pack(expand=True)
         self.place(x=0, y=0, relwidth=0.2, relheight=1)
 
+
+
+        
+       
+       
+       
+       
+       
+       
+       
+    def upload_new_model(self):
+        self.master.get_new_model_path()
+
+        
     
- 
-    
-    def save_plot(self):
-        filepath = tk.filedialog.asksaveasfilename(defaultextension=".png", filetypes=[("PNG", "*.png"), ("JPEG", "*.jpg"), ("PDF", "*.pdf")])
-        if filepath:
-            self.fig.savefig(filepath)
-    
-    def create_save_btn(self, frame): 
-        self.save_Button = ctk.CTkButton(master=frame, font=("Arial Bold", 15, "bold"), text="Save Plot", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.save_plot)
+    def create_load_model_btn(self, frame): 
+        self.save_Button = ctk.CTkButton(master=frame, font=("Arial Bold", 15, "bold"), text="Load Model", text_color=COLORS["text"],fg_color=COLORS["primary"],hover_color=COLORS['hover'] ,command=self.upload_new_model)
         self.save_Button.pack(padx=20, pady=(0, 20))
 
     def _quit(self):

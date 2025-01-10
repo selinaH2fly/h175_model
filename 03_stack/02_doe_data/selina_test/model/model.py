@@ -19,7 +19,9 @@ class Modelcontainer:
         self.target_data_mean = model_container.target_data_mean
         self.target_data_std = model_container.target_data_std """
         self.model = self.load_model(path)
-
+        #self.input_normalization = self.get_normalization(self.model.input_data_mean, self.model.input_data_std)
+        #self.target_normalization = self.get_normalization(self.model.target_data_mean, self.model.target_data_std) 
+     
 
     def get_normalization(self, mean, std): 
         if isinstance(mean, tuple):
