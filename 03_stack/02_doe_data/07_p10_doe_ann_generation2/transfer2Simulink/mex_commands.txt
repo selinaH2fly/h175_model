@@ -1,0 +1,15 @@
+manuelle Anpassungen in C-Datei (VS)
+	Hauptfunktion: Anzahl Ein- und Ausgänge im Aufruf kontrollieren/ anpassen
+	ggf. Normalisierung anpassen, sofern die Mittelwerte und Standardabweichungen vorhanden sind
+	ggf. Denormalisierung anpassen
+	
+	Mex-Funktion: Benennung und Anzahl der input-Variablen anpassen (nrhs)
+	Anzahl input-Variablen in Schleife über input-Variablen anpassen (Zählvariable i)
+	Anzahl target-Variablen in Schleife über target-Variablen anpassen (Zählvariable i)
+
+
+
+MATLAB
+richtigen Ordner im Arbeitsverzeichnis auswählen
+
+mex myfile.c
