@@ -4,7 +4,7 @@ import torch
 import gpytorch
 
 import matplotlib
-
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 from model.model import Modelcontainer
@@ -37,8 +37,6 @@ class PartialDependencePlotter(Modelcontainer):
 
     def create_subplots(self, title, num_features, model):
         fig, axes = plt.subplots(int(np.ceil(num_features / 2)), 2, figsize=(15, 15))
-        #fig.tight_layout() 
-        #constrained_layout=True)
         axes = axes.flatten()
 
         fig.subplots_adjust(hspace=0.2)
@@ -49,6 +47,7 @@ class PartialDependencePlotter(Modelcontainer):
             ax.grid(True, zorder=1)
 
         return fig, axes
+    
     def _create_grid(self, feature_name):
         range_curr_feature = self.feature_ranges[feature_name]
         return np.linspace(range_curr_feature[0], range_curr_feature[1], self.grid_resolution)

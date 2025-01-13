@@ -123,14 +123,8 @@ class MenuFrame(ctk.CTkFrame):
 
     
     def _update_plot(self):
-        #grids, pdps, pdp_plotter_new = self.__get_new_pdp_plotter_values()
-        #axes = pdp_plotter_new.plot_pdps(grids, pdps, self.axes, self.fig)
-        #self.pdp_plotter = PartialDependencePlotter("voltage", self.grid_resolution, self.pdp_plotter.feature_ranges, self.slider_dict)
-
         self.pdp_plotter.input = self.slider_dict
-        #self._initialize_pdp_plotter(self.grid_resolution, self.pdp_plotter.feature_ranges, self.slider_dict)
         self._calc_and_plot_pdp()
-        #self.__plot_pdp(self.plot_frame)
         self.fig.canvas.draw() 
 
 
@@ -141,7 +135,7 @@ class MenuFrame(ctk.CTkFrame):
         self.label_dict.clear()
 
         if self.model_container:
-            if scroll_frame.winfo_children():  # Gibt True zurück, wenn Widgets vorhanden sind
+            if scroll_frame.winfo_children():  
                 for widget in scroll_frame.winfo_children():
                     widget.destroy()
             for row_index, feature_name in enumerate(self.model_container.model.feature_names):
@@ -202,8 +196,6 @@ class MenuFrame(ctk.CTkFrame):
            plot_frame._create_canvas_and_toolbar(self.fig, inner_frame)
 
     def _calc_and_plot_pdp(self):
-        #self.pdp_plotter.input = self.pdp_plotter.set_default_values(self.pdp_plotter.feature_ranges)
-
         grids, pdps = self.pdp_plotter.calc_pdp(self.model_container)
         self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)            
 
@@ -213,12 +205,9 @@ class MenuFrame(ctk.CTkFrame):
         input_normalized, input_denormalized = self._initialize_model_container(path)
         self._initialize_pdp_plotter(self.grid_resolution)
 
-
-
         self.pdp_plotter.feature_ranges = self.pdp_plotter.get_feature_ranges(self.model_container.model.feature_names, input_denormalized)
         feature_ranges_normalized = self.pdp_plotter.get_feature_ranges(self.model_container.model.feature_names, input_normalized)
 
-        # Set default values
         self.pdp_plotter.input = self.pdp_plotter.set_default_values(self.pdp_plotter.feature_ranges)
         input_normalized = self.pdp_plotter.set_default_values(feature_ranges_normalized)
         num_features = len(self.model_container.model.feature_names)

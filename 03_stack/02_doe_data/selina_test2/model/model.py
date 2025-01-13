@@ -6,7 +6,6 @@ import gpytorch
 
 
 class Modelcontainer:
-    #def __init__(self, parent, model_container, input):
     def __init__(self, path):
         self.path = path
         self.input_normalization=None, 
@@ -29,12 +28,6 @@ class Modelcontainer:
         if isinstance(std, tuple):
             std = std[0] 
         return (mean, std)
-    
-    #def load_model(self, path): 
-        #print(os.getcwd())
-    #    #three_levels_up = os.path.abspath(os.path.join(os.getcwd(),"..", "..","..", ".."))
-    #    trained_model = self.load_gpr_model(path)
-    #    return trained_model
     
 
     def _load_model(self, model_path):
