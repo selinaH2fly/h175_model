@@ -1,6 +1,7 @@
 
 import tkinter as tk
 import customtkinter as ctk
+import numpy as np
 
 from  model.model import Modelcontainer
 from pdp.pdp import  PartialDependencePlotter
@@ -147,9 +148,9 @@ class MenuFrame(ctk.CTkFrame):
 
                 frame = ctk.CTkFrame(master=scroll_frame)
                 frame.grid(row=row_index, column=0, sticky="nsew", padx=10, pady=10)
-                label = ctk.CTkLabel(master=frame, text=f"{feature_name}: {self.pdp_plotter.input[feature_name]}")
+                label = ctk.CTkLabel(master=frame, text=f"{feature_name}: {self.pdp_plotter.input[feature_name]:.2f}")
                 label.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
-                entry = CustomEntry(master=frame, name = feature_name, placeholder_text=f"{self.pdp_plotter.input[feature_name]}")
+                entry = CustomEntry(master=frame, name = feature_name, placeholder_text=f"{self.pdp_plotter.input[feature_name]:.2f}")
                 entry.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
                 entry_list.append(entry)
 
@@ -168,10 +169,6 @@ class MenuFrame(ctk.CTkFrame):
             
                 slider.configure(command=lambda value, name=feature_name: self._change_slider(value, name, entry_list))
                 entry.bind("<FocusOut>", lambda event, name=feature_name: self._change_entry(event, name, slider_list))
-
-            pass
-            #self.grid(row=0, column=0, sticky="nsew") 
-
 
 
     def _get_new_model_path(self): 
