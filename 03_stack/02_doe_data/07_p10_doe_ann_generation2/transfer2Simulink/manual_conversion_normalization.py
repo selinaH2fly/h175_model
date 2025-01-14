@@ -219,7 +219,7 @@ if __name__ == "__main__":
         # model.load_state_dict(loaded_dict["model_state_dict"])
 
         # Load the saved model
-        loaded_dict = torch.load("IRIS_ann_model_multi_target_cool.pt")
+        loaded_dict = torch.load("IRIS_ann_model_multi_target_cellnumber.pt")
         model = ANN_Stack_Model(num_inputs=13, num_outputs=8, hidden_layer_sizes=[64, 64], dropout_prob=0.3)
         model.load_state_dict(loaded_dict["model_state_dict"])
 
