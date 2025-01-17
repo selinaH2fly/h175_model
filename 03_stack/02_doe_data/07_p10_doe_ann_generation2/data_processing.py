@@ -204,7 +204,7 @@ def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
             if target == 'cell_voltage_V':
                 target_data_list.append(df_dict['metis_CVM_Cell_Voltage_Mean'])
             elif target == 'press_cat_out_bara':
-                press_cat_out_bara = [value + 1 for value in df_dict['pressure_cathode_outlet']]
+                press_cat_out_bara = [value + params_pyhsics.sea_level_ambient_pressure_bar for value in df_dict['pressure_cathode_outlet']]
                 target_data_list.append(press_cat_out_bara)
                 #target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_cathode_inlet'], df_dict['pressure_cathode_outlet'])])
             elif target == 'Temp_cat_out_degC':
@@ -212,13 +212,13 @@ def assign_multiple_targets(dataframe, targets, params_pyhsics, data):
             elif target == 'RH_cat_out_perc':
                 target_data_list.append(df_dict['RH_Cathode_Outlet'])
             elif target == 'press_an_out_bara':
-                press_an_out_bara = [value + 1 for value in df_dict['pressure_anode_outlet']]
+                press_an_out_bara = [value + params_pyhsics.sea_level_ambient_pressure_bar for value in df_dict['pressure_anode_outlet']]
                 target_data_list.append(press_an_out_bara)
                 # target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_anode_inlet'], df_dict['pressure_anode_outlet'])])
             elif target == 'Temp_an_out_degC':
                 target_data_list.append(df_dict['temp_anode_outlet'])
             elif target == 'press_cool_out_bara':
-                press_cool_out_bara = [value + 1 for value in df_dict['pressure_coolant_outlet']]
+                press_cool_out_bara = [value + params_pyhsics.sea_level_ambient_pressure_bar for value in df_dict['pressure_coolant_outlet']]
                 target_data_list.append(press_cool_out_bara)
                 #target_data_list.append([pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_coolant_inlet'], df_dict['pressure_coolant_outlet'])])
             elif target == 'Temp_cool_out_degC':

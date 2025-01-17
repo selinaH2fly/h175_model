@@ -206,8 +206,8 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
   #      plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
 
     # Plot the partial dependence plots
-    # for current_value in [200, 300, 400, 500, 600, 700]:
-    for current_value in [200, 300]:
+    for current_value in [200, 300, 400, 500, 600, 700]:
+    # for current_value in [200, 300]:
         plot_partial_dependence_multi_target(model, train_input_tensor, feature_names=feature_names, target=target, input_normalization=(input_data_mean, input_data_std), target_normalization=(target_data_mean, target_data_std), fixed_feature='current_A', fixed_value=current_value)
             
     # Plot the loss to a new figure

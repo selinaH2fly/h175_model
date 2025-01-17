@@ -219,7 +219,7 @@ if __name__ == "__main__":
         # model.load_state_dict(loaded_dict["model_state_dict"])
 
         # Load the saved model
-        loaded_dict = torch.load("IRIS_ann_model_multi_target_cellnumber.pt")
+        loaded_dict = torch.load("IRIS_ann_model_multi_target_pressures.pt")
         model = ANN_Stack_Model(num_inputs=13, num_outputs=8, hidden_layer_sizes=[64, 64], dropout_prob=0.3)
         model.load_state_dict(loaded_dict["model_state_dict"])
 
@@ -248,4 +248,4 @@ if __name__ == "__main__":
         # Export the model to C with normalization
         export_model_to_c(model, input_size=13, input_mean=input_data_mean, 
                   input_std=input_data_std, target_mean=target_data_mean, 
-                  target_std=target_data_std, output_file="ann_model_normalization.c")
+                  target_std=target_data_std, output_file="ann_model_normalization_pressures.c")
