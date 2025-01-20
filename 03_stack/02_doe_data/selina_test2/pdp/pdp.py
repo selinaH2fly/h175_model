@@ -80,21 +80,37 @@ class PartialDependencePlotter(Modelcontainer):
     def set_axes(self, ax):
             pass
     
-    def plot_pdps(self, grids, pdps, axes, figure):
-        for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()): 
-            value_text = round(curr_value, 2) 
-            for artist in ax.lines:
-                artist.remove()
-            for text in ax.texts:
-                text.remove()
-            extra_y = np.interp(curr_value, grid, pred)  
-            ax.plot(grid, pred, c= COLORS['primary'])
-            ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
-            #ax.text(value_text, extra_y + 0.05, str(value_text), ha='center', va='bottom', color='black')
+    def plot_pdps(self, grids, pdps, axes, figure, update=True):
+        if len(grids) == 2:
+            for grid1, pdp1 in zip(grids, pdps):
+                for ax, grid, pred, curr_value in zip(axes, grid1, pdp1, self.input.values()): 
+                    value_text = round(curr_value, 2) 
+                    if update:
+                        for artist in ax.lines:
+                            artist.remove()
+                        for text in ax.texts:
+                            text.remove()
+                    extra_y = np.interp(curr_value, grid, pred)  
+                    ax.plot(grid, pred, c= COLORS['primary'])
+                    ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
+                    #ax.text(value_text, extra_y + 0.05, str(value_text), ha='center', va='bottom', color='black')
+
+                update=False
+
+        else:
+            for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()): 
+                    value_text = round(curr_value, 2) 
+                    for artist in ax.lines:
+                        artist.remove()
+                    for text in ax.texts:
+                        text.remove()
+                    extra_y = np.interp(curr_value, grid, pred)  
+                    ax.plot(grid, pred, c= COLORS['primary'])
+                    ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
+                    #ax.text(value_text, extra_y + 0.05, str(value_text), ha='center', va='bottom', color='black')
 
 
-            self.set_axes(ax)
-
+                    self.set_axes(ax)
 
 
         plt.tight_layout()

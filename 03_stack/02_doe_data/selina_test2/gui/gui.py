@@ -135,7 +135,16 @@ class MenuFrame(ctk.CTkFrame):
     
     def _update_plot(self):
         self.pdp_plotter.input = self.slider_dict
-        self._calc_and_plot_pdp()
+        if self.second_model == 1:
+            grids, pdps = [], []
+            for model in self.model_container:
+                grid, pdp = self._calc_and_plot_pdp(model)
+                grids.append(grid)
+                pdps.append(pdp)
+            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
+
+        else:
+            self._calc_and_plot_pdp()
         self.fig.canvas.draw() 
 
 
@@ -221,11 +230,19 @@ class MenuFrame(ctk.CTkFrame):
            plot_frame.menu = self
            plot_frame._create_canvas_and_toolbar(self.fig, inner_frame)
 
-    def _calc_and_plot_pdp(self):
-        grids, pdps = self.pdp_plotter.calc_pdp(self.model_container)
-        self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)            
+    def _calc_and_plot_pdp(self, model = None):
+        #if isinstance(self.model_container, list): 
+        #    grids, pdps = self.pdp_plotter[0].calc_pdp(self.model_container[0])
+        #    self.pdp_plotter[0].plot_pdps(grids, pdps, self.axes, self.fig)
+        if model is None:
+            grids, pdps = self.pdp_plotter.calc_pdp(self.model_container)
+            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
+        else:
+            grids, pdps = self.pdp_plotter.calc_pdp(model)
 
+            #self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)        
 
+        return grids, pdps
     def _ensure_list(self, obj, get_first=False):
         obj_as_list = obj if isinstance(obj, list) else [obj]
         return obj_as_list[0] if get_first else obj_as_list
@@ -262,9 +279,35 @@ class MenuFrame(ctk.CTkFrame):
             input_normalized, input_denormalized = self._initialize_model_container(path)
             print("model_container: ", self.model_container[0].path)
             print("model_container: ", self.model_container[1].path)
+            #self._initialize_pdp_plotter(self.grid_resolution)
+            #print("pdp_plotter: ", self.pdp_plotter)
+            grids, pdps=[], []
+            for model in self.model_container:
+                            
+                #pdp.feature_ranges =pdp.get_feature_ranges(model.model.feature_names, input_denormalized)
+                #feature_ranges_normalized = pdp.get_feature_ranges(model.model.feature_names, input_normalized)
 
-            self._initialize_pdp_plotter(self.grid_resolution)
-            print("pdp_plotter: ", self.pdp_plotter)
+                #self.pdp_plotter.input = self.pdp_plotter.set_default_values(self.pdp_plotter.feature_ranges)
+                #input_normalized = self.pdp_plotter.set_default_values(feature_ranges_normalized)
+                #num_features = len(model.model.feature_names)
+                #self.fig, self.axes = self.pdp_plotter.create_subplots(self.plot_title, num_features, model)
+
+                grid, pdp = self._calc_and_plot_pdp(model)
+                grids.append(grid)
+                pdps.append(pdp)
+            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig, update=False)    
+
+            self._create_pdp_plot(self.plot_frame)
+
+
+            #self.pdp_plotter.feature_ranges = self.pdp_plotter.get_feature_ranges(self.model_container[0].model.feature_names, input_denormalized)
+            #feature_ranges_normalized = self.pdp_plotter.get_feature_ranges(self.model_container[0].model.feature_names, input_normalized)
+            #self.pdp_plotter.input = self.pdp_plotter.set_default_values(self.pdp_plotter.feature_ranges)
+            #input_normalized = self.pdp_plotter.set_default_values(feature_ranges_normalized)
+            #num_features = len(self.model_container.model.feature_names)
+            #self.fig, self.axes = self.pdp_plotter.create_subplots(self.plot_title, num_features, self.model_container)
+
+
             pass 
             
             #input_normalized, input_denormalized = self._initialize_model_container(path)
