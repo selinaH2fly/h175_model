@@ -92,7 +92,7 @@ def plot_h2_vs_mass(plot_params, params_general, show_plot, saving=True):
             all_points_y = np.array(all_points_y)
 
             # Compute and plot convex hull over all points from both weightings
-            plot_convex_hull(ax, all_points_x, all_points_y, color)
+            #plot_convex_hull(ax, all_points_x, all_points_y, color)
 
             # Connect points with the same power level using dashed lines
             connect_power_levels(ax, df_filtered)

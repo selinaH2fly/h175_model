@@ -57,7 +57,7 @@ def filter_converged_points(df, tolerance=4):
 # Sort and prefilter data by index and current
 def sort_prefilter_df(df, current_upper_bound):
     df = filter_converged_points(df, tolerance=7)
-    df = df.sort_values(by=['idx'])
+    #df = df.sort_values(by=['idx'])
     df = df.reset_index(drop=True)
     df = df[(df["current_A (Value)"] < current_upper_bound)]
     return df
@@ -108,6 +108,11 @@ def analyze_data(_file_path1, saving=True):
     os.makedirs("00_Plots", exist_ok=True)
     os.chdir("00_Plots")
     
+    #clean whitespaces of (t/f) columns
+    columns_to_clean = ["converged (t/f)", "eol (t/f)", "turbine (t/f)"]
+    for col in columns_to_clean:
+        df1[col] = df1[col].str.strip().map({'True': True, 'False': False})
+    
     # Sort and prefilter data
     df1 =df1[df1["converged (t/f)"] == True]
     df1 = sort_prefilter_df(df1, current_upper_bound)
@@ -157,7 +162,7 @@ def analyze_data(_file_path1, saving=True):
     'vmin' : 100, 
     'vmax' : 150
     }
-    #plot_h2_vs_mass(plot_params_h2_vs_mass, params_general, show_plot=params_general['show_plot'], saving=saving)
+    plot_h2_vs_mass(plot_params_h2_vs_mass, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: Polcurves
     plot_params_polarization_curves = {
@@ -296,8 +301,8 @@ def analyze_data(_file_path1, saving=True):
     
     # New grouped, stacked bar chart function
     ## NOCHMAL ANSCHAUEN
-    #plot_system_mass_estimate(plot_params_system_mass_estimate, params_general, componentsP_dict, show_plot=params_general['show_plot'], saving=saving, mode="bol")
-    #plot_system_mass_estimate(plot_params_system_mass_estimate, params_general, componentsP_dict, show_plot=params_general['show_plot'], saving=saving, mode="eol")
+    plot_system_mass_estimate(plot_params_system_mass_estimate, params_general, componentsP_dict, show_plot=params_general['show_plot'], saving=saving, mode="bol")
+    plot_system_mass_estimate(plot_params_system_mass_estimate, params_general, componentsP_dict, show_plot=params_general['show_plot'], saving=saving, mode="eol")
 
     ###########PLOT: Compressormap
     plot_params_compressor_map = {
@@ -370,7 +375,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_30-145kW_455-455_120-120ft__1\optimized_parameters_30-145kW_455-455_120-120ft.csv")
+    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_TOS_5_compact_data\TOS_5.0_data_combined.csv")
 
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
     args = parser.parse_args()
