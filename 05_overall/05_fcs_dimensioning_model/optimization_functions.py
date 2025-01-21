@@ -262,7 +262,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         #if only one compressor is considered, set variable below to 1:
         factor_parallel_compressor = 2
         # Set compressor attributes
-        compressor.air_mass_flow_kg_s = factor_parallel_compressor * compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
+        compressor.air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount) / factor_parallel_compressor 
         compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + compressor.calculate_BoP_pressure_drop() # compressor_out == cathode_in + BoP_pressure_drop (compressor out -> cathode in)
         compressor.temperature_out_K = compressor.calculate_T_out()
         # Calculate compressor power
@@ -272,7 +272,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         #calculate air density after compressor
         Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
         #calculate volume flow in cathode
-        cathode_stack_flow_in_nlpm = factor_parallel_compressor * compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)/Air_density_kg_m3*60000
+        cathode_stack_flow_in_nlpm = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)/Air_density_kg_m3*60000
 
         # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
         current_for_dp_normalized = (optimized_current_A - cathode_pressure_drop_model.input_data_mean[0]) / \
@@ -301,11 +301,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
             # Set turbine attributes
-            turbine.air_mass_flow_kg_s = factor_parallel_compressor * compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
+            turbine.air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
             turbine.pressure_in_Pa     = max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)
             turbine.temperature_in_K   = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
             # Compute the turbine power        
-            turbine_power_W = factor_parallel_compressor * turbine.calculate_power()
+            turbine_power_W = turbine.calculate_power()
             
             # Limit the turbine power to not exceed the compressor power
             turbine_power_W = min(turbine_power_W, compressor_power_W)

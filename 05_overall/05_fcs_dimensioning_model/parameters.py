@@ -148,8 +148,8 @@ class Compressor_Parameters:
             "corrected_massflow_g_s":np.array(compressor_map_Iris["Massenstrom"]*1000) ,
             "pressure_ratio":np.array( compressor_map_Iris["Druckverhaeltnis"]),
             "efficiency": np.array(compressor_map_Iris["Efficiency"]), 
-            "reference_pressure_Pa": 39875,
-            "reference_temperature_K": -16 + 273.15
+            "reference_pressure_Pa": 101325,
+            "reference_temperature_K": 15 + 273.15
         }
         self.compressor_map_Scalable = {
             "corrected_massflow_g_s":np.array(compressor_map_Scalable["corrected_massflow_g_s"]) ,
