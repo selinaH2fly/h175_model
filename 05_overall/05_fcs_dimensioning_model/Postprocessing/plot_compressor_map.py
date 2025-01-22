@@ -53,7 +53,7 @@ def plot_compressor_map(plot_params, params_general, show_plot, saving=True, mod
 
     
     # Create a colormap and normalize for the color gradient
-    norm, cmap = create_colormap(plot_params['vmin'], plot_params['vmax'], cmap='"tab20"')
+    norm, cmap = create_colormap(plot_params['vmin'], plot_params['vmax'], cmap="tab20")
 
     
     # empty list for plot legend icons
