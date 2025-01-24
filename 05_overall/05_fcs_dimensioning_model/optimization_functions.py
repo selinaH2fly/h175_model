@@ -113,27 +113,17 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Load DoE-Data 
     DoE_data, _ = data_processing.load_high_amp_doe_data()
 
-    # reduce DoE-Data to optimized parameters
+    # Reduce DoE-Data to optimized parameters
     Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
     Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
     columns_list = Optimized_DoE_data_variables.columns.tolist()
-    # cut DoE data at upper bounds
+
+    # Cut DoE data at upper bounds
     for i in range((len(_params_optimization.bounds))):
         if i != 0:
             Optimized_DoE_data_variables.loc[Optimized_DoE_data_variables[columns_list[i]]>_params_optimization.bounds[i][1], columns_list[i]] = _params_optimization.bounds[i][1]
 
-
-    # define alpha shape function
-
-        ## Alpha Value Info
-    # cathode_rh = 0.01
-    # stoich cathode = 0.001
-    # cathode pressure =0.001
-    # coolant in = 0.005
-    # coolant out = 0.005
-    # stoich anode = 0.001
-    # pressure anode = 0
-
+    # Define alpha shape function
     alphashape_cathode_rh = alphashape_function(Optimized_DoE_data_variables[["current_A","cathode_rh_in_perc"]], 0.01)
     alphashape_stoich_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_cathode"]], 0.001)
     alphashape_pressure_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_cathode_in_bara"]], 0.001)
@@ -142,7 +132,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     alphashape_stoich_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_anode"]], 0.001)
     alphashape_pressure_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_anode_in_bara"]],0)
 
-    # cut data and build convex hull of DoE parameters for init population
+    # Cut data and build convex hull of DoE parameters for init population
     Optimized_DoE_data_variables_cut = Optimized_DoE_data_variables[::5]
     DoE_envelope = ConvexHull(Optimized_DoE_data_variables_cut.values)
     DoE_envelope_Delaunay = Delaunay(Optimized_DoE_data_variables_cut.values[DoE_envelope.vertices])
@@ -175,9 +165,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     coolant_pump_ht =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency)
     
-    # virtual LT coolant pump for straight-forward power computation
     coolant_pump_lt =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
-                                     electric_efficiency=_params_coolant_pump.electric_efficiency)
+                                     electric_efficiency=_params_coolant_pump.electric_efficiency) # virtual LT coolant pump for straight-forward power computation
     
     radiator        =   Radiator(nominal_pressure_drop_Pa=_params_radiator.nominal_pressure_drop_Pa,
                                  nominal_coolant_flow_m3_s=_params_radiator.nominal_coolant_flow_m3_s)
@@ -247,7 +236,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             derating_factor = 1 - (1 - _params_EoL.reference_derating_factor)/_params_EoL.reference_current_density_A_m2 * current_density_A_m2
             optimized_cell_voltage_V *= derating_factor
 
-# %% Stack
+        # %% Stack
+
         # Set stack attributes:
         stack.current_A = optimized_current_A
         stack.cell_voltage_V = optimized_cell_voltage_V
@@ -263,21 +253,23 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Compute heat produced by the stack:
         stack_heat_flux_W = stack.calculate_heat_flux()
         
-# %% Compressor and Turbine
-        ## Compressor 
+        # %% Compressor and Turbine
+
         factor_parallel_compressor = 2 # set to 1, if only one single compressor is used
+
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
         compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor 
         compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_surrogate.calculate_cathode_bop_pressure_drop(cathode_airflow_kg_s=cathode_airflow_kg_s) # compressor_out == cathode_in + BoP_pressure_drop (compressor out -> cathode in)
         compressor.temperature_out_K = compressor.calculate_T_out()
+
         # Calculate compressor power
         compressor_power_W = factor_parallel_compressor * compressor.calculate_power()
         
-        ## cathode pressure drop for turbine
-        #calculate air density after compressor
+        # Calculate air density after compressor
         Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
-        #calculate volume flow in cathode
+        
+        #Calculate volume flow in cathode
         cathode_stack_flow_in_nlpm = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)/Air_density_kg_m3*60000
 
         # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
@@ -306,10 +298,12 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
+
             # Set turbine attributes
             turbine.air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
             turbine.pressure_in_Pa     = max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)
             turbine.temperature_in_K   = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
+
             # Compute the turbine power        
             turbine_power_W = turbine.calculate_power()
             
@@ -326,15 +320,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         reci_pump.pressure_out_Pa = convert(optimized_pressure_anode_in_bara,"bara",'Pa')    # reci_out == anode_in \approx: cathode_in + 0.2 bar (cf. PowerLayout); TODO: include p_anode_in in cell voltage model
         reci_pump.stoich_anode = optimized_stoich_anode                                                 # TODO: include anode stoichiometry in cell voltage model
         reci_pump.fixed_recirculation_ratio=70/30
+
         # %% Consumed hydrogen mass flow rate
 
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
-        #specific stack consupmtion for lambda=1
         hydrogen_consumption_rate_stack_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
-            (2 * (physical_constants['Faraday constant'][0])) * 1000
+            (2 * (physical_constants['Faraday constant'][0])) * 1000 # specific stack consupmtion for lambda=1
         
-        # hydrogen supply by optimized lambda value
-        hydrogen_supply_by_lambda_g_s = hydrogen_consumption_rate_stack_g_s*optimized_stoich_anode
+        hydrogen_supply_by_lambda_g_s = hydrogen_consumption_rate_stack_g_s*optimized_stoich_anode # hydrogen supply by optimized lambda value
 
         
         # Estimate the anode pressure drop
