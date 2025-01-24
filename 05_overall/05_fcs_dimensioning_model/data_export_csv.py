@@ -46,10 +46,11 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             header.extend(['Hydrogen Supply Rate (g/s)', 'hydrogen_supply_by_lambda', 'Cell Voltage (V)', 
                            'System Power (kW)', 'Compressor Power (kW)', "Turbine Power (kW)", "Recirculation Pump Power (kW)",
                            'Coolant Pump Power (kW)', "Stack Power (kW)", "Compressor Corrected Air Flow (g/s)", "Compressor Pressure Ratio (-)",
+                           'Compressor Pressure Out (Bara)', 'Cathode Total Airflow (g/s)',
+                           #'Compressor Efficiency (-)',
                            "Stack Heat Flux (kW)", "Intercooler Heat Flux (kW)","Evaporator Heat Flux (kW)","Radiator Heat Flux (kW)", "System Mass (kg)",
-                           "module_mass_kg",
-                           "fixed Mass (kg)","power dependent Mass (kg)", "Cell dependent Mass (kg)","H2 dependent Mass (kg)", "system_efficiency",
-                           "cathode_pressure_drop_bar","anode_pressure_drop_bar","thermal_pressure_drop_bar","specific_power_kW_kg",
+                           "module_mass_kg", "fixed Mass (kg)", "power dependent Mass (kg)", "Cell dependent Mass (kg)", "H2 dependent Mass (kg)", "system_efficiency",
+                           "cathode_pressure_drop_bar", "anode_pressure_drop_bar", "thermal_pressure_drop_bar", "specific_power_kW_kg",
                            "turbine (t/f)","eol (t/f)", "weighting ([0,1])", "converged (t/f)"])
             writer.writerow(header)
             
@@ -62,6 +63,8 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             f'{results.turbine_power_W / 1000:.2f}', f'{results.reci_pump_power_W / 1000:.2f}',
             f'{results.coolant_pump_power_W / 1000:.2f}', f'{results.stack_power_W / 1000:.2f}',
             f'{results.compressor_cor_mass_flow_g_s:.2f}', f'{results.compressor_pressure_ratio:.2f}',
+            f'{results.compressor_pressure_out_bara:.2f}', f'{results.cathode_airflow_g_s:.2f}',
+            #f'{results.compressor_efficiency:.2f}',
             f'{results.stack_heat_flux_W / 1000:.2f}', f'{results.intercooler_heat_flux_W / 1000:.2f}',
             f'{results.evaporator_heat_flux_W / 1000:.2f}', f'{results.radiator_heat_flux_W / 1000:.2f}', 
             f'{results.system_mass_kg:.2f}',  f'{results.module_mass_kg:.2f}',

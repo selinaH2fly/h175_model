@@ -186,12 +186,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     bop_surrogate   =   BoP_Surrogate(nominal_cathode_bop_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_bop_pressure_drop_Pa,
                                       nominal_cathode_bop_airflow_kg_s=_params_bop_surrogate.nominal_cathode_bop_airflow_kg_s)
     
-    def evaluate_models(x): # TODO: refactor this function that became too long and complex
+    def evaluate_models(x, final_bool=False): # TODO: refactor this function that became too long and complex
         """
         Helper function to evaluate models and compute necessary values.
 
         Parameters:
         - x: Normalized input variables.
+        - final_bool: Boolean to indicate whether the function is called in the final iteration.
 
         Returns:
         - optimal_input: Denormalized optimal input variables.
@@ -450,38 +451,62 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         thermal_pressure_drop_Pa = stack_pressure_drop_Pa #+ radiator_pressure_drop_Pa
         thermal_pressure_drop_bar = convert(thermal_pressure_drop_Pa, "Pa", "bar")
+
         # %% Return
-        ResultModels.update(optimized_input=optimized_input,
-                            optimized_cell_voltage_V=optimized_cell_voltage_V,
-                            cell_voltage_V=stack.cell_voltage_V,
-                            hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
-                            hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
-                            #power
-                            compressor_power_W=compressor_power_W,
-                            turbine_power_W=turbine_power_W,
-                            reci_pump_power_W=reci_pump_power_W,
-                            coolant_pump_power_W=coolant_pump_power_W,
-                            #heat
-                            stack_heat_flux_W=stack_heat_flux_W,
-                            intercooler_heat_flux_W=intercooler_heat_flux_W,
-                            evaporator_heat_flux_W=evaporator_heat_flux_W,
-                            radiator_heat_flux_W=radiator_heat_flux_W,
-                            #masses
-                            system_mass_kg=system_mass_kg,
-                            module_mass_kg=module_mass_kg,
-                            fixed_mass=fixed_mass, 
-                            power_dependent_mass=power_dependent_mass,
-                            compressor_mass_kg=compressor_mass_kg, 
-                            rezi_pump_mass_kg=rezi_pump_mass_kg, 
-                            coolant_pump_mass_kg=coolant_pump_mass_kg, 
-                            radiator_mass_kg=radiator_mass_kg,
-                            cellcount_dependent_mass=cellcount_dependent_mass, 
-                            H2_dependend_mass=H2_dependend_mass,
-                            #pressures
-                            cathode_pressure_drop_bar = cathode_pressure_drop_bar,
-                            anode_pressure_drop_bar = anode_pressure_drop_bar,
-                            thermal_pressure_drop_bar = thermal_pressure_drop_bar
-                            )
+        if final_bool:
+            ResultModels.update(optimized_input=optimized_input,
+                                optimized_cell_voltage_V=optimized_cell_voltage_V,
+                                cell_voltage_V=stack.cell_voltage_V,
+                                hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                                hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
+                                cathode_airflow_g_s = 1e3*cathode_airflow_kg_s,
+                                # power numbers
+                                compressor_power_W=compressor_power_W,
+                                turbine_power_W=turbine_power_W,
+                                reci_pump_power_W=reci_pump_power_W,
+                                coolant_pump_power_W=coolant_pump_power_W,
+                                # heat fluxes
+                                stack_heat_flux_W=stack_heat_flux_W,
+                                intercooler_heat_flux_W=intercooler_heat_flux_W,
+                                evaporator_heat_flux_W=evaporator_heat_flux_W,
+                                radiator_heat_flux_W=radiator_heat_flux_W,
+                                # masses
+                                system_mass_kg=system_mass_kg,
+                                module_mass_kg=module_mass_kg,
+                                fixed_mass=fixed_mass, 
+                                power_dependent_mass=power_dependent_mass,
+                                compressor_mass_kg=compressor_mass_kg, 
+                                rezi_pump_mass_kg=rezi_pump_mass_kg, 
+                                coolant_pump_mass_kg=coolant_pump_mass_kg, 
+                                radiator_mass_kg=radiator_mass_kg,
+                                cellcount_dependent_mass=cellcount_dependent_mass, 
+                                H2_dependend_mass=H2_dependend_mass,
+                                # pressure drops
+                                cathode_pressure_drop_bar = cathode_pressure_drop_bar,
+                                anode_pressure_drop_bar = anode_pressure_drop_bar,
+                                thermal_pressure_drop_bar = thermal_pressure_drop_bar,
+                                # compressor
+                                compressor_cor_mass_flow_g_s = 1e3*compressor.calculate_corrected_mass_flow(),
+                                compressor_pressure_ratio =  compressor.pressure_out_Pa/compressor.pressure_in_Pa,
+                                compressor_pressure_out_bara = convert(compressor.pressure_out_Pa, "Pa", "bar"),
+                                #compressor_efficiency = compressor._interpolate_efficiency() if compressor.compressor_map else compressor.isentropic_efficiency
+                                )
+        else:
+            ResultModels.update(optimized_input=optimized_input,
+                                optimized_cell_voltage_V=optimized_cell_voltage_V,
+                                cell_voltage_V=stack.cell_voltage_V,
+                                hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                                system_mass_kg=system_mass_kg,
+                                # power numbers
+                                compressor_power_W=compressor_power_W,
+                                turbine_power_W=turbine_power_W,
+                                reci_pump_power_W=reci_pump_power_W,
+                                coolant_pump_power_W=coolant_pump_power_W,
+                                # pressure drops
+                                cathode_pressure_drop_bar = cathode_pressure_drop_bar,
+                                anode_pressure_drop_bar = anode_pressure_drop_bar,
+                                thermal_pressure_drop_bar = thermal_pressure_drop_bar,
+                                )
         return ResultModels.result 
 
     #optimized_input, optimized_cell_voltage_V, compressor_power_W, turbine_power_W, reci_pump_power_W, \
@@ -745,20 +770,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         print("\n solution not converged \n")
    
 
- 
     # Evaluate the models with the optimal input
-    # Call evaluate_models and store the result in a variable
-    results = evaluate_models(result.x)
+    results = evaluate_models(result.x, final_bool=True)
     
     # Compute stack power 
     stack_power_W = stack.current_A * stack.cell_voltage_V * stack.cellcount
     
+    # Update results
     results = results._replace(
         stack_power_W = stack_power_W,
-        compressor_cor_mass_flow_g_s = 1000*compressor.calculate_corrected_mass_flow(),
-        compressor_pressure_ratio =  compressor.pressure_out_Pa/compressor.pressure_in_Pa,
         optimization_converged = optimization_converged
         )
+    
     # Plot the compressor map with the optimized operating point highlighted
     if compressor_map is not None:
         compressor.plot_compressor_map()
