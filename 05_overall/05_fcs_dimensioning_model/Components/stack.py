@@ -130,7 +130,7 @@ class Stack:
         coolant_cp_J_kgK = CP.PropsSI('C', 'T', (self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 'P', pressure_ambient_Pa, coolant)
 
         # Calculate the coolant flow rate
-        coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * (self.temp_coolant_out_K - self.temp_coolant_in_K))
+        coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
         coolant_flow_m3_s = coolant_flow_kg_s / CP.PropsSI('D', 'T', (self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 'P', pressure_ambient_Pa, coolant)
 
         return coolant_flow_m3_s
