@@ -61,7 +61,7 @@ class Optimization_Parameters:
         self.bounds = [(20, 2e3),       # current_A
                         (30, 120),      # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
                         (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
-                        (1.1, 2.7), #3.3    # pressure_cathode_in_bara (p_max = 2.3 barg according to P10 manual)
+                        (1.1, 3.3), #3.3    # pressure_cathode_in_bara (p_max = 2.3 barg according to P10 manual)
                         (60, 90),       # temp_coolant_inlet_degC
                         (60, 90),       # temp_coolant_outlet_degC
                         (1.5,10),       # stoich_anode
@@ -127,10 +127,6 @@ class Compressor_Parameters:
         self.isentropic_efficiency = 0.75
         self.electric_efficiency = 0.95
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
-
-        # Assumption: ~0.3 bar BoP pressure drop downstream the compressor at 130 g/s air flow rate
-        self.nominal_BoP_pressure_drop_Pa = 0.3*1e5
-        self.nominal_air_flow_kg_s = 0.130
 
         # Reference variables for airflow correction
         self.reference_pressure_Pa = 1.01325 * 1e5
@@ -240,8 +236,16 @@ class Evaporator_Parameters:
         
         self.coolant_fluid = "INCOMP::MEG-50%"# 50% Ethylene Glycol (MEG) and 50% Water, i.e., Glysantin
         self.ALLOWED_FLUIDS = ['H2','INCOMP::MEG-50%']
+
+class BoP_Surrogate_Parameters:
+
+    def __init__(self):
+        
+        # Assumption: ~0.3 bar BoP pressure drop downstream the compressor at 130 g/s air flow rate
+        self.nominal_cathode_bop_pressure_drop_Pa = 0.3*1e5
+        self.nominal_cathode_bop_airflow_kg_s = 0.130
     
-class Eol_Parameters:
+class EoL_Parameters:
 
     def __init__(self):
 

@@ -9,7 +9,7 @@ class Compressor:
 
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.75, electric_efficiency=0.95,
                  air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5,
-                 nominal_BoP_pressure_drop_Pa=0.3*1e5, nominal_air_flow_kg_s=0.130, reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15),
+                 reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15),
                  compressor_map=None):
 
         self.isentropic_efficiency = isentropic_efficiency
@@ -19,8 +19,6 @@ class Compressor:
         self.temperature_out_K = None
         self.pressure_in_Pa = pressure_in_Pa
         self.pressure_out_Pa = pressure_out_Pa
-        self.nominal_pressure_drop_Pa = nominal_BoP_pressure_drop_Pa
-        self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
         self.compressor_map = compressor_map
 
         # Assign the reference ambient conditions
@@ -180,19 +178,6 @@ class Compressor:
 
         return grid_massflow, grid_pressure_ratio, grid_efficiency, hull, points
 
-    def calculate_BoP_pressure_drop(self)->float:
-        """
-        Calculate the pressure drop across the BoP components downstream the compressor for a given air mass flow rate.
-        The "model" is a simple quadratic relationship between pressure drop and air mass flow rate.
-
-        :param air_flow_kg_s: Air mass flow rate in [kg/s]
-        :return: Pressure drop across the BoP components (compressor out -> cathode in) in [Pa]
-        """
-
-        pressure_drop_coefficient = self.nominal_pressure_drop_Pa / (self.nominal_air_flow_kg_s**2)
-        pressure_drop_Pa = pressure_drop_coefficient * self.air_mass_flow_kg_s**2
-
-        return pressure_drop_Pa
     
     def calculate_corrected_mass_flow(self)->float:
         """
