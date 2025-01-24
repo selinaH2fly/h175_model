@@ -265,11 +265,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
 # %% Compressor and Turbine
         ## Compressor 
-        #if only one compressor is considered, set variable below to 1:
-        factor_parallel_compressor = 2
+        factor_parallel_compressor = 2 # set to 1, if only one single compressor is used
         # Set compressor attributes
-        compressor.air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount) / factor_parallel_compressor 
-        compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_surrogate.calculate_cathode_bop_pressure_drop(cathode_airflow_kg_s=compressor.air_mass_flow_kg_s) # compressor_out == cathode_in + BoP_pressure_drop (compressor out -> cathode in)
+        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
+        compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor 
+        compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_surrogate.calculate_cathode_bop_pressure_drop(cathode_airflow_kg_s=cathode_airflow_kg_s) # compressor_out == cathode_in + BoP_pressure_drop (compressor out -> cathode in)
         compressor.temperature_out_K = compressor.calculate_T_out()
         # Calculate compressor power
         compressor_power_W = factor_parallel_compressor * compressor.calculate_power()
