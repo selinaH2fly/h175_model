@@ -269,7 +269,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Calculate air density after compressor
         Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
         
-        #Calculate volume flow in cathode
+        # Calculate volumetric flow rate in cathode
         cathode_stack_flow_in_nlpm = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)/Air_density_kg_m3*60000
 
         # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
@@ -277,7 +277,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             cathode_pressure_drop_model.input_data_std[0]
         cathode_stack_flow_in_nlpm_for_dp_normalized = (cathode_stack_flow_in_nlpm - cathode_pressure_drop_model.input_data_mean[1]) / \
             cathode_pressure_drop_model.input_data_std[1]
-        
         pressure_drop_model_input = torch.tensor([current_for_dp_normalized, cathode_stack_flow_in_nlpm_for_dp_normalized], dtype=torch.float).unsqueeze(0)
 
         # Evaluate the cathode pressure drop model
@@ -294,7 +293,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Compute the cathode pressure out        
         cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
-
 
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
@@ -321,48 +319,44 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         reci_pump.stoich_anode = optimized_stoich_anode                                                 # TODO: include anode stoichiometry in cell voltage model
         reci_pump.fixed_recirculation_ratio=70/30
 
-        # %% Consumed hydrogen mass flow rate
-
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
         hydrogen_consumption_rate_stack_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
             (2 * (physical_constants['Faraday constant'][0])) * 1000 # specific stack consupmtion for lambda=1
         
         hydrogen_supply_by_lambda_g_s = hydrogen_consumption_rate_stack_g_s*optimized_stoich_anode # hydrogen supply by optimized lambda value
 
-        
-        # Estimate the anode pressure drop
-        #calculate reci pump volume flow in liter per minute
+        # Calculate reci pump volume flow in liter per minute
         if reci_pump.fixed_recirculation_ratio is None:
             hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = reci_pump.calculate_flows()
         else:
             hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = reci_pump.calculate_flows_fixed_recirculation_ratio(reci_pump.fixed_recirculation_ratio)
         
-        # transform reci gas in g_s --> PropsSI delivers in kg/Mol
+        # Transform reci gas in g_s --> PropsSI delivers in kg/Mol
         hydrogen_reci_g_s = hydrogen_recirculated_mol_s*CP.PropsSI('M', 'Hydrogen')*1000
 
-        # calculate hydrogen supply rate delivered by tank
+        # Calculate hydrogen supply rate delivered by tank
         hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s-hydrogen_reci_g_s
         hydrogen_supply_by_lambda = hydrogen_supply_rate_g_s/hydrogen_consumption_rate_stack_g_s
         
-        # define densities for H2 at normal conditions
+        # Define densities for H2 at normal conditions
         H2_density = CP.PropsSI("D", "T", 273.15, "P", 101325, "Hydrogen")
         
-        # transform mol_s in liter_per_minute (lpm)
-        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 #hydrogen_reci_g_s/(H2_density*1000)*60000
-        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  #nitrogen_reci_g_s/(N2_density*1000)*60000
+        # Transform mol_s in liter_per_minute (lpm)
+        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 # hydrogen_reci_g_s/(H2_density*1000)*60000
+        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  # nitrogen_reci_g_s/(N2_density*1000)*60000
 
-        # define total reci-pump volume flow at Stack inlet
+        # Define total reci-pump volume flow at Stack inlet
         reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
         
-        #calculate volume flow from tank in liter per minute at anode inlet for H2 
+        # Calculate volume flow from tank in liter per minute at anode inlet for H2 
         tank_anode_volume_flow_in_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
 
-        # calculate total anode stack flow in lpm
+        # Calculate total anode stack flow in lpm
         total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_lpm
         
+        # Compute the anode pressure out  
         anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, optimized_current_A, total_anode_stack_flow_in_nlpm)
-        anode_pressure_drop_bar = convert(anode_pressure_drop_Pa, "Pa", "bara")
-        # Compute the anode pressure out        
+        anode_pressure_drop_bar = convert(anode_pressure_drop_Pa, "Pa", "bara")      
         anode_pressure_out_Pa = convert(optimized_pressure_anode_in_bara,"bara",'Pa') - anode_pressure_drop_Pa
         
         # Estimate the BoP pressure drop in the recirculation loop
