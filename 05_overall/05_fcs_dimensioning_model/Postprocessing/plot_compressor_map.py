@@ -50,12 +50,9 @@ def plot_compressor_map(plot_params, params_general, show_plot, saving=True, mod
     scaling_factors = [1 - i/N for i in range(N)]  # Progressive shrinking from 1 to 0
     non_empty_data = [df for df in data if not df.empty]
                 
-
-    
     # Create a colormap and normalize for the color gradient
     norm, cmap = create_colormap(plot_params['vmin'], plot_params['vmax'], cmap="tab20")
 
-    
     # empty list for plot legend icons
     legend_handles  = []
     for weighting, fl in itertools.product(weightings, fl_set):     

@@ -30,6 +30,7 @@ from plot_compressor_map import plot_compressor_map
 from plot_h2_vs_mass import plot_h2_vs_mass
 from plot_specific_power_weighting import plot_spec_power_vs_weighting
 from plot_eff_weighting import plot_eff_vs_weighting
+from get_compressor_map_of_all_operating_points import plot_compressor_map_of_all_operating_points
 #%%  
 def filter_converged_points(df, tolerance=4):
     """
@@ -114,7 +115,7 @@ def analyze_data(_file_path1, saving=True):
     #     df1[col] = df1[col].str.strip().map({'True': True, 'False': False})
     
     # Sort and prefilter data
-    df1 =df1[df1["converged (t/f)"] == True]
+    df1 = df1[df1["converged (t/f)"] == True]
     df1 = sort_prefilter_df(df1, current_upper_bound)
 
     if check_empty_df(df1): 
@@ -297,7 +298,7 @@ def analyze_data(_file_path1, saving=True):
         'y_lim': get_min_max_values_axes(['System Mass (kg)'], df1),  
     }
     componentsP_dict =  {"Compressor Power (kW)":   0.63,
-                         "Turbine Power (kW)":      0}
+                          "Turbine Power (kW)":      0}
     
     # New grouped, stacked bar chart function
     ## NOCHMAL ANSCHAUEN
@@ -317,7 +318,24 @@ def analyze_data(_file_path1, saving=True):
     }
     plot_compressor_map(plot_params_compressor_map, params_general, show_plot=params_general['show_plot'], saving=saving, mode="bol")
     plot_compressor_map(plot_params_compressor_map, params_general, show_plot=params_general['show_plot'], saving=saving, mode="eol")
-        
+    
+    ###### PLOT overall Compressor Map:
+    # plot_params_compressor_map_of_all_operating_points = {
+    #     'title': '', 
+    #     'x_label': 'Corrected Air Flow [g/s]', 
+    #     'x_lim': get_min_max_values_axes(['Compressor Corrected Air Flow (g/s)'], df1),  
+    #     'y_label': 'Compressor Pressure Ratio [-]',
+    #     'y_lim': get_min_max_values_axes(['Compressor Pressure Ratio (-)'], df1),  
+    #     'vmin' : 20, 
+    #     'vmax' : 150, 
+    # }    
+    # plot_compressor_map_of_all_operating_points(plot_params_compressor_map_of_all_operating_points, 
+    #                                             params_general, 
+    #                                             show_plot=params_general['show_plot'], 
+    #                                             saving=saving, 
+    #                                             mode="bol")    
+    
+    
     ###########PLOT: optimized parameters in DoE envelope
     os.makedirs("DoE_Envelope_Evaluation", exist_ok=True)
     os.chdir("DoE_Envelope_Evaluation")
@@ -373,7 +391,9 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv")
+    #temp = r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_10-150kW_455-455_120-120ft__2\00_Plots\TOS6-1_Data_Notter_.csv"
+    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
+    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
     args = parser.parse_args()
