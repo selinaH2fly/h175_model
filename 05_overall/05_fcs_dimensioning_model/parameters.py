@@ -32,6 +32,7 @@ class VariableContainer:
         'stack_power_W', 
         'optimization_converged',
         'cathode_airflow_g_s',
+        'stack_out_pressure_bara',
         'compressor_cor_mass_flow_g_s',
         'compressor_pressure_ratio',
         'compressor_pressure_out_bara',

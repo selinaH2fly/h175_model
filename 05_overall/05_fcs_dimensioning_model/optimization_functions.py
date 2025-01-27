@@ -294,6 +294,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Compute the cathode pressure out        
         cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
+        
 
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
@@ -460,6 +461,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
                                 hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
                                 cathode_airflow_g_s = 1e3*cathode_airflow_kg_s,
+                                stack_out_pressure_bara = cathode_pressure_out_bar,
                                 # power numbers
                                 compressor_power_W=compressor_power_W,
                                 turbine_power_W=turbine_power_W,
