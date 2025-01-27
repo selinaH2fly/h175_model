@@ -187,9 +187,7 @@ def cathode_dp_input_data_dict(df_dict, params_physics):
     # Variables believed to affect flow velocity and, therefore, pressure drop in the cathode
     input_data_dict['current_A'] = df_dict['current']
     # input_data_dict['cathode_rh_in_perc'] = [calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])]
-    input_data_dict['stoich_cathode'] = df_dict['cathode_stoich']
-    input_data_dict['pressure_cathode_in_bara'] = [pressure_barg + params_physics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
-    input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet'] # assumption: gas temperature \approx "stack" temperature, right after gas enters stack (cf. Powercell assumption for dewpoint computations)
+    input_data_dict['total_cathode_stack_flow_in_nlpm'] = df_dict['total_cathode_stack_flow']
 
     return input_data_dict
 
@@ -215,8 +213,6 @@ def anode_dp_input_data_dict(df_dict, params_physics):
 
     # Variables believed to affect flow velocity and, therefore, pressure drop in the anode
     input_data_dict['current_A'] = df_dict['current']
-    input_data_dict['stoich_anode'] = df_dict['anode_stoich']
-    input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_physics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
-    input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet'] # assumption: gas temperature \approx "stack" temperature, right after gas enters stack (cf. Powercell assumption for dewpoint computations)
     input_data_dict['H2_concentration'] = df_dict['Anode_H2_Concentration'] 
+    input_data_dict['total_anode_stack_flow_in_nlpm'] = df_dict['total_anode_stack_flow']
     return input_data_dict

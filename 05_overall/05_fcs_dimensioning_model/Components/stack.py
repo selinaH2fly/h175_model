@@ -28,7 +28,7 @@ class Stack:
         self.temp_coolant_in_K = temp_coolant_in_K
         self.temp_coolant_out_K = temp_coolant_out_K
 
-    def calculate_pressure_drop_anode(self, anode_pressure_drop_model, optimized_current_A, optimized_stoich_anode, optimized_pressure_anode_in_bara, optimized_temp_coolant_inlet_degC)->float:
+    def calculate_pressure_drop_anode(self, anode_pressure_drop_model, optimized_current_A, anode_stack_flow_in_nlpm)->float:
         """
         Calculate the pressure drop across the anode for a given current.
         The "model" is a simple quadratic relationship between pressure drop and current.
@@ -38,17 +38,13 @@ class Stack:
     # Normalize current, stoichiometry, pressure, temperature and H2 concentration for evaluating the anode pressure drop model
         current_for_dp_normalized_anode = (optimized_current_A - anode_pressure_drop_model.input_data_mean[0]) / \
             anode_pressure_drop_model.input_data_std[0]
-        stoichiometry_for_dp_normalized_anode = (optimized_stoich_anode - anode_pressure_drop_model.input_data_mean[1]) / \
+        H2_concentration_for_dp_normalized_anode = (params_physics.H2_concentration_fix - anode_pressure_drop_model.input_data_mean[1]) / \
             anode_pressure_drop_model.input_data_std[1]
-        pressure_for_dp_normalized_anode = (optimized_pressure_anode_in_bara - anode_pressure_drop_model.input_data_mean[2]) / \
+        anode_stack_flow_in_nlpm_for_dp_normalized_anode = (anode_stack_flow_in_nlpm - anode_pressure_drop_model.input_data_mean[2]) / \
             anode_pressure_drop_model.input_data_std[2]
-        temperature_for_dp_normalized_anode = (optimized_temp_coolant_inlet_degC - anode_pressure_drop_model.input_data_mean[3]) / \
-            anode_pressure_drop_model.input_data_std[3]
-        H2_concentration_for_dp_normalized_anode = (params_physics.H2_concentration_fix - anode_pressure_drop_model.input_data_mean[4]) / \
-            anode_pressure_drop_model.input_data_std[4]
 
-        anode_pressure_drop_model_input = torch.tensor([current_for_dp_normalized_anode, stoichiometry_for_dp_normalized_anode, pressure_for_dp_normalized_anode,
-                                                      temperature_for_dp_normalized_anode, H2_concentration_for_dp_normalized_anode], dtype=torch.float).unsqueeze(0)
+        anode_pressure_drop_model_input = torch.tensor([current_for_dp_normalized_anode, H2_concentration_for_dp_normalized_anode,anode_stack_flow_in_nlpm_for_dp_normalized_anode], dtype=torch.float).unsqueeze(0)
+
         # Evaluate the anode pressure drop model
         anode_pressure_drop_model.model.eval()
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
@@ -134,7 +130,7 @@ class Stack:
         coolant_cp_J_kgK = CP.PropsSI('C', 'T', (self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 'P', pressure_ambient_Pa, coolant)
 
         # Calculate the coolant flow rate
-        coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * (self.temp_coolant_out_K - self.temp_coolant_in_K))
+        coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
         coolant_flow_m3_s = coolant_flow_kg_s / CP.PropsSI('D', 'T', (self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 'P', pressure_ambient_Pa, coolant)
 
         return coolant_flow_m3_s

@@ -18,7 +18,8 @@ class VariableContainer:
         'intercooler_heat_flux_W', 
         'evaporator_heat_flux_W', 
         'radiator_heat_flux_W', 
-        'hydrogen_supply_rate_g_s', 
+        'hydrogen_supply_rate_g_s',
+        'hydrogen_supply_by_lambda', 
         'system_mass_kg', 
         'fixed_mass', 
         'power_dependent_mass', 
@@ -29,17 +30,20 @@ class VariableContainer:
         'cellcount_dependent_mass', 
         'H2_dependend_mass', 
         'stack_power_W', 
-        'corrected_mass_flow', 
-        'pressure_ratio', #TODO rename? which pressure ratio
         'optimization_converged',
+        'cathode_airflow_g_s',
+        'stack_out_pressure_bara',
         'compressor_cor_mass_flow_g_s',
         'compressor_pressure_ratio',
+        'compressor_pressure_out_bara',
+        'compressor_efficiency',
         'system_power_W',
         "specific_power_kW_kg",
         "cell_voltage_V", 
         "system_efficiency",
         "cathode_pressure_drop_bar",
         "anode_pressure_drop_bar",
+        "thermal_pressure_drop_bar",
         "module_mass_kg"
     ])
 
@@ -59,15 +63,15 @@ class Optimization_Parameters:
         self.bounds = [(20, 2e3),       # current_A
                         (30, 120),      # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
                         (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
-                        (1.1, 3.3),     # pressure_cathode_in_bara (p_max = 2.3 barg according to P10 manual)
+                        (1.1, 3.3), #3.3    # pressure_cathode_in_bara (p_max = 2.3 barg according to P10 manual)
                         (60, 90),       # temp_coolant_inlet_degC
                         (60, 90),       # temp_coolant_outlet_degC
-                        (1,10),         # stoich_anode
-                        (1,3.3)]          # pressure_anode_in_bara
+                        (1.5,10),       # stoich_anode
+                        (1,3.3)]        # pressure_anode_in_bara
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 1000             # maximum number of iterations
+        self.maxiter = 750             # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
         self.recombination = 0.9        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
@@ -100,6 +104,10 @@ class Physical_Parameters:
         #TODO: we would need to integrate for each T and p along the heating process to get cp
         #Docu: https://h2fly.atlassian.net/browse/HWI-428?focusedCommentId=13070
         self.mean_cp_H2 = 14500 #J/kg.K for 20K --> 300K
+        
+        # norm volume in m^3/mol
+        self.norm_volume = 22.41396954e-3
+        
 
 class Assumptions:
         
@@ -122,10 +130,6 @@ class Compressor_Parameters:
         self.electric_efficiency = 0.95
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
-        # Assumption: ~0.3 bar BoP pressure drop downstream the compressor at 130 g/s air flow rate
-        self.nominal_BoP_pressure_drop_Pa = 0.3*1e5
-        self.nominal_air_flow_kg_s = 0.130
-
         # Reference variables for airflow correction
         self.reference_pressure_Pa = 1.01325 * 1e5
         self.reference_temperature_K = 25 + 273.15
@@ -142,8 +146,8 @@ class Compressor_Parameters:
             "corrected_massflow_g_s":np.array(compressor_map_Iris["Massenstrom"]*1000) ,
             "pressure_ratio":np.array( compressor_map_Iris["Druckverhaeltnis"]),
             "efficiency": np.array(compressor_map_Iris["Efficiency"]), 
-            "reference_pressure_Pa": 39875,
-            "reference_temperature_K": -16 + 273.15
+            "reference_pressure_Pa": 101325,
+            "reference_temperature_K": 15 + 273.15
         }
         self.compressor_map_Scalable = {
             "corrected_massflow_g_s":np.array(compressor_map_Scalable["corrected_massflow_g_s"]) ,
@@ -234,8 +238,16 @@ class Evaporator_Parameters:
         
         self.coolant_fluid = "INCOMP::MEG-50%"# 50% Ethylene Glycol (MEG) and 50% Water, i.e., Glysantin
         self.ALLOWED_FLUIDS = ['H2','INCOMP::MEG-50%']
+
+class BoP_Surrogate_Parameters:
+
+    def __init__(self):
+        
+        # Assumption: ~0.3 bar BoP pressure drop downstream the compressor at 130 g/s air flow rate
+        self.nominal_cathode_bop_pressure_drop_Pa = 0.3*1e5
+        self.nominal_cathode_bop_airflow_kg_s = 0.130
     
-class Eol_Parameters:
+class EoL_Parameters:
 
     def __init__(self):
 

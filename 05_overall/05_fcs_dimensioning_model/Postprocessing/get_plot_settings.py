@@ -23,9 +23,9 @@ def filter_data_by_fl_and_power_constraint(df, fl_set, power_constraint):
 
 def create_plot_save_directory(filename, weighting="None",fl="None", directory=""):
     if directory != "": 
-        folder_name = f'{directory}/fl_{fl}/weighting_{weighting}'
+        folder_name = os.path.join(f'{directory}',f'fl_{fl}',f'weighting_{weighting}')
     else: 
-        folder_name = f'fl_{fl}/weighting_{weighting}'
+        folder_name = os.path.join(f'fl_{fl}',f'weighting_{weighting}')
     folder_path = os.path.join(os.getcwd(), folder_name)
     file_path = os.path.join(folder_path, filename)
     os.makedirs(folder_path, exist_ok=True)

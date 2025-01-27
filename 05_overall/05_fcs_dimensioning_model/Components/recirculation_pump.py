@@ -2,7 +2,7 @@ import CoolProp.CoolProp as CP
 import math
 from scipy.constants import physical_constants
 from parameters import Mass_Parameters
-
+from parameters import Assumptions
 class Recirculation_Pump:
     
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.75, electric_efficiency=0.95, 
@@ -39,9 +39,9 @@ class Recirculation_Pump:
         self.stoich_anode = stoich_anode
         self.nominal_BoP_pressure_drop = nominal_BoP_pressure_drop_Pa
         self.fixed_recirculation_ratio = fixed_recirculation_ratio
-
+        self.fixed_recirculation_efficiency = 0.90 #Set via Eq. lambda_suppy = (1-fixed_recirculation_efficiency)*Lambda_anode + fixed_recirculation_efficiency
         # TODO: No constant parameters in the class definition. Move to parameters.py
-        self.stoich_0 = 1.05                            # stoich_0 1.02-1.05 "lost als H2 aus system = ~5%" TODO: rather specify the recirculation ratio!
+        self.stoich_0 = 1                            # stoich_0 1.02-1.05 "lost als H2 aus system = ~5%" TODO: rather specify the recirculation ratio!
         self.hydrogen_concentration_supply = 1          # H2 concentration in tank
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing
@@ -106,7 +106,7 @@ class Recirculation_Pump:
         """
 
         hydrogen_consumption_mol_s = self.current_A*self.n_cell/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
-        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s    # recirculated hydrogen; mol/s
+        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*self.fixed_recirculation_efficiency    # recirculated hydrogen; mol/s
 
         # Nitrogen diffusion flow in stack; TODO: check the formula as it gives very low values
         nitrogen_diffusion_mol_s = (1.2578 * math.log(self.current_A) - 2.6091)* \
@@ -133,8 +133,7 @@ class Recirculation_Pump:
         - recirculation_ratio: Fixed volumetric ratio of recirculated hydrogen/nitrogen."""
 
         hydrogen_consumption_mol_s = self.current_A*self.n_cell/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
-        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s    # recirculated hydrogen; mol/s
-
+        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*self.fixed_recirculation_efficiency    # recirculated hydrogen; mol/s
         nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/recirculation_ratio
 
         return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
@@ -181,17 +180,17 @@ class Recirculation_Pump:
         }
  
 # %% Example Usage:
-mass_estimator = Mass_Parameters()
+# mass_estimator = Mass_Parameters()
 
-R1 = Recirculation_Pump(mass_estimator, current_A=200,temperature_in_K=343.15, pressure_in_Pa=2.1*1e5, pressure_out_Pa=2.5*1e5, n_cell=455,
-                        cell_area_m2=300*1e-4, stoich_anode = 2.4)
+# R1 = Recirculation_Pump(mass_estimator, current_A=200,temperature_in_K=343.15, pressure_in_Pa=2.1*1e5, pressure_out_Pa=2.5*1e5, n_cell=455,
+#                         cell_area_m2=300*1e-4, stoich_anode = 2.4)
 
-R2 = Recirculation_Pump(mass_estimator, current_A=200,temperature_in_K=343.15, pressure_in_Pa=2.1*1e5, pressure_out_Pa=2.5*1e5, n_cell=455,
-                        cell_area_m2=300*1e-4, stoich_anode = 2.4, fixed_recirculation_ratio=70/30)
+# R2 = Recirculation_Pump(mass_estimator, current_A=200,temperature_in_K=343.15, pressure_in_Pa=2.1*1e5, pressure_out_Pa=2.5*1e5, n_cell=455,
+#                         cell_area_m2=300*1e-4, stoich_anode = 2.4, fixed_recirculation_ratio=70/30)
 
-# Calculate electrical power
-electrical_power_W_smart = R1.calculate_power()
-electrical_power_W_fixed_ratio = R2.calculate_power()
+# # Calculate electrical power
+# electrical_power_W_smart = R1.calculate_power()
+# electrical_power_W_fixed_ratio = R2.calculate_power()
 
-# Calculate mass
-pump_mass = R1.calculate_mass()
+# # Calculate mass
+# pump_mass = R1.calculate_mass()
