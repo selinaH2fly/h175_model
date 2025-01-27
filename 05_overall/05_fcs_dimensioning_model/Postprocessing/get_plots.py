@@ -373,7 +373,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_10-150kW_455-455_120-120ft__2\optimized_parameters_10-150kW_455-455_120-120ft.csv")
+    parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv")
 
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
     args = parser.parse_args()
