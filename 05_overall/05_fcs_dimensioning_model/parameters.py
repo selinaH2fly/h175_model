@@ -125,6 +125,7 @@ class Compressor_Parameters:
         print(path)
         compressor_map_Iris = pd.read_csv('../Components/20211113_Verdichterkennfeld_Iris.csv')
         compressor_map_VSEC15 = pd.read_csv('../Components/20211115_Verdichterkennfeld_VSEC15.csv')
+        compressor_map_VSEC15_RPM = pd.read_csv('../Components/20250128_VSEC15_compressor_map_RPM.csv')
         compressor_map_Scalable = pd.read_csv('../Components/20211121_Verdichterkennfeld_Scalable.csv')
         self.isentropic_efficiency = 0.75
         self.electric_efficiency = 0.95
@@ -142,6 +143,15 @@ class Compressor_Parameters:
             "reference_pressure_Pa":  1.01325 * 1e5,
             "reference_temperature_K": 25 + 273.15
         }
+        self.compressor_map_VSEC15_RPM = {
+            "corrected_massflow_g_s":np.array(compressor_map_VSEC15_RPM["corrected_massflow_g_s"]) ,
+            "pressure_ratio":np.array( compressor_map_VSEC15_RPM["pressure_ratio"]),
+            "efficiency": np.array(compressor_map_VSEC15_RPM["efficiency"]), 
+            "rpm": np.array(compressor_map_VSEC15_RPM["speed_krpm"]),
+            "reference_pressure_Pa":  1.01325 * 1e5,
+            "reference_temperature_K": 25 + 273.15
+        }
+
         self.compressor_map_Iris = {
             "corrected_massflow_g_s":np.array(compressor_map_Iris["Massenstrom"]*1000) ,
             "pressure_ratio":np.array( compressor_map_Iris["Druckverhaeltnis"]),
@@ -161,12 +171,21 @@ class Turbine_Parameters:
 
     def __init__(self):
 
+        turbine_map_VSEC15_RPM = pd.read_csv('../Components/20250128_VSEC15_turbine_map_RPM.csv', header=[0,1])
+
         self.isentropic_efficiency = 0.75
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
-        # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
-        self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
-        self.nominal_air_flow_kg_s = 0.130
+
+        self.turbine_map_VSEC15_RPM = {
+            "corrected_massflow_g_s":np.array(turbine_map_VSEC15_RPM["corrected_massflow_g_s"]) ,
+            "pressure_ratio":np.array( turbine_map_VSEC15_RPM["expansion_ratio"]),
+            "efficiency": np.array(turbine_map_VSEC15_RPM["efficiency"]), 
+            "rpm": np.array(turbine_map_VSEC15_RPM["speed_krpm"]),
+            "nozzle": np.array(turbine_map_VSEC15_RPM["nozzle"]),
+            "reference_pressure_Pa":  1.01325 * 1e5,
+            "reference_temperature_K": 25 + 273.15
+        }
 
 class Recirculation_Pump_Parameters:
     
@@ -244,8 +263,10 @@ class BoP_Surrogate_Parameters:
     def __init__(self):
         
         # Assumption: ~0.3 bar BoP pressure drop downstream the compressor at 130 g/s air flow rate
-        self.nominal_cathode_bop_pressure_drop_Pa = 0.3*1e5
-        self.nominal_cathode_bop_airflow_kg_s = 0.130
+        self.nominal_cathode_bop_pressure_drop_in_Pa = 0.3*1e5
+        self.nominal_cathode_bop_airflow_in_kg_s = 0.130
+        self.nominal_cathode_bop_pressure_drop_out_Pa =0.15*1e5
+        self.nominal_cathode_bop_airflow_out_kg_s = 0.130
     
 class EoL_Parameters:
 

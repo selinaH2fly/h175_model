@@ -1,11 +1,17 @@
 import CoolProp.CoolProp as CP
 from parameters import Mass_Parameters
+import numpy as np
+import pandas as pd
+from scipy.interpolate import griddata
+import matplotlib.pyplot as plt
+from scipy.spatial import ConvexHull
+from mpl_toolkits.mplot3d import Axes3D
 
 class Turbine:
 
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.85,
                  air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
-                 nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130):
+                 turbine_krpm=1000, turbine_map=None,reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15)):
 
         self.isentropic_efficiency = isentropic_efficiency
         self.air_mass_flow_kg_s = air_mass_flow_kg_s
@@ -13,8 +19,8 @@ class Turbine:
         self.temperature_in_K = temperature_in_K
         self.pressure_out_Pa = pressure_out_Pa
         self.temperature_out_K = temperature_out_K
-        self.nominal_pressure_drop_Pa = nominal_BoP_pressure_drop_Pa
-        self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
+        self.turbine_krpm = turbine_krpm
+        self.turbine_map = turbine_map
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing
         if 'Turbine' not in mass_estimator.masses_FCM_power_depended:
@@ -22,6 +28,9 @@ class Turbine:
 
         # Retrieve mass data from the mass_estimator instance
         self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Turbine']
+        
+        self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
+            if turbine_map is None else (self.turbine_map['reference_pressure_Pa'], self.turbine_map['reference_temperature_K'])
 
     def calculate_power(self)->float:
         """
@@ -36,26 +45,41 @@ class Turbine:
         specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', self.temperature_out_K, 'P', self.pressure_out_Pa, 'Air')
 
         # Compute the isentropic power
-        turbine_isentopic_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_in_J_kg - specific_enthalpy_out_J_kg)
+        turbine_isentropic_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_in_J_kg - specific_enthalpy_out_J_kg)
 
         # Multiply by the flow rate to get the total power output
-        turbine_shaft_power_W = turbine_isentopic_power_W * self.isentropic_efficiency
+        turbine_shaft_power_W = turbine_isentropic_power_W * self.isentropic_efficiency
 
         return turbine_shaft_power_W
     
-    def calculate_BoP_pressure_drop(self)->float:
-        """
-        Calculate the pressure drop across the BoP components upstream the turbine for a given air mass flow rate.
-        The "model" is a simple quadratic relationship between pressure drop and air mass flow rate.
+    def calculate_power_by_map(self)->float:
+        # calculate expansion ratio turbine_in/ambient_pressure
+        expansion_ratio_input=self.pressure_in_Pa/self.pressure_out_Pa
+        # calculate corrected massflow for turbine
+        corrected_massflow_input=self.air_mass_flow_kg_s * (self.reference_pressure_Pa/ self.pressure_in_Pa) \
+            * (self.temperature_in_K / self.reference_temperature_K)**0.5*1000
+        print("correctd turbine massflow", corrected_massflow_input)
+        # define points for 3D turbine map (ER,corr_massflow, krpm) for interpolation of efficiency and 
+        points = self.turbine_map['pressure_ratio'].flatten(), self.turbine_map['corrected_massflow_g_s'].flatten(), self.turbine_map['rpm'].flatten()
+        efficiency_values = self.turbine_map['efficiency']                 # Dependent variable: efficiency
+        nozzle_position_values = self.turbine_map['nozzle']       # Dependent variable: nozzle position
+        
+        # define input variables turbine for interpolation
+        inputs = (expansion_ratio_input, corrected_massflow_input, self.turbine_krpm)
+        
+        # interpolate data for efficiency and nozzle position
+        efficiency_interp = griddata(points, efficiency_values, inputs, method='linear',rescale=True,fill_value=0.01)
+        nozzle_position_interp = griddata(points, nozzle_position_values, inputs, method='linear',rescale=True,fill_value=1)
+        
+        # calculate turbine power
+        specific_enthalpy_in_J_kg = CP.PropsSI('H', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
+        specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', self.temperature_out_K, 'P', self.pressure_out_Pa, 'Air')
+        turbine_isentropic_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_in_J_kg - specific_enthalpy_out_J_kg)
+        turbine_shaft_power_W = turbine_isentropic_power_W * efficiency_interp
+        #self.plot_turbine_map()
 
-        :param air_flow_kg_s: Air mass flow rate in [kg/s]
-        :return: Pressure drop across the BoP components (cathode out -> turbine in) in [Pa]
-        """
+        return turbine_shaft_power_W[0], efficiency_interp[0], np.round(nozzle_position_interp,2)
 
-        pressure_drop_coefficient = self.nominal_pressure_drop_Pa / (self.nominal_air_flow_kg_s**2)
-        pressure_drop_Pa = pressure_drop_coefficient * self.air_mass_flow_kg_s**2
-
-        return pressure_drop_Pa
     
     def calculate_mass(self)->dict:
         """
@@ -92,6 +116,100 @@ class Turbine:
         #self.temperature_out_K = temperature_out_K
         
         return temperature_out_K
+    
+    def _map_to_convex_hull(self):
+
+        # Extract the original grid points and efficiency values
+        corrected_massflows = self.turbine_map["corrected_massflow_g_s"]
+        expansion_ratios = self.turbine_map["pressure_ratio"]
+        efficiencies = self.turbine_map["efficiency"]
+
+        # Flatten the input arrays
+        flattened_massflow = corrected_massflows.flatten()
+        flattened_expansion_ratios = expansion_ratios.flatten()
+        flattened_efficiency = efficiencies.flatten()
+
+        # Combine massflow and expansion_ratio into points
+        points = np.array([flattened_expansion_ratios,flattened_massflow]).T
+
+        # Compute the convex hull
+        hull = ConvexHull(points)
+
+        # Get the points that define the convex hull
+        hull_points = points[hull.vertices]
+
+        # Generate a grid that spans the convex hull
+        grid_expansion_ratio, grid_massflow = np.meshgrid(
+            np.linspace(hull_points[:, 0].min(), hull_points[:, 0].max(), 100),
+            np.linspace(hull_points[:, 1].min(), hull_points[:, 1].max(), 100)
+        )
+
+        # Interpolate efficiency values over the grid
+        grid_efficiency = griddata(points, flattened_efficiency, (grid_expansion_ratio, grid_massflow), method='linear', rescale=True)
+
+        return grid_massflow, grid_expansion_ratio, grid_efficiency, hull, points
+    
+    def _interpolate_efficiency(self) -> float:
+        """
+        Interpolates the efficiency from the compressor map based on the current operating point.
+
+        Returns:
+        - Efficiency at the given operating point.
+        """
+        expansion_ratio = self.pressure_in_Pa / self.pressure_out_Pa
+        corrected_mass_flow_g_s = self.air_mass_flow_kg_s * (self.reference_pressure_Pa/ self.pressure_in_Pa) \
+            * (self.temperature_in_K / self.reference_temperature_K)**0.5*1000
+
+        # Assign the compressor map arrays and flatten to 1D
+        map_expansion_ratio = self.turbine_map['pressure_ratio'].flatten()
+        map_mass_flow_g_s= self.turbine_map['corrected_massflow_g_s'].flatten()
+        map_efficiency = self.turbine_map['efficiency'].flatten()
+        # Interpolate the efficiency at the target pressure ratio and mass flow
+        efficiency = griddata(np.array([map_expansion_ratio, map_mass_flow_g_s]).T, map_efficiency,
+                                (expansion_ratio,corrected_mass_flow_g_s), method='linear', rescale=True, fill_value=1e-3)
+        return efficiency.item(), [expansion_ratio,corrected_mass_flow_g_s]
+    def plot_turbine_map(self):
+        """
+        Plots the compressor map with efficiency contours and highlights the specified operating point
+        using the original unevenly spaced grid.
+        """
+
+        # Interpolate the efficiency at the target pressure ratio and mass flow
+        efficiency_interp, [operating_point_expansion_ratio, operating_point_corrected_massflow_g_s] = self._interpolate_efficiency()
+
+        # Map to convex hull
+        massflow_convex_hull, expansion_ratio_convex_hull, efficiency_convex_hull, convex_hull, flattened_map = self._map_to_convex_hull()
+
+        # Create the plot
+        plt.figure(figsize=(10, 8))
+
+         # Plot the convex hull edges
+        for simplex in convex_hull.simplices:
+            plt.plot(flattened_map[simplex, 0], flattened_map[simplex, 1], 'gray', linestyle='--', linewidth=2)
+
+        # Contour plot for efficiency over pressure ratio and corrected mass flow
+        contours = plt.contourf(expansion_ratio_convex_hull,massflow_convex_hull, efficiency_convex_hull, levels=30, cmap="viridis")
+        plt.colorbar(contours, label="Efficiency")
+
+        # Contour lines for efficiency
+        contour_lines = plt.contour(expansion_ratio_convex_hull,massflow_convex_hull, efficiency_convex_hull, levels=30, colors='black', linestyles='--')
+        plt.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
+
+        # Highlight the operating point
+        plt.plot(operating_point_expansion_ratio, operating_point_corrected_massflow_g_s, 'ro', markersize=10,
+                label=f'Optimized Operating Point\nPR={operating_point_expansion_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: {efficiency_interp:.2f}')
+
+        plt.grid(True)
+
+        # Labels and title
+        plt.title("Turbine Map: Corrected Mass Flow vs Expansion Ratio")
+        plt.xlabel("Expansion Ratio")
+        plt.ylabel("Corrected Mass Flow (g/s)")
+        plt.legend(loc='upper left')
+
+        # Display the plot
+        #plt.show()
+        plt.savefig('turbine_map_operating_point.png', bbox_inches='tight')
     
 # %% Example usage:
 
