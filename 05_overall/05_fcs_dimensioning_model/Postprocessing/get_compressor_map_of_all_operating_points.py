@@ -92,10 +92,10 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
 
             configure_axes(ax, **plot_params)   
 
-            df = df[(df["eol (t/f)"] == filter_mode) & 
-                    (df['current_A (Value)'] <= 700) &
-                    (df['weighting ([0,1])'] == weighting),
-                    (df['converged (t/f)'] == True)] # filter out eol points, FL and points above 700 A 
+            # df = df[(df["eol (t/f)"] == filter_mode) & 
+            #         (df['current_A (Value)'] <= 700) &
+            #         (df['weighting ([0,1])'] == weighting),
+            #         (df['converged (t/f)'] == True)] # filter out eol points, FL and points above 700 A 
             if df.empty:
                 print(f"No data available for ideal Compressor Map {title} for current_A <= 700, {mode_name} or weighting {weighting}. Skipping plot.")
                 continue  # Skip plotting if no data exists
@@ -106,7 +106,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             
             # Contour plot for efficiency over pressure ratio and corrected mass flow
             contours = ax.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=30, cmap="viridis")
-            ax.colorbar(contours, label="Compressor Efficiency", ticks=np.linspace(0.15, 0.75, 25))    
+            fig.colorbar(contours, label="Compressor Efficiency", ticks=np.linspace(0.15, 0.75, 25), pad = 0.0001)    
             
             # Add efficiency contour lines and labels
             contour_lines = ax.contour(
@@ -117,7 +117,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
                 colors='black',
                 linestyles='--'
             )
-            ax.set_clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
+            ax.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
             
             # Sort the operating points by 'Compressor Corrected Air Flow (g/s)'
             operating_points = df.sort_values(by='Compressor Corrected Air Flow (g/s)')
@@ -146,23 +146,25 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
                 zorder = 2
             )
             
-            ax.colorbar(scatter, label="System Net Power (kW)", ticks=np.linspace(10, 150, 15))
+            fig.colorbar(scatter, label="System Net Power (kW)", ticks=np.linspace(10, 150, 15), pad=0.02)
         
         # Increase the number of ticks on the x-axis
         ax.locator_params(axis='x', nbins=16)
-        
+        ax.set_ylim([plot_params["y_lim"][0],plot_params["y_lim"][1]])
         # Add title and a legend for the datasets
         fig.suptitle(f'Compressor Pressure Ratio vs Corrected Air Flow, {mode_name}, FL {fl}, Weighting {weighting}', fontsize=14)
 
         # Create a custom legend
-        fig.legend(legend_handles, [handle.get_label() for handle in legend_handles], loc='lower center', ncol=3, bbox_to_anchor=(0.5, -0.1), fontsize='medium', title='Legend')
-        legend_handles.clear()           
-        fig.tight_layout()
+        #fig.legend(legend_handles, [handle.get_label() for handle in legend_handles], loc='lower center', ncol=3, bbox_to_anchor=(0.5, -0.1), fontsize='medium', title='Legend')
+        #legend_handles.clear()           
+        plt.legend(loc='upper left')
+        #plt.title("Compressor Map at FL120 (Iris Compressor)")
+        plt.tight_layout()
 
         # Save the plot as a PNG file if saving is True
         if saving and ax.collections:
-            file_path = create_plot_save_directory(f'ideal_compressor_map_{mode_name}_fl_{fl}_weighting_{weighting}.png', weighting, fl)
+            file_path = create_plot_save_directory(f'Compressor_map_with_OP_{mode_name}_fl_{fl}_weighting_{weighting}.png', weighting, fl)
             plt.savefig(file_path, bbox_inches='tight')
         
         # Show the plot
-        plt.show() if show_plot and ax.collections else plt.close()
+        plt.show() #if show_plot and ax.collections else plt.close()

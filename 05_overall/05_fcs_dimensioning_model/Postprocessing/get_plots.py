@@ -93,13 +93,13 @@ def analyze_data(_file_path1, saving=True):
     df1 = pd.read_csv(_file_path1)
     #df1 = df1.loc[df1['Specified Cell Count'] != 455]
 
-    # Change the working directory to the directory containing the .csv file
-    file_dir = os.path.dirname(_file_path1)
-    os.chdir(file_dir)
-    
     # Load the DoE High AMP Data
     DoE_data, _ = data_processing.load_high_amp_doe_data()
     
+    # Change the working directory to the directory containing the .csv file
+    file_dir = os.path.dirname(_file_path1)
+    os.chdir(file_dir)
+
     # reduce DoE-Data to optimized parameters
     Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,parameters.Physical_Parameters())
     Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
@@ -152,7 +152,8 @@ def analyze_data(_file_path1, saving=True):
     change_show_plot_pipeline(params_general)
 
 
-    ########Plot test:   
+    ########Plot test:
+    print("###     h2_vs_mass    ###")
     plot_params_h2_vs_mass = {
     'title': '', 
     'x_label': 'System Mass [kg]', 
@@ -166,6 +167,7 @@ def analyze_data(_file_path1, saving=True):
     plot_h2_vs_mass(plot_params_h2_vs_mass, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: Polcurves
+    print("###     Polcurves    ###")
     plot_params_polarization_curves = {
     'title': '', 
     'x_label': 'Current [A]', 
@@ -179,6 +181,7 @@ def analyze_data(_file_path1, saving=True):
     plot_polarization_curves(plot_params_polarization_curves, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ############PLOT: Polcurves eol vs bol connected
+    print("###    Polcurves eol vs bol connected    ###")
     plot_params_polarization_curves_bol_eol = {
     'title': '', 
     'x_label': 'Current [A]', 
@@ -190,6 +193,7 @@ def analyze_data(_file_path1, saving=True):
     plot_polarization_curves_bol_eol(plot_params_polarization_curves_bol_eol, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ############PLOT: System Power Grid Plot
+    print("###    System Power Grid Plot    ###")
     plot_params_power_needs = {
     'title': '', 
     'vmin' : 0.1, 
@@ -208,7 +212,8 @@ def analyze_data(_file_path1, saving=True):
     }      
     plot_power_needs(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
-    ############PLOT: System Power Grid Plot Heat Flux
+    ############PLOT: System Heat Flux Grid Plot 
+    print("###    System Heat Flux Grid Plot    ###")
     plot_params_power_needs_heatflux = {
     'title': '', 
     'vmin' : 0.1, 
@@ -226,6 +231,7 @@ def analyze_data(_file_path1, saving=True):
    
 
     ###########PLOT: H2 supply
+    print("###    H2 supply   ###") 
     plot_params_supply_vs_systempower = {
     'title': '', 
     'x_label': 'System Power [kW]', 
@@ -236,6 +242,7 @@ def analyze_data(_file_path1, saving=True):
     plot_h2_supply_vs_systempower(plot_params_supply_vs_systempower, params_general, show_plot=params_general['show_plot'], saving=saving)
 
     ###########PLOT: System eff vs Net Power: 
+    print("###   System eff vs Net Power   ###") 
     plot_params_system_efficiency = {
     'title': '', 
     'x_label': 'System Power [kW]', 
@@ -245,7 +252,8 @@ def analyze_data(_file_path1, saving=True):
     }
     plot_system_efficiency(plot_params_system_efficiency, params_general, show_plot=params_general['show_plot'], saving=saving)
     
-    ###########PLOT: System eff vs Power in percent: 
+    ###########PLOT: System eff vs Power in percent:
+    print("###   System eff vs Power in percent   ###")    
     plot_params_efficiency_power_perc = {
     'title': '', 
     'x_label': 'System Power [%]', 
@@ -255,7 +263,8 @@ def analyze_data(_file_path1, saving=True):
     }
     plot_eff_power_perc(plot_params_efficiency_power_perc, params_general, show_plot=params_general['show_plot'], saving=saving)
 
-    ###########PLOT: Stack power vs Weighting Factor: 
+    ###########PLOT: Stack power vs Weighting Factor:
+    print("###   Stack power vs Weighting Factor   ###")
     plot_params_spec_power_vs_weighting = {
     'title': '', 
     'x_label': 'Weighting Factor [-]', 
@@ -266,6 +275,7 @@ def analyze_data(_file_path1, saving=True):
     plot_spec_power_vs_weighting(plot_params_spec_power_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: System eff vs Weighting Factor: 
+    print("###   System eff vs Weighting Factor   ###")
     plot_efficiency_vs_weighting = {
     'title': '', 
     'x_label': 'Weighting Factor [-]', 
@@ -276,6 +286,7 @@ def analyze_data(_file_path1, saving=True):
     plot_eff_vs_weighting(plot_efficiency_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
 
     #############PLOT: H2 supply vs Flightlevel:
+    print("###   H2 supply vs Flightlevel   ###")
     plot_params_supply_vs_FL = {
         'title': '', 
         'x_label': 'Flight Level [100x ft]', 
@@ -289,6 +300,7 @@ def analyze_data(_file_path1, saving=True):
     plot_h2_supply_vs_FL(plot_params_supply_vs_FL, params_general, show_plot=params_general['show_plot'], saving=saving, mode="eol")
 
     ############Plot Weight estimate
+    print("###   Weight estimate   ###")
     #Weight/Power Factor
     plot_params_system_mass_estimate = {
         'title': '', 
@@ -306,6 +318,7 @@ def analyze_data(_file_path1, saving=True):
     # plot_system_mass_estimate(plot_params_system_mass_estimate, params_general, componentsP_dict, show_plot=params_general['show_plot'], saving=saving, mode="eol")
 
     ###########PLOT: Compressormap
+    print("###   Compressormap   ###")
     plot_params_compressor_map = {
         'title': '', 
         'x_label': 'Corrected Air Flow [g/s]', 
@@ -320,20 +333,21 @@ def analyze_data(_file_path1, saving=True):
     plot_compressor_map(plot_params_compressor_map, params_general, show_plot=params_general['show_plot'], saving=saving, mode="eol")
     
     ###### PLOT overall Compressor Map:
-    # plot_params_compressor_map_of_all_operating_points = {
-    #     'title': '', 
-    #     'x_label': 'Corrected Air Flow [g/s]', 
-    #     'x_lim': get_min_max_values_axes(['Compressor Corrected Air Flow (g/s)'], df1),  
-    #     'y_label': 'Compressor Pressure Ratio [-]',
-    #     'y_lim': get_min_max_values_axes(['Compressor Pressure Ratio (-)'], df1),  
-    #     'vmin' : 20, 
-    #     'vmax' : 150, 
-    # }    
-    # plot_compressor_map_of_all_operating_points(plot_params_compressor_map_of_all_operating_points, 
-    #                                             params_general, 
-    #                                             show_plot=params_general['show_plot'], 
-    #                                             saving=saving, 
-    #                                             mode="bol")    
+    print("###   Overall Compressormap   ###")
+    plot_params_compressor_map_of_all_operating_points = {
+        'title': '', 
+        'x_label': 'Corrected Air Flow [g/s]', 
+        'x_lim': [0, 140], 
+        'y_lim': [0,7],
+        'y_label': 'Compressor Pressure Ratio [-]',
+        'vmin' : 20, 
+        'vmax' : 150, 
+    }    
+    plot_compressor_map_of_all_operating_points(plot_params_compressor_map_of_all_operating_points, 
+                                                params_general, 
+                                                show_plot=params_general['show_plot'], 
+                                                saving=saving, 
+                                                mode="bol")    
     
     
     ###########PLOT: optimized parameters in DoE envelope
@@ -351,7 +365,7 @@ def analyze_data(_file_path1, saving=True):
     plot_optimized_params = {
         'title': '', 
         'x_label': 'Current [A]', 
-        'x_lim': get_min_max_values_axes(['current_A'], Optimized_DoE_data_variables, scale_min=0.3),
+        'x_lim': [0, 150],
         'y_label': '',
         'y_lim': None,  
         'opt_parameters' : ['cathode_rh_in_perc (Value)',
@@ -391,15 +405,15 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    #temp = r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_10-150kW_455-455_120-120ft__2\00_Plots\TOS6-1_Data_Notter_.csv"
-    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
+    default = r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__2\optimized_parameters_20-150kW_455-455_120-120ft.csv"
+    #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
     args = parser.parse_args()
     
     # Convert 'True'/'False' string to boolean
-    saving = args.saving == "True"
+    saving = args.saving == "True"#"True"
     
     # Run analyze_data as an example if the script is called directly
     analyze_data(args.filepath, saving)
