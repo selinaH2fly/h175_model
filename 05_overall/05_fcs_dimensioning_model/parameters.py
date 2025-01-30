@@ -161,7 +161,7 @@ class Turbine_Parameters:
 
     def __init__(self):
 
-        self.isentropic_efficiency = 0.75
+        self.isentropic_efficiency = 0.50#75
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate

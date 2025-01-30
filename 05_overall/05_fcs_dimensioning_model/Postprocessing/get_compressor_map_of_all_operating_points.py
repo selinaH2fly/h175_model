@@ -81,7 +81,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
     # empty list for plot legend icons
     legend_handles  = []
     for weighting, fl in itertools.product(weightings, fl_set):     
-        fig, axs = plt.subplots(nrows=1, ncols=len(non_empty_data), figsize=(17, 8))
+        fig, axs = plt.subplots(nrows=1, ncols=len(non_empty_data), figsize=(12, 10))
         axs = axs.flatten() if isinstance(axs, np.ndarray) else [axs]
         # Iterate through the data, titles, colors, and markers
         for i, (df, title, color, marker) in enumerate(zip(data, titles, colors, markers)):

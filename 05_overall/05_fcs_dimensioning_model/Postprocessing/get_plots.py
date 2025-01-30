@@ -6,10 +6,10 @@ import sys
 import argparse
 
 # Adjust sys.path if running directly
-current_dir = os.path.dirname(os.path.abspath(__file__))
-parent_dir = os.path.abspath(os.path.join(current_dir, os.pardir))
-sys.path.append(current_dir)
-sys.path.append(parent_dir)
+# current_dir = os.path.dirname(os.path.abspath(__file__))
+# parent_dir = os.path.abspath(os.path.join(current_dir, os.pardir))
+# sys.path.append(current_dir)
+# sys.path.append(parent_dir)
 
 import data_processing 
 import parameters
@@ -58,8 +58,8 @@ def filter_converged_points(df, tolerance=4):
 # Sort and prefilter data by index and current
 def sort_prefilter_df(df, current_upper_bound):
     df = filter_converged_points(df, tolerance=7)
-    #df = df.sort_values(by=['idx'])
-    df = df.reset_index(drop=True)
+    df = df.sort_values(by="Power Constraint (kW)",ascending=True)
+    #df = df.reset_index(drop=True)
     df = df[(df["current_A (Value)"] < current_upper_bound)]
     return df
 
@@ -347,7 +347,7 @@ def analyze_data(_file_path1, saving=True):
                                                 params_general, 
                                                 show_plot=params_general['show_plot'], 
                                                 saving=saving, 
-                                                mode="bol")    
+                                                mode="bol")
     
     
     ###########PLOT: optimized parameters in DoE envelope
@@ -365,7 +365,7 @@ def analyze_data(_file_path1, saving=True):
     plot_optimized_params = {
         'title': '', 
         'x_label': 'Current [A]', 
-        'x_lim': [0, 150],
+        'x_lim': [0, 700],
         'y_label': '',
         'y_lim': None,  
         'opt_parameters' : ['cathode_rh_in_perc (Value)',
@@ -405,7 +405,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__2\optimized_parameters_20-150kW_455-455_120-120ft.csv"
+    default = r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__3\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 

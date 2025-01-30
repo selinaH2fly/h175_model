@@ -309,7 +309,7 @@ plt.title("Polarization Curves at FL120")
 ax1.set_xlim([0,650])
 ax1.grid(True, linestyle='--', alpha=0.6)
 ax1.set_xlabel("Current [A]")
-ax1.set_ylabel("Pressure [bara]")
+ax1.set_ylabel("Cell Voltage [V]")
 
 # Add legends for both axes
 ax1.legend(loc='upper right', fontsize=12)
@@ -539,6 +539,244 @@ from scipy.interpolate import griddata
 class Compressor_Parameters:
     def __init__(self):
         path = os.getcwd()
+        compressor_map_Iris = pd.read_csv(r'../Components/20211113_Verdichterkennfeld_Iris.csv')
+
+        self.compressor_map = {
+            "corrected_massflow_g_s": np.array(compressor_map_Iris["Massenstrom"] * 1000),
+            "pressure_ratio": np.array(compressor_map_Iris["Druckverhaeltnis"]),
+            "efficiency": np.array(compressor_map_Iris["Efficiency"]),
+        }
+
+    def _map_to_convex_hull(self):
+        # Extract the original grid points and efficiency values
+        corrected_massflows = self.compressor_map["corrected_massflow_g_s"]
+        pressure_ratios = self.compressor_map["pressure_ratio"]
+        efficiencies = self.compressor_map["efficiency"]
+
+        # Flatten the input arrays
+        flattened_massflow = corrected_massflows.flatten()
+        flattened_pressure_ratio = pressure_ratios.flatten()
+        flattened_efficiency = efficiencies.flatten()
+
+        # Combine massflow and pressure_ratio into points
+        points = np.array([flattened_massflow, flattened_pressure_ratio]).T
+
+        # Compute the convex hull
+        hull = ConvexHull(points)
+
+        # Get the points that define the convex hull
+        hull_points = points[hull.vertices]
+
+        # Generate a grid that spans the convex hull
+        grid_massflow, grid_pressure_ratio = np.meshgrid(
+            np.linspace(hull_points[:, 0].min(), hull_points[:, 0].max(), 100),
+            np.linspace(hull_points[:, 1].min(), hull_points[:, 1].max(), 100)
+        )
+
+        # Interpolate efficiency values over the grid
+        grid_efficiency = griddata(points, flattened_efficiency, (grid_massflow, grid_pressure_ratio), method='linear', rescale=True)
+
+        return grid_massflow, grid_pressure_ratio, grid_efficiency, hull, points
+
+    def plot_compressor_map_with_operating_points(self, operating_points,operating_points2):
+        # Compute the convex hull and efficiency grid
+        grid_massflow, grid_pressure_ratio, grid_efficiency, hull, points = self._map_to_convex_hull()
+
+        # Create the compressor map plot
+        plt.figure(figsize=(12, 10))
+
+        # Plot the convex hull edges
+        for simplex in hull.simplices:
+            plt.plot(points[simplex, 0], points[simplex, 1], 'gray', linestyle='--', linewidth=2)
+
+        # Contour plot for efficiency over pressure ratio and corrected mass flow
+        contours = plt.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=30, cmap="viridis")
+        plt.colorbar(contours, label="Efficiency")
+        
+        # Add efficiency contour lines and labels
+        contour_lines = plt.contour(
+            grid_massflow,
+            grid_pressure_ratio,
+            grid_efficiency,
+            levels=10,  # Adjust number of contour lines
+            colors='black',
+            linestyles='--'
+        )
+        plt.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
+        
+        # Sort the operating points by 'Compressor Corrected Air Flow (g/s)'
+        operating_points = operating_points.sort_values(by='Compressor Corrected Air Flow (g/s)')
+        operating_points2 = operating_points2.sort_values(by='Compressor Corrected Air Flow (g/s)')
+        # Add a line plot connecting the operating points
+        plt.plot(
+            operating_points['Compressor Corrected Air Flow (g/s)'],
+            operating_points['Compressor Pressure Ratio (-)'],
+            color='k',
+            linewidth=2,
+            linestyle='-',
+            zorder = 1
+            #label='Operating Point Connection'
+        )
+        
+        # Plot the operating points
+        scatter = plt.scatter(
+            operating_points['Compressor Corrected Air Flow (g/s)'],
+            operating_points['Compressor Pressure Ratio (-)'],
+            c=operating_points['System Power (kW)'],
+            cmap='jet',
+            edgecolor='black',
+            s=120,
+            alpha=1,
+            label='Operating Points with 0.75 turbine efficiency',
+            zorder = 2
+        )
+        plt.colorbar(scatter, label="System Power (kW)", ticks=np.linspace(10, 150, 15))
+        # Plot second dataset:
+        # Add a line plot connecting the operating points
+        plt.plot(
+            operating_points2['Compressor Corrected Air Flow (g/s)'],
+            operating_points2['Compressor Pressure Ratio (-)'],
+            color='k',
+            linewidth=2,
+            linestyle='--',
+            zorder = 1,
+            alpha = 0.5
+            #label='Operating Point Connection'
+        )
+        
+        # Plot the operating points
+        scatter = plt.scatter(
+            operating_points2['Compressor Corrected Air Flow (g/s)'],
+            operating_points2['Compressor Pressure Ratio (-)'],
+            c=operating_points2['System Power (kW)'],
+            cmap='jet',
+            edgecolor='black',
+            s=120,
+            alpha=0.5,
+            label='Operating Points with 0.50 turbine efficiency',
+            zorder = 2
+        )
+        
+        
+        
+        # Increase the number of ticks on the x-axis
+        plt.locator_params(axis='x', nbins=16)
+        
+        # Labels and title
+        #plt.title("Compressor Map: Pressure Ratio vs Corrected Mass Flow at FL 120", fontsize=16)
+        plt.xlabel("Corrected Mass Flow (g/s)", fontsize=14)
+        plt.ylabel("Pressure Ratio (-)", fontsize=14)
+        plt.legend(loc='upper left')
+        plt.grid(True, linestyle='--', alpha=0.6)
+        plt.xlim([0,140])
+        plt.ylim([0,7])
+        plt.title("Compressor Map at FL120 (Iris Compressor)")
+        plt.tight_layout()
+
+        # Display the plot
+        plt.show()
+
+# Main script to generate the combined plot
+if __name__ == "__main__":
+    # Load the operating points from the CSV
+    #csv_file_path = r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_10-150kW_455-455_120-120ft__2\optimized_parameters_10-150kW_455-455_120-120ft.csv"
+    df = pd.read_csv(csv_file_path)
+    #load teh second dataset which will be plotted into the compressor map:
+    csv_file_path1 = r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__3\optimized_parameters_20-150kW_455-455_120-120ft.csv"
+    dg = pd.read_csv(csv_file_path1)
+    # Filter the data: only use rows where 'converged' is True and 'eol' is False
+    filtered_df = df[(df['converged (t/f)'] == True) & (df['eol (t/f)'] == False)]
+    filtered_dg = dg[(dg['converged (t/f)'] == True) & (dg['eol (t/f)'] == False)]
+    # Instantiate the Compressor_Parameters class
+    compressor_params = Compressor_Parameters()
+
+    # Plot the compressor map with the filtered operating points
+    compressor_params.plot_compressor_map_with_operating_points(filtered_df,filtered_dg)
+
+
+
+
+
+
+
+
+
+# %% Plot Fast XY
+
+import numpy as np
+
+    
+# Filter the data: only use rows where 'converged' is True and 'eol' is False
+filtered_df = df[(df['converged (t/f)'] == True) & (df['eol (t/f)'] == False)]
+
+# Sort the filtered DataFrame by 'System Power (kW)' to ensure orderly plots
+filtered_df = filtered_df.sort_values(by='System Power (kW)')
+
+# Extract relevant columns from the filtered data
+#Compressor Power (kW),Turbine Power (kW)
+x = filtered_df['System Power (kW)']
+y1 = filtered_df['Compressor Power (kW)']  # Add the cathode inlet pressure
+
+# Create the figure and axes
+fig, ax1 = plt.subplots(figsize=(12, 8))
+
+# Plot
+ax1.plot(x, y1, label='2x Iris Compressor', color='k', linewidth=2, zorder=0)
+ax1.scatter(x, y1, 
+            linewidth=1, zorder=1,
+            c=filtered_df['System Power (kW)'],
+            cmap='jet', s=120, edgecolor='black')
+
+#include old data of TOS 5.0
+# File path to the CSV file
+#csv_file_path_TOS5 = r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_TOS_5_compact_data\FL120.csv"
+
+# Read the CSV file into a pandas DataFrame
+#dg = pd.read_csv(csv_file_path_TOS5)
+#filtered_dg = dg[(dg['converged (t/f)'] == True) & (dg['eol (t/f)'] == False)]
+# Sort the filtered DataFrame by 'System Power (kW)' to ensure orderly plots
+#filtered_dg = filtered_dg.sort_values(by='System Power (kW)')
+#x5 = filtered_dg['current_A (Value)']
+#y5 = filtered_dg['Cell Voltage (V)']  # Add the cathode inlet pressure
+
+#ax1.plot(x5, y5, label='Polarization Curve TOS 5.0', color='k',linestyle = "--", linewidth=2, zorder=0, alpha=0.5)
+#ax1.scatter(x5, y5, 
+#            linewidth=1, zorder=0,
+#            c=filtered_dg['System Power (kW)'],
+#            cmap='jet', s=60, edgecolor='black', alpha = 0.3)
+
+
+# Add colorbar
+cbar = plt.colorbar(ax1.collections[0], ax=ax1, label="System Power (kW)", ticks=np.linspace(0, 150, 16))
+
+plt.locator_params(axis='x', nbins=16)
+plt.locator_params(axis='y', nbins=24)
+plt.title("Polarization Curves at FL120")
+ax1.set_xlim([10,160])
+ax1.grid(True, linestyle='--', alpha=0.6)
+ax1.set_xlabel("System Net Power [kW]")
+ax1.set_ylabel("Component Power demand [kW]")
+
+# Add legends for both axes
+ax1.legend(loc='upper left', fontsize=12)
+
+# Title and layout adjustments
+#fig.suptitle('Compressor Metrics vs System Power (Filtered)', fontsize=16, weight='bold')
+fig.tight_layout(rect=[0, 0, 1, 0.95])  # Leave space for the title
+fig.subplots_adjust(right=1.2)
+plt.show()
+
+import os
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.spatial import ConvexHull
+from scipy.interpolate import griddata
+
+# Define the Compressor_Parameters class
+class Compressor_Parameters:
+    def __init__(self):
+        path = os.getcwd()
         compressor_map_Iris = pd.read_csv('../../Components/20211113_Verdichterkennfeld_Iris.csv')
 
         self.compressor_map = {
@@ -699,6 +937,73 @@ if __name__ == "__main__":
     
     hydrogen_sup_rate_diff = tos6_value/tos5_value * 100
     print(100-hydrogen_sup_rate_diff)                                         
-                                              
-                            
-                           
+
+# %% Cathode insights high amps for two Datasets
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Load the data from CSVs
+df1 = df  # Assuming df is already loaded
+df2 = pd.read_csv(r"F:\GIT\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__2\optimized_parameters_20-150kW_455-455_120-120ft.csv")
+
+# Filter the data: only use rows where 'converged' is True, 'eol' is False, and current > 400
+filtered_df1 = df1[(df1['converged (t/f)'] == True) & (df1['eol (t/f)'] == False)]# & (df1['current_A (Value)'] > 400)]
+filtered_df2 = df2[(df2['converged (t/f)'] == True) & (df2['eol (t/f)'] == False)]# & (df2['current_A (Value)'] > 400)]
+
+# Sort data by 'current_A (Value)'
+filtered_df1 = filtered_df1.sort_values(by='current_A (Value)')
+filtered_df2 = filtered_df2.sort_values(by='current_A (Value)')
+
+# Create the figure and axes
+fig, ax1 = plt.subplots(figsize=(12, 8))
+
+# Plot system efficiency for both datasets
+ax1.plot(filtered_df1['current_A (Value)'], filtered_df1['Cell Voltage (V)'], label='System Efficiency Turbine efficiency 0.75', color='k', linewidth=2, zorder=1)
+ax1.scatter(filtered_df1['current_A (Value)'], filtered_df1['Cell Voltage (V)'], color='k', linewidth=2, zorder=1)
+
+ax1.plot(filtered_df2['current_A (Value)'], filtered_df2['Cell Voltage (V)'], label='System Efficiency Turbine efficiency 0.50', color='r', linewidth=2, linestyle='--', zorder=0)
+ax1.scatter(filtered_df2['current_A (Value)'], filtered_df2['Cell Voltage (V)'], color='k', linewidth=2, zorder=1)
+
+# Add annotations for filtered_df1 (black above the graph)
+for _, row in filtered_df1.iterrows():
+    ax1.annotate(
+        f"{row['System Power (kW)']:.1f}",
+        xy=(row['current_A (Value)'], row['Cell Voltage (V)']),
+        xytext=(0, 10),  # Offset annotation 10 units above
+        textcoords='offset points',
+        ha='center',
+        fontsize=10,
+        color='black',
+    )
+
+# Add annotations for filtered_df2 (red below the graph)
+for _, row in filtered_df2.iterrows():
+    ax1.annotate(
+        f"{row['System Power (kW)']:.1f}",
+        xy=(row['current_A (Value)'], row['Cell Voltage (V)']),
+        xytext=(0, -22),  # Offset annotation 12 units below
+        textcoords='offset points',
+        ha='center',
+        fontsize=10,
+        color='red',
+    )
+
+# Add labels and grid to the primary y-axis
+ax1.set_xlabel('Current (A)', fontsize=14)
+ax1.set_ylabel('Cell Voltage (V)', fontsize=14)
+ax1.grid(True, linestyle='--', alpha=0.6)
+
+# Add legends
+ax1.legend(loc='upper right', fontsize=12)
+
+# Set axis limits
+ax1.set_xlim([0, 650])
+#ax1.set_ylim([0.41, 0.48])
+
+# Adjust layout
+fig.tight_layout()
+
+# Show the plot
+plt.show()
