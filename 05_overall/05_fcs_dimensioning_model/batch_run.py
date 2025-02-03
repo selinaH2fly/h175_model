@@ -87,7 +87,7 @@ if __name__ == '__main__':
         #Handle downstream data and plots
         saving = True
         dir_prefix =""
-        cores = 28
+        cores = 16
         
     else:
         print("User Error: wrong input for --testing, sould be True/False")
