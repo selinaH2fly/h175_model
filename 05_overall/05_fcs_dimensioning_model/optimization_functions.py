@@ -256,7 +256,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # %% Compressor and Turbine
 
-        factor_parallel_compressor = 2 # set to 1, if only one single compressor is used
+        factor_parallel_compressor = 1#_params_compressor.factor_parallel_compressor # set to 1, if only one single compressor is used
 
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)

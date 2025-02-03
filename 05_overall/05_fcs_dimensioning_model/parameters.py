@@ -135,6 +135,9 @@ class Compressor_Parameters:
         self.reference_pressure_Pa = 1.01325 * 1e5
         self.reference_temperature_K = 25 + 273.15
 
+        # Specify how many compressors in parallel are considered:
+        self.factor_parallel_compressor = 2
+        
         # Compressor map parameters
         self.compressor_map_VSEC15 = {
             "corrected_massflow_g_s":np.array(compressor_map_VSEC15["corrected_massflow_g_s"]) ,
@@ -169,7 +172,7 @@ class Turbine_Parameters:
 
     def __init__(self):
 
-        self.isentropic_efficiency = 0.50#75
+        self.isentropic_efficiency = 0.75
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
