@@ -37,6 +37,8 @@ class VariableContainer:
         'compressor_pressure_ratio',
         'compressor_pressure_out_bara',
         'compressor_efficiency',
+        'compressor_torque_Nm',
+        "compressor_RPM_1_s",
         'system_power_W',
         "specific_power_kW_kg",
         "cell_voltage_V", 
@@ -71,7 +73,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 600            # maximum number of iterations
+        self.maxiter = 500            # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
         self.recombination = 0.9        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
@@ -123,7 +125,7 @@ class Compressor_Parameters:
     def __init__(self):
         path = os.getcwd()
         print(path)
-        compressor_map_Iris = pd.read_csv('../Components/20211113_Verdichterkennfeld_Iris.csv')
+        compressor_map_Iris = pd.read_csv('../Components/20211113_Verdichterkennfeld_Iris_rpm.csv')
         compressor_map_VSEC15 = pd.read_csv('../Components/20211115_Verdichterkennfeld_VSEC15.csv')
         compressor_map_Scalable = pd.read_csv('../Components/20211121_Verdichterkennfeld_Scalable.csv')
         compressor_map_MPC = pd.read_csv('../Components/20250122_Verdichterkennfeld_MPC.csv')
@@ -150,6 +152,7 @@ class Compressor_Parameters:
             "corrected_massflow_g_s":np.array(compressor_map_Iris["corrected_massflow_g_s"]) ,
             "pressure_ratio":np.array( compressor_map_Iris["pressure_ratio"]),
             "efficiency": np.array(compressor_map_Iris["efficiency"]), 
+            "rpm": np.array(compressor_map_Iris["rpm"]),
             "reference_pressure_Pa": 101325,
             "reference_temperature_K": 15 + 273.15
         }

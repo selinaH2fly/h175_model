@@ -40,8 +40,8 @@ def run_subprocess(parameter):
 def print_time(time1,time2):
     dt = (time2 - time1)
     print("#######   time ellepsed for batch run   #######")
-    print(f'#######   {dt} s   #######')
-    print(f'#######   {dt/60} min #######')
+    print(f'#######   {dt:.2f} s   #######')
+    print(f'#######   {dt/60:.2f} min #######')
     
 if __name__ == '__main__':
     #import argparse
@@ -71,7 +71,7 @@ if __name__ == '__main__':
         saving = False
         dir_prefix = "testing__"
         weighting = [0,1]
-        cores = 16
+        cores = 4
 
     elif args.testing == "False":
       
@@ -120,6 +120,6 @@ if __name__ == '__main__':
     # Consolidate data and analyze results
     path_to_data = consolidate_experiment_data(parameters, dir_prefix)
     time_end = time.time()
-    print_time()
+    print_time(time_start,time_end)
     
     analyze_data(_file_path1=path_to_data, saving=saving)
