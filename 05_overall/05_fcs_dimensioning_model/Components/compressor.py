@@ -82,6 +82,36 @@ class Compressor:
         compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
 
         return compressor_electric_power_W
+    
+    def calculate_torque (self) -> float:
+        #calculate shaft power: calculate_power() will output compressor_shaft_power_W / self.electric_efficiency 
+        #so we multiply again with self.electric_efficiency:
+        compressor_shaft_power_W = self.calculate_power() * self.electric_efficiency
+        rpm = self._interpolate_rpm()
+        if rpm is not None:
+            compressor_torque_Nm = compressor_shaft_power_W / (rpm*(2*np.pi/60))
+        else:
+            compressor_torque_Nm = None
+        return compressor_torque_Nm
+    
+    def get_compressor_rpm(self) -> float:
+        """
+        Retrieves the interpolated compressor RPM.
+    
+        Returns:
+        - Interpolated RPM value (float) if available.
+        - None if the compressor map is missing or lacks 'rpm' data.
+        """
+        if self.compressor_map is None:
+            #print("Warning: Compressor map is not set. Returning None.")
+            return None
+    
+        if 'rpm' not in self.compressor_map:
+            #print("Warning: 'rpm' key is missing in compressor_map. Returning None.")
+            return None
+    
+        return self._interpolate_rpm()
+    
 
     def _interpolate_efficiency(self) -> float:
         """
