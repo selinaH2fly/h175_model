@@ -83,7 +83,7 @@ class Compressor:
 
         return compressor_electric_power_W
     
-    def calculate_torque (self) -> float:
+    def calculate_torque(self) -> float:
         #calculate shaft power: calculate_power() will output compressor_shaft_power_W / self.electric_efficiency 
         #so we multiply again with self.electric_efficiency:
         compressor_shaft_power_W = self.calculate_power() * self.electric_efficiency
@@ -91,7 +91,7 @@ class Compressor:
         if rpm is not None:
             compressor_torque_Nm = compressor_shaft_power_W / (rpm*(2*np.pi/60))
         else:
-            compressor_torque_Nm = None
+            compressor_torque_Nm = 0
         return compressor_torque_Nm
     
     def get_compressor_rpm(self) -> float:

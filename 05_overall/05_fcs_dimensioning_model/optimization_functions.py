@@ -266,6 +266,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Calculate compressor power
         compressor_power_W = factor_parallel_compressor * compressor.calculate_power()
         
+        # Calculate compressor torque and RPM
+        compressor_torque_Nm = compressor.calculate_torque()
+        compressor_RPM_1_s = compressor.get_compressor_rpm()
+        
         # Calculate air density after compressor
         Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
         
@@ -491,6 +495,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 compressor_pressure_ratio =  compressor.pressure_out_Pa/compressor.pressure_in_Pa,
                                 compressor_pressure_out_bara = convert(compressor.pressure_out_Pa, "Pa", "bar"),
                                 #compressor_efficiency = compressor._interpolate_efficiency() if compressor.compressor_map else compressor.isentropic_efficiency
+                                compressor_torque_Nm = compressor_torque_Nm, 
+                                compressor_RPM_1_s = compressor_RPM_1_s
                                 )
         else:
             ResultModels.update(optimized_input=optimized_input,
