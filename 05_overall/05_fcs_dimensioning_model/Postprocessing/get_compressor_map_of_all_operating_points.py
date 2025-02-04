@@ -9,6 +9,24 @@ from scipy.interpolate import griddata
 import itertools
 from get_plot_settings import *
 
+
+# %% helper function:
+def load_compressor_map(folder_path: str, compressor_type: str):
+    """Find and load the latest CSV file ending with _{compressor_type}.csv."""
+    files = sorted(
+        (f for f in os.listdir(folder_path) if f.endswith(f"_{compressor_type}.csv")),
+        reverse=True
+    )
+    if files:
+        file_path = os.path.join(folder_path, files[0])
+        print(f"Loaded: {file_path}")
+        return pd.read_csv(file_path)
+    print(f"No matching file for: {compressor_type}")
+    return None 
+
+def round_up_to_next_10(n):
+    return (n + 9) // 10 * 10   
+
 # %% PLOT: Compressormap from data
 def plot_compressor_map_of_all_operating_points(plot_params, params_general, show_plot, saving=True, mode="bol"):
     """
@@ -36,18 +54,18 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
     norm, cmap = create_colormap(plot_params['vmin'], plot_params['vmax'], cmap="jet")
     
     #Load Compressor Map data and calculate convex hull
-    path = os.getcwd()
-    compressormap_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../Components/20211113_Verdichterkennfeld_Iris.csv"))
-    compressor_map = pd.read_csv(compressormap_path)
+    folder_path = os.getcwd()
+    
+    compressor_type = plot_params["compressor_type"]
+    
+    compressormap_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../Components"))
+    compressor_map = load_compressor_map(compressormap_path, compressor_type)
 
-    #def map_to_convex_hull(compressormap_path):
-    # Load data from the CSV file
-    compressor_map = pd.read_csv(compressormap_path)
 
     # Extract the required columns as numpy arrays
-    corrected_massflow = compressor_map["Massenstrom"].to_numpy() * 1000
-    pressure_ratio = compressor_map["Druckverhaeltnis"].to_numpy()
-    efficiency = compressor_map["Efficiency"].to_numpy()
+    corrected_massflow = compressor_map["corrected_massflow_g_s"].to_numpy()
+    pressure_ratio = compressor_map["pressure_ratio"].to_numpy()
+    efficiency = compressor_map["efficiency"].to_numpy()
 
     # Flatten the input arrays
     flattened_massflow = corrected_massflow.flatten()
@@ -72,12 +90,10 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
     # Interpolate efficiency values over the grid
     grid_efficiency = griddata(points, flattened_efficiency, (grid_massflow, grid_pressure_ratio), method='linear', rescale=True)
     
-    #    return grid_massflow, grid_pressure_ratio, grid_efficiency, hull, points
-    
-    #grid_massflow, grid_pressure_ratio, grid_efficiency, hull, points = _map_to_convex_hull(compressor_map_Iris)
-    
     non_empty_data = [df for df in data if not df.empty]
     
+    plot_params["x_lim"] = [round(min(flattened_massflow)), round_up_to_next_10(max(flattened_massflow))+10]
+    plot_params["y_lim"] = [round(min(flattened_pressure_ratio)), round(max(flattened_pressure_ratio))]
     # empty list for plot legend icons
     legend_handles  = []
     for weighting, fl in itertools.product(weightings, fl_set):     
@@ -91,11 +107,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             plot_params.update({'title': titles[i]}) # Add subfigure title for each subplot
 
             configure_axes(ax, **plot_params)   
-
-            # df = df[(df["eol (t/f)"] == filter_mode) & 
-            #         (df['current_A (Value)'] <= 700) &
-            #         (df['weighting ([0,1])'] == weighting),
-            #         (df['converged (t/f)'] == True)] # filter out eol points, FL and points above 700 A 
+            
             if df.empty:
                 print(f"No data available for ideal Compressor Map {title} for current_A <= 700, {mode_name} or weighting {weighting}. Skipping plot.")
                 continue  # Skip plotting if no data exists
