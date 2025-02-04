@@ -33,7 +33,6 @@ def alphashape_function(DoE_data, alpha):
     points = np.array(DoE_data, dtype=float)
     alpha_shape = alphashape.alphashape(points, alpha)
     
-    
     #is_inside = alpha_shape.contains(optimized_point)
     # Separate points that are inside the alpha shape
     inside_points = [point for point in points if alpha_shape.contains(Point(point))]  # Unpack each point
@@ -256,7 +255,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # %% Compressor and Turbine
 
-        factor_parallel_compressor = 1#_params_compressor.factor_parallel_compressor # set to 1, if only one single compressor is used
+        factor_parallel_compressor =_params_compressor.factor_parallel_compressor
 
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
@@ -747,7 +746,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=None,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
-                                    tol=_params_optimization.tol, polish=False, init=pop_init(), disp=False)#, workers=20
+                                    tol=_params_optimization.tol, polish=False, init=pop_init(), disp=False)#, , workers=-1
     
     optimization_converged = result.success
     print(f'\n{result.message}\n')

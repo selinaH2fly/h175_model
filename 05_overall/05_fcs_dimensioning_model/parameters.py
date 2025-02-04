@@ -136,7 +136,7 @@ class Compressor_Parameters:
         self.reference_temperature_K = 25 + 273.15
 
         # Specify how many compressors in parallel are considered:
-        self.factor_parallel_compressor = 1
+        self.factor_parallel_compressor = 2
         
         # Compressor map parameters
         self.compressor_map_VSEC15 = {

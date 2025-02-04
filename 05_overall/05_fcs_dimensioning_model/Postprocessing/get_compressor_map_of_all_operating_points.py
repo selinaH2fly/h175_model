@@ -92,7 +92,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
     
     non_empty_data = [df for df in data if not df.empty]
     
-    plot_params["x_lim"] = [round(min(flattened_massflow)), round_up_to_next_10(max(flattened_massflow))+10]
+    plot_params["x_lim"] = [0, round_up_to_next_10(max(flattened_massflow))+10]
     plot_params["y_lim"] = [round(min(flattened_pressure_ratio)), round(max(flattened_pressure_ratio))]
     # empty list for plot legend icons
     legend_handles  = []
