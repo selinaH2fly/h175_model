@@ -103,6 +103,7 @@ class Compressor:
 
         
         return efficiency.item(), [pressure_ratio, corrected_mass_flow_g_s]
+    
     def plot_compressor_map(self):
         """
         Plots the compressor map with efficiency contours and highlights the specified operating point

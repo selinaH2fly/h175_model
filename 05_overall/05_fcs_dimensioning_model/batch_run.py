@@ -37,15 +37,21 @@ def run_subprocess(parameter):
         return (False, parameter, result.stderr)
     return (True, parameter, result.stdout)
 
+def print_time(time1,time2):
+    dt = (time2 - time1)
+    print("#######   time ellepsed for batch run   #######")
+    print(f'#######   {dt} s   #######')
+    print(f'#######   {dt/60} min #######')
+    
 if __name__ == '__main__':
     #import argparse
-
+    time_start = time.time()
     parser = argparse.ArgumentParser(description="Main script to call optimize_input_variables.py")
     parser.add_argument("-p", "--power", type=float, nargs='+', help="Power constraint for input variable optimization", default=[30,145])
     parser.add_argument("-n", "--cellcount", type=float, nargs='+', help="Stack cell number for optimizing subject to power constraint", default=[455])
     parser.add_argument("-f", "--flightlevel", type=float,  nargs='+', help="Flight level in 100x feets", default=[100])
     # parser.add_argument("-t", "--turbine", type=str, choices=["True"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
-    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable"], default="Iris", help="Specifies the compressor map to be used (default: None).")
+    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable","MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     # parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.8 to account for end of life (default: False).")
     parser.add_argument("--testing", type=str, choices=["True", "False"], default="False", help="Specifies whether a short test run is initiated.")
     parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
@@ -65,7 +71,7 @@ if __name__ == '__main__':
         saving = False
         dir_prefix = "testing__"
         weighting = [0,1]
-        cores = 4
+        cores = 16
 
     elif args.testing == "False":
       
@@ -87,7 +93,7 @@ if __name__ == '__main__':
         #Handle downstream data and plots
         saving = True
         dir_prefix =""
-        cores = 28
+        cores = 4
         
     else:
         print("User Error: wrong input for --testing, sould be True/False")
@@ -113,4 +119,7 @@ if __name__ == '__main__':
 
     # Consolidate data and analyze results
     path_to_data = consolidate_experiment_data(parameters, dir_prefix)
+    time_end = time.time()
+    print_time()
+    
     analyze_data(_file_path1=path_to_data, saving=saving)

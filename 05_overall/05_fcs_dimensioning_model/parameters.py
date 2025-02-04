@@ -71,7 +71,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 750             # maximum number of iterations
+        self.maxiter = 600            # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
         self.recombination = 0.9        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
@@ -126,6 +126,7 @@ class Compressor_Parameters:
         compressor_map_Iris = pd.read_csv('../Components/20211113_Verdichterkennfeld_Iris.csv')
         compressor_map_VSEC15 = pd.read_csv('../Components/20211115_Verdichterkennfeld_VSEC15.csv')
         compressor_map_Scalable = pd.read_csv('../Components/20211121_Verdichterkennfeld_Scalable.csv')
+        compressor_map_MPC = pd.read_csv('../Components/20250122_Verdichterkennfeld_MPC.csv')
         self.isentropic_efficiency = 0.75
         self.electric_efficiency = 0.95
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
@@ -134,6 +135,9 @@ class Compressor_Parameters:
         self.reference_pressure_Pa = 1.01325 * 1e5
         self.reference_temperature_K = 25 + 273.15
 
+        # Specify how many compressors in parallel are considered:
+        self.factor_parallel_compressor = 2
+        
         # Compressor map parameters
         self.compressor_map_VSEC15 = {
             "corrected_massflow_g_s":np.array(compressor_map_VSEC15["corrected_massflow_g_s"]) ,
@@ -143,9 +147,9 @@ class Compressor_Parameters:
             "reference_temperature_K": 25 + 273.15
         }
         self.compressor_map_Iris = {
-            "corrected_massflow_g_s":np.array(compressor_map_Iris["Massenstrom"]*1000) ,
-            "pressure_ratio":np.array( compressor_map_Iris["Druckverhaeltnis"]),
-            "efficiency": np.array(compressor_map_Iris["Efficiency"]), 
+            "corrected_massflow_g_s":np.array(compressor_map_Iris["corrected_massflow_g_s"]) ,
+            "pressure_ratio":np.array( compressor_map_Iris["pressure_ratio"]),
+            "efficiency": np.array(compressor_map_Iris["efficiency"]), 
             "reference_pressure_Pa": 101325,
             "reference_temperature_K": 15 + 273.15
         }
@@ -156,12 +160,19 @@ class Compressor_Parameters:
             "reference_pressure_Pa":  1.01325 * 1e5,
             "reference_temperature_K": 25 + 273.15
         }
+        self.compressor_map_MPC = {
+            "corrected_massflow_g_s":np.array(compressor_map_MPC["corrected_massflow_g_s"]) ,
+            "pressure_ratio":np.array(compressor_map_MPC["pressure_ratio"]),
+            "efficiency": np.array(compressor_map_MPC["efficiency"]), 
+            "reference_pressure_Pa":  1.0 * 1e5,
+            "reference_temperature_K": 25 + 273.15
+        }
 
 class Turbine_Parameters:
 
     def __init__(self):
 
-        self.isentropic_efficiency = 0.50#75
+        self.isentropic_efficiency = 0.75
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
