@@ -104,6 +104,26 @@ class Compressor:
         
         return efficiency.item(), [pressure_ratio, corrected_mass_flow_g_s]
     
+    def _interpolate_rpm(self) -> float:
+        """
+        Interpolates the compressor rpm from the compressor map based on the current operating point.
+
+        Returns:
+        - RPM in thousand at the given operating point.
+        """
+        pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+        corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
+
+        # Assign the compressor map arrays and flatten to 1D
+        map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
+        map_mass_flow_g_s= self.compressor_map['corrected_massflow_g_s'].flatten()
+        map_rpm = self.compressor_map['rpm'].flatten()
+        # Interpolate the efficiency at the target pressure ratio and mass flow
+        rpm = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_rpm,
+                                (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
+
+        return rpm.item()
+    
     def plot_compressor_map(self):
         """
         Plots the compressor map with efficiency contours and highlights the specified operating point
