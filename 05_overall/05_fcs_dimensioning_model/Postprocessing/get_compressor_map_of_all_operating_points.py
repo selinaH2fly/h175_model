@@ -159,7 +159,19 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             )
             
             fig.colorbar(scatter, label="System Net Power (kW)", ticks=np.linspace(10, 150, 15), pad=0.02)
-        
+            
+            # add system power values as text 
+            for x, y, value in zip(operating_points['Compressor Corrected Air Flow (g/s)'], 
+                                   operating_points['Compressor Pressure Ratio (-)'],
+                                   operating_points['System Power (kW)']):
+                y_text = y + 0.3
+                
+                # Draw a line from the point to the text
+                ax.text(x, y_text, f'{value:.0f} kW', fontsize=10, ha='center', va='bottom', color = "k", zorder = 1)
+                # Plot text
+                ax.plot([x, x], [y, y_text], color='k', linestyle='dashed', linewidth=2, zorder = 0)
+                
+                
         # Increase the number of ticks on the x-axis
         ax.locator_params(axis='x', nbins=16)
         ax.set_ylim([plot_params["y_lim"][0],plot_params["y_lim"][1]])
