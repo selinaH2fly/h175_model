@@ -84,11 +84,12 @@ class Compressor:
         return compressor_electric_power_W
     
     def calculate_torque(self) -> float:
-        #calculate shaft power: calculate_power() will output compressor_shaft_power_W / self.electric_efficiency 
-        #so we multiply again with self.electric_efficiency:
+        # Calculate shaft power: calculate_power() will output compressor_shaft_power_W / self.electric_efficiency 
+        # So we multiply again with self.electric_efficiency:
         compressor_shaft_power_W = self.calculate_power() * self.electric_efficiency
         rpm = self._interpolate_rpm()
-        if rpm is not None:
+        # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid dic by 0 error.
+        if rpm and rpm != 0: 
             compressor_torque_Nm = compressor_shaft_power_W / (rpm*(2*np.pi/60))
         else:
             compressor_torque_Nm = 0
@@ -141,18 +142,15 @@ class Compressor:
         Returns:
         - RPM in thousand at the given operating point, or None if 'rpm' data is unavailable.
         """
+        
         pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
         corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
     
         # Assign the compressor map arrays and flatten to 1D
         map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
         map_mass_flow_g_s = self.compressor_map['corrected_massflow_g_s'].flatten()
-    
-        if 'rpm' not in self.compressor_map:
-            return None
-    
         map_rpm = self.compressor_map['rpm'].flatten()
-    
+        
         # Interpolate RPM at the target pressure ratio and mass flow
         rpm = griddata(
             np.array([map_mass_flow_g_s, map_pressure_ratio]).T,
@@ -163,7 +161,7 @@ class Compressor:
             fill_value=1e-3
         )
     
-        return rpm.item() if rpm is not None else None
+        return rpm.item() 
 
     
     def plot_compressor_map(self):
