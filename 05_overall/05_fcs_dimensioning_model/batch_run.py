@@ -42,6 +42,7 @@ def print_time(time1,time2):
     print("#######   time ellepsed for batch run   #######")
     print(f'#######   {dt:.2f} s   #######')
     print(f'#######   {dt/60:.2f} min #######')
+    print(f'#######   {dt/60/60:.2f} h #######')
     
 if __name__ == '__main__':
     #import argparse
@@ -51,7 +52,7 @@ if __name__ == '__main__':
     parser.add_argument("-n", "--cellcount", type=float, nargs='+', help="Stack cell number for optimizing subject to power constraint", default=[455])
     parser.add_argument("-f", "--flightlevel", type=float,  nargs='+', help="Flight level in 100x feets", default=[100])
     # parser.add_argument("-t", "--turbine", type=str, choices=["True"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
-    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable","MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
+    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable","MPC"], default="MPC", help="Specifies the compressor map to be used (default: None).")
     # parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.8 to account for end of life (default: False).")
     parser.add_argument("--testing", type=str, choices=["True", "False"], default="False", help="Specifies whether a short test run is initiated.")
     parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
@@ -93,7 +94,7 @@ if __name__ == '__main__':
         #Handle downstream data and plots
         saving = True
         dir_prefix =""
-        cores = 4
+        cores = 16
         
     else:
         print("User Error: wrong input for --testing, sould be True/False")
