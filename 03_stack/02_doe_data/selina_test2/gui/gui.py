@@ -94,11 +94,11 @@ class MenuFrame(ctk.CTkFrame):
 
     def _checkbox_event(self):
         self.second_model=self.checkbox.get()
-        print("checkbox toggled, current value:", self.second_model)     
 
 
     def _create_checkbox(self,frame):
         self.checkbox = ctk.CTkCheckBox(master=frame, text="Load second Model",  fg_color=COLORS["hover"], command = self._checkbox_event, hover_color=COLORS['hover'])
+        self.checkbox.configure(state="disabled")
         self.checkbox.grid(column=1, row=0, sticky="nswe",padx=10, pady=10)
 
 
@@ -231,26 +231,20 @@ class MenuFrame(ctk.CTkFrame):
            plot_frame._create_canvas_and_toolbar(self.fig, inner_frame)
 
     def _calc_and_plot_pdp(self, model = None):
-        #if isinstance(self.model_container, list): 
-        #    grids, pdps = self.pdp_plotter[0].calc_pdp(self.model_container[0])
-        #    self.pdp_plotter[0].plot_pdps(grids, pdps, self.axes, self.fig)
         if model is None:
             grids, pdps = self.pdp_plotter.calc_pdp(self.model_container)
             self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
         else:
             grids, pdps = self.pdp_plotter.calc_pdp(model)
-
-            #self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)        
-
         return grids, pdps
+    
     def _ensure_list(self, obj, get_first=False):
         obj_as_list = obj if isinstance(obj, list) else [obj]
         return obj_as_list[0] if get_first else obj_as_list
     
     def _clear_lists(self):
-        if len(self.model_container)==2 and len(self.pdp_plotter)==2:
-            self.pdp_plotter=None
-            self.model_container=None
+        if all(len(attr) == 2 for attr in (self.model_container, self.pdp_plotter)):
+            self.model_container = self.pdp_plotter = None
 
     def _upload_new_model(self, scroll_frame):
         #print("sec Model: ", self.second_model)
@@ -279,18 +273,9 @@ class MenuFrame(ctk.CTkFrame):
             input_normalized, input_denormalized = self._initialize_model_container(path)
             print("model_container: ", self.model_container[0].path)
             print("model_container: ", self.model_container[1].path)
-            #self._initialize_pdp_plotter(self.grid_resolution)
-            #print("pdp_plotter: ", self.pdp_plotter)
+
             grids, pdps=[], []
             for model in self.model_container:
-                            
-                #pdp.feature_ranges =pdp.get_feature_ranges(model.model.feature_names, input_denormalized)
-                #feature_ranges_normalized = pdp.get_feature_ranges(model.model.feature_names, input_normalized)
-
-                #self.pdp_plotter.input = self.pdp_plotter.set_default_values(self.pdp_plotter.feature_ranges)
-                #input_normalized = self.pdp_plotter.set_default_values(feature_ranges_normalized)
-                #num_features = len(model.model.feature_names)
-                #self.fig, self.axes = self.pdp_plotter.create_subplots(self.plot_title, num_features, model)
 
                 grid, pdp = self._calc_and_plot_pdp(model)
                 grids.append(grid)
@@ -298,26 +283,9 @@ class MenuFrame(ctk.CTkFrame):
             self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig, update=False)    
 
             self._create_pdp_plot(self.plot_frame)
+        self.checkbox.configure(state="normal")
 
 
-            #self.pdp_plotter.feature_ranges = self.pdp_plotter.get_feature_ranges(self.model_container[0].model.feature_names, input_denormalized)
-            #feature_ranges_normalized = self.pdp_plotter.get_feature_ranges(self.model_container[0].model.feature_names, input_normalized)
-            #self.pdp_plotter.input = self.pdp_plotter.set_default_values(self.pdp_plotter.feature_ranges)
-            #input_normalized = self.pdp_plotter.set_default_values(feature_ranges_normalized)
-            #num_features = len(self.model_container.model.feature_names)
-            #self.fig, self.axes = self.pdp_plotter.create_subplots(self.plot_title, num_features, self.model_container)
-
-
-            pass 
-            
-            #input_normalized, input_denormalized = self._initialize_model_container(path)
-            #self._initialize_pdp_plotter(self.grid_resolution)
-            #first_pdp = next(iter(self.pdp_plotter.values()))
-            #first_model = next(iter(self.model_container.values()))
-
-            #self.model_container = first_model
-            #self.pdp_plotter = first_pdp
-            ## check same features_names
 
          
 
