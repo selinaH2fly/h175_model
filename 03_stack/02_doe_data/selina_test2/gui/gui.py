@@ -246,6 +246,10 @@ class MenuFrame(ctk.CTkFrame):
         if all(len(attr) == 2 for attr in (self.model_container, self.pdp_plotter)):
             self.model_container = self.pdp_plotter = None
 
+    def _check_models_for_same_features(self):
+        if self.model_container[0].model.feature_names != self.model_container[1].model.feature_names:
+            raise ValueError("The models have different features. Please load two models with the same features.")
+
     def _upload_new_model(self, scroll_frame):
         #print("sec Model: ", self.second_model)
         
@@ -271,8 +275,9 @@ class MenuFrame(ctk.CTkFrame):
             self._create_pdp_plot(self.plot_frame)
         if self.second_model == 1:
             input_normalized, input_denormalized = self._initialize_model_container(path)
-            print("model_container: ", self.model_container[0].path)
-            print("model_container: ", self.model_container[1].path)
+            print("model_container 1. Modell: ", self.model_container[0].path)
+            print("model_container 2. Modell: ", self.model_container[1].path)
+            self._check_models_for_same_features()
 
             grids, pdps=[], []
             for model in self.model_container:
@@ -280,7 +285,7 @@ class MenuFrame(ctk.CTkFrame):
                 grid, pdp = self._calc_and_plot_pdp(model)
                 grids.append(grid)
                 pdps.append(pdp)
-            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig, update=False)    
+            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
 
             self._create_pdp_plot(self.plot_frame)
         self.checkbox.configure(state="normal")
