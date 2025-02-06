@@ -262,13 +262,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor 
         compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_surrogate.calculate_cathode_bop_pressure_drop(cathode_airflow_kg_s=cathode_airflow_kg_s) # compressor_out == cathode_in + BoP_pressure_drop (compressor out -> cathode in)
         compressor.temperature_out_K = compressor.calculate_T_out()
-
-        # Calculate compressor power
-        compressor_power_W = factor_parallel_compressor * compressor.calculate_power()
         
-        # Calculate compressor torque and RPM
-        compressor_torque_Nm = compressor.calculate_torque()
-        compressor_RPM_1_s = compressor.get_compressor_rpm()
+        # Calculate compressor power
+        compressor_shaft_power_W =  compressor.calculate_power()
         
         # Calculate air density after compressor
         Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
@@ -311,10 +307,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             turbine_power_W = turbine.calculate_power()
             
             # Limit the turbine power to not exceed the compressor power
-            turbine_power_W = min(turbine_power_W, compressor_power_W)
+            turbine_power_W = min(turbine_power_W, compressor_shaft_power_W)
         else:
             turbine_power_W = 0
-
+    
+        compressor_single_assembly_shaft_power_W = (compressor_shaft_power_W - turbine_power_W)
+        
+        # Calculate compressor torque and RPM
+        compressor_torque_Nm = compressor.calculate_torque(compressor_single_assembly_shaft_power_W)
+        compressor_RPM_1_s = compressor.get_compressor_rpm()
+        
+        #Maybe rename compressor power later "total elec. power of all compressor assemblies in the FCM"
+        compressor_power_W = factor_parallel_compressor * compressor_single_assembly_shaft_power_W/_params_assumptions.electric_efficiency
         # %% Recirculation Pump
 
         # Set recirculation pump attributes
@@ -545,12 +549,12 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         optimal_input = result_models.optimized_input
         cell_voltage = result_models.optimized_cell_voltage_V
         compressor_power_W = result_models.compressor_power_W
-        turbine_power_W = result_models.turbine_power_W
+        #turbine_power_W = result_models.turbine_power_W
         reci_pump_power_W = result_models.reci_pump_power_W
         coolant_pump_power_W = result_models.coolant_pump_power_W
-
+        #+ turbine_power_W 
         power_balance_offset = cell_voltage * cellcount * optimal_input[0] \
-            - compressor_power_W + turbine_power_W - reci_pump_power_W  - coolant_pump_power_W \
+            - compressor_power_W - reci_pump_power_W  - coolant_pump_power_W \
                 - power_constraint_kW * 1000
 
         return power_balance_offset        

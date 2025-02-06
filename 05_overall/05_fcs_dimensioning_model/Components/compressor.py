@@ -43,8 +43,8 @@ class Compressor:
         # Compute the specific heat ratio of air
         specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
             CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-        
-        temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(self.isentropic_efficiency) + 1)
+        efficiency = self.isentropic_efficiency
+        temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(efficiency) + 1)
         #self.temperature_out_K = temperature_out_K
         
         return temperature_out_K
@@ -79,18 +79,15 @@ class Compressor:
             compressor_shaft_power_W = compressor_isentropic_power_W / self.isentropic_efficiency
 
         # Compute the electric power
-        compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
+        #compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
 
-        return compressor_electric_power_W
+        return compressor_shaft_power_W
     
-    def calculate_torque(self) -> float:
-        # Calculate shaft power: calculate_power() will output compressor_shaft_power_W / self.electric_efficiency 
-        # So we multiply again with self.electric_efficiency:
-        compressor_shaft_power_W = self.calculate_power() * self.electric_efficiency
+    def calculate_torque(self,compressor_assambly_shaft_power_W) -> float:
         rpm = self._interpolate_rpm()
         # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid dic by 0 error.
         if rpm and rpm != 0: 
-            compressor_torque_Nm = compressor_shaft_power_W / (rpm*(2*np.pi/60))
+            compressor_torque_Nm = compressor_assambly_shaft_power_W / (rpm*(2*np.pi/60))
         else:
             compressor_torque_Nm = 0
         return compressor_torque_Nm

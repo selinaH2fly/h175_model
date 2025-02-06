@@ -92,8 +92,8 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
     
     non_empty_data = [df for df in data if not df.empty]
     
-    plot_params["x_lim"] = [0, round_up_to_next_10(max(flattened_massflow))+10]
-    plot_params["y_lim"] = [round(min(flattened_pressure_ratio)), round(max(flattened_pressure_ratio))]
+    #plot_params["x_lim"] = [0, round_up_to_next_10(max(flattened_massflow))+10]
+    #plot_params["y_lim"] = [round(min(flattened_pressure_ratio)), round(max(flattened_pressure_ratio))]
     # empty list for plot legend icons
     legend_handles  = []
     for weighting, fl in itertools.product(weightings, fl_set):     
@@ -117,8 +117,9 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
                 ax.plot(points[simplex, 0], points[simplex, 1], 'gray', linestyle='--', linewidth=2)
             
             # Contour plot for efficiency over pressure ratio and corrected mass flow
-            contours = ax.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=30, cmap="viridis")
-            fig.colorbar(contours, label="Compressor Efficiency", ticks=np.linspace(0.15, 0.75, 25), pad = 0.0001)    
+            #contours = ax.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=30, cmap="viridis")
+            contours = ax.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=np.linspace(0, 0.8, 17), cmap="viridis")
+            fig.colorbar(contours, label="Compressor Efficiency", ticks=np.linspace(0, 0.8, 17), pad = 0.0001)    
             
             # Add efficiency contour lines and labels
             contour_lines = ax.contour(
