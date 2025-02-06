@@ -1,6 +1,6 @@
 
 
-"""The objective of this project is to train a Gaussian process regression model on Powercell DoE data.
+"""The objective of this project is to train an artifical neural network model on Powercell DoE data.
 
 Author: Stefan Notter
 Date: June 2024
