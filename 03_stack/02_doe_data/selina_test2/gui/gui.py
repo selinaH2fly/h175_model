@@ -5,6 +5,7 @@ import customtkinter as ctk
 from  model.model import Modelcontainer
 from pdp.pdp import  PartialDependencePlotter
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+from tkinter import messagebox
 
 ctk.set_appearance_mode('dark')
 #ctk.set_default_color_theme('dark-blue')
@@ -200,13 +201,13 @@ class MenuFrame(ctk.CTkFrame):
 
 
         self.model_container = self._ensure_list(self.model_container)  
-        if self.second_model == 0:
-                self.model_container.insert(0, Modelcontainer(model_path))
-                input_normalized = self.model_container[0].model.model.train_inputs
-                input_denormalized = self.model_container[0].denormalize_input(self.model_container[0].input_normalization)
+
+        if self.second_model == 0:            
+            self.model_container.insert(0, Modelcontainer(model_path))
+            input_normalized = self.model_container[0].model.model.train_inputs
+            input_denormalized = self.model_container[0].denormalize_input(self.model_container[0].input_normalization)
         else:
-            if len(self.model_container) == 2:
-                self.model_container.pop()  
+                
             self.model_container.insert(0, Modelcontainer(model_path))
             input_normalized = self.model_container[1].model.model.train_inputs
             input_denormalized = self.model_container[1].denormalize_input(self.model_container[1].input_normalization)
@@ -246,9 +247,10 @@ class MenuFrame(ctk.CTkFrame):
         if all(len(attr) == 2 for attr in (self.model_container, self.pdp_plotter)):
             self.model_container = self.pdp_plotter = None
 
-    def _check_models_for_same_features(self):
+    def _check_models_for_diff_features(self):
         if self.model_container[0].model.feature_names != self.model_container[1].model.feature_names:
-            raise ValueError("The models have different features. Please load two models with the same features.")
+            messagebox.showerror("Error", "The models have different features. Please load two models with the same features")
+            return True
 
     def _upload_new_model(self, scroll_frame):
         #print("sec Model: ", self.second_model)
@@ -275,10 +277,18 @@ class MenuFrame(ctk.CTkFrame):
             self._create_pdp_plot(self.plot_frame)
         if self.second_model == 1:
             input_normalized, input_denormalized = self._initialize_model_container(path)
+            if self._check_models_for_diff_features(): 
+                    self.model_container.pop(0)  
+                    self.model_container = self._ensure_list(self.model_container, True)
+                    self.second_model =0
+                    self.checkbox.deselect()
+                    return
+            if len(self.model_container) == 3:
+                self.model_container.pop()  
+            
             print("model_container 1. Modell: ", self.model_container[0].path)
             print("model_container 2. Modell: ", self.model_container[1].path)
-            self._check_models_for_same_features()
-
+       
             grids, pdps=[], []
             for model in self.model_container:
 
