@@ -16,7 +16,7 @@ from scipy.interpolate import interp1d
 class Input:
     def __init__(self):
         # Stack current levels FL50
-        self.stack_current_levels = [20,50,92,208,372,453,561,600]
+        self.stack_current_levels = [20,65,97,232,351,474,524,600]
 
         # Initialize data series
         self.pressures_bara = []
@@ -24,10 +24,10 @@ class Input:
         self.stoich_actual = []
         self.humidity_rh = []
 
-        # Predefined values for PTC7 and PTC8 pressures
-        ptc8_values = [1.1,1.1,1.15,1.3,2.3,2.6,2.6,2.6]
-        ptc9_values = [1.0195,1.0525,1.1201,1.2097,2.2047,2.4924,2.4507,2.4539]
-        # ptc10_values = [1.01345,1.014245,1.01435,1.04,2.04,2.32,2.28,2.29]
+        # Predefined values for PTC8 and PTC9 pressures
+        ptc8_values = [1.09, 1.10, 1.15, 1.21, 1.90, 2.67, 2.83, 2.93]
+        ptc9_values = [1, 1, 1.02, 1.08, 1.74, 2.5, 2.65, 2.72]
+        ptc10_values = [1.0061, 1.0061,1.0583, 1.1858, 1.9097, 2.6647, 2.8224, 2.8907]
 
 
         # Populate data dynamically for each stack current level
@@ -51,7 +51,7 @@ class Input:
                 "PTC7": ptc7,  # Pressure after humidifier, dry
                 "PTC8": ptc8_values[idx],  # Pressure before stack
                 "PTC9": ptc9_values[idx],  # Pressure after stack
-                # "PTC10": ptc10_values[idx],  # Pressure after stack
+                "PTC10": ptc10_values[idx],  # Pressure after stack
 
                 "PTC14": 0.64, # Pressure after turbine exhaust
                 # "PTC14": 0.843,  # Pressure after turbine exhaust,FL50
@@ -72,7 +72,7 @@ class Input:
 
             ttc8_values = [ttc8_mapping.get(current, 50) for current in self.stack_current_levels]
 
-            # ttc8_values = [50 if current != 20 else 53 for current in self.stack_current_levels]
+            # ttc8_values = [75 if current != 20 else 53 for current in self.stack_current_levels]
             # ttc8_values = [
             #     67.5 if current == 20 else
             #     60.70 if current == 50 else
