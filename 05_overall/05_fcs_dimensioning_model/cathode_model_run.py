@@ -27,8 +27,8 @@ class Input:
         self.humidity_rh = []
 
         # Predefined values for PTC8 and PTC9 pressures
-        ptc8_values = [1.09, 1.10, 1.15, 1.21, 1.90, 2.67, 2.83, 2.93]
-        ptc9_values = [1, 1, 1.02, 1.08, 1.74, 2.5, 2.65, 2.72]
+        ptc8_values = [1.09, 1.10, 1.15, 1.21, 1.90, 2.67, 2.83, 2.93] # Pressure before stack
+        ptc9_values = [1, 1, 1.02, 1.08, 1.74, 2.5, 2.65, 2.72]# Pressure after stack
         ptc10_values = [1.0061, 1.0061,1.0583, 1.1858, 1.9097, 2.6647, 2.8224, 2.8907]
 
 
@@ -212,7 +212,7 @@ class Compressor_Parameters:
 
         # Reference variables for airflow correction
         self.reference_pressure_Pa = 1.01325 * 1e5
-        self.reference_temperature_K = 25 + 273.15
+        self.reference_temperature_K = 15 + 273.15
 
         # Specify how many compressors in parallel are considered:
         self.factor_parallel_compressor = 2
