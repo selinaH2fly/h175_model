@@ -17,7 +17,7 @@ from scipy.interpolate import interp1d
 
 class Input:
     def __init__(self):
-        # Stack current levels FL50
+        # Stack current levels
         self.stack_current_levels = [20,65,97,232,351,474,524,600]
 
         # Initialize data series
@@ -63,12 +63,12 @@ class Input:
             # Predefined values for temperatures based on the relationships in the image
             ttc8_mapping = {
                 20: 53,
-                50: 53,
-                92: 56,
-                208: 68,
-                372: 64,
-                453: 72,
-                561: 72,
+                65: 53,
+                97: 56,
+                232: 68,
+                351: 64,
+                474: 72,
+                524: 72,
                 600: 75,
             }
 
@@ -106,7 +106,7 @@ class Input:
                     "TTC10": ttc10_values[idx]  # Derived from the table
                 })
             # Predefined stoichiometry values based on stack current levels
-            stoich_values = [5.0, 2.9, 1.82, 1.6, 1.6, 1.6, 1.6,
+            stoich_values = [5.0, 4.9, 3.68, 1.6, 1.6, 1.6, 1.6,
                              1.6]  # Corresponds to the provided stack current levels
 
             # Initialize data series for stoichiometry
@@ -206,6 +206,7 @@ class Compressor_Parameters:
         compressor_map_VSEC15 = pd.read_csv('../Components/20211115_Verdichterkennfeld_VSEC15.csv')
         compressor_map_Scalable = pd.read_csv('../Components/20211121_Verdichterkennfeld_Scalable.csv')
         compressor_map_MPC = pd.read_csv('../Components/20250122_Verdichterkennfeld_MPC.csv')
+        compressor_map_Xeca = pd.read_csv('../Components/20250122_Verdichterkennfeld_Xeca.csv')
         self.isentropic_efficiency = 0.75
         self.electric_efficiency = 0.95
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
@@ -225,7 +226,19 @@ class Compressor_Parameters:
             "rpm": np.array(compressor_map_VSEC15["rpm"]),
             "reference_pressure_Pa": 1.01325 * 1e5,
             "reference_temperature_K": 25 + 273.15
+
         }
+
+        self.compressor_map_Xeca = {
+            "corrected_massflow_g_s": np.array(compressor_map_Xeca["corrected_massflow_g_s"]),
+            "pressure_ratio": np.array(compressor_map_Xeca["pressure_ratio"]),
+            "efficiency": np.array(compressor_map_Xeca["efficiency"]),
+            "rpm": np.array(compressor_map_Xeca["rpm"]),
+            "reference_pressure_Pa": 1.01325 * 1e5,
+            "reference_temperature_K": 25 + 273.15
+
+        }
+
         self.compressor_map_Iris = {
             "corrected_massflow_g_s": np.array(compressor_map_Iris["corrected_massflow_g_s"]),
             "pressure_ratio": np.array(compressor_map_Iris["pressure_ratio"]),
