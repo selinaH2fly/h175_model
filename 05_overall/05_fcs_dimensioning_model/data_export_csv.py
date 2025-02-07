@@ -1,10 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-Created on Fri Jul 26 12:47:08 2024
-
-@author: wenzel.gassner
-"""
-    
 import csv
 import os
 
@@ -44,11 +37,16 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             header = ['idx','Power Constraint (kW)', 'Specified Cell Count', 'Flight Level (100x ft)']
             header.extend([f'{name} (Value)' for name in feature_names])
             header.extend(['Hydrogen Supply Rate (g/s)', 'hydrogen_supply_by_lambda', 'Cell Voltage (V)', 
-                           'System Power (kW)', 'Compressor Power (kW)', "Turbine Power (kW)", "Recirculation Pump Power (kW)",
+                           'System Power (kW)', 
+                           'compressor_shaft_power_kW',
+                           'turbine_shaft_power_kW', 
+                           'compressor_single_assembly_shaft_power_kW',
+                           'compressor_single_assembly_electrical_power_kW',
+                           'compressor_total_assemblies_electrical_power_kW',
+                           "Recirculation Pump Power (kW)",
                            'Coolant Pump Power (kW)', "Stack Power (kW)", "Compressor Corrected Air Flow (g/s)", "Compressor Pressure Ratio (-)",
                            'Compressor Pressure Out (bara)', 'Cathode Total Airflow (g/s)','compressor_torque_Nm','compressor_rpm_1_s',
                            'Stack_out_pressure_bara',
-                           #'Compressor Efficiency (-)',
                            "Stack Heat Flux (kW)", "Intercooler Heat Flux (kW)","Evaporator Heat Flux (kW)","Radiator Heat Flux (kW)", "System Mass (kg)",
                            "module_mass_kg", "fixed Mass (kg)", "power dependent Mass (kg)", "Cell dependent Mass (kg)", "H2 dependent Mass (kg)", "system_efficiency",
                            "cathode_pressure_drop_bar", "anode_pressure_drop_bar", "thermal_pressure_drop_bar", "specific_power_kW_kg",
@@ -60,15 +58,19 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
         data.extend([f'{value:.4f}' for value in results.optimized_input])  # Optimized input values
         data.extend([
             f'{results.hydrogen_supply_rate_g_s:.4f}', f'{results.hydrogen_supply_by_lambda:.4f}', f'{results.cell_voltage_V:.4f}', 
-            f'{results.system_power_W / 1000:.2f}', f'{results.compressor_power_W / 1000:.2f}', 
-            f'{results.turbine_power_W / 1000:.2f}', f'{results.reci_pump_power_W / 1000:.2f}',
+            f'{results.system_power_W / 1000:.2f}', 
+            f'{results.compressor_shaft_power_W / 1000:.2f}', 
+            f'{results.turbine_shaft_power_W / 1000:.2f}', 
+            f'{results.compressor_single_assembly_shaft_power_W / 1000:.2f}', 
+            f'{results.compressor_single_assembly_electrical_power_W / 1000:.2f}', 
+            f'{results.compressor_total_assemblies_electrical_power_W / 1000:.2f}', 
+            f'{results.reci_pump_power_W / 1000:.2f}',
             f'{results.coolant_pump_power_W / 1000:.2f}', f'{results.stack_power_W / 1000:.2f}',
             f'{results.compressor_cor_mass_flow_g_s:.2f}', f'{results.compressor_pressure_ratio:.2f}',
             f'{results.compressor_pressure_out_bara:.2f}', f'{results.cathode_airflow_g_s:.2f}',
             f'{results.compressor_torque_Nm:.4f}',
             f'{results.compressor_RPM_1_s:.2f}',
             f'{results.stack_out_pressure_bara:.2f}',
-            #f'{results.compressor_efficiency:.2f}',
             f'{results.stack_heat_flux_W / 1000:.2f}', f'{results.intercooler_heat_flux_W / 1000:.2f}',
             f'{results.evaporator_heat_flux_W / 1000:.2f}', f'{results.radiator_heat_flux_W / 1000:.2f}', 
             f'{results.system_mass_kg:.2f}',  f'{results.module_mass_kg:.2f}',

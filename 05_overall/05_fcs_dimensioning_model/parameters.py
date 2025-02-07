@@ -10,8 +10,11 @@ class VariableContainer:
     ResultModels = namedtuple('ResultModels', [
         'optimized_input', 
         'optimized_cell_voltage_V', 
-        'compressor_power_W', 
-        'turbine_power_W', 
+        'compressor_shaft_power_W',
+        'turbine_shaft_power_W', 
+        'compressor_single_assembly_shaft_power_W',
+        'compressor_single_assembly_electrical_power_W',
+        'compressor_total_assemblies_electrical_power_W',
         'reci_pump_power_W', 
         'coolant_pump_power_W',
         'stack_heat_flux_W', 
@@ -73,7 +76,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 1000            # maximum number of iterations
+        self.maxiter = 500            # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
         self.recombination = 0.9        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
