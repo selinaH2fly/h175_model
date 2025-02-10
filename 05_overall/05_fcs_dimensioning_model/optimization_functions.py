@@ -316,9 +316,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Calculate compressor torque and RPM for one assembly
         compressor_torque_Nm = compressor.calculate_torque(compressor_single_assembly_shaft_power_W)
-        compressor_RPM_1_s = compressor.get_compressor_rpm()
+        compressor_RPM = compressor.get_compressor_rpm()
         
-        # Calculate electrical powers of single and total assemblies
+        # Calculate electrical powers
+        compressor_electrical_power_W = compressor_shaft_power_W/_params_assumptions.electric_efficiency
+        turbine_electrical_power_W = turbine_shaft_power_W/_params_assumptions.electric_efficiency
         compressor_single_assembly_electrical_power_W = compressor_single_assembly_shaft_power_W/_params_assumptions.electric_efficiency
         compressor_total_assemblies_electrical_power_W = factor_parallel_compressor * compressor_single_assembly_shaft_power_W/_params_assumptions.electric_efficiency
         #compressor_power_W = 
@@ -474,6 +476,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 stack_out_pressure_bara = cathode_pressure_out_bar,
                                 # power numbers
                                 compressor_shaft_power_W = compressor_shaft_power_W,
+                                compressor_electrical_power_W = compressor_electrical_power_W,
+                                turbine_electrical_power_W = turbine_electrical_power_W,
                                 turbine_shaft_power_W=turbine_shaft_power_W,
                                 compressor_single_assembly_shaft_power_W = compressor_single_assembly_shaft_power_W,
                                 compressor_single_assembly_electrical_power_W = compressor_single_assembly_electrical_power_W,
@@ -506,7 +510,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 compressor_pressure_ratio =  compressor.pressure_out_Pa/compressor.pressure_in_Pa,
                                 compressor_pressure_out_bara = convert(compressor.pressure_out_Pa, "Pa", "bar"),
                                 compressor_torque_Nm = compressor_torque_Nm, 
-                                compressor_RPM_1_s = compressor_RPM_1_s
+                                compressor_RPM = compressor_RPM
                                 )
         else:
             ResultModels.update(optimized_input=optimized_input,
