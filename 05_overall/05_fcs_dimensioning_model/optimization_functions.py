@@ -476,9 +476,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 stack_out_pressure_bara = cathode_pressure_out_bar,
                                 # power numbers
                                 compressor_shaft_power_W = compressor_shaft_power_W,
-                                compressor_electrical_power_W = compressor_electrical_power_W,
-                                turbine_electrical_power_W = turbine_electrical_power_W,
+                                #compressor_electrical_power_W = compressor_electrical_power_W,
                                 turbine_shaft_power_W=turbine_shaft_power_W,
+                                #turbine_electrical_power_W = turbine_electrical_power_W,
                                 compressor_single_assembly_shaft_power_W = compressor_single_assembly_shaft_power_W,
                                 compressor_single_assembly_electrical_power_W = compressor_single_assembly_electrical_power_W,
                                 compressor_total_assemblies_electrical_power_W = compressor_total_assemblies_electrical_power_W,
