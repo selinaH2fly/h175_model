@@ -190,6 +190,20 @@ class Turbine_Parameters:
         # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
         self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
         self.nominal_air_flow_kg_s = 0.130
+        
+        self.reference_pressure_Pa = 1.01325 * 1e5
+        self.reference_temperature_K = 25 + 273.1
+        
+        turbine_map_HPT = pd.read_csv('../Components/20211113_turbine_map_HPT.csv')
+        self.turbine_map_MPC = {
+            "corrected_massflow_g_s":np.array(turbine_map_HPT["corrected_massflow_g_s"]) ,
+            "pressure_ratio":np.array(turbine_map_HPT["pressure_ratio"]),
+            "efficiency": np.array(turbine_map_HPT["efficiency"]),
+            "rpm": np.array(turbine_map_HPT["rpm"]),
+            "reference_pressure_Pa":  1.0132 * 1e5,
+            "reference_temperature_K": 15 + 273.15
+        }
+        
 
 class Recirculation_Pump_Parameters:
     
