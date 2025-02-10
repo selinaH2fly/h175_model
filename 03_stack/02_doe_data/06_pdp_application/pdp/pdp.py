@@ -83,7 +83,7 @@ class PartialDependencePlotter(Modelcontainer):
                 
     def _update_plot(self, ax, grid, pred, curr_value, col, count):
             extra_y = np.interp(curr_value, grid, pred)  
-            ax.scatter(curr_value, extra_y, color=col, label=f'{count}. Modell ({curr_value:.2f}, {extra_y})', zorder=3)
+            ax.scatter(curr_value, extra_y, color=col, label=f'{count}. Modell ({curr_value:.2f}, {extra_y:.4f})', zorder=3)
 
             ax.plot(grid, pred, color=col)
             #ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
