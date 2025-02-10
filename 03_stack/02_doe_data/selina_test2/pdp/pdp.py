@@ -81,16 +81,14 @@ class PartialDependencePlotter(Modelcontainer):
   
 
                 
-            
-
-    def _update_plot(self, ax, grid, pred, curr_value, col):
+    def _update_plot(self, ax, grid, pred, curr_value, col, count):
             extra_y = np.interp(curr_value, grid, pred)  
-            ax.scatter(curr_value, extra_y, color=col, label=f'({curr_value:.2f}, {extra_y:.4f})', zorder=3)
+            ax.scatter(curr_value, extra_y, color=col, label=f'{count}. Modell ({curr_value:.2f}, {extra_y})', zorder=3)
 
             ax.plot(grid, pred, color=col)
             #ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
 
-    def _remove_artists(self, ax, second_model=True):
+    def _remove_plots(self, ax, second_model=True):
         for attr in ["lines", "texts", "collections"]:
             items = getattr(ax, attr, [])
             if second_model and items:  
@@ -101,22 +99,24 @@ class PartialDependencePlotter(Modelcontainer):
 
     def plot_pdps(self, grids, pdps, axes, figure):
         color=[COLORS['plot1'], COLORS['plot2']]
-
+        count=1
         # prüfung schlecht, weil wenn model mit nur 2 features geht da da rein 
         if len(grids) == 2:
             for grid1, pdp1, col in zip(grids, pdps, color):
                 for ax, grid, pred, curr_value in zip(axes, grid1, pdp1, self.input.values()): 
                     if self.first_plot_done: 
-                        self._remove_artists(ax, second_model=True)     
-                    self._update_plot(ax, grid, pred, curr_value, col)
+                        self._remove_plots(ax, second_model=True)     
+                    self._update_plot(ax, grid, pred, curr_value, col, count)
                     ax.legend()
+                count+=1
                 self.first_plot_done = True
 
         else:
             for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()): 
-                    self._remove_artists(ax, second_model=False)
-                    self._update_plot(ax, grid, pred, curr_value, color[0])
+                    self._remove_plots(ax, second_model=False)
+                    self._update_plot(ax, grid, pred, curr_value, color[0], count)
                     ax.legend()
+
             self.first_plot_done = False
 
 

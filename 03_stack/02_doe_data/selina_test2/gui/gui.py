@@ -48,15 +48,13 @@ class MenuFrame(ctk.CTkFrame):
         self.second_model = 0
         self.slider_dict = {}  
         self.label_dict = {}  
+        self.changed_checkbox = False
 
-        # self.grid(row=0, column=0, sticky="nsew") 
-        # Container (Eltern-Widget) konfigurieren
         self.rowconfigure(0, weight=9)
         self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1) 
 
-        #container.rowconfigure(1, weight=1)      
-        #container.rowconfigure(2, weight=1)      
+      
 
         self._create_widgets()
 
@@ -95,6 +93,7 @@ class MenuFrame(ctk.CTkFrame):
 
     def _checkbox_event(self):
         self.second_model=self.checkbox.get()
+        self.changed_checkbox = True
 
 
     def _create_checkbox(self,frame):
@@ -194,23 +193,17 @@ class MenuFrame(ctk.CTkFrame):
         if filepath:
                 return filepath	
         else:   
-             print("No/wrong file selected")  
+             messagebox.showerror("Error", "No or wrong file selected")
+             return None
 
 
     def _initialize_model_container(self, model_path, grid_resolution=100):
 
-
         self.model_container = self._ensure_list(self.model_container)  
-
-        if self.second_model == 0:            
-            self.model_container.insert(0, Modelcontainer(model_path))
-            input_normalized = self.model_container[0].model.model.train_inputs
-            input_denormalized = self.model_container[0].denormalize_input(self.model_container[0].input_normalization)
-        else:
-                
-            self.model_container.insert(0, Modelcontainer(model_path))
-            input_normalized = self.model_container[1].model.model.train_inputs
-            input_denormalized = self.model_container[1].denormalize_input(self.model_container[1].input_normalization)
+        self.model_container.insert(0, Modelcontainer(model_path))  
+        index = 0 if self.second_model == 0 else 1 
+        input_normalized = self.model_container[index].model.model.train_inputs
+        input_denormalized = self.model_container[index].denormalize_input(self.model_container[index].input_normalization)
 
         return input_normalized, input_denormalized
     
@@ -252,11 +245,26 @@ class MenuFrame(ctk.CTkFrame):
             messagebox.showerror("Error", "The models have different features. Please load two models with the same features")
             return True
 
+    def _check_empty_path(self, path):
+        if path is None:
+            if self.changed_checkbox:
+                if self.second_model:
+                    self.second_model = 0
+                    self.checkbox.deselect()
+                else:
+                    self.second_model = 1
+                    self.checkbox.select()
+
+                self.changed_checkbox = False
+            return True 
+        return False  
+                
     def _upload_new_model(self, scroll_frame):
-        #print("sec Model: ", self.second_model)
-        
         path = self._get_new_model_path()
-        print(f"File: {path}")
+        if self._check_empty_path(path): 
+            return
+        
+        print(f"uploaded File: {path}")
         if self.second_model == 0: 
             #self._clear_lists()
 
@@ -282,12 +290,13 @@ class MenuFrame(ctk.CTkFrame):
                     self.model_container = self._ensure_list(self.model_container, True)
                     self.second_model =0
                     self.checkbox.deselect()
+                    print("Models had different features, the previous one is still displayed")
                     return
             if len(self.model_container) == 3:
                 self.model_container.pop()  
             
-            print("model_container 1. Modell: ", self.model_container[0].path)
-            print("model_container 2. Modell: ", self.model_container[1].path)
+            print("uploaded File 1. Modell: ", self.model_container[0].path)
+            print("uploaded File 2. Modell: ", self.model_container[1].path)
        
             grids, pdps=[], []
             for model in self.model_container:
@@ -299,6 +308,7 @@ class MenuFrame(ctk.CTkFrame):
 
             self._create_pdp_plot(self.plot_frame)
         self.checkbox.configure(state="normal")
+        self.changed_checkbox = False
 
 
 
@@ -310,7 +320,8 @@ class PlotFrame(ctk.CTkFrame):
     def __init__(self, container):
         super().__init__(container)
         self.menu = None
-
+        self.y_start = None
+        self.new_ylim = None
         self.rowconfigure(0, weight=1)
         #self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1) 
@@ -323,24 +334,55 @@ class PlotFrame(ctk.CTkFrame):
         canvas_widget = canvas.get_tk_widget()
         canvas_widget.pack(fill="both", expand=True)
 
-        self.menu.fig.canvas.mpl_connect("draw_event", self._on_draw)
+        self.menu.fig.canvas.mpl_connect('button_press_event', self._on_press)
+        #self.menu.fig.canvas.mpl_connect("draw_event", self._on_draw)
         self.menu.fig.canvas.mpl_connect("button_release_event", self._on_release)
 
-    def _on_draw(self, event):
-        saved_ylim = [ax.get_ylim() for ax in self.menu.axes]
-        for range, ax, ylim in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes, saved_ylim):
-            ax.set_xlim(range)
+    # def _on_draw(self, event):
+    #     if self.menu.second_model == 0:
+    #         for range, ax in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes):
+    #             ax.set_xlim(range)
+    #     else: 
+    #         print("self.new_ylim ", self.new_ylim)
+    #         for range, ax in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes):
+    #             ax.set_xlim(range)
+    #             ax.set_ylim(self.new_ylim)
+
+    def _on_press(self, event):
+        if event.inaxes:
+            self.y_start = event.ydata
 
     def _on_release(self, event):
-        if event.inaxes:
-            new_ylim = event.inaxes.get_ylim()
-        for range, ax in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes):
-            ax.set_xlim(range)
-            if new_ylim: 
-                ax.set_ylim(new_ylim)
+        if self.menu.second_model == 0:
 
-        self.menu.fig.canvas.draw_idle()
+            if event.inaxes:
+                new_ylim = event.inaxes.get_ylim()
+                #print("new_ylim sec modell 0 ", new_ylim)
+            for range, ax in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes):
+                ax.set_xlim(range)
+                if new_ylim: 
+                    ax.set_ylim(new_ylim)
+        else: 
+            if event.inaxes and self.y_start is not None:
+                y_end = event.ydata  
+                self.new_ylim = (min(self.y_start, y_end), max(self.y_start, y_end))
+                #print("new_ylim sec modell 1 ", self.new_ylim)
+                     
+                for range, ax in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes):
+                    ax.set_xlim(range)
+                    ax.set_ylim(self.new_ylim)
 
+                  
+                self.menu.fig.canvas.draw()
+        
+                
+                for ax in self.menu.axes:
+                    ax.set_ylim(self.new_ylim)
+                event.inaxes.autoscale(False)
+                event.inaxes.set_ylim(self.new_ylim)
+                self.menu.fig.canvas.draw()
+
+        self.y_start = None
 class App(ctk.CTk): 
     def __init__(self, title, grid_resolution):
         super().__init__()
