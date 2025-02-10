@@ -10,8 +10,13 @@ class VariableContainer:
     ResultModels = namedtuple('ResultModels', [
         'optimized_input', 
         'optimized_cell_voltage_V', 
-        'compressor_power_W', 
-        'turbine_power_W', 
+        'compressor_shaft_power_W',
+        #'compressor_electrical_power_W',
+        'turbine_shaft_power_W', 
+        #'turbine_electrical_power_W',
+        'compressor_single_assembly_shaft_power_W',
+        'compressor_single_assembly_electrical_power_W',
+        'compressor_total_assemblies_electrical_power_W',
         'reci_pump_power_W', 
         'coolant_pump_power_W',
         'stack_heat_flux_W', 
@@ -38,7 +43,7 @@ class VariableContainer:
         'compressor_pressure_out_bara',
         'compressor_efficiency',
         'compressor_torque_Nm',
-        "compressor_RPM_1_s",
+        "compressor_RPM",
         'system_power_W',
         "specific_power_kW_kg",
         "cell_voltage_V", 
@@ -118,6 +123,7 @@ class Assumptions:
         self.hydrogen_loss_factor = 0.05    # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
+        self.electric_efficiency = 0.95
 
 # TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:
@@ -128,7 +134,7 @@ class Compressor_Parameters:
         compressor_map_Iris = pd.read_csv('../Components/20211113_Verdichterkennfeld_Iris.csv')
         compressor_map_VSEC15 = pd.read_csv('../Components/20211115_Verdichterkennfeld_VSEC15.csv')
         compressor_map_Scalable = pd.read_csv('../Components/20211121_Verdichterkennfeld_Scalable.csv')
-        compressor_map_MPC = pd.read_csv('../Components/20250122_Verdichterkennfeld_MPC.csv')
+        compressor_map_MPC = pd.read_csv('../Components/20250122_Verdichterkennfeld_MPC_rpm.csv')
         self.isentropic_efficiency = 0.75
         self.electric_efficiency = 0.95
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
