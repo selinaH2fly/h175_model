@@ -144,7 +144,7 @@ class Compressor_Parameters:
         self.reference_temperature_K = 25 + 273.15
 
         # Specify how many compressors in parallel are considered:
-        self.factor_parallel_compressor = 2
+        self.factor_parallel_compressor = 1
         
         # Compressor map parameters
         self.compressor_map_VSEC15 = {
@@ -191,16 +191,13 @@ class Turbine_Parameters:
         self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
         self.nominal_air_flow_kg_s = 0.130
         
-        self.reference_pressure_Pa = 1.01325 * 1e5
-        self.reference_temperature_K = 25 + 273.1
-        
         turbine_map_HPT = pd.read_csv('../Components/20211113_turbine_map_HPT.csv')
-        self.turbine_map_MPC = {
+        self.turbine_map_HPT = {
             "corrected_massflow_g_s":np.array(turbine_map_HPT["corrected_massflow_g_s"]) ,
             "pressure_ratio":np.array(turbine_map_HPT["pressure_ratio"]),
             "efficiency": np.array(turbine_map_HPT["efficiency"]),
             "rpm": np.array(turbine_map_HPT["rpm"]),
-            "reference_pressure_Pa":  1.0132 * 1e5,
+            "reference_pressure_Pa":  1.01325 * 1e5,
             "reference_temperature_K": 15 + 273.15
         }
         

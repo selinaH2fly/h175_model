@@ -141,7 +141,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
-
+    turbine_map = "HPT"
+    turbine_map = getattr(_params_turbine, "turbine_map_" + turbine_map) if turbine_map else None
 
     # Instantiate components
     compressor      =   Compressor(mass_estimator=_params_mass, isentropic_efficiency=_params_compressor.isentropic_efficiency,
