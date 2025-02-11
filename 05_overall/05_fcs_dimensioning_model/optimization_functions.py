@@ -25,7 +25,7 @@ from Components.stack import Stack
 from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator
 from Components.bop_surrogate import BoP_Surrogate
-from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
+from basic_physics import compute_air_mass_flow, compute_air_mass_flow_stack_out, icao_atmosphere, convert
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
 from shapely.geometry import Point
 
@@ -299,7 +299,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         if consider_turbine:
 
             # Set turbine attributes
-            turbine_total_massflow_kg_s =  compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)          
+            test = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
+            turbine_total_massflow_kg_s = compute_air_mass_flow_stack_out(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)          
+            print(f"delta: {test-turbine_total_massflow_kg_s:.6f}\n")
             turbine_max_total_massflow_kg_s = turbine.turbine_max_air_massflow_kg_s(turbine_total_massflow_kg_s)
             turbine.air_mass_flow_kg_s = turbine_max_total_massflow_kg_s/factor_parallel_compressor
             turbine.pressure_in_Pa     = max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)

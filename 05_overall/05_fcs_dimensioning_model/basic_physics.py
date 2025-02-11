@@ -10,6 +10,7 @@ import psychro.lib as lib
 
 
 molar_mass = CP.PropsSI('M', 'Air')
+molar_mass_02 = CP.PropsSI('M', 'O2')
 
 #default density
 density=1
@@ -74,6 +75,23 @@ def compute_air_mass_flow(stoichiometry, current_A, cellcount=275):
     # Calculate the air flow rates
     air_flow_mol_s = current_A * cellcount * stoichiometry / (4 * physical_constants['Faraday constant'][0] * params_physics.oxygen_mol_fraction)
     air_flow_kg_s = air_flow_mol_s * molar_mass
+
+    return air_flow_kg_s
+
+def compute_air_mass_flow_stack_out(stoichiometry, current_A, cellcount=275):
+    """
+    Compute the air mass flow rate in kg/s.
+    """
+
+    # Load the physical parameters
+    params_physics = Physical_Parameters()
+
+    # Calculate the air flow rates
+    air_flow_mol_s = current_A * cellcount * stoichiometry / (4 * physical_constants['Faraday constant'][0] * params_physics.oxygen_mol_fraction)
+    used_o2_flow_mol_s = current_A * cellcount * 1 / (4 * physical_constants['Faraday constant'][0])
+    
+    # Total flow is Air flow - O2 flow used by the stack
+    air_flow_kg_s = (air_flow_mol_s * molar_mass) - (used_o2_flow_mol_s * molar_mass_02)
 
     return air_flow_kg_s
 
