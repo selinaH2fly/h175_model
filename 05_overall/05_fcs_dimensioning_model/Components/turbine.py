@@ -34,8 +34,10 @@ class Turbine:
         # Cap the assigned mass flow into the turbine if it is above or below a threshold
             if turbine_in_air_mass_flow_kg_s >= self.turbine_max_air_mass_flow_kg_s:
                 turbine_in_air_mass_flow_kg_s = self.turbine_max_air_mass_flow_kg_s
+                print("T in greater that T capacity")
             else:
                 turbine_in_air_mass_flow_kg_s
+                print("not")
             return turbine_in_air_mass_flow_kg_s
                 
     def calculate_power(self)->float:
@@ -122,12 +124,13 @@ class Turbine:
         
         pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
         corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
+        print(f"PR: {pressure_ratio}\n corrMF: {corrected_mass_flow_g_s}\n")
 
         # Assign the compressor map arrays and flatten to 1D
         map_pressure_ratio = self.turbine_map['pressure_ratio'].flatten()
         map_mass_flow_g_s= self.turbine_map['corrected_massflow_g_s'].flatten()
         map_efficiency = self.turbine_map['efficiency'].flatten()
-        print(f"PR: {pressure_ratio}\n corrMF: {corrected_mass_flow_g_s}\n")
+        
         # Interpolate the efficiency at the target pressure ratio and mass flow
         efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
                                 (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)

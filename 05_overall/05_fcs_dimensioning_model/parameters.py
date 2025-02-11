@@ -190,8 +190,9 @@ class Turbine_Parameters:
         # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
         self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
         self.nominal_air_flow_kg_s = 0.130
-        self.turbine_max_air_mass_flow_kg_s = 0.03
-        turbine_map_HPT = pd.read_csv('../Components/20211113_turbine_map_HPT.csv')
+        self.turbine_max_air_mass_flow_kg_s = 0.02810 #almost highest point in turbine map atm
+        
+        turbine_map_HPT = pd.read_csv('../Components/20211113_turbine_map_HPT2.csv')
         self.turbine_map_HPT = {
             "corrected_massflow_g_s":np.array(turbine_map_HPT["corrected_massflow_g_s"]) ,
             "pressure_ratio":np.array(turbine_map_HPT["pressure_ratio"]),
