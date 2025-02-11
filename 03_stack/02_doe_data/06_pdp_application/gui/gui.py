@@ -320,8 +320,6 @@ class PlotFrame(ctk.CTkFrame):
     def __init__(self, container):
         super().__init__(container)
         self.menu = None
-        self.y_start = None
-        self.new_ylim = None
         self.rowconfigure(0, weight=1)
         #self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1) 
@@ -334,23 +332,12 @@ class PlotFrame(ctk.CTkFrame):
         canvas_widget = canvas.get_tk_widget()
         canvas_widget.pack(fill="both", expand=True)
 
-        #self.menu.fig.canvas.mpl_connect('button_press_event', self._on_press)
         self.menu.fig.canvas.mpl_connect("button_release_event", self._on_release)
         self.menu.fig.canvas.mpl_connect("draw_event", self._on_draw)
 
     def _on_draw(self, event):
-    #     if self.menu.second_model == 0:
              for range, ax in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes):
                  ax.set_xlim(range)
-    #     else: 
-    #         print("self.new_ylim ", self.new_ylim)
-    #         for range, ax in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes):
-    #             ax.set_xlim(range)
-    #             ax.set_ylim(self.new_ylim)
-
-    def _on_press(self, event):
-        if event.inaxes:
-            self.y_start = event.ydata
 
     def _on_release(self, event):
         #if self.menu.second_model == 0:
@@ -366,33 +353,9 @@ class PlotFrame(ctk.CTkFrame):
                     ax.set_xlim(range)
                     if new_ylim: 
                         ax.set_ylim(new_ylim)
-            #if hasattr(self.menu.fig.canvas.toolbar, "_pan_start"):
-            #    self.menu.fig.canvas.toolbar._pan_start = None
-            #print("Toolbar Mode:", self.menu.fig.canvas.toolbar.mode)  # Sollte '' sein, wenn nichts aktiv ist
-            #self.menu.fig.canvas.toolbar.mode = ''
+
             self.menu.fig.canvas.draw()
 
-            """ else: 
-            if event.inaxes and self.y_start is not None:
-                y_end = event.ydata  
-                self.new_ylim = (min(self.y_start, y_end), max(self.y_start, y_end))
-                #print("new_ylim sec modell 1 ", self.new_ylim)
-                     
-                for range, ax in zip(self.menu.pdp_plotter.feature_ranges.values(), self.menu.axes):
-                    ax.set_xlim(range)
-                    ax.set_ylim(self.new_ylim)
-
-                  
-                self.menu.fig.canvas.draw()
-        
-                
-                for ax in self.menu.axes:
-                    ax.set_ylim(self.new_ylim)
-                event.inaxes.autoscale(False)
-                event.inaxes.set_ylim(self.new_ylim)
-                self.menu.fig.canvas.draw()
-
-        self.y_start = None """
 class App(ctk.CTk): 
     def __init__(self, title, grid_resolution):
         super().__init__()
