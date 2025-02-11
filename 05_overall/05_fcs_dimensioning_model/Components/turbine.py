@@ -7,7 +7,7 @@ class Turbine:
 
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.85,
                  air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
-                 nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130, 
+                 nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130, reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15),
                  turbine_map = None, turbine_max_air_mass_flow_kg_s=0.15):
 
         self.isentropic_efficiency = isentropic_efficiency
@@ -19,7 +19,11 @@ class Turbine:
         self.nominal_pressure_drop_Pa = nominal_BoP_pressure_drop_Pa
         self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
         self.turbine_map = turbine_map
-        self.turbine_max_air_mass_flow_kg_s
+        # Assign the reference ambient conditions
+        self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
+            if turbine_map is None else (self.turbine_map['reference_pressure_Pa'], self.turbine_map['reference_temperature_K'])
+
+        self.turbine_max_air_mass_flow_kg_s = turbine_max_air_mass_flow_kg_s 
         self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Turbine'] # Retrieve mass data from the mass_estimator instance
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing
@@ -48,10 +52,15 @@ class Turbine:
 
         # Compute the isentropic power
         turbine_isentopic_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_in_J_kg - specific_enthalpy_out_J_kg)
-
-        # Multiply by the flow rate to get the total power output
-        turbine_shaft_power_W = turbine_isentopic_power_W * self.isentropic_efficiency
-
+        
+        if self.turbine_map is not None:
+            efficiency, _ = self._interpolate_efficiency()
+            print(efficiency)
+            # Multiply by the flow rate to get the total power output
+            turbine_shaft_power_W = turbine_isentopic_power_W * efficiency
+        else: 
+            turbine_shaft_power_W = turbine_isentopic_power_W / self.isentropic_efficiency
+                
         return turbine_shaft_power_W
     
     def calculate_BoP_pressure_drop(self)->float:
@@ -115,21 +124,35 @@ class Turbine:
         corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
 
         # Assign the compressor map arrays and flatten to 1D
-        map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
-        map_mass_flow_g_s= self.compressor_map['corrected_massflow_g_s'].flatten()
-        map_efficiency = self.compressor_map['efficiency'].flatten()
+        map_pressure_ratio = self.turbine_map['pressure_ratio'].flatten()
+        map_mass_flow_g_s= self.turbine_map['corrected_massflow_g_s'].flatten()
+        map_efficiency = self.turbine_map['efficiency'].flatten()
+        print(f"PR: {pressure_ratio}\n corrMF: {corrected_mass_flow_g_s}\n")
         # Interpolate the efficiency at the target pressure ratio and mass flow
         efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
                                 (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
 
         
         return efficiency.item(), [pressure_ratio, corrected_mass_flow_g_s]
+    
+    def calculate_corrected_mass_flow(self)->float:
+        """
+        Calculate the corrected mass flow rate of the turbine based on the reference ambient conditions.
+
+        Returns:
+        - corrected_mass_flow_g_s: The corrected mass flow rate in kg/s.
+        """
+
+        corrected_mass_flow_kg_s = self.air_mass_flow_kg_s * (self.temperature_in_K / self.reference_temperature_K)**0.5 / (self.pressure_in_Pa / self.reference_pressure_Pa)
+            
+        return corrected_mass_flow_kg_s
+    
 # %% Example usage:
 
-mass_estimator = Mass_Parameters()
+# mass_estimator = Mass_Parameters()
 
-C1 = Turbine(mass_estimator, isentropic_efficiency=0.85, air_mass_flow_kg_s=1,
-             temperature_in_K=350.15, pressure_in_Pa=2e5, pressure_out_Pa=1e5, temperature_out_K=293.15)
+# C1 = Turbine(mass_estimator, isentropic_efficiency=0.85, air_mass_flow_kg_s=1,
+#              temperature_in_K=350.15, pressure_in_Pa=2e5, pressure_out_Pa=1e5, temperature_out_K=293.15)
            
-power_el = C1.calculate_power()
-mass = C1.calculate_mass()
+# power_el = C1.calculate_power()
+# mass = C1.calculate_mass()

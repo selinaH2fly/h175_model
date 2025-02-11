@@ -70,7 +70,7 @@ def alphashape_function(DoE_data, alpha):
     return alpha_shape
 
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
-                                 power_constraint_kW=None, consider_turbine=True, compressor_map=None, end_of_life=False,
+                                 power_constraint_kW=None, consider_turbine=True, compressor_map=None, turbine_map=None, end_of_life=False,
                                  multiobjective_weighting=0, constraint=True):
     """
     Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
@@ -141,7 +141,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
-    turbine_map = "HPT"
     turbine_map = getattr(_params_turbine, "turbine_map_" + turbine_map) if turbine_map else None
 
     # Instantiate components
@@ -154,7 +153,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency,
                                 temperature_out_K=temperature_ambient_K, pressure_out_Pa=pressure_ambient_Pa,
                                 nominal_BoP_pressure_drop_Pa=_params_turbine.nominal_BoP_pressure_drop_Pa,
-                                nominal_air_flow_kg_s=_params_turbine.nominal_air_flow_kg_s)
+                                nominal_air_flow_kg_s=_params_turbine.nominal_air_flow_kg_s,
+                                turbine_map=turbine_map, turbine_max_air_mass_flow_kg_s=_params_turbine.turbine_max_air_mass_flow_kg_s)
     
     reci_pump       =   Recirculation_Pump(mass_estimator=_params_mass, isentropic_efficiency=_params_recirculation_pump.isentropic_efficiency,
                                            electric_efficiency=_params_recirculation_pump.electric_efficiency,
@@ -295,16 +295,16 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Compute the cathode pressure out        
         cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
         
-
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
 
             # Set turbine attributes
             turbine_total_massflow_kg_s =  compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)          
-            turbine.air_mass_flow_kg_s = turbine_total_massflow_kg_s/factor_parallel_compressor
+            turbine_max_total_massflow_kg_s = turbine.turbine_max_air_massflow_kg_s(turbine_total_massflow_kg_s)
+            turbine.air_mass_flow_kg_s = turbine_max_total_massflow_kg_s/factor_parallel_compressor
             turbine.pressure_in_Pa     = max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)
             turbine.temperature_in_K   = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
-
+            
             # Compute the turbine power        
             turbine_shaft_power_W = turbine.calculate_power()
             
