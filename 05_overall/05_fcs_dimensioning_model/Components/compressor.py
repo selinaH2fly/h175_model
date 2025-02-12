@@ -67,11 +67,12 @@ class Compressor:
             CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
 
         # Compute the isentropic outlet temperature
-        isentropic_outlet_temperature_K = self.temperature_in_K * (self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)
-
+            #isentropic_outlet_temperature_K = self.temperature_in_K * (self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)
+        compressor_out_temperature_K = self.calculate_T_out()
+        
         # Compute the specific enthalpies before and after the compressor
         specific_enthalpy_in_J_kg = CP.PropsSI('H', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-        specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', isentropic_outlet_temperature_K, 'P', self.pressure_out_Pa, 'Air')
+        specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', compressor_out_temperature_K, 'P', self.pressure_out_Pa, 'Air')
 
         # Compute the isentropic power
         compressor_shaft_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_out_J_kg - specific_enthalpy_in_J_kg)
@@ -84,7 +85,7 @@ class Compressor:
         #     compressor_shaft_power_W = compressor_isentropic_power_W #/ self.isentropic_efficiency
 
         # Compute the electric power
-        #compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
+        compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
 
         return compressor_shaft_power_W
     
