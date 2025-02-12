@@ -43,7 +43,12 @@ class Compressor:
         # Compute the specific heat ratio of air
         specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
             CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-        efficiency = self.isentropic_efficiency
+            # Determine the operating point if a real-world compressor map is provided
+        if self.compressor_map is not None:
+            efficiency, _ = self._interpolate_efficiency()
+        else:
+            efficiency = self.isentropic_efficiency
+            
         temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(efficiency) + 1)
         #self.temperature_out_K = temperature_out_K
         
@@ -69,14 +74,14 @@ class Compressor:
         specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', isentropic_outlet_temperature_K, 'P', self.pressure_out_Pa, 'Air')
 
         # Compute the isentropic power
-        compressor_isentropic_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_out_J_kg - specific_enthalpy_in_J_kg)
+        compressor_shaft_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_out_J_kg - specific_enthalpy_in_J_kg)
 
-        # Determine the operating point if a real-world compressor map is provided
-        if self.compressor_map is not None:
-            efficiency, _ = self._interpolate_efficiency()
-            compressor_shaft_power_W = compressor_isentropic_power_W / efficiency
-        else:
-            compressor_shaft_power_W = compressor_isentropic_power_W / self.isentropic_efficiency
+        # # Determine the operating point if a real-world compressor map is provided
+        # if self.compressor_map is not None:
+        #     efficiency, _ = self._interpolate_efficiency()
+        #     compressor_shaft_power_W = compressor_isentropic_power_W #/ efficiency
+        # else:
+        #     compressor_shaft_power_W = compressor_isentropic_power_W #/ self.isentropic_efficiency
 
         # Compute the electric power
         #compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
@@ -84,7 +89,12 @@ class Compressor:
         return compressor_shaft_power_W
     
     def calculate_torque(self,compressor_assambly_shaft_power_W) -> float:
-        rpm = self._interpolate_rpm()
+        
+        if self.compressor_map is not None:
+            rpm = self._interpolate_rpm()
+        else:
+            rpm = 0
+            
         # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid dic by 0 error.
         if rpm and rpm != 0: 
             compressor_torque_Nm = compressor_assambly_shaft_power_W / (rpm*(2*np.pi/60))
@@ -102,11 +112,11 @@ class Compressor:
         """
         if self.compressor_map is None:
             #print("Warning: Compressor map is not set. Returning None.")
-            return None
+            return 0
     
         if 'rpm' not in self.compressor_map:
             #print("Warning: 'rpm' key is missing in compressor_map. Returning None.")
-            return None
+            return 0
     
         return self._interpolate_rpm()
     
