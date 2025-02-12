@@ -78,7 +78,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 100           # maximum number of iterations
+        self.maxiter = 10           # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
         self.recombination = 0.9        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
@@ -190,7 +190,7 @@ class Turbine_Parameters:
         # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
         self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
         self.nominal_air_flow_kg_s = 0.130
-        self.turbine_max_air_mass_flow_kg_s = 0.02810 #almost highest point in turbine map atm
+        self.turbine_max_corrected_air_mass_flow_kg_s = 0.02810 #almost highest point in turbine map atm
         
         turbine_map_HPT = pd.read_csv('../Components/20211113_turbine_map_HPT2.csv')
         self.turbine_map_HPT = {

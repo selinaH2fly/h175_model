@@ -8,7 +8,7 @@ class Turbine:
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.85,
                  air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
                  nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130, reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15),
-                 turbine_map = None, turbine_max_air_mass_flow_kg_s=0.15):
+                 turbine_map = None, turbine_max_corrected_air_mass_flow_kg_s=0.028):
 
         self.isentropic_efficiency = isentropic_efficiency
         self.air_mass_flow_kg_s = air_mass_flow_kg_s
@@ -23,7 +23,7 @@ class Turbine:
         self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
             if turbine_map is None else (self.turbine_map['reference_pressure_Pa'], self.turbine_map['reference_temperature_K'])
 
-        self.turbine_max_air_mass_flow_kg_s = turbine_max_air_mass_flow_kg_s 
+        self.turbine_max_corrected_air_mass_flow_kg_s = turbine_max_corrected_air_mass_flow_kg_s 
         self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Turbine'] # Retrieve mass data from the mass_estimator instance
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing
@@ -32,13 +32,15 @@ class Turbine:
             
     def turbine_max_air_massflow_kg_s(self, turbine_in_air_mass_flow_kg_s)-> float:
         # Cap the assigned mass flow into the turbine if it is above or below a threshold
-            if turbine_in_air_mass_flow_kg_s >= self.turbine_max_air_mass_flow_kg_s:
-                turbine_in_air_mass_flow_kg_s = self.turbine_max_air_mass_flow_kg_s
-                print("T in greater that T capacity")
-            else:
-                turbine_in_air_mass_flow_kg_s
-                print("not")
-            return turbine_in_air_mass_flow_kg_s
+        turbine_in_corrected_air_mass_flow_kg_s= turbine_in_air_mass_flow_kg_s * (self.temperature_in_K / self.reference_temperature_K)**0.5 / (self.pressure_in_Pa / self.reference_pressure_Pa)
+        
+        if turbine_in_corrected_air_mass_flow_kg_s >= self.turbine_max_corrected_air_mass_flow_kg_s:
+            turbine_in_air_mass_flow_kg_s = self.turbine_max_corrected_air_mass_flow_kg_s
+            print(f"Massflow capacity of Turbine! Entering: \n {turbine_in_corrected_air_mass_flow_kg_s*1000:.2f}\t --> \t {self.turbine_max_corrected_air_mass_flow_kg_s*1000:.4f}")
+        else:
+            turbine_in_air_mass_flow_kg_s
+            print(f"not: {turbine_in_air_mass_flow_kg_s:.4f}")
+        return turbine_in_air_mass_flow_kg_s
                 
     def calculate_power(self)->float:
         """
@@ -57,7 +59,7 @@ class Turbine:
         
         if self.turbine_map is not None:
             efficiency, _ = self._interpolate_efficiency()
-            print(efficiency)
+            print(f"used eff: {efficiency}\n")
             # Multiply by the flow rate to get the total power output
             turbine_shaft_power_W = turbine_isentopic_power_W * efficiency
         else: 
@@ -124,7 +126,7 @@ class Turbine:
         
         pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
         corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
-        print(f"PR: {pressure_ratio}\n corrMF: {corrected_mass_flow_g_s}\n")
+        print(f"PR: {pressure_ratio:.2f}\n corrMF: {corrected_mass_flow_g_s:.2f}\n")
 
         # Assign the compressor map arrays and flatten to 1D
         map_pressure_ratio = self.turbine_map['pressure_ratio'].flatten()
@@ -135,7 +137,7 @@ class Turbine:
         efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
                                 (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
 
-        
+        print(f"_interpolated eff: {efficiency.item()}\n")
         return efficiency.item(), [pressure_ratio, corrected_mass_flow_g_s]
     
     def calculate_corrected_mass_flow(self)->float:

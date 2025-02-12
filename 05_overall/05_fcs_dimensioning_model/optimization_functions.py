@@ -154,7 +154,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 temperature_out_K=temperature_ambient_K, pressure_out_Pa=pressure_ambient_Pa,
                                 nominal_BoP_pressure_drop_Pa=_params_turbine.nominal_BoP_pressure_drop_Pa,
                                 nominal_air_flow_kg_s=_params_turbine.nominal_air_flow_kg_s,
-                                turbine_map=turbine_map, turbine_max_air_mass_flow_kg_s=_params_turbine.turbine_max_air_mass_flow_kg_s)
+                                turbine_map=turbine_map, turbine_max_corrected_air_mass_flow_kg_s=_params_turbine.turbine_max_corrected_air_mass_flow_kg_s)
     
     reci_pump       =   Recirculation_Pump(mass_estimator=_params_mass, isentropic_efficiency=_params_recirculation_pump.isentropic_efficiency,
                                            electric_efficiency=_params_recirculation_pump.electric_efficiency,
@@ -299,9 +299,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         if consider_turbine:
 
             # Set turbine attributes
-            test = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
             turbine_total_massflow_kg_s = compute_air_mass_flow_stack_out(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)          
-            print(f"delta: {test-turbine_total_massflow_kg_s:.6f}\n")
             turbine_max_total_massflow_kg_s = turbine.turbine_max_air_massflow_kg_s(turbine_total_massflow_kg_s)
             turbine.air_mass_flow_kg_s = turbine_max_total_massflow_kg_s/factor_parallel_compressor
             turbine.pressure_in_Pa     = max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)
