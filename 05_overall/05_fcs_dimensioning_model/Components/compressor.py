@@ -43,11 +43,13 @@ class Compressor:
         # Compute the specific heat ratio of air
         specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
             CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-            # Determine the operating point if a real-world compressor map is provided
-        if self.compressor_map is not None:
-            efficiency, _ = self._interpolate_efficiency()
-        else:
-            efficiency = self.isentropic_efficiency
+            
+        # Determine the operating point if a real-world compressor map is provided
+        efficiency = self.isentropic_efficiency 
+        # if self.compressor_map is not None:
+        #     efficiency, _ = self._interpolate_efficiency()
+        # else:
+        #     efficiency = self.isentropic_efficiency
             
         temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(efficiency) + 1)
         #self.temperature_out_K = temperature_out_K
@@ -63,18 +65,17 @@ class Compressor:
         """
 
         # Compute the specific heat ratio of air
-        specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
-            CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
+        #specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
+         #   CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
 
         # Compute the isentropic outlet temperature
             #isentropic_outlet_temperature_K = self.temperature_in_K * (self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)
-        compressor_out_temperature_K = self.calculate_T_out()
         
         # Compute the specific enthalpies before and after the compressor
         specific_enthalpy_in_J_kg = CP.PropsSI('H', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-        specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', compressor_out_temperature_K, 'P', self.pressure_out_Pa, 'Air')
+        specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', self.temperature_out_K, 'P', self.pressure_out_Pa, 'Air')
 
-        # Compute the isentropic power
+        # Compute the mechanical power
         compressor_shaft_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_out_J_kg - specific_enthalpy_in_J_kg)
 
         # # Determine the operating point if a real-world compressor map is provided
@@ -85,7 +86,7 @@ class Compressor:
         #     compressor_shaft_power_W = compressor_isentropic_power_W #/ self.isentropic_efficiency
 
         # Compute the electric power
-        compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
+       # compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
 
         return compressor_shaft_power_W
     
@@ -112,11 +113,11 @@ class Compressor:
         - None if the compressor map is missing or lacks 'rpm' data.
         """
         if self.compressor_map is None:
-            #print("Warning: Compressor map is not set. Returning None.")
+            # Compressor map is not set. Returning None.
             return 0
     
         if 'rpm' not in self.compressor_map:
-            #print("Warning: 'rpm' key is missing in compressor_map. Returning None.")
+            # Warning: 'rpm' key is missing in compressor_map. Returning None.
             return 0
     
         return self._interpolate_rpm()
