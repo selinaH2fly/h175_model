@@ -97,7 +97,7 @@ class Compressor:
         else:
             rpm = 0
             
-        # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid dic by 0 error.
+        # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid div by 0 error.
         if rpm and rpm != 0: 
             compressor_torque_Nm = compressor_assambly_shaft_power_W / (rpm*(2*np.pi/60))
         else:

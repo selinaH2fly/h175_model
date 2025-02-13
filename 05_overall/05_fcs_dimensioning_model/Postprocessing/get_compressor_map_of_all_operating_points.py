@@ -110,7 +110,11 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             # Set title and axis labels
             plot_params.update({'title': titles[i]}) # Add subfigure title for each subplot
 
-            configure_axes(ax, **plot_params)   
+            configure_axes(ax, **plot_params)
+            
+            df = df[(df["eol (t/f)"] == filter_mode) & 
+                    (df['current_A (Value)'] <= 700) &
+                    (df['weighting ([0,1])'] == weighting)] # filter out eol points, FL and points above 700 A
             
             if df.empty:
                 print(f"No data available for ideal Compressor Map {title} for current_A <= 700, {mode_name} or weighting {weighting}. Skipping plot.")
