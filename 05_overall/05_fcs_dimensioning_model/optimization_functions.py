@@ -406,7 +406,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         intercooler.primary_T_in_K = compressor.temperature_out_K
         intercooler.primary_T_out_K = convert(optimized_temp_coolant_inlet_degC,"degC",  "K")
-        intercooler.primary_mdot_in_kg_s = compressor.air_mass_flow_kg_s
+        intercooler.primary_mdot_in_kg_s = compressor.air_mass_flow_kg_s * factor_parallel_compressor
         intercooler.primary_p_in_Pa = compressor.pressure_out_Pa
         
         #TODO: Implement this if needed for Coolant_T increase
