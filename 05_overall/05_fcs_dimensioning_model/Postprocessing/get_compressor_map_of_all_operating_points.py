@@ -58,38 +58,42 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
     
     compressor_type = plot_params["compressor_type"]
     
-    compressormap_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../Components"))
-    compressor_map = load_compressor_map(compressormap_path, compressor_type)
+    if compressor_type != "None":
+        compressormap_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../Components"))
+        compressor_map = load_compressor_map(compressormap_path, compressor_type)
+        
 
-
-    # Extract the required columns as numpy arrays
-    corrected_massflow = compressor_map["corrected_massflow_g_s"].to_numpy()
-    pressure_ratio = compressor_map["pressure_ratio"].to_numpy()
-    efficiency = compressor_map["efficiency"].to_numpy()
-
-    # Flatten the input arrays
-    flattened_massflow = corrected_massflow.flatten()
-    flattened_pressure_ratio = pressure_ratio.flatten()
-    flattened_efficiency = efficiency.flatten()
-
-    # Combine massflow and pressure_ratio into points
-    points = np.array([flattened_massflow, flattened_pressure_ratio]).T
-
-    # Compute the convex hull
-    hull = ConvexHull(points)
-
-    # Get the points that define the convex hull
-    hull_points = points[hull.vertices]
-
-    # Generate a grid that spans the convex hull
-    grid_massflow, grid_pressure_ratio = np.meshgrid(
-        np.linspace(hull_points[:, 0].min(), hull_points[:, 0].max(), 100),
-        np.linspace(hull_points[:, 1].min(), hull_points[:, 1].max(), 100)
-    )
-
-    # Interpolate efficiency values over the grid
-    grid_efficiency = griddata(points, flattened_efficiency, (grid_massflow, grid_pressure_ratio), method='linear', rescale=True)
+        # Extract the required columns as numpy arrays
+        corrected_massflow = compressor_map["corrected_massflow_g_s"].to_numpy()
+        pressure_ratio = compressor_map["pressure_ratio"].to_numpy()
+        efficiency = compressor_map["efficiency"].to_numpy()
     
+        # Flatten the input arrays
+        flattened_massflow = corrected_massflow.flatten()
+        flattened_pressure_ratio = pressure_ratio.flatten()
+        flattened_efficiency = efficiency.flatten()
+    
+        # Combine massflow and pressure_ratio into points
+        points = np.array([flattened_massflow, flattened_pressure_ratio]).T
+    
+        # Compute the convex hull
+        hull = ConvexHull(points)
+    
+        # Get the points that define the convex hull
+        hull_points = points[hull.vertices]
+    
+        # Generate a grid that spans the convex hull
+        grid_massflow, grid_pressure_ratio = np.meshgrid(
+            np.linspace(hull_points[:, 0].min(), hull_points[:, 0].max(), 100),
+            np.linspace(hull_points[:, 1].min(), hull_points[:, 1].max(), 100)
+        )
+    
+        # Interpolate efficiency values over the grid
+        grid_efficiency = griddata(points, flattened_efficiency, (grid_massflow, grid_pressure_ratio), method='linear', rescale=True)
+    
+    else:
+        grid_efficiency = None
+        
     non_empty_data = [df for df in data if not df.empty]
     
     #plot_params["x_lim"] = [0, round_up_to_next_10(max(flattened_massflow))+10]
@@ -106,34 +110,39 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             # Set title and axis labels
             plot_params.update({'title': titles[i]}) # Add subfigure title for each subplot
 
-            configure_axes(ax, **plot_params)   
+            configure_axes(ax, **plot_params)
+            
+            df = df[(df["eol (t/f)"] == filter_mode) & 
+                    (df['current_A (Value)'] <= 700) &
+                    (df['weighting ([0,1])'] == weighting)] # filter out eol points, FL and points above 700 A
             
             if df.empty:
                 print(f"No data available for ideal Compressor Map {title} for current_A <= 700, {mode_name} or weighting {weighting}. Skipping plot.")
                 continue  # Skip plotting if no data exists
-            
-            # Plot the convex hull edges
-            for simplex in hull.simplices:
-                ax.plot(points[simplex, 0], points[simplex, 1], 'gray', linestyle='--', linewidth=2)
-            
-            # Contour plot for efficiency over pressure ratio and corrected mass flow
-            #contours = ax.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=30, cmap="viridis")
-            contours = ax.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=np.linspace(0, 0.8, 17), cmap="viridis")
-            fig.colorbar(contours, label="Compressor Efficiency", ticks=np.linspace(0, 0.8, 17), pad = 0.0001)    
-            
-            # Add efficiency contour lines and labels
-            contour_lines = ax.contour(
-                grid_massflow,
-                grid_pressure_ratio,
-                grid_efficiency,
-                levels=24,  # Adjust number of contour lines
-                colors='black',
-                linestyles='--'
-            )
-            ax.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
+                
+            if grid_efficiency is not None:
+                # Plot the convex hull edges
+                for simplex in hull.simplices:
+                    ax.plot(points[simplex, 0], points[simplex, 1], 'gray', linestyle='--', linewidth=2)
+                
+                # Contour plot for efficiency over pressure ratio and corrected mass flow
+                #contours = ax.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=30, cmap="viridis")
+                contours = ax.contourf(grid_massflow, grid_pressure_ratio, grid_efficiency, levels=np.linspace(0, 0.8, 17), cmap="viridis")
+                fig.colorbar(contours, label="Compressor Efficiency", ticks=np.linspace(0, 0.8, 17), pad = 0.0001)    
+                
+                # Add efficiency contour lines and labels
+                contour_lines = ax.contour(
+                    grid_massflow,
+                    grid_pressure_ratio,
+                    grid_efficiency,
+                    levels=24,  # Adjust number of contour lines
+                    colors='black',
+                    linestyles='--'
+                )
+                ax.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
             
             # Sort the operating points by 'Compressor Corrected Air Flow (g/s)'
-            operating_points = df.sort_values(by='Compressor Corrected Air Flow (g/s)')
+            operating_points = df.sort_values(by='System Power (kW)')
             
             # Add a line plot connecting the operating points
             ax.plot(
