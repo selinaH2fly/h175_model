@@ -45,14 +45,13 @@ class Compressor:
             CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
             
         # Determine the operating point if a real-world compressor map is provided
-        efficiency = self.isentropic_efficiency 
-        # if self.compressor_map is not None:
-        #     efficiency, _ = self._interpolate_efficiency()
-        # else:
-        #     efficiency = self.isentropic_efficiency
-            
+        if self.compressor_map is not None:
+            efficiency, _ = self._interpolate_efficiency()
+        else:
+            efficiency = self.isentropic_efficiency
+        
+        # Calculate outlet temperature
         temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(efficiency) + 1)
-        #self.temperature_out_K = temperature_out_K
         
         # Limit temperature to reasonable values (in [100, 1000] K)
         temperature_out_K = min(max(temperature_out_K, 1e2), 1e3)
@@ -133,6 +132,8 @@ class Compressor:
         Returns:
         - Efficiency at the given operating point.
         """
+
+        # Get pressure ratio and corrected massflow (g/s)
         pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
         corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
 
@@ -140,7 +141,8 @@ class Compressor:
         map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
         map_mass_flow_g_s= self.compressor_map['corrected_massflow_g_s'].flatten()
         map_efficiency = self.compressor_map['efficiency'].flatten()
-        # Interpolate the efficiency at the target pressure ratio and mass flow
+
+        # Interpolate the efficiency at the target pressure ratio and corrected mass flow
         efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
                                 (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
 
@@ -262,6 +264,7 @@ class Compressor:
 
         corrected_mass_flow_kg_s = self.air_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
             * (self.temperature_in_K / self.reference_temperature_K)**0.5
+        
         return corrected_mass_flow_kg_s
 
     def calculate_mass(self)->dict:
