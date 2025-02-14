@@ -815,7 +815,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         )
     
     # Plot the compressor map with the optimized operating point highlighted
-    if compressor_map is not None:
-        compressor.plot_compressor_map()
+    compressor.plot_compressor_map()
         
     return results

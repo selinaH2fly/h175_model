@@ -183,42 +183,51 @@ class Compressor:
         Plots the compressor map with efficiency contours and highlights the specified operating point
         using the original unevenly spaced grid.
         """
-
-        # Interpolate the efficiency at the target pressure ratio and mass flow
-        efficiency_interp, [operating_point_pressure_ratio, operating_point_corrected_massflow_g_s] = self._interpolate_efficiency()
-
-        # Map to convex hull
-        massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, convex_hull, flattened_map = self._map_to_convex_hull()
-
         # Create the plot
         plt.figure(figsize=(10, 8))
-
-         # Plot the convex hull edges
-        for simplex in convex_hull.simplices:
-            plt.plot(flattened_map[simplex, 0], flattened_map[simplex, 1], 'gray', linestyle='--', linewidth=2)
-
-        # Contour plot for efficiency over pressure ratio and corrected mass flow
-        contours = plt.contourf(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, cmap="viridis")
-        plt.colorbar(contours, label="Efficiency")
-
-        # Contour lines for efficiency
-        contour_lines = plt.contour(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, colors='black', linestyles='--')
-        plt.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
+        
+        if self.compressor_map is not None:
+            # Interpolate the efficiency at the target pressure ratio and mass flow
+            efficiency_interp, [operating_point_pressure_ratio, operating_point_corrected_massflow_g_s] = self._interpolate_efficiency()
+    
+            # Map to convex hull
+            massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, convex_hull, flattened_map = self._map_to_convex_hull()
+    
+            
+    
+             # Plot the convex hull edges
+            for simplex in convex_hull.simplices:
+                plt.plot(flattened_map[simplex, 0], flattened_map[simplex, 1], 'gray', linestyle='--', linewidth=2)
+    
+            # Contour plot for efficiency over pressure ratio and corrected mass flow
+            contours = plt.contourf(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, cmap="viridis")
+            plt.colorbar(contours, label="Efficiency")
+    
+            # Contour lines for efficiency
+            contour_lines = plt.contour(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, colors='black', linestyles='--')
+            plt.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
+            text_label = f'Optimized Operating Point\nPR={operating_point_pressure_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: {efficiency_interp:.2f}'
+        else:
+            # Get pressure ratio and corrected massflow (g/s)
+            operating_point_pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+            operating_point_corrected_massflow_g_s = self.calculate_corrected_mass_flow() * 1000
+            text_label = f'Optimized Operating Point\nPR={operating_point_pressure_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: None'
 
         # Highlight the operating point
+        
         plt.plot(operating_point_corrected_massflow_g_s, operating_point_pressure_ratio, 'ro', markersize=10,
-                label=f'Optimized Operating Point\nPR={operating_point_pressure_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: {efficiency_interp:.2f}')
-
+                label=text_label)
+        
         plt.grid(True)
 
         # Labels and title
         plt.title("Compressor Map: Pressure Ratio vs Corrected Mass Flow")
+
         plt.xlabel("Corrected Mass Flow (g/s)")
         plt.ylabel("Pressure Ratio")
-        plt.legend(loc='upper left')
-
-        # Display the plot
-        # plt.show()
+        legend_text = f"""{text_label}\nT_in: {self.temperature_in_K:.0f} K, T_out: {self.temperature_out_K:.0f} K\np_in: {self.pressure_in_Pa/1e5:.2f} bara, p_out: {self.pressure_out_Pa/1e5:.2f} bara"""
+        # Add legend with custom formatted text
+        plt.legend([legend_text], loc='upper left', framealpha=1.0)
         plt.savefig('compressor_map_operating_point.png', bbox_inches='tight')
 
     def _map_to_convex_hull(self):
