@@ -342,7 +342,7 @@ def analyze_data(_file_path1, saving=True):
         'y_label': 'Compressor Pressure Ratio [-]',
         'vmin' : 20, 
         'vmax' : 150, 
-        "compressor_type" : "VSEC15"
+        "compressor_type" : "Iris"
     }    
     plot_compressor_map_of_all_operating_points(plot_params_compressor_map_of_all_operating_points, 
                                                 params_general, 
@@ -405,7 +405,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1_VSEC15\optimized_parameters_20-150kW_455-455_120-120ft.csv"
+    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 

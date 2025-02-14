@@ -39,7 +39,7 @@ class Turbine:
         turbine_isentopic_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_in_J_kg - specific_enthalpy_out_J_kg)
 
         # Multiply by the flow rate to get the total power output
-        turbine_shaft_power_W = turbine_isentopic_power_W * self.isentropic_efficiency
+        turbine_shaft_power_W = turbine_isentopic_power_W #* self.isentropic_efficiency
 
         return turbine_shaft_power_W
     

@@ -141,7 +141,7 @@ class Compressor_Parameters:
 
         # Reference variables for airflow correction
         self.reference_pressure_Pa = 1.01325 * 1e5
-        self.reference_temperature_K = 25 + 273.15
+        self.reference_temperature_K = 15 + 273.15
 
         # Specify how many compressors in parallel are considered:
         self.factor_parallel_compressor = 2
@@ -160,7 +160,7 @@ class Compressor_Parameters:
             "pressure_ratio":np.array( compressor_map_Iris["pressure_ratio"]),
             "efficiency": np.array(compressor_map_Iris["efficiency"]), 
             "rpm": np.array(compressor_map_Iris["rpm"]),
-            "reference_pressure_Pa": 101325,
+            "reference_pressure_Pa": 1.01325 * 1e5,
             "reference_temperature_K": 15 + 273.15
         }
         self.compressor_map_Scalable = {

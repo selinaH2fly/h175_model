@@ -43,10 +43,19 @@ class Compressor:
         # Compute the specific heat ratio of air
         specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
             CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-        efficiency = self.isentropic_efficiency
-        temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(efficiency) + 1)
-        #self.temperature_out_K = temperature_out_K
+            
+        # Determine the operating point if a real-world compressor map is provided
+        if self.compressor_map is not None:
+            efficiency, _ = self._interpolate_efficiency()
+        else:
+            efficiency = self.isentropic_efficiency
         
+        # Calculate outlet temperature
+        temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(efficiency) + 1)
+        
+        # Limit temperature to reasonable values (in [T_in, 1000] K)
+        temperature_out_K = min(max(temperature_out_K, self.temperature_in_K), 1e3)
+
         return temperature_out_K
     
     def calculate_power(self) -> float:
@@ -58,28 +67,28 @@ class Compressor:
         """
 
         # Compute the specific heat ratio of air
-        specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
-            CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
+        #specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
+         #   CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
 
         # Compute the isentropic outlet temperature
-        isentropic_outlet_temperature_K = self.temperature_in_K * (self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)
-
+            #isentropic_outlet_temperature_K = self.temperature_in_K * (self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)
+        
         # Compute the specific enthalpies before and after the compressor
         specific_enthalpy_in_J_kg = CP.PropsSI('H', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-        specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', isentropic_outlet_temperature_K, 'P', self.pressure_out_Pa, 'Air')
+        specific_enthalpy_out_J_kg = CP.PropsSI('H', 'T', self.temperature_out_K, 'P', self.pressure_out_Pa, 'Air')
 
-        # Compute the isentropic power
-        compressor_isentropic_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_out_J_kg - specific_enthalpy_in_J_kg)
+        # Compute the mechanical power
+        compressor_shaft_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_out_J_kg - specific_enthalpy_in_J_kg)
 
-        # Determine the operating point if a real-world compressor map is provided
-        if self.compressor_map is not None:
-            efficiency, _ = self._interpolate_efficiency()
-            compressor_shaft_power_W = compressor_isentropic_power_W / efficiency
-        else:
-            compressor_shaft_power_W = compressor_isentropic_power_W / self.isentropic_efficiency
+        # # Determine the operating point if a real-world compressor map is provided
+        # if self.compressor_map is not None:
+        #     efficiency, _ = self._interpolate_efficiency()
+        #     compressor_shaft_power_W = compressor_isentropic_power_W #/ efficiency
+        # else:
+        #     compressor_shaft_power_W = compressor_isentropic_power_W #/ self.isentropic_efficiency
 
         # Compute the electric power
-        #compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
+       # compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
 
         return compressor_shaft_power_W
     
@@ -90,7 +99,7 @@ class Compressor:
         else:
             rpm = 0
             
-        # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid dic by 0 error.
+        # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid div by 0 error.
         if rpm and rpm != 0: 
             compressor_torque_Nm = compressor_assambly_shaft_power_W / (rpm*(2*np.pi/60))
         else:
@@ -106,11 +115,11 @@ class Compressor:
         - None if the compressor map is missing or lacks 'rpm' data.
         """
         if self.compressor_map is None:
-            #print("Warning: Compressor map is not set. Returning None.")
+            # Compressor map is not set. Returning None.
             return 0
     
         if 'rpm' not in self.compressor_map:
-            #print("Warning: 'rpm' key is missing in compressor_map. Returning None.")
+            # Warning: 'rpm' key is missing in compressor_map. Returning None.
             return 0
     
         return self._interpolate_rpm()
@@ -123,6 +132,8 @@ class Compressor:
         Returns:
         - Efficiency at the given operating point.
         """
+
+        # Get pressure ratio and corrected massflow (g/s)
         pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
         corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
 
@@ -130,7 +141,8 @@ class Compressor:
         map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
         map_mass_flow_g_s= self.compressor_map['corrected_massflow_g_s'].flatten()
         map_efficiency = self.compressor_map['efficiency'].flatten()
-        # Interpolate the efficiency at the target pressure ratio and mass flow
+
+        # Interpolate the efficiency at the target pressure ratio and corrected mass flow
         efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
                                 (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
 
@@ -171,42 +183,51 @@ class Compressor:
         Plots the compressor map with efficiency contours and highlights the specified operating point
         using the original unevenly spaced grid.
         """
-
-        # Interpolate the efficiency at the target pressure ratio and mass flow
-        efficiency_interp, [operating_point_pressure_ratio, operating_point_corrected_massflow_g_s] = self._interpolate_efficiency()
-
-        # Map to convex hull
-        massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, convex_hull, flattened_map = self._map_to_convex_hull()
-
         # Create the plot
         plt.figure(figsize=(10, 8))
-
-         # Plot the convex hull edges
-        for simplex in convex_hull.simplices:
-            plt.plot(flattened_map[simplex, 0], flattened_map[simplex, 1], 'gray', linestyle='--', linewidth=2)
-
-        # Contour plot for efficiency over pressure ratio and corrected mass flow
-        contours = plt.contourf(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, cmap="viridis")
-        plt.colorbar(contours, label="Efficiency")
-
-        # Contour lines for efficiency
-        contour_lines = plt.contour(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, colors='black', linestyles='--')
-        plt.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
+        
+        if self.compressor_map is not None:
+            # Interpolate the efficiency at the target pressure ratio and mass flow
+            efficiency_interp, [operating_point_pressure_ratio, operating_point_corrected_massflow_g_s] = self._interpolate_efficiency()
+    
+            # Map to convex hull
+            massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, convex_hull, flattened_map = self._map_to_convex_hull()
+    
+            
+    
+             # Plot the convex hull edges
+            for simplex in convex_hull.simplices:
+                plt.plot(flattened_map[simplex, 0], flattened_map[simplex, 1], 'gray', linestyle='--', linewidth=2)
+    
+            # Contour plot for efficiency over pressure ratio and corrected mass flow
+            contours = plt.contourf(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, cmap="viridis")
+            plt.colorbar(contours, label="Efficiency")
+    
+            # Contour lines for efficiency
+            contour_lines = plt.contour(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, colors='black', linestyles='--')
+            plt.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
+            text_label = f'Optimized Operating Point\nPR={operating_point_pressure_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: {efficiency_interp:.2f}'
+        else:
+            # Get pressure ratio and corrected massflow (g/s)
+            operating_point_pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+            operating_point_corrected_massflow_g_s = self.calculate_corrected_mass_flow() * 1000
+            text_label = f'Optimized Operating Point\nPR={operating_point_pressure_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: None'
 
         # Highlight the operating point
+        
         plt.plot(operating_point_corrected_massflow_g_s, operating_point_pressure_ratio, 'ro', markersize=10,
-                label=f'Optimized Operating Point\nPR={operating_point_pressure_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: {efficiency_interp:.2f}')
-
+                label=text_label)
+        
         plt.grid(True)
 
         # Labels and title
         plt.title("Compressor Map: Pressure Ratio vs Corrected Mass Flow")
+
         plt.xlabel("Corrected Mass Flow (g/s)")
         plt.ylabel("Pressure Ratio")
-        plt.legend(loc='upper left')
-
-        # Display the plot
-        # plt.show()
+        legend_text = f"""{text_label}\nT_in: {self.temperature_in_K:.0f} K, T_out: {self.temperature_out_K:.0f} K\np_in: {self.pressure_in_Pa/1e5:.2f} bara, p_out: {self.pressure_out_Pa/1e5:.2f} bara"""
+        # Add legend with custom formatted text
+        plt.legend([legend_text], loc='upper left', framealpha=1.0)
         plt.savefig('compressor_map_operating_point.png', bbox_inches='tight')
 
     def _map_to_convex_hull(self):
@@ -252,6 +273,7 @@ class Compressor:
 
         corrected_mass_flow_kg_s = self.air_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
             * (self.temperature_in_K / self.reference_temperature_K)**0.5
+        
         return corrected_mass_flow_kg_s
 
     def calculate_mass(self)->dict:

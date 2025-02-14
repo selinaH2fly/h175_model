@@ -255,6 +255,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # %% Compressor and Turbine
 
+        # Get number of parallel single compressors
         factor_parallel_compressor =_params_compressor.factor_parallel_compressor
 
         # Set compressor attributes
@@ -293,7 +294,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Compute the cathode pressure out        
         cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
-        
 
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
@@ -319,11 +319,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor_RPM = compressor.get_compressor_rpm()
         
         # Calculate electrical powers
-        #compressor_electrical_power_W = compressor_shaft_power_W/_params_assumptions.electric_efficiency
-        #turbine_electrical_power_W = turbine_shaft_power_W/_params_assumptions.electric_efficiency
         compressor_single_assembly_electrical_power_W = compressor_single_assembly_shaft_power_W/_params_assumptions.electric_efficiency
         compressor_total_assemblies_electrical_power_W = factor_parallel_compressor * compressor_single_assembly_shaft_power_W/_params_assumptions.electric_efficiency
-        #compressor_power_W = 
+
         # %% Recirculation Pump
 
         # Set recirculation pump attributes
@@ -577,7 +575,15 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         return (x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
             - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
-    
+            
+    # def nonlinear_constraint_Temp_delta(x):
+
+    #     return -(x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
+    #         + (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])) + 15
+    def nonlinear_constraint_Temp_delta(x):
+
+        return 15 - ((x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
+            - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])))
    
     def nonlinear_constraint_Anode_Pressure(x):
         result_models = evaluate_models(x)
@@ -629,6 +635,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Check for DoE constraint setting and define the nonlinear constraints
     nlc_power = NonlinearConstraint(nonlinear_constraint_Power, 0, 1000)
     nlc_temp = NonlinearConstraint(nonlinear_constraint_Temp, 1, np.inf)
+    nlc_temp_delta = NonlinearConstraint(nonlinear_constraint_Temp, 0, np.inf)
+    #nlc_temp_delta = NonlinearConstraint(nonlinear_constraint_Temp, -np.inf, np.inf)
     nlc_anode = NonlinearConstraint(nonlinear_constraint_Anode_Pressure,0, np.inf)
     nlc_DoE_rh = NonlinearConstraint(nlc_DoE_cathode_rh,0, np.inf)
     nlc_DoE_cath_stoich = NonlinearConstraint(nlc_DoE_cathode_stoich,0, np.inf)
@@ -637,9 +645,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_DoE_an_stoich = NonlinearConstraint(nlc_DoE_anode_stoich,0, np.inf)
     
     if constraint:            
-        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich]
+        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_temp_delta]
     else:
-        nlc = [nlc_power, nlc_temp, nlc_anode]
+        nlc = [nlc_power, nlc_temp, nlc_anode, nlc_temp_delta]
 
     # Normalize the bounds
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
@@ -807,7 +815,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         )
     
     # Plot the compressor map with the optimized operating point highlighted
-    if compressor_map is not None:
-        compressor.plot_compressor_map()
+    compressor.plot_compressor_map()
         
     return results
