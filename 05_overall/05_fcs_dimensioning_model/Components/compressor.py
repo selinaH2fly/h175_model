@@ -53,8 +53,8 @@ class Compressor:
         # Calculate outlet temperature
         temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(efficiency) + 1)
         
-        # Limit temperature to reasonable values (in [100, 1000] K)
-        temperature_out_K = min(max(temperature_out_K, 1e2), 1e3)
+        # Limit temperature to reasonable values (in [T_in, 1000] K)
+        temperature_out_K = min(max(temperature_out_K, self.temperature_in_K), 1e3)
 
         return temperature_out_K
     
