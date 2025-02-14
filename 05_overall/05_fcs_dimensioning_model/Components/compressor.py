@@ -84,7 +84,12 @@ class Compressor:
         return compressor_shaft_power_W
     
     def calculate_torque(self,compressor_assambly_shaft_power_W) -> float:
-        rpm = self._interpolate_rpm()
+        
+        if self.compressor_map is not None:
+            rpm = self._interpolate_rpm()
+        else:
+            rpm = 0
+            
         # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid dic by 0 error.
         if rpm and rpm != 0: 
             compressor_torque_Nm = compressor_assambly_shaft_power_W / (rpm*(2*np.pi/60))
@@ -102,11 +107,11 @@ class Compressor:
         """
         if self.compressor_map is None:
             #print("Warning: Compressor map is not set. Returning None.")
-            return None
+            return 0
     
         if 'rpm' not in self.compressor_map:
             #print("Warning: 'rpm' key is missing in compressor_map. Returning None.")
-            return None
+            return 0
     
         return self._interpolate_rpm()
     
