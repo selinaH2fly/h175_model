@@ -249,6 +249,16 @@ class Intercooler_Parameters:
         self.coolant_fluid = "INCOMP::MEG-50%"# 50% Ethylene Glycol (MEG) and 50% Water, i.e., Glysantin
         self.ALLOWED_FLUIDS = ['Water', 'Air', 'MEG', 'H2','INCOMP::MEG-50%']
 
+class Recuperator_Parameters:
+
+    def __init__(self):
+        self.efficiency = 1.0
+        self.primary_fluid = "Air" # after Compressor out 
+        self.coolant_fluid = "Air" # before Turbine in
+        self.ALLOWED_FLUIDS = ['Air']
+        self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
+        self.nominal_air_flow_kg_s = 0.130
+        
 class Evaporator_Parameters:
     
     def __init__(self):
