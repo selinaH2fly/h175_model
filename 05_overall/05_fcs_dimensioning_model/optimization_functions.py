@@ -24,7 +24,7 @@ from Components.radiator import Radiator
 from Components.stack import Stack
 from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator, Recuperator
-from Components.bop_surrogate import BoP_Surrogate
+from Components.bop_surrogate import calculate_quadratic_pressure_drop
 from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
 from shapely.geometry import Point
@@ -186,9 +186,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     tank            =   Tank(massfraction=_params_tank.massfraction , H2_mass_kg=0 , fixed_mass_kg=_params_tank.fixed_mass_kg,
                              pressure_bar=_params_tank.pressure_bar)
-    
-    bop_surrogate   =   BoP_Surrogate(nominal_cathode_bop_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_bop_pressure_drop_Pa,
-                                      nominal_cathode_bop_airflow_kg_s=_params_bop_surrogate.nominal_cathode_bop_airflow_kg_s)
     
     def evaluate_models(x, final_bool=False): # TODO: refactor this function that became too long and complex
         """

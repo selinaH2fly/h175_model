@@ -1,22 +1,12 @@
 import numpy as np
 
+def calculate_quadratic_pressure_drop(flow_rate_kg_s, reference_flow_rate_kg_s = 0.130, reference_pressure_drop_Pa=0.3*1e5)->float:
+    """
+    Calculate the pressure drop across the unmodeled BoP components (e.g., downstream the compressor) for a given fluid mass flow rate.
+    The "model" is a simple quadratic relationship between pressure drop and mass flow rate.
+    """
 
-class BoP_Surrogate:
+    pressure_drop_coefficient = reference_pressure_drop_Pa / (reference_flow_rate_kg_s**2)
+    pressure_drop_Pa = pressure_drop_coefficient * flow_rate_kg_s**2
 
-    def __init__(self, nominal_cathode_bop_pressure_drop_Pa=0.3*1e5, nominal_cathode_bop_airflow_kg_s=0.130):
-        self.nominal_cathode_bop_pressure_drop_Pa = nominal_cathode_bop_pressure_drop_Pa
-        self.nominal_cathode_bop_airflow_kg_s = nominal_cathode_bop_airflow_kg_s
-
-    def calculate_cathode_bop_pressure_drop(self, cathode_airflow_kg_s=130)->float:
-        """
-        Calculate the pressure drop across the unmodeled BoP components downstream the compressor for a given air mass flow rate.
-        The "model" is a simple quadratic relationship between pressure drop and air mass flow rate.
-
-        :param cathode_airflow_kg_s: Air mass flow rate in [kg/s]
-        :return: Pressure drop across the unmodeled BoP components (compressor out -> cathode in) in [Pa]
-        """
-
-        pressure_drop_coefficient = self.nominal_cathode_bop_pressure_drop_Pa / (self.nominal_cathode_bop_airflow_kg_s**2)
-        pressure_drop_Pa = pressure_drop_coefficient * cathode_airflow_kg_s**2
-
-        return pressure_drop_Pa
+    return pressure_drop_Pa
