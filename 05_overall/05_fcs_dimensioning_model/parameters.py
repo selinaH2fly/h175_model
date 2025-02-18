@@ -188,10 +188,6 @@ class Turbine_Parameters:
         self.isentropic_efficiency = 0.75
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
-        # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
-        self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
-        self.nominal_air_flow_kg_s = 0.130
-
 class Recirculation_Pump_Parameters:
     
     def __init__(self):
@@ -257,8 +253,10 @@ class Recuperator_Parameters:
         self.primary_fluid = "Air" # after Compressor out 
         self.coolant_fluid = "Air" # before Turbine in
         self.ALLOWED_FLUIDS = ['Air']
-        self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
-        self.nominal_air_flow_kg_s = 0.130
+        self.primary_nominal_pressure_drop_Pa = 0.04*1e5
+        self.primary_nominal_flow_rate_kg_s = 0.130
+        self.coolant_nominal_pressure_drop_Pa = 0.04*1e5
+        self.coolant_nominal_flow_rate_kg_s = 0.130
         
 class Evaporator_Parameters:
     
@@ -278,8 +276,12 @@ class BoP_Surrogate_Parameters:
     def __init__(self):
         
         # Assumption: ~0.3 bar BoP pressure drop downstream the compressor at 130 g/s air flow rate
-        self.nominal_cathode_bop_pressure_drop_Pa = 0.3*1e5
-        self.nominal_cathode_bop_airflow_kg_s = 0.130
+        self.nominal_cathode_in_bop_pressure_drop_Pa = 0.3*1e5
+        self.nominal_cathode_in_bop_airflow_kg_s = 0.130
+
+        # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
+        self.nominal_cathode_out_bop_pressure_drop_Pa = 0.15*1e5
+        self.nominal_cathode_out_bop_airflow_kg_s = 0.130
     
 class EoL_Parameters:
 
