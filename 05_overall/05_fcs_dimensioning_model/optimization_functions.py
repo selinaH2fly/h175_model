@@ -179,8 +179,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                    primary_fluid = _params_evaporator.primary_fluid , coolant_fluid=_params_evaporator.primary_fluid , ALLOWED_FLUIDS=_params_evaporator.ALLOWED_FLUIDS)
     if consider_recup:
         recuperator     =   Recuperator(efficiency=_params_recuperator.efficiency, primary_fluid = _params_recuperator.primary_fluid, 
-                                        coolant_fluid=_params_recuperator.primary_fluid , nominal_BoP_pressure_drop_Pa=_params_recuperator.nominal_BoP_pressure_drop_Pa,
-                                        nominal_air_flow_kg_s=_params_recuperator.nominal_air_flow_kg_s, ALLOWED_FLUIDS=_params_recuperator.ALLOWED_FLUIDS)
+                                        coolant_fluid=_params_recuperator.primary_fluid , primary_nominal_pressure_drop_Pa = _params_recuperator.primary_nominal_pressure_drop_Pa,
+                                        primary_nominal_flow_rate_kg_s = _params_recuperator.primary_nominal_flow_rate_kg_s, coolant_nominal_pressure_drop_Pa = _params_recuperator.coolant_nominal_pressure_drop_Pa,
+                                        coolant_nominal_flow_rate_kg_s = _params_recuperator.coolant_nominal_flow_rate_kg_s, ALLOWED_FLUIDS=_params_recuperator.ALLOWED_FLUIDS)
     
     tank            =   Tank(massfraction=_params_tank.massfraction , H2_mass_kg=0 , fixed_mass_kg=_params_tank.fixed_mass_kg,
                              pressure_bar=_params_tank.pressure_bar)
@@ -256,12 +257,22 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # %% Compressor and Turbine
 
         # Get number of parallel single compressors
-        factor_parallel_compressor =_params_compressor.factor_parallel_compressor
+        factor_parallel_compressor =_params_compressor.factor_parallel_compressor   
 
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)
-        compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor 
-        compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_surrogate.calculate_cathode_bop_pressure_drop(cathode_airflow_kg_s=cathode_airflow_kg_s) # compressor_out == cathode_in + BoP_pressure_drop (compressor out -> cathode in)
+
+        if consider_recup:
+            recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
+        recuperator_primary_pressure_drop_Pa = recuperator.calculate_pressure_drop("primary") if consider_recup else 0
+
+        bop_pressure_drop_cathode_in = recuperator_primary_pressure_drop_Pa \
+            + calculate_quadratic_pressure_drop(flow_rate_kg_s=cathode_airflow_kg_s, \
+                                                reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s, \
+                                                    reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
+        
+        compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_pressure_drop_cathode_in
+        compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor
         compressor.temperature_out_K = compressor.calculate_T_out()
         
         # Calculate compressor power
@@ -294,6 +305,12 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Compute the cathode pressure out        
         cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
+
+        # Compute the pressure after surrogate cathode out BoP components
+        pressure_cathode_out_bop_Pa = convert(cathode_pressure_out_bar, "bar", "Pa") \
+            - calculate_quadratic_pressure_drop(flow_rate_kg_s=cathode_airflow_kg_s, \
+                                                    reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_out_bop_airflow_kg_s, \
+                                                        reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_out_bop_pressure_drop_Pa)
 
         # %% Recuperator
         if consider_recup:
