@@ -268,10 +268,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor_shaft_power_W =  compressor.calculate_power()
         
         # Calculate air density after compressor
-        Air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
+        air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
         
         # Calculate volumetric flow rate in cathode
-        cathode_stack_flow_in_nlpm = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount)/Air_density_kg_m3*60000
+        cathode_stack_flow_in_nlpm = cathode_airflow_kg_s/air_density_kg_m3*60000
 
         # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
         current_for_dp_normalized = (optimized_current_A - cathode_pressure_drop_model.input_data_mean[0]) / \
@@ -299,14 +299,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         if consider_recup:
             # primary
             recuperator.primary_T_in_K = compressor.temperature_out_K
-            recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
             recuperator.primary_p_in_Pa = compressor.pressure_out_Pa
             
             #coolant
             recuperator.coolant_T_in_K = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
-            recuperator.coolant_mdot_in_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount) 
             recuperator.coolant_p_in_Pa = convert(cathode_pressure_out_bar, "bar", "Pa")
             
+            recuperator.coolant_mdot_in_kg_s = cathode_airflow_kg_s
             recuperator.calculate_primary_T_out()
             recuperator.calculate_coolant_T_out()
             recuperator.calculate_pressure_out("primary")
@@ -393,7 +392,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_lpm
         
         # Compute the anode pressure out  
-        anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, optimized_current_A, total_anode_stack_flow_in_nlpm)
+        anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, optimized_current_A, total_anode_stack_flow_in_nlpm) # TODO: compute based on bop surrogate method
         anode_pressure_drop_bar = convert(anode_pressure_drop_Pa, "Pa", "bara")      
         anode_pressure_out_Pa = convert(optimized_pressure_anode_in_bara,"bara",'Pa') - anode_pressure_drop_Pa
         
