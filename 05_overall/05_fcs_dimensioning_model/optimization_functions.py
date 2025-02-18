@@ -266,12 +266,12 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
         recuperator_primary_pressure_drop_Pa = recuperator.calculate_pressure_drop("primary") if consider_recup else 0
 
-        bop_pressure_drop_cathode_in = recuperator_primary_pressure_drop_Pa \
+        bop_pressure_drop_cathode_in_Pa = recuperator_primary_pressure_drop_Pa \
             + calculate_quadratic_pressure_drop(flow_rate_kg_s=cathode_airflow_kg_s, \
                                                 reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s, \
                                                     reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
         
-        compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_pressure_drop_cathode_in
+        compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_pressure_drop_cathode_in_Pa
         compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor
         compressor.temperature_out_K = compressor.calculate_T_out()
         
