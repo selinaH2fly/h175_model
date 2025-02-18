@@ -8,8 +8,9 @@ class HeatExchanger:
     
     def __init__(self, efficiency = 1.0, 
                  primary_fluid = "Air", primary_mdot_in_kg_s = 0, primary_T_in_K = 293.15, primary_T_out_K = 293.15, primary_p_in_Pa = 101325,
-                 coolant_fluid = "Water", coolant_mdot_in_kg_s = 0, coolant_T_in_K = 0, coolant_T_out_K = 0, coolant_p_in_Pa = 101325, 
-                 nominal_BoP_pressure_drop_Pa = 0.15*1e5, nominal_air_flow_kg_s = 0.130,
+                 primary_nominal_pressure_drop_Pa = 0.04*1e5, primary_nominal_flow_rate_kg_s = 0.130,
+                 coolant_fluid = "Water", coolant_mdot_in_kg_s = 0, coolant_T_in_K = 0, coolant_p_in_Pa = 101325,
+                 coolant_nominal_pressure_drop_Pa = 0.04*1e5, coolant_nominal_flow_rate_kg_s = 0.130,
                  ALLOWED_FLUIDS = ['Water', 'Air', 'MEG', 'H2']):
         
         self.efficiency = efficiency #TODO use it or kill it 
@@ -19,7 +20,9 @@ class HeatExchanger:
         self.primary_T_in_K = primary_T_in_K
         self.primary_T_out_K = primary_T_out_K
         self.primary_p_in_Pa = primary_p_in_Pa  
-        self.primary_p_out_Pa = None  
+        self.primary_p_out_Pa = None
+        self.primary_nominal_pressure_drop_Pa = primary_nominal_pressure_drop_Pa
+        self.primary_nominal_flow_rate_kg_s = primary_nominal_flow_rate_kg_s
         
         # coolant fluid
         self.coolant_fluid  = coolant_fluid 
@@ -27,13 +30,12 @@ class HeatExchanger:
         self.coolant_T_in_K = coolant_T_in_K
         self.coolant_T_out_K = None
         self.coolant_p_in_Pa = coolant_p_in_Pa
-        self.coolant_p_out_Pa = None  
-        self.ALLOWED_FLUIDS = ALLOWED_FLUIDS
-        
-        self.nominal_pressure_drop_Pa = nominal_BoP_pressure_drop_Pa
-        self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
+        self.coolant_p_out_Pa = None
+        self.coolant_nominal_pressure_drop_Pa = coolant_nominal_pressure_drop_Pa
+        self.coolant_nominal_flow_rate_kg_s = coolant_nominal_flow_rate_kg_s
 
         # Check the entered *_fluid strings to match the predefined Fluids for Heat Exchangers
+        self.ALLOWED_FLUIDS = ALLOWED_FLUIDS
         for fluid in [primary_fluid, coolant_fluid]:
             if fluid not in ALLOWED_FLUIDS:
                 raise ValueError(f"Fluid '{fluid}' is not allowed. Choose from: {', '.join(ALLOWED_FLUIDS)}.")
@@ -118,10 +120,10 @@ class Recuperator(HeatExchanger):
         :return: Pressure drop across the components in [Pa]
         """
         if fluid_type == "primary":
-            pressure_drop_coefficient = self.nominal_pressure_drop_Pa / (self.nominal_air_flow_kg_s**2)
+            pressure_drop_coefficient = self.primary_nominal_pressure_drop_Pa / (self.primary_nominal_flow_rate_kg_s**2)
             pressure_drop_Pa = pressure_drop_coefficient * self.primary_mdot_in_kg_s**2
         elif fluid_type == "coolant":
-            pressure_drop_coefficient = self.nominal_pressure_drop_Pa / (self.nominal_air_flow_kg_s**2)
+            pressure_drop_coefficient = self.coolant_nominal_pressure_drop_Pa / (self.coolant_nominal_flow_rate_kg_s**2)
             pressure_drop_Pa = pressure_drop_coefficient * self.coolant_mdot_in_kg_s**2 
         else:
             raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
@@ -129,10 +131,10 @@ class Recuperator(HeatExchanger):
     
     def calculate_pressure_out(self, fluid_type="primary")->float: #For air2air the pressure drop is the same for primary and coolant!
         if fluid_type == "primary":
-            self.primary_p_out_Pa = self.primary_p_in_Pa + self.calculate_pressure_drop("primary")/2 # dp distributes between primary and coolant
+            self.primary_p_out_Pa = self.primary_p_in_Pa + self.calculate_pressure_drop("primary")
             pressure_out_Pa = self.primary_p_out_Pa
         elif fluid_type == "coolant":
-            self.coolant_p_out_Pa = self.coolant_p_in_Pa + self.calculate_pressure_drop("coolant")/2 # dp distributes between primary and coolant
+            self.coolant_p_out_Pa = self.coolant_p_in_Pa + self.calculate_pressure_drop("coolant")
             pressure_out_Pa = self.primary_p_out_Pa
         else:
             raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")

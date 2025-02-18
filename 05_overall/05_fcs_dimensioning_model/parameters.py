@@ -253,8 +253,10 @@ class Recuperator_Parameters:
         self.primary_fluid = "Air" # after Compressor out 
         self.coolant_fluid = "Air" # before Turbine in
         self.ALLOWED_FLUIDS = ['Air']
-        self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
-        self.nominal_air_flow_kg_s = 0.130
+        self.primary_nominal_pressure_drop_Pa = 0.04*1e5
+        self.primary_nominal_flow_rate_kg_s = 0.130
+        self.coolant_nominal_pressure_drop_Pa = 0.04*1e5
+        self.coolant_nominal_flow_rate_kg_s = 0.130
         
 class Evaporator_Parameters:
     
