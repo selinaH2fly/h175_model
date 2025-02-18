@@ -70,7 +70,7 @@ def alphashape_function(DoE_data, alpha):
     return alpha_shape
 
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
-                                 power_constraint_kW=None, consider_turbine=True, compressor_map=None, end_of_life=False,
+                                 power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
                                  multiobjective_weighting=0, constraint=True):
     """
     Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
@@ -82,6 +82,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     - cellcount: Number of cells.
     - power_constraint_kW: Power constraint in kilowatts.
     - consider_turbine: Whether to consider power recuperation in the optimization.
+    - consider_recup: Whether to consider power recuperation by an air-air IC after Turbo-Compressor assembly in the optimization.
     - compressor_map: The compressor map to be used in the optimization.
     - end_of_life: Whether to consider the end of life derating factor.
 
@@ -178,10 +179,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     evaporator      =   Evaporator(efficiency=_params_evaporator.efficiency, primary_p_in_Pa = _params_evaporator.primary_p_in_Pa,
                                    primary_fluid = _params_evaporator.primary_fluid , coolant_fluid=_params_evaporator.primary_fluid , ALLOWED_FLUIDS=_params_evaporator.ALLOWED_FLUIDS)
-
-    recuperator     =   Recuperator(efficiency=_params_recuperator.efficiency, primary_fluid = _params_recuperator.primary_fluid, 
-                                    coolant_fluid=_params_recuperator.primary_fluid , nominal_BoP_pressure_drop_Pa=_params_recuperator.nominal_BoP_pressure_drop_Pa,
-                                    nominal_air_flow_kg_s=_params_recuperator.nominal_air_flow_kg_s, ALLOWED_FLUIDS=_params_recuperator.ALLOWED_FLUIDS)
+    if consider_recup:
+        recuperator     =   Recuperator(efficiency=_params_recuperator.efficiency, primary_fluid = _params_recuperator.primary_fluid, 
+                                        coolant_fluid=_params_recuperator.primary_fluid , nominal_BoP_pressure_drop_Pa=_params_recuperator.nominal_BoP_pressure_drop_Pa,
+                                        nominal_air_flow_kg_s=_params_recuperator.nominal_air_flow_kg_s, ALLOWED_FLUIDS=_params_recuperator.ALLOWED_FLUIDS)
     
     tank            =   Tank(massfraction=_params_tank.massfraction , H2_mass_kg=0 , fixed_mass_kg=_params_tank.fixed_mass_kg,
                              pressure_bar=_params_tank.pressure_bar)
@@ -300,32 +301,39 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
 
         # %% Recuperator
-        # primary
-        recuperator.primary_T_in_K = compressor.temperature_out_K
-        recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
-        recuperator.primary_p_in_Pa = compressor.pressure_out_Pa
-        
-        #coolant
-        recuperator.coolant_T_in_K = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
-        recuperator.coolant_mdot_in_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount) 
-        recuperator.coolant_p_in_Pa = convert(cathode_pressure_out_bar, "bar", "Pa")
-        
-        recuperator.calculate_primary_T_out()
-        recuperator.calculate_coolant_T_out()
-        recuperator.calculate_pressure_out("primary")
-        recuperator.calculate_pressure_out("coolant")
-        recuperator_heat_flux_W = recuperator.calculate_heat_flux()
-        
-        print(f"{recuperator_heat_flux_W/1000:.2f}")
+        if consider_recup:
+            # primary
+            recuperator.primary_T_in_K = compressor.temperature_out_K
+            recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
+            recuperator.primary_p_in_Pa = compressor.pressure_out_Pa
+            
+            #coolant
+            recuperator.coolant_T_in_K = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
+            recuperator.coolant_mdot_in_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount) 
+            recuperator.coolant_p_in_Pa = convert(cathode_pressure_out_bar, "bar", "Pa")
+            
+            recuperator.calculate_primary_T_out()
+            recuperator.calculate_coolant_T_out()
+            recuperator.calculate_pressure_out("primary")
+            recuperator.calculate_pressure_out("coolant")
+            recuperator_heat_flux_W = recuperator.calculate_heat_flux()
 
+        else:
+            recuperator_heat_flux_W = 0 # set heatflux to 0 for csv export later, to not make the export more complicated...
+            
         # TODO: Move the turbine computations to a separate function
         if consider_turbine:
-
-            # Set turbine attributes
-            turbine_total_massflow_kg_s = recuperator.coolant_mdot_in_kg_s        
-            turbine.air_mass_flow_kg_s = turbine_total_massflow_kg_s/factor_parallel_compressor
-            turbine.pressure_in_Pa     = recuperator.coolant_p_out_Pa
-            turbine.temperature_in_K   = recuperator.coolant_T_out_K
+            if consider_recup:
+                # Set turbine attributes
+                turbine_total_massflow_kg_s = recuperator.coolant_mdot_in_kg_s        
+                turbine.air_mass_flow_kg_s  = turbine_total_massflow_kg_s/factor_parallel_compressor
+                turbine.pressure_in_Pa      = max(recuperator.coolant_p_out_Pa - 0, 1e-9) # TODO: substract the BOP dp here instead of 0 
+                turbine.temperature_in_K    = recuperator.coolant_T_out_K
+            else:
+                turbine_total_massflow_kg_s =  compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount) 
+                turbine.air_mass_flow_kg_s  =  turbine_total_massflow_kg_s/factor_parallel_compressor
+                turbine.pressure_in_Pa      =  max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)
+                turbine.temperature_in_K    =  max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
 
             # Compute the turbine power        
             turbine_shaft_power_W = turbine.calculate_power()
@@ -423,13 +431,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         coolant_pump_power_W = coolant_pump_ht.calculate_power() + coolant_pump_lt.calculate_power()
 
         # %% Intercooler
-        #set T, p and m_dots here
-
-        intercooler.primary_T_in_K = recuperator.primary_T_out_K
-        intercooler.primary_T_out_K = convert(optimized_temp_coolant_inlet_degC,"degC",  "K")
-        intercooler.primary_mdot_in_kg_s = recuperator.primary_mdot_in_kg_s
-        intercooler.primary_p_in_Pa = recuperator.primary_p_out_Pa
-        
+        # Set T, p and m_dots here
+        if consider_recup:
+            intercooler.primary_T_in_K = recuperator.primary_T_out_K
+            intercooler.primary_T_out_K = convert(optimized_temp_coolant_inlet_degC,"degC",  "K")
+            intercooler.primary_mdot_in_kg_s = recuperator.primary_mdot_in_kg_s
+            intercooler.primary_p_in_Pa = recuperator.primary_p_out_Pa
+        else: 
+            intercooler.primary_T_in_K = compressor.temperature_out_K
+            intercooler.primary_T_out_K = convert(optimized_temp_coolant_inlet_degC,"degC",  "K")
+            intercooler.primary_mdot_in_kg_s = compressor.air_mass_flow_kg_s * factor_parallel_compressor
+            intercooler.primary_p_in_Pa = compressor.pressure_out_Pa
+              
         # Compute heat flux of intercooler
         intercooler_heat_flux_W = intercooler.calculate_heat_flux("primary")
                 
