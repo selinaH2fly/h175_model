@@ -4,8 +4,7 @@ from parameters import Mass_Parameters
 class Turbine:
 
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.85,
-                 air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
-                 nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130):
+                 air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15):
 
         self.isentropic_efficiency = isentropic_efficiency
         self.air_mass_flow_kg_s = air_mass_flow_kg_s
@@ -13,8 +12,6 @@ class Turbine:
         self.temperature_in_K = temperature_in_K
         self.pressure_out_Pa = pressure_out_Pa
         self.temperature_out_K = temperature_out_K
-        self.nominal_pressure_drop_Pa = nominal_BoP_pressure_drop_Pa
-        self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing
         if 'Turbine' not in mass_estimator.masses_FCM_power_depended:
@@ -42,20 +39,6 @@ class Turbine:
         turbine_shaft_power_W = turbine_isentopic_power_W #* self.isentropic_efficiency
 
         return turbine_shaft_power_W
-    
-    def calculate_BoP_pressure_drop(self)->float:
-        """
-        Calculate the pressure drop across the BoP components upstream the turbine for a given air mass flow rate.
-        The "model" is a simple quadratic relationship between pressure drop and air mass flow rate.
-
-        :param air_flow_kg_s: Air mass flow rate in [kg/s]
-        :return: Pressure drop across the BoP components (cathode out -> turbine in) in [Pa]
-        """
-
-        pressure_drop_coefficient = self.nominal_pressure_drop_Pa / (self.nominal_air_flow_kg_s**2)
-        pressure_drop_Pa = pressure_drop_coefficient * self.air_mass_flow_kg_s**2
-
-        return pressure_drop_Pa
     
     def calculate_mass(self)->dict:
         """
