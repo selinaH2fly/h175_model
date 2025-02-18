@@ -129,10 +129,10 @@ class Recuperator(HeatExchanger):
     
     def calculate_pressure_out(self, fluid_type="primary")->float: #For air2air the pressure drop is the same for primary and coolant!
         if fluid_type == "primary":
-            self.primary_p_out_Pa = self.primary_p_in_Pa + self.calculate_pressure_drop("primary")
+            self.primary_p_out_Pa = self.primary_p_in_Pa + self.calculate_pressure_drop("primary")/2 # dp distributes between primary and coolant
             pressure_out_Pa = self.primary_p_out_Pa
         elif fluid_type == "coolant":
-            self.coolant_p_out_Pa = self.coolant_p_in_Pa + self.calculate_pressure_drop("coolant")
+            self.coolant_p_out_Pa = self.coolant_p_in_Pa + self.calculate_pressure_drop("coolant")/2 # dp distributes between primary and coolant
             pressure_out_Pa = self.primary_p_out_Pa
         else:
             raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
