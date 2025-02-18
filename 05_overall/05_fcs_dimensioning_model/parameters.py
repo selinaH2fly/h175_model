@@ -21,6 +21,7 @@ class VariableContainer:
         'coolant_pump_power_W',
         'stack_heat_flux_W', 
         'intercooler_heat_flux_W', 
+        'recuperator_heat_flux_W',
         'evaporator_heat_flux_W', 
         'radiator_heat_flux_W', 
         'hydrogen_supply_rate_g_s',
@@ -144,7 +145,7 @@ class Compressor_Parameters:
         self.reference_temperature_K = 15 + 273.15
 
         # Specify how many compressors in parallel are considered:
-        self.factor_parallel_compressor = 2
+        self.factor_parallel_compressor = 1
         
         # Compressor map parameters
         self.compressor_map_VSEC15 = {
@@ -252,7 +253,7 @@ class Intercooler_Parameters:
 class Recuperator_Parameters:
 
     def __init__(self):
-        self.efficiency = 1.0
+        self.efficiency = 0.33 # value should be investigated..
         self.primary_fluid = "Air" # after Compressor out 
         self.coolant_fluid = "Air" # before Turbine in
         self.ALLOWED_FLUIDS = ['Air']

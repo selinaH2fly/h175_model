@@ -308,7 +308,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         #coolant
         recuperator.coolant_T_in_K = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
         recuperator.coolant_mdot_in_kg_s = compute_air_mass_flow(stoichiometry=optimized_stoich_cathode, current_A=optimized_current_A, cellcount=cellcount) 
-        recuperator.coolant_p_in_Pa = max(convert(cathode_pressure_out_bar, "bar", "Pa") - turbine.calculate_BoP_pressure_drop(), 1e-9) # turbine_in == cathode_out - BoP_pressure_drop (cathode out -> turbine in)
+        recuperator.coolant_p_in_Pa = convert(cathode_pressure_out_bar, "bar", "Pa")
         
         recuperator.calculate_primary_T_out()
         recuperator.calculate_coolant_T_out()
@@ -428,7 +428,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         intercooler.primary_T_in_K = recuperator.primary_T_out_K
         intercooler.primary_T_out_K = convert(optimized_temp_coolant_inlet_degC,"degC",  "K")
         intercooler.primary_mdot_in_kg_s = recuperator.primary_mdot_in_kg_s
-        intercooler.primary_p_in_Pa = recuperator.primary_T_out_K
+        intercooler.primary_p_in_Pa = recuperator.primary_p_out_Pa
         
         # Compute heat flux of intercooler
         intercooler_heat_flux_W = intercooler.calculate_heat_flux("primary")
@@ -498,6 +498,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 # heat fluxes
                                 stack_heat_flux_W=stack_heat_flux_W,
                                 intercooler_heat_flux_W=intercooler_heat_flux_W,
+                                recuperator_heat_flux_W = recuperator_heat_flux_W,
                                 evaporator_heat_flux_W=evaporator_heat_flux_W,
                                 radiator_heat_flux_W=radiator_heat_flux_W,
                                 # masses
