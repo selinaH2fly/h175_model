@@ -90,3 +90,45 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
         # Write the data row to the CSV
         writer.writerow(data)
         #print("data written to csv.")
+        
+        
+        # A function which will write alle attributes of component objects to dedicated csv files.
+
+def export_objects_to_csv(components, output_dir="components_csv"):
+    """Exports a list of objects to CSV files, one per object type."""
+    grouped_objects = {}
+    import csv
+    import os
+    # Group objects by their class name
+    for obj in components:
+        if not hasattr(obj, "__class__") or isinstance(obj, dict):
+            continue  # Skip non-object types like dicts
+        
+        class_name = obj.__class__.__name__
+        if class_name not in grouped_objects:
+            grouped_objects[class_name] = []
+        grouped_objects[class_name].append(obj)
+    
+    # Ensure output directory exists
+    os.makedirs(output_dir, exist_ok=True)
+    
+    # Process each group
+    for class_name, obj_list in grouped_objects.items():
+        if not obj_list:
+            continue
+        
+        # Extract public attributes (ignore methods and private vars)
+        attributes = [attr for attr in dir(obj_list[0]) if not attr.startswith("_") and not callable(getattr(obj_list[0], attr)) and not isinstance(getattr(obj_list[0], attr), dict)]
+        
+        # Define CSV file path
+        file_path = os.path.join(output_dir, f"{class_name}.csv")
+        
+        # Write CSV file
+        with open(file_path, mode='w', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow(["Component"] + attributes)  # Header row
+            
+            for obj in obj_list:
+                writer.writerow([class_name] + [getattr(obj, attr) for attr in attributes])
+        
+        #print(f"Exported {len(obj_list)} {class_name}(s) to {file_path}")

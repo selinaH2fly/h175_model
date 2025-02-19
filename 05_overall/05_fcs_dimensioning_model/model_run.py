@@ -10,7 +10,7 @@ import parameters
 from parameters import Physical_Parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
-from data_export_csv import export_to_csv
+from data_export_csv import export_to_csv, export_objects_to_csv
  
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
                              compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
@@ -41,7 +41,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     create_experiment_folder(_params_optimization=_params_optimization, type='optimization')
     
     # Optimize the input variables
-    results = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
+    results, components = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
                                             flight_level_100ft, cellcount=specified_cell_count,
                                             power_constraint_kW=power_constraint_kW,
                                             consider_turbine=consider_turbine, consider_recup=consider_recup,
@@ -98,6 +98,9 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # print(f"{'System Mass:':<{label_width}} {results.system_mass_kg:>{value_width+3}.2f} kg")
     # print("-" * (label_width + value_width + 7))
     #results_final = results._asdict()
+    
+    # Export components data
+    export_objects_to_csv(components)
     
     # Save results to a .csv file 
     export_to_csv(

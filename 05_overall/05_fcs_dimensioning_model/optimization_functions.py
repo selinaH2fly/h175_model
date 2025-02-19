@@ -565,7 +565,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 anode_pressure_drop_bar = anode_pressure_drop_bar,
                                 thermal_pressure_drop_bar = thermal_pressure_drop_bar,
                                 )
-        return ResultModels.result 
+        
+        components = [compressor, turbine, reci_pump, coolant_pump_ht,coolant_pump_lt, radiator, stack, intercooler, evaporator, tank]
+        # Conditionally add the recuperator if the flag is True
+        if consider_recup:
+            components.append(recuperator) 
+        
+        return ResultModels.result, components
 
     #optimized_input, optimized_cell_voltage_V, compressor_power_W, turbine_shaft_power_W, reci_pump_power_W, \
      #       coolant_pump_power_W, hydrogen_supply_rate_g_s, system_mass_kg
@@ -592,7 +598,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     def nonlinear_constraint_Power(x):
         #optimal_input, cell_voltage, compressor_power_W, turbine_shaft_power_W, reci_pump_power_W, coolant_pump_power_W, _, _ = evaluate_models(x)
         # Access only the required results by name
-        result_models = evaluate_models(x)
+        result_models, _ = evaluate_models(x)
         optimal_input = result_models.optimized_input
         cell_voltage = result_models.optimized_cell_voltage_V
         compressor_total_assemblies_electrical_power_W = result_models.compressor_total_assemblies_electrical_power_W
@@ -622,7 +628,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])))
    
     def nonlinear_constraint_Anode_Pressure(x):
-        result_models = evaluate_models(x)
+        result_models, _ = evaluate_models(x)
         pressure_delta_stack_in = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
         - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
         pressure_delta_stack_out = ((x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))+result_models.anode_pressure_drop_bar) \
@@ -643,7 +649,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         return 1 if is_inside else -1
 
     def nlc_DoE_pressure_stack(x):
-        result_models = evaluate_models(x)
+        result_models, _ = evaluate_models(x)
         x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
         is_inside_cathode = alphashape_pressure_cathode.contains(Point(x_scaled[[0,3]]))
         is_inside_anode = alphashape_pressure_anode.contains(Point(x_scaled[[0,7]]))
@@ -839,7 +845,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
    
 
     # Evaluate the models with the optimal input
-    results = evaluate_models(result.x, final_bool=True)
+    results, components = evaluate_models(result.x, final_bool=True)
     
     # Compute stack power 
     stack_power_W = stack.current_A * stack.cell_voltage_V * stack.cellcount
@@ -852,5 +858,5 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Plot the compressor map with the optimized operating point highlighted
     compressor.plot_compressor_map()
-        
-    return results
+    
+    return results, components
