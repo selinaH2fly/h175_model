@@ -21,6 +21,7 @@ class VariableContainer:
         'coolant_pump_power_W',
         'stack_heat_flux_W', 
         'intercooler_heat_flux_W', 
+        'recuperator_heat_flux_W',
         'evaporator_heat_flux_W', 
         'radiator_heat_flux_W', 
         'hydrogen_supply_rate_g_s',
@@ -123,7 +124,7 @@ class Assumptions:
         self.hydrogen_loss_factor = 0.05    # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
-        self.electric_efficiency = 0.95
+        # self.electric_efficiency = 0.95
 
 # TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:
@@ -136,7 +137,7 @@ class Compressor_Parameters:
         compressor_map_Scalable = pd.read_csv('../Components/20211121_Verdichterkennfeld_Scalable.csv')
         compressor_map_MPC = pd.read_csv('../Components/20250122_Verdichterkennfeld_MPC_rpm.csv')
         self.isentropic_efficiency = 0.75
-        self.electric_efficiency = 0.95
+        self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Reference variables for airflow correction
@@ -144,7 +145,7 @@ class Compressor_Parameters:
         self.reference_temperature_K = 15 + 273.15
 
         # Specify how many compressors in parallel are considered:
-        self.factor_parallel_compressor = 2
+        self.factor_parallel_compressor = 1
         
         # Compressor map parameters
         self.compressor_map_VSEC15 = {
@@ -187,16 +188,12 @@ class Turbine_Parameters:
         self.isentropic_efficiency = 0.75
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
-        # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
-        self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
-        self.nominal_air_flow_kg_s = 0.130
-
 class Recirculation_Pump_Parameters:
     
     def __init__(self):
 
         self.isentropic_efficiency = 0.75
-        self.electric_efficiency = 0.95
+        self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         self.fixed_recirculation_ratio = 70/30
@@ -209,7 +206,7 @@ class Coolant_Pump_Parameters:
     def __init__(self):
 
         self.isentropic_efficiency = 0.75
-        self.electric_efficiency = 0.95
+        self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.5 bar pressure drop at 10 l/min coolant in LT cooling circuit
@@ -243,17 +240,30 @@ class Stack_Parameters:
 class Intercooler_Parameters:
 
     def __init__(self):
-        self.efficiency = 1.0
+
+        self.effectiveness = 1.0
         
         self.primary_fluid = "Air" 
         self.coolant_fluid = "INCOMP::MEG-50%"# 50% Ethylene Glycol (MEG) and 50% Water, i.e., Glysantin
         self.ALLOWED_FLUIDS = ['Water', 'Air', 'MEG', 'H2','INCOMP::MEG-50%']
 
+class Recuperator_Parameters:
+
+    def __init__(self):
+        self.effectiveness = 0.75 # value should be investigated..
+        self.primary_fluid = "Air" # after Compressor out 
+        self.coolant_fluid = "Air" # before Turbine in
+        self.ALLOWED_FLUIDS = ['Air']
+        self.primary_nominal_pressure_drop_Pa = 0.04*1e5
+        self.primary_nominal_flow_rate_kg_s = 0.130
+        self.coolant_nominal_pressure_drop_Pa = 0.04*1e5
+        self.coolant_nominal_flow_rate_kg_s = 0.130
+        
 class Evaporator_Parameters:
     
     def __init__(self):
         
-        self.efficiency = 1.0
+        self.effectiveness = 1.0
         self.primary_fluid = "H2"
         self.primary_T_in_K = 20.0
         self.primary_T_out_K = 300.0
@@ -267,8 +277,12 @@ class BoP_Surrogate_Parameters:
     def __init__(self):
         
         # Assumption: ~0.3 bar BoP pressure drop downstream the compressor at 130 g/s air flow rate
-        self.nominal_cathode_bop_pressure_drop_Pa = 0.3*1e5
-        self.nominal_cathode_bop_airflow_kg_s = 0.130
+        self.nominal_cathode_in_bop_pressure_drop_Pa = 0.3*1e5
+        self.nominal_cathode_in_bop_airflow_kg_s = 0.130
+
+        # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
+        self.nominal_cathode_out_bop_pressure_drop_Pa = 0.15*1e5
+        self.nominal_cathode_out_bop_airflow_kg_s = 0.130
     
 class EoL_Parameters:
 

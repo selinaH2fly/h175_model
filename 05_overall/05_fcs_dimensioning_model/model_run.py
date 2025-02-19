@@ -10,10 +10,10 @@ import parameters
 from parameters import Physical_Parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
-
 from data_export_csv import export_to_csv
  
-def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
+def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
+                             compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
     
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
@@ -44,7 +44,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     results = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
                                             flight_level_100ft, cellcount=specified_cell_count,
                                             power_constraint_kW=power_constraint_kW,
-                                            consider_turbine=consider_turbine, compressor_map=compressor_map,
+                                            consider_turbine=consider_turbine, consider_recup=consider_recup,
+                                            compressor_map=compressor_map,
                                             end_of_life=end_of_life, multiobjective_weighting=multiobjective_weighting,
                                             constraint=constraint)
 
@@ -105,7 +106,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
         power_constraint_kW=power_constraint_kW, 
         specified_cell_count=specified_cell_count, 
         flight_level_100ft=flight_level_100ft, 
-        consider_turbine=consider_turbine, 
+        consider_turbine=consider_turbine,
+        consider_recup=consider_recup,
         end_of_life=end_of_life, 
         multiobjective_weighting=multiobjective_weighting, 
         filename='optimized_input_data.csv'
@@ -119,7 +121,8 @@ if __name__ == '__main__':
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="Stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=120, help="Flight level in 100x feets")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
-    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
+    parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via Air-Air IC shall be taken into account (default: True).")
+    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="None", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
     parser.add_argument("-w", "--weighting", type=float, default=0.0, help="Weighting factor for multiobjective-optimization; 0 -> optimization for efficiency (default), 1 -> optimization for (power-specific) mass.")
@@ -127,10 +130,11 @@ if __name__ == '__main__':
 
     # Convert string inputs
     consider_turbine = args.turbine == "True"
+    consider_recup = args.recup == "True"
     end_of_life = args.eol == "True"
     compressor_map = args.map if args.map != "None" else None
     constraint = args.constraint == "True"
 
     # Call the optimize_with_trained_model function
-    optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, consider_turbine=consider_turbine, compressor_map=compressor_map,
-                             end_of_life=end_of_life, constraint=constraint, multiobjective_weighting=args.weighting)
+    optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, consider_turbine=consider_turbine, consider_recup=consider_recup,
+                             compressor_map=compressor_map, end_of_life=end_of_life, constraint=constraint, multiobjective_weighting=args.weighting)
