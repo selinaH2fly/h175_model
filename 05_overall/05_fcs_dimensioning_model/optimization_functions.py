@@ -360,8 +360,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor_RPM = compressor.get_compressor_rpm()
         
         # Calculate electrical powers
-        compressor_single_assembly_electrical_power_W = compressor_single_assembly_shaft_power_W/_params_assumptions.electric_efficiency
-        compressor_total_assemblies_electrical_power_W = factor_parallel_compressor * compressor_single_assembly_shaft_power_W/_params_assumptions.electric_efficiency
+        compressor_single_assembly_electrical_power_W = compressor_single_assembly_shaft_power_W/_params_compressor.electric_efficiency
+        compressor_total_assemblies_electrical_power_W = factor_parallel_compressor * compressor_single_assembly_shaft_power_W/_params_compressor.electric_efficiency
 
         # %% Recirculation Pump
 

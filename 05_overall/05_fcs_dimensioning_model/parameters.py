@@ -124,7 +124,7 @@ class Assumptions:
         self.hydrogen_loss_factor = 0.05    # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
-        self.electric_efficiency = 0.95
+        # self.electric_efficiency = 0.95
 
 # TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:
@@ -137,7 +137,7 @@ class Compressor_Parameters:
         compressor_map_Scalable = pd.read_csv('../Components/20211121_Verdichterkennfeld_Scalable.csv')
         compressor_map_MPC = pd.read_csv('../Components/20250122_Verdichterkennfeld_MPC_rpm.csv')
         self.isentropic_efficiency = 0.75
-        self.electric_efficiency = 0.95
+        self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Reference variables for airflow correction
@@ -193,7 +193,7 @@ class Recirculation_Pump_Parameters:
     def __init__(self):
 
         self.isentropic_efficiency = 0.75
-        self.electric_efficiency = 0.95
+        self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         self.fixed_recirculation_ratio = 70/30
@@ -206,7 +206,7 @@ class Coolant_Pump_Parameters:
     def __init__(self):
 
         self.isentropic_efficiency = 0.75
-        self.electric_efficiency = 0.95
+        self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.5 bar pressure drop at 10 l/min coolant in LT cooling circuit
