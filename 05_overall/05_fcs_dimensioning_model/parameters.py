@@ -240,7 +240,7 @@ class Stack_Parameters:
 class Intercooler_Parameters:
 
     def __init__(self):
-        
+
         self.effectiveness = 1.0
         
         self.primary_fluid = "Air" 
@@ -263,7 +263,7 @@ class Evaporator_Parameters:
     
     def __init__(self):
         
-        self.efficiency = 1.0
+        self.effectiveness = 1.0
         self.primary_fluid = "H2"
         self.primary_T_in_K = 20.0
         self.primary_T_out_K = 300.0
