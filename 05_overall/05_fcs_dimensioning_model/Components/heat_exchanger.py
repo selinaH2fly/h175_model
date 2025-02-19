@@ -7,14 +7,14 @@ class HeatExchanger:
     This class will later be used as a superclass for multiple heat exchanger types.
     """
     
-    def __init__(self, efficiency = 1.0, 
+    def __init__(self, effectiveness = 1.0, 
                  primary_fluid = "Air", primary_mdot_in_kg_s = 0, primary_T_in_K = 293.15, primary_T_out_K = 293.15, primary_p_in_Pa = 101325,
                  primary_nominal_pressure_drop_Pa = 0.04*1e5, primary_nominal_flow_rate_kg_s = 0.130, primary_rh = 0.5,
                  coolant_fluid = "Water", coolant_mdot_in_kg_s = 0, coolant_T_in_K = 0, coolant_p_in_Pa = 101325,
                  coolant_nominal_pressure_drop_Pa = 0.04*1e5, coolant_nominal_flow_rate_kg_s = 0.130, coolant_rh = 0.5,
                  ALLOWED_FLUIDS = ['Water', 'Air', 'MEG', 'H2', 'MoistAir']):
         
-        self.efficiency = efficiency #TODO use it or kill it
+        self.effectiveness = effectiveness
 
         # primary fluid or working fluid
         self.primary_fluid = primary_fluid
@@ -95,7 +95,7 @@ class HeatExchanger:
         This equation was provided by Chris Burger.
         """
         
-        primary_T_out_K = self.primary_T_in_K - self.efficiency * (self.primary_T_in_K - self.coolant_T_in_K)
+        primary_T_out_K = self.primary_T_in_K - self.effectiveness * (self.primary_T_in_K - self.coolant_T_in_K)
         self.primary_T_out_K = primary_T_out_K
         return primary_T_out_K
         
@@ -242,7 +242,7 @@ class Evaporator(HeatExchanger):
 
 # # Create an instance of Intercooler
 # intercooler = Intercooler(
-#     efficiency=0.3,
+#     effectiveness=0.3,
 #     primary_fluid="Air",
 #     coolant_fluid="Air",
 #     # coolant_fluid="MoistAir",

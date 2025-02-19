@@ -240,7 +240,8 @@ class Stack_Parameters:
 class Intercooler_Parameters:
 
     def __init__(self):
-        self.efficiency = 1.0
+        
+        self.effectiveness = 1.0
         
         self.primary_fluid = "Air" 
         self.coolant_fluid = "INCOMP::MEG-50%"# 50% Ethylene Glycol (MEG) and 50% Water, i.e., Glysantin
@@ -249,7 +250,7 @@ class Intercooler_Parameters:
 class Recuperator_Parameters:
 
     def __init__(self):
-        self.efficiency = 0.33 # value should be investigated..
+        self.effectiveness = 0.75 # value should be investigated..
         self.primary_fluid = "Air" # after Compressor out 
         self.coolant_fluid = "Air" # before Turbine in
         self.ALLOWED_FLUIDS = ['Air']
