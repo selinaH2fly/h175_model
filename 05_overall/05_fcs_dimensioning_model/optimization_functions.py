@@ -23,7 +23,8 @@ from Components.coolant_pump import Coolant_Pump
 from Components.radiator import Radiator
 from Components.stack import Stack
 from Components.tank import Tank
-from Components.heat_exchanger import Intercooler, Evaporator, Recuperator
+from Components.heat_exchanger import Intercooler, Evaporator
+from Components.heat_exchanger_ntu import Recuperator
 from Components.bop_surrogate import calculate_quadratic_pressure_drop
 from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
@@ -322,8 +323,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             recuperator.coolant_T_in_K = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
             recuperator.coolant_mdot_in_kg_s = cathode_airflow_kg_s
             recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, 1e-9)
-            recuperator.calculate_primary_T_out()
-            recuperator.calculate_coolant_T_out()
+            recuperator.calculate_outlet_temperature("primary")
+            recuperator.calculate_outlet_temperature("coolant")
             recuperator.calculate_pressure_out("primary")
             recuperator.calculate_pressure_out("coolant")
             recuperator_heat_flux_W = recuperator.calculate_heat_flux()
