@@ -582,7 +582,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     def objective_function(x):
 
         # Evaluate the models with the normalized input
-        result_models = evaluate_models(x)
+        result_models, _ = evaluate_models(x)
         hydrogen_supply_rate_g_s =result_models.hydrogen_supply_rate_g_s  
         system_mass_kg = result_models.system_mass_kg
 
