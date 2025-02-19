@@ -178,7 +178,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     evaporator      =   Evaporator(effectiveness=_params_evaporator.effectiveness, primary_p_in_Pa = _params_evaporator.primary_p_in_Pa,
                                    primary_fluid = _params_evaporator.primary_fluid , coolant_fluid=_params_evaporator.primary_fluid , ALLOWED_FLUIDS=_params_evaporator.ALLOWED_FLUIDS)
     if consider_recup:
-        recuperator     =   Recuperator(efficiency=_params_recuperator.effectiveness, primary_fluid = _params_recuperator.primary_fluid, 
+        recuperator     =   Recuperator(effectiveness=_params_recuperator.effectiveness, primary_fluid = _params_recuperator.primary_fluid, 
                                         coolant_fluid=_params_recuperator.primary_fluid , primary_nominal_pressure_drop_Pa = _params_recuperator.primary_nominal_pressure_drop_Pa,
                                         primary_nominal_flow_rate_kg_s = _params_recuperator.primary_nominal_flow_rate_kg_s, coolant_nominal_pressure_drop_Pa = _params_recuperator.coolant_nominal_pressure_drop_Pa,
                                         coolant_nominal_flow_rate_kg_s = _params_recuperator.coolant_nominal_flow_rate_kg_s, ALLOWED_FLUIDS=_params_recuperator.ALLOWED_FLUIDS)
