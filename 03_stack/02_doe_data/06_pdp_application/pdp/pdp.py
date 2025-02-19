@@ -69,7 +69,9 @@ class PartialDependencePlotter(Modelcontainer):
         grids = []
         pdps=[]
         for (index, value)in enumerate(self.input):
+            # fixed values for pdp 
             fixed_values = [v for k, v in self.input.items() if k != value]
+            # create grid for variable value (the one which isnt a fixed value)
             grid = self._create_grid(value)
             merged_array = self._merge_arrays(fixed_values, grid, index)
             predictions = self._predict(model_container, merged_array)
@@ -125,7 +127,7 @@ class PartialDependencePlotter(Modelcontainer):
         return axes, figure
   
 
-        
+    # get min max from denorm train input for feature ranges    
     def get_feature_ranges(self, features, X): 
         result_dict = {}
         X = X[0] if isinstance(X, tuple) else X

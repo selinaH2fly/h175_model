@@ -264,10 +264,11 @@ class MenuFrame(ctk.CTkFrame):
         if self._check_empty_path(path): 
             return
         
-        print(f"uploaded File: {path}")
         if self.second_model == 0: 
-            #self._clear_lists()
+            print(f"\033[1mOne Model\033[0m\n {path}\n")
 
+            #input_norm: train_inputs
+            #input_denorm: train_inputs denormalized
             input_normalized, input_denormalized = self._initialize_model_container(path)
             self._initialize_pdp_plotter(self.grid_resolution)
             self.pdp_plotter = self._ensure_list(self.pdp_plotter, True)
@@ -277,6 +278,8 @@ class MenuFrame(ctk.CTkFrame):
             feature_ranges_normalized = self.pdp_plotter.get_feature_ranges(self.model_container.model.feature_names, input_normalized)
 
             self.pdp_plotter.input = self.pdp_plotter.set_default_values(self.pdp_plotter.feature_ranges)
+            # input_norm: mitte von feature ranges
+
             input_normalized = self.pdp_plotter.set_default_values(feature_ranges_normalized)
             num_features = len(self.model_container.model.feature_names)
             self.fig, self.axes = self.pdp_plotter.create_subplots(self.plot_title, num_features, self.model_container)
@@ -295,9 +298,11 @@ class MenuFrame(ctk.CTkFrame):
             if len(self.model_container) == 3:
                 self.model_container.pop()  
             
-            print("uploaded File 1. Modell: ", self.model_container[0].path)
-            print("uploaded File 2. Modell: ", self.model_container[1].path)
-       
+            print("\033[1mTwo Models\033[0m")
+            print(f"1. Modell: {self.model_container[0].path}")
+            print(f"2. Modell: {self.model_container[1].path}\n")
+            #print("\033[1mFeature Ranges from 2. Modell are in use\033[0m\n\n")
+
             grids, pdps=[], []
             for model in self.model_container:
 
