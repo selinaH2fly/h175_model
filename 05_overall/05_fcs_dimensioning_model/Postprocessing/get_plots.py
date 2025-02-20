@@ -116,6 +116,7 @@ def analyze_data(_file_path1, saving=True):
     
     # Sort and prefilter data
     df1 = df1[df1["converged (t/f)"] == True]
+    df1 = df1[(df1['recuperator_(t/f)'] == False)]
     df1 = sort_prefilter_df(df1, current_upper_bound)
 
     if check_empty_df(df1): 
@@ -198,7 +199,7 @@ def analyze_data(_file_path1, saving=True):
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [90,100,120,130,140], 
+    'power_range' : [40,60,80,100,120,140,160],#[40,40,60,60,80,80,100,100,120,120,140,140,160,160],#[40,60,80,100,120,140,160], 
     # Adjust labels for the secondary x-axis
     'names': ["C & T el. (+)", "Turbine (-)", "Reci. Pump (+)", "Coolant Pump (+)", "Stack (-)"],   
     # List of pd column names of data for components which will be considered.
@@ -218,7 +219,7 @@ def analyze_data(_file_path1, saving=True):
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [140, 140],#[90,100,120,130,140] 
+    'power_range' : [40,60,80,100,120,140,160],#[90,100,120,130,140] 
     'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (*)", "Radiator (+)"],   
     'components' :  ["Power Constraint (kW)",
                   "current_A (Value)",
@@ -406,7 +407,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_140-140kW_455-455_0-120ft__2\optimized_parameters_140-140kW_455-455_0-120ft.csv"
+    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__2\optimized_parameters_40-160kW_455-455_120-120ft.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 
