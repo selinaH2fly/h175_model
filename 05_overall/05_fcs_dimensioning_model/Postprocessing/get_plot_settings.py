@@ -193,10 +193,15 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
             if not pd.isna(cell_value):
                 # Round the value to the nearest integer
                 cell_value = round(cell_value)
-                if cell_value == 0:
+                if cell_value == 0: #<= cell_value <= 0.99:
                     # Annotate the cell with "< 1"
                     ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
                             str("< 1"), color='black', ha='center', va='center')
+                # elif cell_value == 0:
+                #     # Annotate the cell with "X"
+                #     ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
+                #             str("X"), color='black', ha='center', va='center')
+                    
                 else:
                     # Annotate the cell with the value
                     ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
