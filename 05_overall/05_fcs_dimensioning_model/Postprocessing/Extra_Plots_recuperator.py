@@ -3,12 +3,13 @@ import matplotlib.pyplot as plt
 
 # File path to the CSV file
 csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_140-140kW_455-455_0-120ft__2\optimized_parameters_140-140kW_455-455_0-120ft.csv"
-
+#580 A data
+#csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_140-140kW_455-455_0-120ft__3\optimized_parameters_140-140kW_455-455_0-120ft.csv"
 # Read the CSV file into a pandas DataFrame
 df = pd.read_csv(csv_file_path)
 
 
-# # %% cathode in p with Jama Function
+# %% cathode in p with Jama Function
 # import numpy as np
 # vmin = 20
 # vmax = 150
@@ -107,7 +108,7 @@ df = pd.read_csv(csv_file_path)
 # plt.show()
 
 
-# # %% Cathode insights high amps for two Datasets
+# %% Cathode insights high amps for two Datasets
 
 # import pandas as pd
 # import matplotlib.pyplot as plt
@@ -177,7 +178,7 @@ df = pd.read_csv(csv_file_path)
 
 
 
-# # %% anode in p with Jama Function
+# %% anode in p with Jama Function
 # import numpy as np
 
 # #Include Plot of TOS 5.0 Jama function into this plot:
@@ -257,7 +258,7 @@ df = pd.read_csv(csv_file_path)
 # fig.subplots_adjust(right=1.2)
 # plt.show()
 
-# # %% Polcurves of TOS 5 and 6
+# %% Polcurves of TOS 5 and 6
 # import numpy as np
 
     
@@ -408,13 +409,15 @@ y2 = filtered_dg['compressor_single_assembly_electrical_power_kW']
 fig, ax1 = plt.subplots(figsize=(12, 8))
 
 # Plot Compressor Corrected Air Flow on the primary y-axis
-ax1.plot(x1, y1, label='TurboCompressor DC Power w/ Recuperator', color='tab:blue', linewidth=2, zorder=0)
+ax1.plot(x1, y1, label='DC Power w/o Recuperator', color='tab:orange', linewidth=2, zorder=0)
+ax1.scatter(x1, y1, color='tab:orange', linewidth=2, zorder=0)
 # ax1.scatter(x, y1, 
 #             linewidth=1, zorder=1,
 #             c=filtered_df['System Power (kW)'],
 #             cmap='jet', s=120, edgecolor='black')
 
-ax1.plot(x2, y2, label='TurboCompressor DC Power w/o Recuperator', color='tab:orange', linewidth=2, zorder=0)
+ax1.plot(x2, y2, label='DC Power w/ Recuperator', color='tab:blue', linewidth=2, zorder=0)
+ax1.scatter(x2, y2, color='tab:blue', linewidth=2, zorder=0)
 # ax1.scatter(x, y2, linewidth=1, zorder=1,
 #             c=filtered_df['System Power (kW)'],
 #             cmap='jet', s=120, edgecolor='black')
@@ -429,18 +432,17 @@ ax1.set_yticks(np.linspace(0, 22, 23))  # Adjust the number of ticks
 
 # Create a secondary y-axis (for Cathode Inlet Pressure)
 ax2 = ax1.twinx()
-y3 = filtered_df['compressor_single_assembly_electrical_power_kW']
-y4 = filtered_dg['compressor_single_assembly_electrical_power_kW']
-ax2.plot(x1, y3, label='current w/ Recuperator', color='tab:red', linewidth=2, zorder=0)
-ax2.plot(x2, y4, label='current w/o Recuperator', color='tab:red', linewidth=2, zorder=0)
+y3 = filtered_df['current_A (Value)']
+y4 = filtered_dg['current_A (Value)']
+ax2.plot(x1, y3, label='Current w/o Recuperator', color='tab:orange', linewidth=2, zorder=0, linestyle='dashed')
+ax2.plot(x2, y4, label='Current w/ Recuperator', color='tab:blue', linewidth=2, zorder=0, linestyle='dashed')
 # ax2.scatter(x, y3, linewidth=1, zorder=1,
 #             c=filtered_df['System Power (kW)'],
 #             cmap='jet', s=120, edgecolor='black')
-
+ax2.set_yticks(np.linspace(400, 600, 21))
 # Set the label for the secondary y-axis
-#ax2.set_ylabel('Cathode Inlet Pressure (Pa)', fontsize=14)
-#ax2.tick_params(axis='y')
-
+ax2.set_ylabel('Current [A]', fontsize=14)
+ax2.tick_params(axis="y")
 # Add colorbar
 #cbar = plt.colorbar(ax2.collections[0], ax=ax2, label="System Power (kW)", ticks=np.linspace(10, 150, 15))
 
@@ -448,12 +450,12 @@ plt.locator_params(axis='x', nbins=16)
 ax1.set_xlim([0,120])
 # Add legends for both axes
 lines_1, labels_1 = ax1.get_legend_handles_labels()
-#lines_2, labels_2 = ax2.get_legend_handles_labels()
-ax1.legend( fontsize=12)#lines_1 + lines_2, labels_1 + labels_2, loc='upper left'
+lines_2, labels_2 = ax2.get_legend_handles_labels()
+ax1.legend(lines_1 + lines_2, labels_1 + labels_2, loc='upper left', fontsize=12)#lines_1 + lines_2, labels_1 + labels_2, loc='upper left'
 
 
 # Title and layout adjustments
-#fig.suptitle('Compressor Metrics vs System Power (Filtered)', fontsize=16, weight='bold')
+plt.title('TurboCompressor DC Power and Currend vs. Altitude at 140 kW Net Power', fontsize=16)
 fig.tight_layout(rect=[0, 0, 1, 0.95])  # Leave space for the title
 fig.subplots_adjust(right=1.2)
 plt.show()
