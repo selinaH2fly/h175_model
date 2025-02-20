@@ -23,7 +23,8 @@ from Components.coolant_pump import Coolant_Pump
 from Components.radiator import Radiator
 from Components.stack import Stack
 from Components.tank import Tank
-from Components.heat_exchanger import Intercooler, Evaporator, Recuperator
+from Components.heat_exchanger import Intercooler, Evaporator
+from Components.heat_exchanger_ntu import Recuperator
 from Components.bop_surrogate import calculate_quadratic_pressure_drop
 from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
@@ -151,8 +152,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                    temperature_in_K=temperature_ambient_K, pressure_in_Pa=pressure_ambient_Pa,
                                    compressor_map=compressor_map, reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K))
     
-    turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency,
-                                temperature_out_K=temperature_ambient_K, pressure_out_Pa=pressure_ambient_Pa)
+    turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency, pressure_out_Pa=pressure_ambient_Pa)
     
     reci_pump       =   Recirculation_Pump(mass_estimator=_params_mass, isentropic_efficiency=_params_recirculation_pump.isentropic_efficiency,
                                            electric_efficiency=_params_recirculation_pump.electric_efficiency,
@@ -322,8 +322,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             recuperator.coolant_T_in_K = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
             recuperator.coolant_mdot_in_kg_s = cathode_airflow_kg_s
             recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, 1e-9)
-            recuperator.calculate_primary_T_out()
-            recuperator.calculate_coolant_T_out()
+            recuperator.calculate_outlet_temperature("primary")
+            recuperator.calculate_outlet_temperature("coolant")
             recuperator.calculate_pressure_out("primary")
             recuperator.calculate_pressure_out("coolant")
             recuperator_heat_flux_W = recuperator.calculate_heat_flux()

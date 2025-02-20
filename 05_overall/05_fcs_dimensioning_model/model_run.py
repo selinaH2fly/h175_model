@@ -78,7 +78,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Print the resultant power numbers
     label_width = 45
     value_width = 10
-    print(f"Resultant Power Numbers: (at FL {str(flight_level_100ft)}):")
+    print(f"Resultant Power Numbers (at FL{str(flight_level_100ft)}):")
     print(f"  {'Stack (Gross) Power Estimate:':<{label_width}}  {results.stack_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Compressor Assembly Power Estimate:':<{label_width}} -{results.compressor_total_assemblies_electrical_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Recirculation Pump Power Estimate:':<{label_width}} -{results.reci_pump_power_W/1000:>{value_width}.2f} kW")

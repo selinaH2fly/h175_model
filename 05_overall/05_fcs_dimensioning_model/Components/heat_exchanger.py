@@ -242,13 +242,13 @@ class Evaporator(HeatExchanger):
 
 # # Create an instance of Intercooler
 # intercooler = Intercooler(
-#     effectiveness=0.3,
+#     effectiveness=0.75,
 #     primary_fluid="Air",
 #     coolant_fluid="Air",
 #     # coolant_fluid="MoistAir",
 #     primary_mdot_in_kg_s=0.13,
 #     primary_T_in_K=472.0,
-#     primary_T_out_K=429.0,
+#     # primary_T_out_K=429.0,
 #     primary_p_in_Pa=3e5,
 #     coolant_mdot_in_kg_s=0.13,
 #     coolant_T_in_K=341.0,
