@@ -16,6 +16,8 @@ class PartialDependencePlotter(Modelcontainer):
         self.target = target
         self.grid_resolution = grid_resolution
         self.feature_ranges = feature_ranges
+        self.feature_ranges_two_models = None
+
         self.input = input
         self.first_plot_done = False
 
@@ -50,7 +52,11 @@ class PartialDependencePlotter(Modelcontainer):
         return fig, axes
     
     def _create_grid(self, feature_name):
-        range_curr_feature = self.feature_ranges[feature_name]
+        if self.feature_ranges_two_models:
+            range_curr_feature = self.feature_ranges_two_models[feature_name]
+
+        else:  
+            range_curr_feature = self.feature_ranges[feature_name]
         return np.linspace(range_curr_feature[0], range_curr_feature[1], self.grid_resolution)
 
     def _merge_arrays(self, fixed_values, grid, index):
@@ -88,6 +94,7 @@ class PartialDependencePlotter(Modelcontainer):
             ax.scatter(curr_value, extra_y, color=col, label=f'{count}. Modell ({curr_value:.2f}, {extra_y:.4f})', zorder=3)
 
             ax.plot(grid, pred, color=col)
+            
             #ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
 
     def _remove_plots(self, ax, second_model=True):
@@ -95,14 +102,18 @@ class PartialDependencePlotter(Modelcontainer):
             items = getattr(ax, attr, [])
             if second_model and items:  
                 items[0].remove()
+
             else:
                 for item in items:
                     item.remove()
 
-    def plot_pdps(self, grids, pdps, axes, figure):
+    def plot_pdps(self, grids, pdps, axes, figure, index=None):
         color=[COLORS['plot1'], COLORS['plot2']]
         count=1
         # prüfung schlecht, weil wenn model mit nur 2 features geht da da rein 
+        if index ==1: 
+          self.first_plot_done = True  
+          return
         if len(grids) == 2:
             for grid1, pdp1, col in zip(grids, pdps, color):
                 for ax, grid, pred, curr_value in zip(axes, grid1, pdp1, self.input.values()): 
@@ -123,7 +134,8 @@ class PartialDependencePlotter(Modelcontainer):
 
 
         plt.tight_layout()
-        #plt.show()
+        #plt.savefig("plot.png")
+        plt.pause(0.000000000001)
         return axes, figure
   
 
