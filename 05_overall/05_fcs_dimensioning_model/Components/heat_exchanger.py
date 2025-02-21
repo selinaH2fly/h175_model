@@ -119,39 +119,6 @@ class Radiatior(HeatExchanger):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         #For the moment the Radiator is not needed as a component its Qdot will be calculated 
-  
-class Recuperator(HeatExchanger):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs) 
-        
-    def calculate_pressure_drop(self, fluid_type="primary")->float:
-        """
-        Calculate the pressure drop across the component.
-        The "model" is a simple quadratic relationship between pressure drop and air mass flow rate.
-
-        :param air_flow_kg_s: Air mass flow rate in [kg/s]
-        :return: Pressure drop across the components in [Pa]
-        """
-        if fluid_type == "primary":
-            pressure_drop_coefficient = self.primary_nominal_pressure_drop_Pa / (self.primary_nominal_flow_rate_kg_s**2)
-            pressure_drop_Pa = pressure_drop_coefficient * self.primary_mdot_in_kg_s**2
-        elif fluid_type == "coolant":
-            pressure_drop_coefficient = self.coolant_nominal_pressure_drop_Pa / (self.coolant_nominal_flow_rate_kg_s**2)
-            pressure_drop_Pa = pressure_drop_coefficient * self.coolant_mdot_in_kg_s**2 
-        else:
-            raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
-        return pressure_drop_Pa
-    
-    def calculate_pressure_out(self, fluid_type="primary")->float: #For air2air the pressure drop is the same for primary and coolant!
-        if fluid_type == "primary":
-            self.primary_p_out_Pa = self.primary_p_in_Pa + self.calculate_pressure_drop("primary")
-            pressure_out_Pa = self.primary_p_out_Pa
-        elif fluid_type == "coolant":
-            self.coolant_p_out_Pa = self.coolant_p_in_Pa + self.calculate_pressure_drop("coolant")
-            pressure_out_Pa = self.primary_p_out_Pa
-        else:
-            raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
-        return pressure_out_Pa
 
 class Evaporator(HeatExchanger):
     def __init__(self, **kwargs):
