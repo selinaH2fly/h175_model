@@ -373,7 +373,7 @@ class MenuFrame(ctk.CTkFrame):
         path = self._get_new_model_path()
         if self._check_empty_path(path): 
             return
-        print("\n\n\033NEW MODEL UPLOAD\033[0m\n\n")
+        print("\n\n\033[1mNEW MODEL UPLOAD\033[0m\n\n")
         if self.second_model == 0: 
             print(f"\n\033[1mOne Model\033[0m\n {path}\n")
 

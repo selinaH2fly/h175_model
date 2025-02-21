@@ -89,9 +89,10 @@ class PartialDependencePlotter(Modelcontainer):
         return grids, pdps
     
   
-    def _check_extrapol(self, value, grid, index): 
+    def _check_extrapol(self, value, grid, model, index): 
         if index is not None: 
             if  max(list(self.feature_ranges.values())[index]) < value or value < min(list(self.feature_ranges.values())[index]):
+                
                 return True
 
         else: 
@@ -103,9 +104,10 @@ class PartialDependencePlotter(Modelcontainer):
     def _update_plot(self, ax, grid, pred, curr_value, col, count, index=None):
             extra_y = np.interp(curr_value, grid, pred)  
             alph=1
-            if self._check_extrapol(curr_value, grid, index):
+            if self._check_extrapol(curr_value, grid, count, index):
                 col=COLORS['extrapolated_plot']
                 alph=0.3
+                print(f"\n\n Warning: {count}. Model extrapolated for Feature {list(self.feature_ranges.keys())[index]} \n\n")
             
             ax.scatter(curr_value, extra_y, color=col, alpha=alph, label=f'{count}. Modell ({curr_value:.2f}, {extra_y:.4f})', zorder=index)
             ax.plot(grid, pred, color=col, alpha=alph, zorder=index)
@@ -150,7 +152,7 @@ class PartialDependencePlotter(Modelcontainer):
 
         plt.tight_layout()
 
-        #plt.pause(0.000000000001)
+        plt.pause(0.000000000001)
         return axes, figure
   
 
