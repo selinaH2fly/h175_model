@@ -230,6 +230,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         optimized_temp_coolant_outlet_degC = optimized_input[5]
         optimized_stoich_anode = optimized_input[6]
         optimized_pressure_anode_in_bara = optimized_input[7]
+        
+        # %% Stack
+        
+        #TODO: we could just use the attributes of the stack instead of the definitions above...
+        stack.current_A = optimized_input[0]
+        stack.cathode_rh_in_perc = optimized_input[1]
+        stack.stoich_cathode = optimized_input[2]
+        stack.pressure_cathode_in_bara = optimized_input[3]
+        stack.temp_coolant_inlet_degC = optimized_input[4]
+        stack.temp_coolant_outlet_degC = optimized_input[5]
+        stack.stoich_anode = optimized_input[6]
+        stack.pressure_anode_in_bara = optimized_input[7]
 
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
@@ -237,10 +249,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             derating_factor = 1 - (1 - _params_EoL.reference_derating_factor)/_params_EoL.reference_current_density_A_m2 * current_density_A_m2
             optimized_cell_voltage_V *= derating_factor
 
-        # %% Stack
-
         # Set stack attributes:
-        stack.current_A = optimized_current_A
         stack.cell_voltage_V = optimized_cell_voltage_V
         stack.calculate_power()
         stack.temp_coolant_in_K = convert(optimized_temp_coolant_inlet_degC, "degC", "K")

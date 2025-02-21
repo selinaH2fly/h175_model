@@ -24,9 +24,10 @@ class Stack:
         self.coolant_flow_m3_s = coolant_flow_m3_s
         self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
         self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
-        # optimized stack parameters: 
         self.heat_flux_W                = None
         self.power_W                    = None
+        # optimized stack parameters: 
+        self.cathode_rh_in_perc         = None
         self.stoich_cathode             = None
         self.stoich_anode               = None 
         self.pressure_cathode_in_bara   = None  
