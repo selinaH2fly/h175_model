@@ -2,11 +2,14 @@
 import tkinter as tk
 import customtkinter as ctk
 import numpy as np
+import pandas as pd
 
 from  model.model import Modelcontainer
 from pdp.pdp import  PartialDependencePlotter
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from tkinter import messagebox
+import warnings
+warnings.filterwarnings("ignore", category=UserWarning, message=".*FigureCanvasAgg.*")
 
 ctk.set_appearance_mode('dark')
 #ctk.set_default_color_theme('dark-blue')
