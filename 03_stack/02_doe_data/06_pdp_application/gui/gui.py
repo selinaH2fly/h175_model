@@ -145,14 +145,20 @@ class MenuFrame(ctk.CTkFrame):
         if self.second_model == 1:
             
             grids, pdps = [], []
-            for model in self.model_container:
-                grid, pdp = self._calc_and_plot_pdp(model)
-                grids.append(grid)
-                pdps.append(pdp)
-            self.pdp_plotter[0].plot_pdps(grids, pdps, self.axes, self.fig)    
+            if isinstance(self.model_container, list): 
+                for model in self.model_container:
+                    grid, pdp = self._calc_and_plot_pdp(model)
+                    grids.append(grid)
+                    pdps.append(pdp)
+                #self.pdp_plotter[0].plot_pdps(grids, pdps, self.axes, self.fig)    
 
         else:
-            self.pdp_plotter.input = self.slider_dict
+            
+            if isinstance(self.pdp_plotter, list): 
+                self.pdp_plotter[0].input = self.slider_dict
+                self.pdp_plotter[1].input = self.slider_dict
+            else:
+                self.pdp_plotter.input = self.slider_dict
             self._calc_and_plot_pdp()
         self.fig.canvas.draw() 
 
@@ -236,45 +242,32 @@ class MenuFrame(ctk.CTkFrame):
 
 
     def _initialize_model_container(self, model_path, grid_resolution=100):
-
         self.model_container = self._ensure_list(self.model_container)  
         self.model_container.append(Modelcontainer(model_path))  
 
         if self.second_model == 0 :
-            if len(self.model_container) == 2: 
-                self.model_container.pop(0)
-            if len(self.model_container) == 3: 
-                self.model_container.pop(0)
-                self.model_container.pop(0)
-            index = 0
-            input_normalized = self.model_container[index].model.model.train_inputs
-            input_denormalized = self.model_container[index].denormalize_input(self.model_container[index].input_normalization)
+            if len(self.model_container) > 1:
+                self.model_container = self.model_container[(len(self.model_container) - 1):]
+            input_normalized = self.model_container[0].model.model.train_inputs
+            input_denormalized = self.model_container[0].denormalize_input(self.model_container[0].input_normalization)
         else:
-            if len(self.model_container)==3: 
-                self.model_container.pop(0)
-            
-            input_normalized=[]
-            input_denormalized=[]
-            for index, value in enumerate(self.model_container): 
-                input_normalized.append(value.model.model.train_inputs)
-                input_denormalized.append(value.denormalize_input(value.input_normalization))
-        
+
+            input_normalized = [m.model.model.train_inputs for m in self.model_container]
+            input_denormalized = [m.denormalize_input(m.input_normalization) for m in self.model_container]
 
         return input_normalized, input_denormalized
+
     
     def _initialize_pdp_plotter(self, grid_resolution, feature_ranges=None, input=None):
         self.pdp_plotter = self._ensure_list(self.pdp_plotter)
         self.pdp_plotter.append(PartialDependencePlotter('voltage', grid_resolution, feature_ranges, input))
 
         if self.second_model==0: 
-            if len(self.pdp_plotter)==2: 
-                self.pdp_plotter.pop(0)
-            if len(self.pdp_plotter)==3: 
-                self.pdp_plotter.pop(0)
-                self.pdp_plotter.pop(0)
+            if len(self.pdp_plotter) > 1:
+                self.pdp_plotter = self.pdp_plotter[(len(self.pdp_plotter) - 1):]
         else:   
             if len(self.pdp_plotter)==3: 
-                self.pdp_plotter.pop(0)
+                self.pdp_plotter = self.pdp_plotter[1:]
             
 
 
@@ -285,11 +278,26 @@ class MenuFrame(ctk.CTkFrame):
            plot_frame._create_canvas_and_toolbar(self.fig, inner_frame)
 
     def _calc_and_plot_pdp(self, model = None, index=None):
-        if model is None:
-            grids, pdps = self.pdp_plotter.calc_pdp(self.model_container)
-            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
+        if self.second_model==0: 
+            if isinstance(self.pdp_plotter, list):
+                grids, pdps = self.pdp_plotter[0].calc_pdp(self.model_container)
+                self.pdp_plotter[0].plot_pdps(grids, pdps, self.axes, self.fig) 
+            else:   
+                grids, pdps = self.pdp_plotter.calc_pdp(self.model_container)
+                self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
         else:
-            grids, pdps = self.pdp_plotter[0].calc_pdp(model)
+            grids, pdps=[], []
+            for index, (model, plotter) in enumerate(zip(self.model_container, self.pdp_plotter)):
+
+                grid, pdp = plotter.calc_pdp(model)
+                grids.append(grid)
+                pdps.append(pdp)
+
+            for index, plotter in enumerate(self.pdp_plotter ): 
+
+                plotter.plot_pdps(grids, pdps, self.axes, self.fig, index=index) 
+
+
         return grids, pdps
     
     def _ensure_list(self, obj, get_first=False):
@@ -352,26 +360,28 @@ class MenuFrame(ctk.CTkFrame):
         result_input = self._set_default_values_two_models(self.pdp_plotter[0].feature_ranges_two_models)
         self.pdp_plotter[0].input=result_input
         self.pdp_plotter[1].input=result_input
+
+    def _handle_lists(self, input_normalized, input_denormalized):
+        if len(self.model_container) == 3:
+                self.model_container=self.model_container[1:]  
+        if len(input_normalized) == 3:
+                input_normalized =input_normalized[1:]
+                input_denormalized =input_denormalized[1:]
+        return input_normalized, input_denormalized
+    
     def _upload_new_model(self, scroll_frame):
         path = self._get_new_model_path()
         if self._check_empty_path(path): 
             return
-        
+        print("\n\n\033NEW MODEL UPLOAD\033[0m\n\n")
         if self.second_model == 0: 
-            #self.feature_ranges_two_models=None
-            #print(f"\033[1mOne Model\033[0m\n {path}\n")
+            print(f"\n\033[1mOne Model\033[0m\n {path}\n")
 
             #input_norm: train_inputs
             #input_denorm: train_inputs denormalized
             input_normalized, input_denormalized = self._initialize_model_container(path)
-            if len(self.model_container) == 2: 
-                self.model_container.pop(0)
-            if len(self.model_container) == 3: 
-                self.model_container.pop(0)
-                self.model_container.pop(0)
             self._initialize_pdp_plotter(self.grid_resolution)
-            if len(self.pdp_plotter) == 2: 
-                self.pdp_plotter.pop(0)
+
             self.pdp_plotter = self._ensure_list(self.pdp_plotter, True)
             self.model_container = self._ensure_list(self.model_container, True)
             
@@ -384,8 +394,7 @@ class MenuFrame(ctk.CTkFrame):
             input_normalized = self.pdp_plotter.set_default_values(feature_ranges_normalized)
             
             #for model in self.model_container: 
-            print(f"\n1 MODEL: {self.second_model} und {self.model_container.path}")
-            print(f"\n1 Plotter: {self.second_model} und {self.pdp_plotter.feature_ranges} und {self.pdp_plotter.feature_ranges_two_models}")
+            print(f"Feature Ranges: {self.pdp_plotter.feature_ranges}")
             
             
             num_features = len(self.model_container.model.feature_names)
@@ -394,7 +403,7 @@ class MenuFrame(ctk.CTkFrame):
             self._create_feature_scroll_menu(scroll_frame)
             self._create_pdp_plot(self.plot_frame)
         if self.second_model == 1:
-            #self.model_container.pop()
+
             input_normalized, input_denormalized = self._initialize_model_container(path)
             if self._check_models_for_diff_features(): 
                 self.model_container.pop()  
@@ -402,51 +411,32 @@ class MenuFrame(ctk.CTkFrame):
                     self.model_container = self._ensure_list(self.model_container, True)
                     self.second_model =0
                     self.checkbox.deselect()
+  
                 print("Models had different features, the previous one is still displayed")
                 return
                     
+            input_normalized, input_denormalized= self._handle_lists(input_normalized, input_denormalized)
 
-            if len(self.model_container) == 3:
-                    self.model_container.pop()  
 
             self._initialize_pdp_plotter(self.grid_resolution)
             #self.pdp_plotter = self._ensure_list(self.pdp_plotter, True)
+
+
             self._handle_feature_ranges(input_normalized, input_denormalized )
-            for model in self.model_container: 
-                print(f"\n2 MODEL: {self.second_model} und {model.path}")
+
+
+            print("\n\n\033[1mTwo Models\033[0m")
+
+            for index, (model, plotter) in enumerate(zip(self.model_container, self.pdp_plotter)): 
+                print(f"{index+1}. Model: {model.path}")
+                print(f"\n{index+1}. Model Feature Range: {plotter.feature_ranges}\n")
             
-            for plotter in self.pdp_plotter: 
-                print(f"\n2 PLOTTER: {self.second_model} und {plotter.feature_ranges} und {plotter.feature_ranges_two_models}\n")
-            
-            
+            print(f"Used Feature Range: {self.pdp_plotter[0].feature_ranges_two_models}\n")
             self._create_feature_scroll_menu(scroll_frame)
 
-            #for plotter in self.pdp_plotter: 
 
-                #
-            # input_norm: mitte von feature ranges
-            # self._get_feature_ranges_two_models
-            #input_normalized = self.pdp_plotter.set_default_values(feature_ranges_normalized)
 
-            if len(self.model_container) == 3:
-                self.model_container.pop()  
-            #if len(self.pdp_plotter) == 3:
-            #    self.pdp_plotter.pop()  
-            #print("\033[1mTwo Models\033[0m")
-            #print(f"1. Modell: {self.model_container[0].path}")
-            #print(f"2. Modell: {self.model_container[1].path}\n")
-            #print("\033[1mFeature Ranges from 2. Modell are in use\033[0m\n\n")
-
-            grids, pdps=[], []
-            for index, model in enumerate(self.model_container):
-
-                grid, pdp = self._calc_and_plot_pdp(model, index=index)
-                grids.append(grid)
-                pdps.append(pdp)
-            for index, plotter in enumerate(self.pdp_plotter): 
-
-                plotter.plot_pdps(grids, pdps, self.axes, self.fig, index=index)    
-
+            self._calc_and_plot_pdp()
             self._create_pdp_plot(self.plot_frame)
 
         self.checkbox.configure(state="normal")
@@ -478,11 +468,11 @@ class PlotFrame(ctk.CTkFrame):
         self.menu.fig.canvas.mpl_connect("draw_event", self._on_draw)
 
     def _on_draw(self, event ):
-            if self.menu.second_model==0: 
-                fr = self.menu.pdp_plotter.feature_ranges.values()
-  
-            else:
+            if isinstance(self.menu.pdp_plotter, list):
                 fr = self.menu.pdp_plotter[0].feature_ranges_two_models.values()
+            else:
+                fr = self.menu.pdp_plotter.feature_ranges.values()
+
   
             for range, ax in zip(fr, self.menu.axes):
                 ax.set_xlim(range)

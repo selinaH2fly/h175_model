@@ -64,6 +64,8 @@ class PartialDependencePlotter(Modelcontainer):
         return np.hstack([tiled_fixed_values[:, :index], grid[:, None], tiled_fixed_values[:, index:]])
     
     def _predict(self, model_container, merged_array):
+        if isinstance(model_container, list): 
+            model_container=model_container[0]
         merged_array_normalized = self.normalize_tensor(merged_array, model_container.input_normalization)
         merged_tensor = torch.tensor(merged_array_normalized, dtype=torch.float)
         model_container.model.model.eval()
@@ -87,15 +89,27 @@ class PartialDependencePlotter(Modelcontainer):
         return grids, pdps
     
   
+    def _check_extrapol(self, value, grid, index): 
+        if index is not None: 
+            if  max(list(self.feature_ranges.values())[index]) < value or value < min(list(self.feature_ranges.values())[index]):
+                return True
+
+        else: 
+            if  max(grid) < value or value < min(grid):
+                return True
+                
 
                 
-    def _update_plot(self, ax, grid, pred, curr_value, col, count):
+    def _update_plot(self, ax, grid, pred, curr_value, col, count, index=None):
             extra_y = np.interp(curr_value, grid, pred)  
-            ax.scatter(curr_value, extra_y, color=col, label=f'{count}. Modell ({curr_value:.2f}, {extra_y:.4f})', zorder=3)
-
-            ax.plot(grid, pred, color=col)
+            alph=1
+            if self._check_extrapol(curr_value, grid, index):
+                col=COLORS['extrapolated_plot']
+                alph=0.3
             
-            #ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
+            ax.scatter(curr_value, extra_y, color=col, alpha=alph, label=f'{count}. Modell ({curr_value:.2f}, {extra_y:.4f})', zorder=index)
+            ax.plot(grid, pred, color=col, alpha=alph, zorder=index)
+            
 
     def _remove_plots(self, ax, second_model=True):
         for attr in ["lines", "texts", "collections"]:
@@ -110,32 +124,33 @@ class PartialDependencePlotter(Modelcontainer):
     def plot_pdps(self, grids, pdps, axes, figure, index=None):
         color=[COLORS['plot1'], COLORS['plot2']]
         count=1
-        # prüfung schlecht, weil wenn model mit nur 2 features geht da da rein 
+
+
+
         if index ==1: 
-          self.first_plot_done = True  
-          return
-        if len(grids) == 2:
-            for grid1, pdp1, col in zip(grids, pdps, color):
-                for ax, grid, pred, curr_value in zip(axes, grid1, pdp1, self.input.values()): 
+          self.first_plot_done = True 
+ 
+        if index is not None:
+                for index_1, (ax, grid, pred, curr_value) in enumerate(zip(axes, grids[index], pdps[index], self.input.values())): 
                     if self.first_plot_done: 
                         self._remove_plots(ax, second_model=True)     
-                    self._update_plot(ax, grid, pred, curr_value, col, count)
+                    self._update_plot(ax, grid, pred, curr_value, color[index], index+1, index=index_1)
                     ax.legend()
                 count+=1
-                self.first_plot_done = True
-
+                self.first_plot_done = True 
         else:
-            for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()): 
+            for index_2, (ax, grid, pred, curr_value) in enumerate(zip(axes, grids, pdps, self.input.values())): 
                     self._remove_plots(ax, second_model=False)
-                    self._update_plot(ax, grid, pred, curr_value, color[0], count)
+                    self._update_plot(ax, grid, pred, curr_value, color[0], count, index=index_2)
                     ax.legend()
 
             self.first_plot_done = False
-
+  
+  
 
         plt.tight_layout()
-        #plt.savefig("plot.png")
-        plt.pause(0.000000000001)
+
+        #plt.pause(0.000000000001)
         return axes, figure
   
 
@@ -146,11 +161,7 @@ class PartialDependencePlotter(Modelcontainer):
         X = X.numpy()
         transposed_X = X.T
         for index, value in enumerate(features): 
-            #########RRRUUUUUNDEN 
-            #####
-            #####
+
             result_dict[value] = [round((transposed_X[index].min()), 2), round((transposed_X[index].max()), 2)] 
-            #########RRRUUUUUNDEN 
-            #####
-            #####
+ 
         return result_dict

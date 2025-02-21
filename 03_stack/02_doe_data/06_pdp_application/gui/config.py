@@ -4,5 +4,6 @@ COLORS = {
     "highlight": "#9b11ee", 
     "text": "#030000",
     "plot1": "tab:orange",  
-    "plot2": "tab:blue"
+    "plot2": "tab:blue", 
+    "extrapolated_plot": "grey"
 }
