@@ -24,9 +24,19 @@ class Stack:
         self.coolant_flow_m3_s = coolant_flow_m3_s
         self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
         self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
-        #
-        self.temp_coolant_in_K = temp_coolant_in_K
-        self.temp_coolant_out_K = temp_coolant_out_K
+        self.heat_flux_W                = None
+        self.power_W                    = None
+        # optimized stack parameters: 
+        self.cathode_rh_in_perc         = None
+        self.stoich_cathode             = None
+        self.stoich_anode               = None 
+        self.pressure_cathode_in_bara   = None  
+        self.pressure_anode_in_bara     = None 
+        self.temp_coolant_in_K          = None
+        self.temp_coolant_out_K         = None
+        # further variables:
+        self.pressure_cathode_out_bara  = None #pressure in - pressuredrop
+        self.pressure_anode_out_bara    = None #pressure in - pressuredrop 
 
     def calculate_pressure_drop_anode(self, anode_pressure_drop_model, optimized_current_A, anode_stack_flow_in_nlpm)->float:
         """
@@ -112,7 +122,7 @@ class Stack:
         
         # Calculate the heat generated in the stack TODO: account for stack radiation
         heat_flux_W = self.current_A * self.cellcount * (params_physics.hydrogen_lhv_voltage_equivalent_V - self.cell_voltage_V)
-        
+        self.heat_flux_W = heat_flux_W
         return heat_flux_W 
         
     def calculate_coolant_flow(self, pressure_ambient_Pa):
@@ -133,4 +143,16 @@ class Stack:
         coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
         coolant_flow_m3_s = coolant_flow_kg_s / CP.PropsSI('D', 'T', (self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 'P', pressure_ambient_Pa, coolant)
 
+     
         return coolant_flow_m3_s
+   
+    def calculate_power(self)->float:
+        stack_power_W = self.current_A * self.cell_voltage_V * self.cellcount
+        self.power_W = stack_power_W
+        
+        return stack_power_W
+        
+        
+        
+        
+        

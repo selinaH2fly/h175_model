@@ -15,7 +15,7 @@ import os
 # Import custom classes and functions
 import parameters
 from parameters import VariableContainer
-import data_processing 
+import data_processing
 from Components.compressor import Compressor
 from Components.turbine import Turbine
 from Components.recirculation_pump import Recirculation_Pump
@@ -230,6 +230,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         optimized_temp_coolant_outlet_degC = optimized_input[5]
         optimized_stoich_anode = optimized_input[6]
         optimized_pressure_anode_in_bara = optimized_input[7]
+        
+        # %% Stack
+        
+        #TODO: we could just use the attributes of the stack instead of the definitions above...
+        stack.current_A = optimized_input[0]
+        stack.cathode_rh_in_perc = optimized_input[1]
+        stack.stoich_cathode = optimized_input[2]
+        stack.pressure_cathode_in_bara = optimized_input[3]
+        stack.temp_coolant_inlet_degC = optimized_input[4]
+        stack.temp_coolant_outlet_degC = optimized_input[5]
+        stack.stoich_anode = optimized_input[6]
+        stack.pressure_anode_in_bara = optimized_input[7]
 
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
@@ -237,11 +249,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             derating_factor = 1 - (1 - _params_EoL.reference_derating_factor)/_params_EoL.reference_current_density_A_m2 * current_density_A_m2
             optimized_cell_voltage_V *= derating_factor
 
-        # %% Stack
-
         # Set stack attributes:
-        stack.current_A = optimized_current_A
         stack.cell_voltage_V = optimized_cell_voltage_V
+        stack.calculate_power()
         stack.temp_coolant_in_K = convert(optimized_temp_coolant_inlet_degC, "degC", "K")
         stack.temp_coolant_out_K = convert(optimized_temp_coolant_outlet_degC, "degC", "K")
         
@@ -264,12 +274,20 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         if consider_recup:
             recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
-        recuperator_primary_pressure_drop_Pa = recuperator.calculate_pressure_drop("primary") if consider_recup else 0
+            recuperator_primary_pressure_drop_Pa = recuperator.calculate_pressure_drop("primary") if consider_recup else 0
 
-        bop_pressure_drop_cathode_in_Pa = recuperator_primary_pressure_drop_Pa \
-            + calculate_quadratic_pressure_drop(flow_rate_kg_s=cathode_airflow_kg_s, \
-                                                reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s, \
-                                                    reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
+            bop_pressure_drop_cathode_in_Pa =   recuperator_primary_pressure_drop_Pa \
+                                                + calculate_quadratic_pressure_drop(
+                                                        flow_rate_kg_s=cathode_airflow_kg_s,
+                                                        reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s,
+                                                        reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
+        else:
+            bop_pressure_drop_cathode_in_Pa =   0 \
+                                                + calculate_quadratic_pressure_drop(
+                                                        flow_rate_kg_s=cathode_airflow_kg_s,
+                                                        reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s,
+                                                        reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
+            
         
         compressor.pressure_out_Pa = convert(optimized_pressure_cathode_in_bara, "bara", "Pa") + bop_pressure_drop_cathode_in_Pa
         compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor
@@ -508,6 +526,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 cathode_airflow_g_s = 1e3*cathode_airflow_kg_s,
                                 stack_out_pressure_bara = cathode_pressure_out_bar,
                                 # power numbers
+                                stack_power_W = stack.power_W,
                                 compressor_shaft_power_W = compressor_shaft_power_W,
                                 #compressor_electrical_power_W = compressor_electrical_power_W,
                                 turbine_shaft_power_W=turbine_shaft_power_W,
@@ -848,11 +867,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     results, components = evaluate_models(result.x, final_bool=True)
     
     # Compute stack power 
-    stack_power_W = stack.current_A * stack.cell_voltage_V * stack.cellcount
+    #stack_power_W = stack.current_A * stack.cell_voltage_V * stack.cellcount
     
     # Update results
     results = results._replace(
-        stack_power_W = stack_power_W,
+        #stack_power_W = stack_power_W,
         optimization_converged = optimization_converged
         )
     

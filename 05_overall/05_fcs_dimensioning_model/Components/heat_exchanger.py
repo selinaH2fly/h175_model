@@ -37,6 +37,7 @@ class HeatExchanger:
         self.coolant_nominal_pressure_drop_Pa = coolant_nominal_pressure_drop_Pa
         self.coolant_nominal_flow_rate_kg_s = coolant_nominal_flow_rate_kg_s
         self.coolant_rh = coolant_rh
+        self.heat_flux_W = None
 
         # Check the entered *_fluid strings to match the predefined Fluids for Heat Exchangers
         self.ALLOWED_FLUIDS = ALLOWED_FLUIDS
@@ -80,6 +81,7 @@ class HeatExchanger:
         if fluid_type == "primary":
             c_p = self.calculate_specific_heat(self.primary_T_in_K, self.primary_p_in_Pa, self.primary_fluid, relative_humidity=self.primary_rh)
             Qdot_W = c_p * self.primary_mdot_in_kg_s * (self.primary_T_in_K - self.primary_T_out_K)
+            self.heat_flux_W = Qdot_W
         elif fluid_type == "coolant":
             c_p = self.calculate_specific_heat(self.coolant_T_in_K, self.coolant_p_in_Pa, self.coolant_fluid, relative_humidity=self.coolant_rh)
             Qdot_W = c_p * self.coolant_mdot_in_kg_s * (self.coolant_T_out_K - self.coolant_T_in_K)
@@ -119,39 +121,6 @@ class Radiatior(HeatExchanger):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         #For the moment the Radiator is not needed as a component its Qdot will be calculated 
-  
-class Recuperator(HeatExchanger):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs) 
-        
-    def calculate_pressure_drop(self, fluid_type="primary")->float:
-        """
-        Calculate the pressure drop across the component.
-        The "model" is a simple quadratic relationship between pressure drop and air mass flow rate.
-
-        :param air_flow_kg_s: Air mass flow rate in [kg/s]
-        :return: Pressure drop across the components in [Pa]
-        """
-        if fluid_type == "primary":
-            pressure_drop_coefficient = self.primary_nominal_pressure_drop_Pa / (self.primary_nominal_flow_rate_kg_s**2)
-            pressure_drop_Pa = pressure_drop_coefficient * self.primary_mdot_in_kg_s**2
-        elif fluid_type == "coolant":
-            pressure_drop_coefficient = self.coolant_nominal_pressure_drop_Pa / (self.coolant_nominal_flow_rate_kg_s**2)
-            pressure_drop_Pa = pressure_drop_coefficient * self.coolant_mdot_in_kg_s**2 
-        else:
-            raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
-        return pressure_drop_Pa
-    
-    def calculate_pressure_out(self, fluid_type="primary")->float: #For air2air the pressure drop is the same for primary and coolant!
-        if fluid_type == "primary":
-            self.primary_p_out_Pa = self.primary_p_in_Pa + self.calculate_pressure_drop("primary")
-            pressure_out_Pa = self.primary_p_out_Pa
-        elif fluid_type == "coolant":
-            self.coolant_p_out_Pa = self.coolant_p_in_Pa + self.calculate_pressure_drop("coolant")
-            pressure_out_Pa = self.primary_p_out_Pa
-        else:
-            raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
-        return pressure_out_Pa
 
 class Evaporator(HeatExchanger):
     def __init__(self, **kwargs):
