@@ -242,6 +242,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Set stack attributes:
         stack.current_A = optimized_current_A
         stack.cell_voltage_V = optimized_cell_voltage_V
+        stack.calculate_power()
         stack.temp_coolant_in_K = convert(optimized_temp_coolant_inlet_degC, "degC", "K")
         stack.temp_coolant_out_K = convert(optimized_temp_coolant_outlet_degC, "degC", "K")
         
@@ -508,6 +509,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 cathode_airflow_g_s = 1e3*cathode_airflow_kg_s,
                                 stack_out_pressure_bara = cathode_pressure_out_bar,
                                 # power numbers
+                                stack_power_W = stack.power_W,
                                 compressor_shaft_power_W = compressor_shaft_power_W,
                                 #compressor_electrical_power_W = compressor_electrical_power_W,
                                 turbine_shaft_power_W=turbine_shaft_power_W,
@@ -848,11 +850,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     results, components = evaluate_models(result.x, final_bool=True)
     
     # Compute stack power 
-    stack_power_W = stack.current_A * stack.cell_voltage_V * stack.cellcount
+    #stack_power_W = stack.current_A * stack.cell_voltage_V * stack.cellcount
     
     # Update results
     results = results._replace(
-        stack_power_W = stack_power_W,
+        #stack_power_W = stack_power_W,
         optimization_converged = optimization_converged
         )
     
