@@ -30,11 +30,11 @@ y2 = filtered_dg['turbine_shaft_power_kW']
 fig, ax1 = plt.subplots(figsize=(12, 12))
 
 # Plot Compressor Corrected Air Flow on the primary y-axis
-ax1.plot(x, y1, label='Turbine Shaft Power w/ Recuperator', color='tab:blue', linewidth=2, zorder=0)
-ax1.scatter(x, y1, 
+ax1.plot(x, y2, label='Turbine Shaft Power w/ Recuperator', color='tab:blue', linewidth=2, zorder=0)
+ax1.scatter(x, y2, 
             linewidth=2, zorder=1,color='tab:blue')
-ax1.plot(x, y2, label='Turbine Shaft Power w/o Recuperator', color='tab:orange', linewidth=2, zorder=0)
-ax1.scatter(x, y2, linewidth=2, zorder=1,color='tab:orange')
+ax1.plot(x, y1, label='Turbine Shaft Power w/o Recuperator', color='tab:orange', linewidth=2, zorder=0)
+ax1.scatter(x, y1, linewidth=2, zorder=1,color='tab:orange')
 
 ax1.set_xlabel('Altitude (kft)', fontsize=14)
 ax1.set_ylabel('Component Power [kW]', fontsize=14)
