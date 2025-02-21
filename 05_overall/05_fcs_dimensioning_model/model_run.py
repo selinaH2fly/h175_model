@@ -10,7 +10,7 @@ import parameters
 from parameters import Physical_Parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
-from data_export_csv import export_to_csv, export_objects_to_csv
+from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
  
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
                              compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
@@ -102,6 +102,9 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Export components data
     export_objects_to_csv(components)
     
+    # Plot component data:
+    plot_components(consider_recup)
+    
     # Save results to a .csv file 
     export_to_csv(
         results=results,  # Pass the fully populated named tuple
@@ -124,7 +127,7 @@ if __name__ == '__main__':
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="Stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=120, help="Flight level in 100x feets")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
-    parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via Air-Air IC shall be taken into account (default: True).")
+    parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="False", help="Specifies whether recuperation via Air-Air IC shall be taken into account (default: True).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="None", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")

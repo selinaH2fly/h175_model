@@ -12,7 +12,9 @@ class Turbine:
         self.temperature_in_K = temperature_in_K
         self.pressure_out_Pa = pressure_out_Pa
         self.temperature_out_K = temperature_out_K
-
+        
+        self.turbine_shaft_power_W = None
+        
         # Ensure the component is available in masses_FCM_depended; raise error if missing
         if 'Turbine' not in mass_estimator.masses_FCM_power_depended:
             raise ValueError("Component 'Turbine' not found in mass estimator's dependent masses.")
@@ -40,7 +42,7 @@ class Turbine:
 
         # Multiply by the flow rate to get the total power output
         turbine_shaft_power_W = turbine_isentopic_power_W #* self.isentropic_efficiency
-
+        self.turbine_shaft_power_W = turbine_shaft_power_W
         return turbine_shaft_power_W
     
     def calculate_mass(self)->dict:

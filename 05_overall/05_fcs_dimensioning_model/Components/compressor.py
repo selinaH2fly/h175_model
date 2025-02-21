@@ -20,7 +20,9 @@ class Compressor:
         self.pressure_in_Pa = pressure_in_Pa
         self.pressure_out_Pa = pressure_out_Pa
         self.compressor_map = compressor_map
-
+        
+        self.compressor_shaft_power_W = None
+        
         # Assign the reference ambient conditions
         self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
             if compressor_map is None else (self.compressor_map['reference_pressure_Pa'], self.compressor_map['reference_temperature_K'])
@@ -79,7 +81,7 @@ class Compressor:
 
         # Compute the mechanical power
         compressor_shaft_power_W = self.air_mass_flow_kg_s * (specific_enthalpy_out_J_kg - specific_enthalpy_in_J_kg)
-
+        self.compressor_shaft_power_W = compressor_shaft_power_W
         # # Determine the operating point if a real-world compressor map is provided
         # if self.compressor_map is not None:
         #     efficiency, _ = self._interpolate_efficiency()

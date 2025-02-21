@@ -15,7 +15,7 @@ import os
 # Import custom classes and functions
 import parameters
 from parameters import VariableContainer
-import data_processing 
+import data_processing
 from Components.compressor import Compressor
 from Components.turbine import Turbine
 from Components.recirculation_pump import Recirculation_Pump

@@ -37,6 +37,7 @@ class HeatExchanger:
         self.coolant_nominal_pressure_drop_Pa = coolant_nominal_pressure_drop_Pa
         self.coolant_nominal_flow_rate_kg_s = coolant_nominal_flow_rate_kg_s
         self.coolant_rh = coolant_rh
+        self.heat_flux_W = None
 
         # Check the entered *_fluid strings to match the predefined Fluids for Heat Exchangers
         self.ALLOWED_FLUIDS = ALLOWED_FLUIDS
@@ -80,6 +81,7 @@ class HeatExchanger:
         if fluid_type == "primary":
             c_p = self.calculate_specific_heat(self.primary_T_in_K, self.primary_p_in_Pa, self.primary_fluid, relative_humidity=self.primary_rh)
             Qdot_W = c_p * self.primary_mdot_in_kg_s * (self.primary_T_in_K - self.primary_T_out_K)
+            self.heat_flux_W = Qdot_W
         elif fluid_type == "coolant":
             c_p = self.calculate_specific_heat(self.coolant_T_in_K, self.coolant_p_in_Pa, self.coolant_fluid, relative_humidity=self.coolant_rh)
             Qdot_W = c_p * self.coolant_mdot_in_kg_s * (self.coolant_T_out_K - self.coolant_T_in_K)
