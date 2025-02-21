@@ -129,6 +129,12 @@ def export_objects_to_csv(components, output_dir="components_csv"):
             writer.writerow(["Component"] + attributes)  # Header row
             
             for obj in obj_list:
-                writer.writerow([class_name] + [getattr(obj, attr) for attr in attributes])
+                row = [class_name]
+                for attr in attributes:
+                    value = getattr(obj, attr)
+                    if isinstance(value, float):
+                        value = round(value, 4)  # Limit floats to 4 decimal places
+                    row.append(value)
+                writer.writerow(row)
         
         #print(f"Exported {len(obj_list)} {class_name}(s) to {file_path}")
