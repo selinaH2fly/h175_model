@@ -40,7 +40,7 @@ class HeatExchanger_NTU:
                 
         self.heat_flux_W = None
         self.primary_specific_heat_capacity_J_kgK = None
-        self.secondary_specific_heat_capacity_J_kgK = None
+        self.coolant_specific_heat_capacity_J_kgK = None
         
         # Check the entered *_fluid strings to match the predefined Fluids for Heat Exchangers
         self.ALLOWED_FLUIDS = ALLOWED_FLUIDS
@@ -63,7 +63,7 @@ class HeatExchanger_NTU:
             self.primary_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
         elif fluid_type == "coolant":
             specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.coolant_T_in_K, 'P', self.coolant_p_in_Pa, self.coolant_fluid) if self.coolant_fluid != 'MoistAir' else HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "RH", self.coolant_rh)
-            self.secondary_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
+            self.coolant_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
         else:
             raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
         
