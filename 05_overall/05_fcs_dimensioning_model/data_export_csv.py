@@ -95,12 +95,11 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
         # A function which will write alle attributes of component objects to dedicated csv files.
 
 def export_objects_to_csv(components, output_dir="components_csv"):
-    """Exports a list of objects to CSV files, one per object type."""
+    """Exports a dictionary of objects to CSV files, one per object type."""
     grouped_objects = {}
-    import csv
-    import os
+
     # Group objects by their class name
-    for obj in components:
+    for obj in components.values():  # Iterate over dictionary values
         if not hasattr(obj, "__class__") or isinstance(obj, dict):
             continue  # Skip non-object types like dicts
         
@@ -118,7 +117,10 @@ def export_objects_to_csv(components, output_dir="components_csv"):
             continue
         
         # Extract public attributes (ignore methods and private vars)
-        attributes = [attr for attr in dir(obj_list[0]) if not attr.startswith("_") and not callable(getattr(obj_list[0], attr)) and not isinstance(getattr(obj_list[0], attr), dict)]
+        attributes = [
+            attr for attr in dir(obj_list[0])
+            if not attr.startswith("_") and not callable(getattr(obj_list[0], attr)) and not isinstance(getattr(obj_list[0], attr), dict)
+        ]
         
         # Define CSV file path
         file_path = os.path.join(output_dir, f"{class_name}.csv")
@@ -136,6 +138,7 @@ def export_objects_to_csv(components, output_dir="components_csv"):
                         value = round(value, 4)  # Limit floats to 4 decimal places
                     row.append(value)
                 writer.writerow(row)
+
         
         
     # %% plot PnID and system variables
