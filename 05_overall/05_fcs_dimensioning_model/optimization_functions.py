@@ -585,10 +585,22 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 thermal_pressure_drop_bar = thermal_pressure_drop_bar,
                                 )
         
-        components = [compressor, turbine, reci_pump, coolant_pump_ht,coolant_pump_lt, radiator, stack, intercooler, evaporator, tank]
+        components = {
+            "compressor": compressor,
+            "turbine": turbine,
+            "reci_pump": reci_pump,
+            "coolant_pump_ht": coolant_pump_ht,
+            "coolant_pump_lt": coolant_pump_lt,
+            "radiator": radiator,
+            "stack": stack,
+            "intercooler": intercooler,
+            "evaporator": evaporator,
+            "tank": tank,
+        }
+        
         # Conditionally add the recuperator if the flag is True
         if consider_recup:
-            components.append(recuperator) 
+            components["recuperator"] = recuperator
         
         return ResultModels.result, components
 
