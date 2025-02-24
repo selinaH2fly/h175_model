@@ -251,7 +251,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Set stack attributes:
         stack.cell_voltage_V = optimized_cell_voltage_V
-        stack.calculate_power()
+        stack.power_W = stack.calculate_power()
         stack.temp_coolant_in_K = convert(optimized_temp_coolant_inlet_degC, "degC", "K")
         stack.temp_coolant_out_K = convert(optimized_temp_coolant_outlet_degC, "degC", "K")
         
@@ -322,10 +322,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
         
         # Compute the cathode pressure out        
-        cathode_pressure_out_bar = optimized_input[3] - cathode_pressure_drop_bar
-
+        stack.pressure_cathode_out_bara = optimized_input[3] - cathode_pressure_drop_bar
+        
         # Compute the pressure after surrogate cathode out BoP components
-        pressure_cathode_out_bop_Pa = convert(cathode_pressure_out_bar, "bar", "Pa") \
+        pressure_cathode_out_bop_Pa = convert(stack.pressure_cathode_out_bara, "bar", "Pa") \
             - calculate_quadratic_pressure_drop(flow_rate_kg_s=cathode_airflow_kg_s, \
                                                     reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_out_bop_airflow_kg_s, \
                                                         reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_out_bop_pressure_drop_Pa)
@@ -524,7 +524,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
                                 hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
                                 cathode_airflow_g_s = 1e3*cathode_airflow_kg_s,
-                                stack_out_pressure_bara = cathode_pressure_out_bar,
+                                stack_out_pressure_bara = stack.pressure_cathode_out_bara,
                                 # power numbers
                                 stack_power_W = stack.power_W,
                                 compressor_shaft_power_W = compressor_shaft_power_W,
