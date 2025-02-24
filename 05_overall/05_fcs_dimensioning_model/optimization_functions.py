@@ -11,7 +11,17 @@ import CoolProp.CoolProp as CP
 from scipy.constants import physical_constants
 import alphashape
 import os
-
+#
+from functools import partial
+from constraints import (nonlinear_constraint_Power, 
+                         nonlinear_constraint_Temperature,
+                         nonlinear_constraint_Temperature_delta,
+                         nonlinear_constraint_Anode_Pressure,
+                         nlc_DoE_cathode_rh,
+                         nlc_DoE_cathode_stoich,
+                         nlc_DoE_pressure_stack,
+                         nlc_DoE_coolant,
+                         nlc_DoE_anode_stoich)
 # Import custom classes and functions
 import parameters
 from parameters import VariableContainer
@@ -625,97 +635,134 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         return objective
    
-   # Constraint to ensure that the specified system net power is met
-    def nonlinear_constraint_Power(x):
-        #optimal_input, cell_voltage, compressor_power_W, turbine_shaft_power_W, reci_pump_power_W, coolant_pump_power_W, _, _ = evaluate_models(x)
-        # Access only the required results by name
-        result_models, _ = evaluate_models(x)
-        optimal_input = result_models.optimized_input
-        cell_voltage = result_models.optimized_cell_voltage_V
-        compressor_total_assemblies_electrical_power_W = result_models.compressor_total_assemblies_electrical_power_W
-        #turbine_shaft_power_W = result_models.turbine_shaft_power_W
-        reci_pump_power_W = result_models.reci_pump_power_W
-        coolant_pump_power_W = result_models.coolant_pump_power_W
-        #+ turbine_shaft_power_W 
-        power_balance_offset = cell_voltage * cellcount * optimal_input[0] \
-            - compressor_total_assemblies_electrical_power_W - reci_pump_power_W  - coolant_pump_power_W \
-                - power_constraint_kW * 1000
+   # %%  Constraint to ensure that the specified system net power is met
+#  def nonlinear_constraint_Power(x):
+#      #optimal_input, cell_voltage, compressor_power_W, turbine_shaft_power_W, reci_pump_power_W, coolant_pump_power_W, _, _ = evaluate_models(x)
+#      # Access only the required results by name
+#      result_models, _ = evaluate_models(x)
+#      optimal_input = result_models.optimized_input
+#      cell_voltage = result_models.optimized_cell_voltage_V
+#      compressor_total_assemblies_electrical_power_W = result_models.compressor_total_assemblies_electrical_power_W
+#      #turbine_shaft_power_W = result_models.turbine_shaft_power_W
+#      reci_pump_power_W = result_models.reci_pump_power_W
+#      coolant_pump_power_W = result_models.coolant_pump_power_W
+#      #+ turbine_shaft_power_W 
+#      power_balance_offset = cell_voltage * cellcount * optimal_input[0] \
+#          - compressor_total_assemblies_electrical_power_W - reci_pump_power_W  - coolant_pump_power_W \
+#              - power_constraint_kW * 1000
 
-        return power_balance_offset        
+#      return power_balance_offset        
 
-    # Constraint to ensure that the coolant outlet temperature is higher than the inlet temperature
-    def nonlinear_constraint_Temp(x):
-
-        return (x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
-            - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
-            
+  # # Constraint to ensure that the coolant outlet temperature is higher than the inlet temperature
+  #   def nonlinear_constraint_Temp(x):
+    
+  #       return (x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
+  #           - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
+           
     # def nonlinear_constraint_Temp_delta(x):
-
+    
     #     return -(x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
     #         + (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])) + 15
-    def nonlinear_constraint_Temp_delta(x):
-
-        return 15 - ((x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
-            - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])))
-   
-    def nonlinear_constraint_Anode_Pressure(x):
-        result_models, _ = evaluate_models(x)
-        pressure_delta_stack_in = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
-        - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
-        pressure_delta_stack_out = ((x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))+result_models.anode_pressure_drop_bar) \
-        - ((x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3])+result_models.cathode_pressure_drop_bar))
-        return 1 if 0.45 >= pressure_delta_stack_in >= 0.05 and 0.45 >= pressure_delta_stack_out >= 0.05 else -1
-
-
-    def nlc_DoE_cathode_rh(x):
-        x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-        is_inside = alphashape_cathode_rh.contains(Point(x_scaled[[0,1]]))
-
-        return 1 if is_inside else -1
-
-    def nlc_DoE_cathode_stoich(x):
-        x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-        is_inside = alphashape_stoich_cathode.contains(Point(x_scaled[[0,2]]))
-
-        return 1 if is_inside else -1
-
-    def nlc_DoE_pressure_stack(x):
-        result_models, _ = evaluate_models(x)
-        x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-        is_inside_cathode = alphashape_pressure_cathode.contains(Point(x_scaled[[0,3]]))
-        is_inside_anode = alphashape_pressure_anode.contains(Point(x_scaled[[0,7]]))
-        pressure_delta_stack_in = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
-        - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
-        pressure_delta_stack_out = ((x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))+result_models.anode_pressure_drop_bar) \
-        - ((x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3])+result_models.cathode_pressure_drop_bar))
-        return 1 if is_inside_cathode and is_inside_anode and 0.45 >= pressure_delta_stack_in >= 0.05 and 0.45 >= pressure_delta_stack_out >= 0.05 else -1
+    # def nonlinear_constraint_Temp_delta(x):
     
-    def nlc_DoE_coolant(x):
-        x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-        is_inside_coolant_in = alphashape_temp_coolant_in.contains(Point(x_scaled[[0,4]]))
-        is_inside_coolant_out = alphashape_temp_coolant_out.contains(Point(x_scaled[[0,5]]))
-        coolant_delta = (x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
-            - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
-        return 1 if is_inside_coolant_in and is_inside_coolant_out and coolant_delta > 1e-3 else -1
+    #     return 15 - ((x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
+    #         - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])))
+
+    # def nonlinear_constraint_Anode_Pressure(x):
+    #     result_models, _ = evaluate_models(x)
+    #     pressure_delta_stack_in = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
+    #     - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
+    #     pressure_delta_stack_out = ((x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))+result_models.anode_pressure_drop_bar) \
+    #     - ((x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3])+result_models.cathode_pressure_drop_bar))
+    #     return 1 if 0.45 >= pressure_delta_stack_in >= 0.05 and 0.45 >= pressure_delta_stack_out >= 0.05 else -1
     
-    def nlc_DoE_anode_stoich(x):
-        x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-        is_inside = alphashape_stoich_anode.contains(Point(x_scaled[[0,6]]))
+    
+    # def nlc_DoE_cathode_rh(x):
+    #     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+    #     is_inside = alphashape_cathode_rh.contains(Point(x_scaled[[0,1]]))
+    
+    #     return 1 if is_inside else -1
 
-        return 1 if is_inside else -1
+    # def nlc_DoE_cathode_stoich(x):
+    #     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+    #     is_inside = alphashape_stoich_cathode.contains(Point(x_scaled[[0,2]]))
+    
+    #     return 1 if is_inside else -1
+    
+    # def nlc_DoE_pressure_stack(x):
+    #     result_models, _ = evaluate_models(x)
+    #     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+    #     is_inside_cathode = alphashape_pressure_cathode.contains(Point(x_scaled[[0,3]]))
+    #     is_inside_anode = alphashape_pressure_anode.contains(Point(x_scaled[[0,7]]))
+    #     pressure_delta_stack_in = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7])) \
+    #     - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
+    #     pressure_delta_stack_out = ((x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))+result_models.anode_pressure_drop_bar) \
+    #     - ((x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3])+result_models.cathode_pressure_drop_bar))
+    #     return 1 if is_inside_cathode and is_inside_anode and 0.45 >= pressure_delta_stack_in >= 0.05 and 0.45 >= pressure_delta_stack_out >= 0.05 else -1
+     
+    # def nlc_DoE_coolant(x):
+    #     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+    #     is_inside_coolant_in = alphashape_temp_coolant_in.contains(Point(x_scaled[[0,4]]))
+    #     is_inside_coolant_out = alphashape_temp_coolant_out.contains(Point(x_scaled[[0,5]]))
+    #     coolant_delta = (x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
+    #         - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
+    #     return 1 if is_inside_coolant_in and is_inside_coolant_out and coolant_delta > 1e-3 else -1
+     
+    # def nlc_DoE_anode_stoich(x):
+    #     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+    #     is_inside = alphashape_stoich_anode.contains(Point(x_scaled[[0,6]]))
+    
+    #     return 1 if is_inside else -1
 
-
+# %%
+    
+    wrapper_nonlinear_constraint_Power = partial(nonlinear_constraint_Power, 
+                                                 evaluate_models = evaluate_models, 
+                                                 power_constraint_kW = power_constraint_kW)
+    
+    wrapper_nonlinear_constraint_Temperature = partial(nonlinear_constraint_Temperature, 
+                                                       cell_voltage_model = cell_voltage_model)
+    
+    wrapper_nonlinear_constraint_Temperature_delta = partial(nonlinear_constraint_Temperature_delta, 
+                                                       cell_voltage_model = cell_voltage_model)
+    
+    wrapper_nonlinear_constraint_Anode_Pressure = partial(nonlinear_constraint_Anode_Pressure, 
+                                                 evaluate_models = evaluate_models, 
+                                                 cell_voltage_model = cell_voltage_model)
+    
+    wrapper_nlc_DoE_cathode_rh = partial(nlc_DoE_cathode_rh, 
+                                             cell_voltage_model = cell_voltage_model,
+                                             alphashape_cathode_rh= alphashape_cathode_rh)
+    
+    wrapper_nlc_DoE_cathode_stoich = partial(nlc_DoE_cathode_stoich, 
+                                             cell_voltage_model = cell_voltage_model,
+                                             alphashape_stoich_cathode= alphashape_stoich_cathode)
+    
+    wrapper_nlc_DoE_pressure_stack = partial(nlc_DoE_pressure_stack,
+                                             evaluate_models = evaluate_models,
+                                             cell_voltage_model = cell_voltage_model,
+                                             alphashape_pressure_cathode = alphashape_pressure_cathode,
+                                             alphashape_pressure_anode = alphashape_pressure_anode)
+    
+    wrapper_nlc_DoE_coolant     = partial(nlc_DoE_coolant, 
+                                             cell_voltage_model = cell_voltage_model, 
+                                             alphashape_temp_coolant_in = alphashape_temp_coolant_in,
+                                             alphashape_temp_coolant_out = alphashape_temp_coolant_out)
+    
+    wrapper_nlc_DoE_anode_stoich = partial(nlc_DoE_anode_stoich,
+                                           cell_voltage_model = cell_voltage_model,
+                                           alphashape_stoich_anode = alphashape_stoich_anode)
+    
     # Check for DoE constraint setting and define the nonlinear constraints
-    nlc_power = NonlinearConstraint(nonlinear_constraint_Power, 0, 1000)
-    nlc_temp = NonlinearConstraint(nonlinear_constraint_Temp, 1, np.inf)
-    nlc_temp_delta = NonlinearConstraint(nonlinear_constraint_Temp, 0, np.inf)
-    #nlc_temp_delta = NonlinearConstraint(nonlinear_constraint_Temp, -np.inf, np.inf)
-    nlc_anode = NonlinearConstraint(nonlinear_constraint_Anode_Pressure,0, np.inf)
-    nlc_DoE_rh = NonlinearConstraint(nlc_DoE_cathode_rh,0, np.inf)
-    nlc_DoE_cath_stoich = NonlinearConstraint(nlc_DoE_cathode_stoich,0, np.inf)
-    nlc_DoE_stack_pressure = NonlinearConstraint(nlc_DoE_pressure_stack,0, np.inf)
-    nlc_DoE_coolantPump = NonlinearConstraint(nlc_DoE_coolant,0, np.inf)
-    nlc_DoE_an_stoich = NonlinearConstraint(nlc_DoE_anode_stoich,0, np.inf)
+    nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
+    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1, np.inf)
+    nlc_temp_delta = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature_delta, 0, np.inf)
+    nlc_anode = NonlinearConstraint(wrapper_nonlinear_constraint_Anode_Pressure,0, np.inf)
+    nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
+    nlc_DoE_cath_stoich = NonlinearConstraint(wrapper_nlc_DoE_cathode_stoich,0, np.inf)
+    nlc_DoE_stack_pressure = NonlinearConstraint(wrapper_nlc_DoE_pressure_stack,0, np.inf)
+    nlc_DoE_coolantPump = NonlinearConstraint(wrapper_nlc_DoE_coolant,0, np.inf)
+    nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
     
     if constraint:            
         nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_temp_delta]
@@ -855,16 +902,25 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     optimization_converged = result.success
     print(f'\n{result.message}\n')
     
-    DoE_constraint = np.array([nlc_DoE_cathode_rh(result.x), nlc_DoE_cathode_stoich(result.x),nlc_DoE_pressure_stack(result.x),nlc_DoE_coolant(result.x),nlc_DoE_anode_stoich(result.x)])
+    DoE_constraint = np.array([nlc_DoE_cathode_rh(result.x, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh = alphashape_cathode_rh), 
+                               nlc_DoE_cathode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode = alphashape_stoich_cathode),
+                               nlc_DoE_pressure_stack(result.x, evaluate_models = evaluate_models, 
+                                                      cell_voltage_model = cell_voltage_model, 
+                                                      alphashape_pressure_cathode = alphashape_pressure_cathode, 
+                                                      alphashape_pressure_anode = alphashape_pressure_anode),
+                               nlc_DoE_coolant(result.x, cell_voltage_model = cell_voltage_model, 
+                                               alphashape_temp_coolant_in = alphashape_temp_coolant_in, 
+                                               alphashape_temp_coolant_out = alphashape_temp_coolant_out),
+                               nlc_DoE_anode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_anode = alphashape_stoich_anode)])
     #check convergence criteria 
     if optimization_converged:
-        if constraint and all(x > 0 for x in DoE_constraint) and 0<=nonlinear_constraint_Power(result.x)<=1000:
+        if constraint and all(x > 0 for x in DoE_constraint) and 0<= wrapper_nonlinear_constraint_Power(result.x) <=1000:
             optimization_converged="True"
             print("\n solution converged \n")
         elif constraint and (nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or any(x < 0 for x in DoE_constraint)):
             optimization_converged= "False"
             print("\n DoE constraint not converged \n")
-        elif nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or nonlinear_constraint_Anode_Pressure(result.x)<0.05 or nonlinear_constraint_Temp(result.x)<0:
+        elif nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or nonlinear_constraint_Anode_Pressure(result.x)<0.05 or wrapper_nonlinear_constraint_Temperature(result.x)<0:
             optimization_converged= "False"
             print("\n DoEconstraint not converged \n")
         else:
