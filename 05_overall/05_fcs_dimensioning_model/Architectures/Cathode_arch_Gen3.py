@@ -72,7 +72,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     """
     # Instantiate parameters for each component in the model
     _params_physics = cathode_model_run.PhysicalParameters()
-    _params_compressor = cathode_model_run.CompressorParameters()
+    _params_compressor = cathode_model_run.Compressor_Parameters()
     _params_intercooler = cathode_model_run.IntercoolerParameters()
     _params_air_filter = cathode_model_run.AirFilterParameters()
     _params_humidifier = cathode_model_run.HumidifierParameters()
@@ -152,7 +152,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     air_filter_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC4"]
     # Initialize humidifier before the loop
     humidifier = None
-    Valve_total_flow_kg_s = None  # Or 0.0 if that's appropriate for your logic
+    Valve_total_flow_kg_s = None  
 
     while not converged and iteration < max_iterations:
         iteration += 1
@@ -167,7 +167,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         # Instantiate the intercooler
         intercooler_air_liquid = Intercooler(
             efficiency=_params_intercooler.efficiency,
-            effectiveness=_params_intercooler.effectiveness,
+            effectiveness=_params_intercooler.effectiveness_air_liquid,
             primary_fluid="Air",
             coolant_fluid="INCOMP::MEG-50%",
             primary_p_in_Pa=compressor.pressure_out_Pa,  # Compressor outlet pressure
@@ -241,6 +241,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
         m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
         m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
+        humidifier.m_dot_total_wet_in = wet_inlet_flows["total_mass_flow_wet_in"]
 
         humidifier.initial_efficiency = humidifier.get_efficiency()
         humidifier.target_RH = inputs.humidity_rh[current_idx]["RH8"]/100
@@ -396,7 +397,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Re-instantiate components with final conditions for accuracy in outputs
     intercooler_air_liquid = Intercooler(
         efficiency=_params_intercooler.efficiency,
-        effectiveness=_params_intercooler.effectiveness,
+        effectiveness=_params_intercooler.effectiveness_air_liquid,
         primary_fluid="Air",
         coolant_fluid="INCOMP::MEG-50%",
         primary_p_in_Pa=compressor.pressure_out_Pa,  # Compressor outlet pressure
@@ -514,10 +515,14 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "Air Filter Pressure Drop (bara)": f"{air_filter.pressure_drop / 1e5:.4f}",
 
+        "Humidifier Dry Air Inlet Temperature (°C)": f"{humidifier.dry_air_temperature_in_K - 273.15:.2f}",
+
         "Humidifier Dry Air Inlet Pressure (bara)": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.4f}",
         "Humidifier Wet Air Outlet Pressure (bara)": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.4f}",
         "Humidifier Total Dry Inlet Mass Flow (g/s)": f"{humidifier.dry_air_mass_flow_kg_s * 1000:.2f}",
         "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.dry_out_mass_flow_kg_s * 1000:.2f}",
+        "Humidifier Total Wet Inlet Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_in * 1000:.2f}",
+
         "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
         "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
         "Stack Inlet Target RH (%)": f"{humidifier.target_RH*100 :.2f}",
@@ -553,7 +558,7 @@ if __name__ == "__main__":
     # Loop over each stack current level
     for idx, current_A in enumerate(inputs.stack_current_levels):
         # Run the simulation for the current level
-        results = simulate_cathode_architecture(flight_level=50, inputs=inputs, current_A=current_A)
+        results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
         for key, value in results.items():
             # Convert numerical part of the value to a float
             numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
@@ -572,7 +577,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "simulation_results_all_currents_NB_FL120.xlsx"
+    output_file = "simulation_results_oneIC_FL120.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
