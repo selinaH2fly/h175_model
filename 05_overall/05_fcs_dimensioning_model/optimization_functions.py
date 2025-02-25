@@ -12,8 +12,8 @@ from scipy.constants import physical_constants
 import alphashape
 import os
 #
-from functools import partial
-from constraints import (nonlinear_constraint_Power, 
+from functools import partial, partialmethod
+from objectives_and_constraints import (nonlinear_constraint_Power, 
                          nonlinear_constraint_Temperature,
                          nonlinear_constraint_Temperature_delta,
                          nonlinear_constraint_Anode_Pressure,
@@ -21,7 +21,11 @@ from constraints import (nonlinear_constraint_Power,
                          nlc_DoE_cathode_stoich,
                          nlc_DoE_pressure_stack,
                          nlc_DoE_coolant,
-                         nlc_DoE_anode_stoich)
+                         nlc_DoE_anode_stoich,
+                         alphashape_function, pop_init#,
+                         #, ConvergenceTracker
+                         )
+
 # Import custom classes and functions
 import parameters
 from parameters import VariableContainer
@@ -39,46 +43,6 @@ from Components.bop_surrogate import calculate_quadratic_pressure_drop
 from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
 from shapely.geometry import Point
-
-def alphashape_function(DoE_data, alpha):
-    points = np.array(DoE_data, dtype=float)
-    alpha_shape = alphashape.alphashape(points, alpha)
-    
-    #is_inside = alpha_shape.contains(optimized_point)
-    # Separate points that are inside the alpha shape
-    inside_points = [point for point in points if alpha_shape.contains(Point(point))]  # Unpack each point
-    outside_points = [point for point in points if not alpha_shape.contains(Point(point))]  # Unpack each point
-    # Convert lists to numpy arrays for easy plotting
-    inside_points = np.array(inside_points)
-    outside_points = np.array(outside_points)
-    # Plot the alpha shape boundary and points
-
-    # # Plot points inside the alpha shape in blue
-    # plt.scatter(inside_points[:, 0], inside_points[:, 1], color='blue', label='Inside Points')
-
-    # # Plot points outside the alpha shape in red
-    # plt.scatter(outside_points[:, 0], outside_points[:, 1], color='red', label='Outside Points')
-
-    # # Plot the alpha shape boundary
-    # if alpha_shape.geom_type == 'Polygon':
-    #     x, y = alpha_shape.exterior.xy
-    #     plt.plot(x, y, color='green', linewidth=2, label='Alpha Shape Boundary')
-    #     #plt.plot(random_point[0],random_point[1], "ko")
-    # elif alpha_shape.geom_type == 'MultiPolygon':
-    #     for polygon in alpha_shape:
-    #         x, y = polygon.exterior.xy
-    #         plt.plot(x, y, color='green', linewidth=2)
-    # #plt.xlim(0, 750)
-    # plt.ylim(0,max(outside_points[:, 1]))
-    # plt.xlabel("X-coordinate")
-    # plt.ylabel("Y-coordinate")
-
-    # plt.title("Alpha Shape with Inside and Outside Points")
-    # plt.legend()
-    # plt.grid(True)
-    # plt.show()
-    
-    return alpha_shape
 
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
                                  power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
@@ -136,13 +100,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             Optimized_DoE_data_variables.loc[Optimized_DoE_data_variables[columns_list[i]]>_params_optimization.bounds[i][1], columns_list[i]] = _params_optimization.bounds[i][1]
 
     # Define alpha shape function
-    alphashape_cathode_rh = alphashape_function(Optimized_DoE_data_variables[["current_A","cathode_rh_in_perc"]], 0.01)
-    alphashape_stoich_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_cathode"]], 0.001)
-    alphashape_pressure_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_cathode_in_bara"]], 0.001)
-    alphashape_temp_coolant_in = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_inlet_degC"]], 0.005)
-    alphashape_temp_coolant_out = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_outlet_degC"]], 0.005)
-    alphashape_stoich_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_anode"]], 0.001)
-    alphashape_pressure_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_anode_in_bara"]],0)
+    plot_alphashapes = False # Set True if alpha shapes of DOE data should be plotted.
+    alphashape_cathode_rh = alphashape_function(Optimized_DoE_data_variables[["current_A","cathode_rh_in_perc"]], 0.01, plot_alphashapes)
+    alphashape_stoich_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_cathode"]], 0.001, plot_alphashapes)
+    alphashape_pressure_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_cathode_in_bara"]], 0.001, plot_alphashapes)
+    alphashape_temp_coolant_in = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_inlet_degC"]], 0.005, plot_alphashapes)
+    alphashape_temp_coolant_out = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_outlet_degC"]], 0.005, plot_alphashapes)
+    alphashape_stoich_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_anode"]], 0.001, plot_alphashapes)
+    alphashape_pressure_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_anode_in_bara"]],0, plot_alphashapes)
 
     # Cut data and build convex hull of DoE parameters for init population
     Optimized_DoE_data_variables_cut = Optimized_DoE_data_variables[::5]
@@ -613,29 +578,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             components["recuperator"] = recuperator
         
         return ResultModels.result, components
-
-    #optimized_input, optimized_cell_voltage_V, compressor_power_W, turbine_shaft_power_W, reci_pump_power_W, \
-     #       coolant_pump_power_W, hydrogen_supply_rate_g_s, system_mass_kg
-
-# %% Optimization
-    
-    # Define the objective function for optimization
-    def objective_function(x):
-
-        # Evaluate the models with the normalized input
-        result_models, _ = evaluate_models(x)
-        hydrogen_supply_rate_g_s =result_models.hydrogen_supply_rate_g_s  
-        system_mass_kg = result_models.system_mass_kg
-
-        # Scale the system mass such that 2 g/s hydrogen supply rate is equivalent to 100 kg system mass
-        system_mass_equivalent = system_mass_kg / 100 * 2
-
-        # Compute the objective function
-        objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
-
-        return objective
-
-# %%
     
     wrapper_nonlinear_constraint_Power = partial(nonlinear_constraint_Power, 
                                                  evaluate_models = evaluate_models, 
@@ -692,133 +634,39 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
     # Normalize the bounds
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
-                         zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]
+                         zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]    
 
-    def pop_init():
-        """
-        Function to generate a initilization population to accelerate convergence
-
-        Returns:
-        - population that is defined between the bounds and the DoE envelope
-        """
-
-        #define current bounds by initial voltage and brutto deviation
-        current_lower = power_constraint_kW*1000/_params_optimization.init_cell_voltage/cellcount
-        current_upper =power_constraint_kW*1000*_params_optimization.brutto_deviation/_params_optimization.init_cell_voltage/cellcount
-        adjusted_lower = Optimized_DoE_data_variables[Optimized_DoE_data_variables['current_A'] < current_lower]['current_A'].max()
-        adjusted_upper = Optimized_DoE_data_variables[Optimized_DoE_data_variables['current_A'] > current_upper]['current_A'].min()
-        if pd.isna(adjusted_lower):
-            adjusted_lower = Optimized_DoE_data_variables['current_A'].min()
-        if pd.isna(adjusted_upper):
-            adjusted_upper = Optimized_DoE_data_variables['current_A'].max()
-        filtered_DoE = Optimized_DoE_data_variables[(Optimized_DoE_data_variables['current_A'] >= adjusted_lower) & (Optimized_DoE_data_variables['current_A'] <= adjusted_upper)]
-
-        #filter DoE data by min,max bounds of estimatet current
-        n_bounds = len(_params_optimization.bounds)
-        bounds_pop = np.zeros((n_bounds,2))
-        init_pop = np.zeros((_params_optimization.popsize, n_bounds))
-        for i, column in enumerate(filtered_DoE.columns):
-            bounds_pop[i,0] = filtered_DoE[column].min()
-            bounds_pop[i,1] = filtered_DoE[column].max()
-        # build init population        
-        for i in range(n_bounds):
-            lower_bound, upper_bound = bounds_pop[i]
-            init_pop[:,i] = np.random.uniform(lower_bound,upper_bound,_params_optimization.popsize)
-        
-        def is_inside_convex_hull(point,delaunay):
-            return delaunay.find_simplex(point)>=0
-        
-        def generate_point_in_doe_envelope(delaunay, bounds):
-            while True:
-                DoE_point = np.random.uniform(low=bounds[:, 0], high=bounds[:, 1])
-                if delaunay.find_simplex(DoE_point) >=0:
-                    return DoE_point                    
-        def evaluate_pop_in_DoE(points, delaunay):
-            points_scaled = points*cell_voltage_model.input_data_std.numpy()+cell_voltage_model.input_data_mean.numpy()
-            simplex = delaunay.find_simplex(points_scaled)
-            num_simplex = np.sum(simplex)
-            outside_simplex = np.sum(simplex== -1)
-            return num_simplex, outside_simplex
-        
-        #fit init population into DoE envelope
-        adjusted_pop_init = []
-        for point in init_pop:
-            if is_inside_convex_hull(point, DoE_envelope_Delaunay):
-                point = (point-cell_voltage_model.input_data_mean.numpy())/cell_voltage_model.input_data_std.numpy()
-                adjusted_pop_init.append(point)
-                
-            else:
-                generated_point = (generate_point_in_doe_envelope(DoE_envelope_Delaunay, bounds_pop)-cell_voltage_model.input_data_mean.numpy())/cell_voltage_model.input_data_std.numpy()
-                adjusted_pop_init.append(generated_point)
-        adjusted_pop_init = np.array(adjusted_pop_init)
-        # pop_init_bounds = np.zeros((2, adjusted_pop_init.shape[1]))
-        # pop_init_bounds[0,:] = np.min(adjusted_pop_init, axis=0)
-        # pop_init_bounds[1,:] = np.max(adjusted_pop_init, axis=0)
-        #all_points, outside_points = evaluate_pop_in_DoE(adjusted_pop_init, DoE_envelope_Delaunay)
-        return adjusted_pop_init
-
-    '''
-    class ConvergenceTracker:
-        """
-        Class to get detailed optimization informations and set manual convergence criteria
-
-        Returns:
-        - callback[True, False]: return of "True" stops optimizer
-        """
-        def __init__(self, tolerance=1e-4, window_size=30):
-            self.best_objective_values = []  # Stores the best objective values at each iteration
-            self.tolerance = tolerance       # Convergence tolerance (10e-4)
-            self.window_size = window_size   # The window size (e.g., 30 iterations)
-
-        def __call__(self, xk, convergence):
-            # Store the best objective value
-            xk_rh = xk[:2]
-            current_best_value = objective_function(xk)
-            self.best_objective_values.append(current_best_value)
-            nlc_Temp_xk = nonlinear_constraint_Temp(xk)
-            nlc_Power_xk = nonlinear_constraint_Power(xk)
-            nlc_DoE_cathode_rh_xk = nlc_DoE_cathode_rh(xk)
-            nlc_DoE_cathode_stoich_xk = nlc_DoE_cathode_stoich(xk)
-            nlc_DoE_stack_pressure_xk = nlc_DoE_pressure_stack(xk)
-            nlc_DoE_coolantPump_xk = nlc_DoE_coolant(xk)
-            nlc_DoE_an_stoich_xk = nlc_DoE_anode_stoich(xk)
-            DoE_constraint_xk = np.array([nlc_DoE_cathode_rh(xk), nlc_DoE_cathode_stoich(xk),nlc_DoE_pressure_stack(xk),nlc_DoE_coolant(xk),nlc_DoE_anode_stoich(xk)])
-
-            if len(self.best_objective_values)<self.window_size:
-                print(f"Iteration {len(self.best_objective_values)}: Best Objective = {current_best_value:.6f}, nlc_CP = {nlc_Temp_xk.item():.6f}, nlc_Power = {nlc_Power_xk.item():.6f}, nlc_DoE_rh = {nlc_DoE_cathode_rh_xk:.6f}, nlc_DoE_cath_stoich = {nlc_DoE_cathode_stoich_xk:.6f}, nlc_DoE_stack_pressure = {nlc_DoE_stack_pressure_xk:.6f}, nlc_DoE_coolantPump = {nlc_DoE_coolantPump_xk:.6f}, nlc_DoE_an_stoich = {nlc_DoE_an_stoich_xk:.6f}")
-                return False
-
-            else:
-                # Calculate the average of the last 30 objective values
-                recent_values = self.best_objective_values[-self.window_size:]
-                average_recent_values = np.mean(recent_values)
-                
-                # Calculate the difference between the current value and the moving average
-                difference_to_avg = np.abs(current_best_value - average_recent_values)
-                difference_to_last = np.abs(current_best_value-recent_values[-2])
-                
-
-                # Print iteration details
-                #print(f"Iteration {len(self.best_objective_values)}: Current Objective = {current_best_value:.6f}, Avg of Last {self.window_size:.6f} = {average_recent_values:.6f}, Difference to avg = {difference_to_avg:.6f}, Difference to last ={difference_to_last:.6f} , nlc_CP = {nlc_CP_xk.item():.6f}, nlc_Power = {nlc_Power_xk.item():.6f}, nlc_DoE = {nlc_DoE_xk.item():.6f}")
-
-                # Check if the difference is less than the tolerance (i.e., convergence criterion)
-                if difference_to_avg < self.tolerance and difference_to_last < self.tolerance and 0 <= nlc_Power_xk < 1000 and nlc_Temp_xk>0 and all(x > 0 for x in DoE_constraint_xk):
-                    print(f"Iteration {len(self.best_objective_values)}: Best Objective = {current_best_value:.6f}, nlc_Temp = {nlc_Temp_xk.item():.6f}, nlc_Power = {nlc_Power_xk.item():.6f}, nlc_DoE_rh = {nlc_DoE_cathode_rh_xk:.6f}, nlc_DoE_cath_stoich = {nlc_DoE_cathode_stoich_xk:.6f}, nlc_DoE_stack_pressure = {nlc_DoE_stack_pressure_xk:.6f}, nlc_DoE_coolantPump = {nlc_DoE_coolantPump_xk:.6f}, nlc_DoE_an_stoich = {nlc_DoE_an_stoich_xk:.6f}")
-                    print("Convergence criterion met! Stopping optimization.")
-                    return True  # Return True to stop the optimization early
-
-                else:
-                    print(f"Iteration {len(self.best_objective_values)}: Best Objective = {current_best_value:.6f}, nlc_CP = {nlc_Temp_xk.item():.6f}, nlc_Power = {nlc_Power_xk.item():.6f}, nlc_DoE_rh = {nlc_DoE_cathode_rh_xk:.6f}, nlc_DoE_cath_stoich = {nlc_DoE_cathode_stoich_xk:.6f}, nlc_DoE_stack_pressure = {nlc_DoE_stack_pressure_xk:.6f}, nlc_DoE_coolantPump = {nlc_DoE_coolantPump_xk:.6f}, nlc_DoE_an_stoich = {nlc_DoE_an_stoich_xk:.6f}")
-                    return False               
-'''
     
-
-    # Perform the optimization using differential evolution
+    # Set up initial population to speed up differential evolution 
     #callback = ConvergenceTracker(tolerance=1e-5, window_size=40) #activate if you need some convergence information
+    initial_population = pop_init(Optimized_DoE_data_variables, 
+                                    DoE_envelope_Delaunay,
+                                    cell_voltage_model, 
+                                    _params_optimization, 
+                                    power_constraint_kW,
+                                    cellcount)
+    
+    # Define the objective function for optimization
+    def objective_function(x):
+
+        # Evaluate the models with the normalized input
+        result_models, _ = evaluate_models(x)
+        hydrogen_supply_rate_g_s =result_models.hydrogen_supply_rate_g_s  
+        system_mass_kg = result_models.system_mass_kg
+
+        # Scale the system mass such that 2 g/s hydrogen supply rate is equivalent to 100 kg system mass
+        system_mass_equivalent = system_mass_kg / 100 * 2
+
+        # Compute the objective function
+        objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
+
+        return objective
+    
+    # Perform the optimization using differential evolution
     result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=None,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
-                                    tol=_params_optimization.tol, polish=False, init=pop_init(), disp=False)#, , workers=-1
+                                    tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
     
     optimization_converged = result.success
     print(f'\n{result.message}\n')
@@ -843,7 +691,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             print("\n DoE constraint not converged \n")
         elif nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or nonlinear_constraint_Anode_Pressure(result.x)<0.05 or wrapper_nonlinear_constraint_Temperature(result.x)<0:
             optimization_converged= "False"
-            print("\n DoEconstraint not converged \n")
+            print("\n DoE constraint not converged \n")
         else:
             optimization_converged="True"
             print("\n solution converged \n")
@@ -854,9 +702,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
     # Evaluate the models with the optimal input
     results, components = evaluate_models(result.x, final_bool=True)
-    
-    # Compute stack power 
-    #stack_power_W = stack.current_A * stack.cell_voltage_V * stack.cellcount
     
     # Update results
     results = results._replace(
