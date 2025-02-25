@@ -18,7 +18,8 @@ from scipy.interpolate import interp1d
 class Input:
     def __init__(self):
         # Stack current levels
-        self.stack_current_levels = [20,65,97,232,351,474,524,600]
+        # self.stack_current_levels = [50,150,300,400,600]
+        self.stack_current_levels = [50,400,600]
 
         # Initialize data series
         self.pressures_bara = []
@@ -27,10 +28,13 @@ class Input:
         self.humidity_rh = []
 
         # Predefined values for PTC8 and PTC9 pressures
-        ptc8_values = [1.09, 1.10, 1.15, 1.21, 1.90, 2.67, 2.83, 2.93] # Pressure before stack
-        ptc9_values = [1, 1, 1.02, 1.08, 1.74, 2.5, 2.65, 2.72]# Pressure after stack
-        ptc10_values = [1.0061, 1.0061,1.0583, 1.1858, 1.9097, 2.6647, 2.8224, 2.8907]
+        # ptc8_values = [1.1,1.7,2.83,2.86,2.96] # Pressure before stack
+        # ptc9_values = [1.05,1.63,2.73,2.74,2.76]# Pressure after stack
+        # ptc10_values = [1.061,1.9097, 2.82, 2.8224, 2.8907]
 
+        ptc8_values = [1.1,2.86,2.96] # Pressure before stack
+        ptc9_values = [1.05,2.74,2.76]# Pressure after stack
+        ptc10_values = [1.061, 2.8224, 2.8907]
 
         # Populate data dynamically for each stack current level
         for idx, current in enumerate(self.stack_current_levels):
@@ -62,14 +66,9 @@ class Input:
 
             # Predefined values for temperatures based on the relationships in the image
             ttc8_mapping = {
-                20: 53,
-                65: 53,
-                97: 56,
-                232: 68,
-                351: 64,
-                474: 72,
-                524: 72,
-                600: 75,
+                50: 53,
+                400: 70,
+                600: 70,
             }
 
             ttc8_values = [ttc8_mapping.get(current, 50) for current in self.stack_current_levels]
@@ -84,10 +83,10 @@ class Input:
             # ]
 
             ttc7_values = ttc8_values
-            ttc4_values = ttc7_values
+            ttc4_values = [60,60,60]
             ttc5_values = ttc4_values
-            ttc9_values = [60, 60, 65, 75, 75, 82, 82, 82]
-            ttc10_values = ttc9_values
+            ttc9_values = [55,77.5,80]
+            ttc10_values = [53,70,70]
 
             # Initialize data series for temperatures
             self.temperatures_degC = []
@@ -106,8 +105,7 @@ class Input:
                     "TTC10": ttc10_values[idx]  # Derived from the table
                 })
             # Predefined stoichiometry values based on stack current levels
-            stoich_values = [5.0, 4.9, 3.68, 1.6, 1.6, 1.6, 1.6,
-                             1.6]  # Corresponds to the provided stack current levels
+            stoich_values = [2.9, 1.6,1.6]  # Corresponds to the provided stack current levels
 
             # Initialize data series for stoichiometry
             self.stoich_actual = []
@@ -120,7 +118,7 @@ class Input:
 
             # Predefined values for RH_out based on the relationships in the image
             # rh8_values = [49, 73, 81, 72, 68, 67, 75, 72]
-            rh8_values = [65, 65, 65, 65, 65,65, 65, 55]
+            rh8_values = [69.3,66,55]
 
             # Initialize data series for humidity
             self.humidity_rh = []
@@ -130,7 +128,10 @@ class Input:
                 self.humidity_rh.append({
                     "RH1": 30,  # Ambient RH_out
                     "RH8": rh8_values[idx],  # Adjusted based on current
-                    "RH9": 99 # RH_out after stack
+                    "RH9": 99, # RH_out after stack
+                    "RH10": 99,
+                    "RH11": 99
+
                 })
 
             # Predefined compressor isentropic efficiency values for different conditions
@@ -206,9 +207,9 @@ class Compressor_Parameters:
         compressor_map_VSEC15 = pd.read_csv('../Components/20211115_Verdichterkennfeld_VSEC15.csv')
         compressor_map_Scalable = pd.read_csv('../Components/20211121_Verdichterkennfeld_Scalable.csv')
         compressor_map_MPC = pd.read_csv('../Components/20250122_Verdichterkennfeld_MPC.csv')
-        compressor_map_Xeca = pd.read_csv('../Components/20250122_Verdichterkennfeld_Xeca.csv')
+        compressor_map_Xeca = pd.read_csv('../Components/20211115_Verdichterkennfeld_Xeca.csv')
         self.isentropic_efficiency = 0.75
-        self.electric_efficiency = 0.95
+        self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Reference variables for airflow correction
@@ -269,7 +270,7 @@ class TurbineParameters:
 
     def __init__(self):
 
-        self.isentropic_efficiency = 0.65
+        self.isentropic_efficiency = 0.75
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
@@ -307,7 +308,8 @@ class TurbineParameters:
 class IntercoolerParameters:
     def __init__(self):
         self.efficiency = 0.75
-        self.effectiveness = 0.85
+        self.effectiveness_air_air = 0.75
+        self.effectiveness_air_liquid = 0.85
         self.primary_fluid = "Air"
         self.coolant_fluid = "INCOMP::MEG-50%"  # 50% Ethylene Glycol (MEG) and 50% Water, i.e., Glysantin
         self.ALLOWED_FLUIDS = ['Water', 'Air', 'MEG', 'H2','INCOMP::MEG-50%']

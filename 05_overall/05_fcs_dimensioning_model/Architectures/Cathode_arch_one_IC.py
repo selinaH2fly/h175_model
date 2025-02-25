@@ -192,6 +192,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         intercooler_air_liquid.mean_p_in_Pa = (
                                                       intercooler_air_liquid.primary_p_in_Pa + intercooler_air_liquid.primary_p_out_Pa
                                               ) / 2
+
         intercooler_air_liquid.mean_T_in_K = (
                                                      intercooler_air_liquid.primary_T_in_K + intercooler_air_liquid.primary_T_out_K
                                              ) / 2
@@ -497,7 +498,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "simulation_results_oneIC_FL120.xlsx"
+    output_file = "simulation_results_AL_IC_FL120.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
