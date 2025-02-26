@@ -475,20 +475,17 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     intercooler_air_air.m_H20_kg_s = compressor.m_vapor_kg_s + stack_m_H20_kg_s - (0.2*stack_m_H20_kg_s) - intercooler_air_air.m_vapor_kg_s
 
     #TODO shift to heat exchanger
-    Cp1 = intercooler_air_air.calculate_specific_heat("coolant")
-    Cp2 =intercooler_air_air.cp_water_coolprop()
-    print(f"Cp1: {Cp1:.4f} J/kg·K")
-    print(f"Cp2: {Cp2:.4f} J/kg·K")
-    print(f"Tin: {intercooler_air_air.coolant_T_in_K:.4f} ")
-    print(f"Pin: {intercooler_air_air.coolant_p_in_Pa:.4f} ")
 
+    #TODO change all the variables name later
 
     # 400K or 127 C is boiling point of water
-    intercooler_air_air.coolant_H2O_Qdot_W = (400 - intercooler_air_air.coolant_T_in_K)*intercooler_air_air.cp_water_coolprop()
+    intercooler_air_air.coolant_H2O_Qdot_W = intercooler_air_air.m_H20_kg_s * (400 - intercooler_air_air.coolant_T_in_K)*intercooler_air_air.cp_water_coolprop()
 
     intercooler_air_air.coolant_evap_Qdot_W = intercooler_air_air.m_H20_kg_s * 2180000 #enthalpy value
 
     intercooler_air_air.m_vaporization = (intercooler_air_air.primary_Qdot_W - intercooler_air_air.coolant_H2O_Qdot_W)/ 2180000
+
+
     # Apply the conditions
     if intercooler_air_air.m_H20_kg_s > 0:
         if intercooler_air_air.primary_Qdot_W  > (intercooler_air_air.coolant_H2O_Qdot_W +intercooler_air_air.coolant_evap_Qdot_W):
@@ -498,29 +495,30 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
                                                 +intercooler_air_air.coolant_evap_Qdot_W))/intercooler_air_air.calculate_specific_heat("coolant"))+ intercooler_air_air.coolant_T_in_K
 
         else:
-            intercooler_air_air.coolant_T_out_K = intercooler_air_air.calculate_coolant_T_out()
+            intercooler_air_air.coolant_T_out_K = intercooler_air_air.coolant_T_in_K
 
             intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s + intercooler_air_air.m_vaporization
     else:
-        intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s  # No change if intercooler_air_air_m_H2O_kg_s <= 0
+        intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s
         intercooler_air_air.coolant_T_out_K = (intercooler_air_air.primary_Qdot_W /intercooler_air_air.calculate_specific_heat("coolant"))- intercooler_air_air.coolant_T_in_K
 
-    # intercooler_air_air.coolant_T_out_K = intercooler_air_air.calculate_coolant_T_out()
+
+    print(f"current_idx: {current_idx}")
+
+    print(f"intercooler_air_air.coolant_T_out_K : {intercooler_air_air.coolant_T_out_K -273:.4f} ")
+
 
     intercooler_air_air.coolant_mean_T_K = (intercooler_air_air.coolant_T_out_K + intercooler_air_air.coolant_T_in_K) / 2
-
 
     intercooler_air_air.coolant_pressure_drop = intercooler_air_air.get_interpolated_pressure_drop(
         intercooler_air_air.coolant_T_in_K, intercooler_air_air.coolant_p_in_Pa, side="cold")
     if intercooler_air_air.coolant_pressure_drop < 0:
         intercooler_air_air.coolant_pressure_drop = 0
-
     intercooler_air_air.coolant_p_out_Pa = intercooler_air_air.coolant_p_in_Pa - intercooler_air_air.coolant_pressure_drop
 
-    intercooler_air_air.coolant_Qdot_W = intercooler_air_air.calculate_heat_flux(fluid_type="coolant")
+    # intercooler_air_air.coolant_Qdot_W = intercooler_air_air.calculate_heat_flux(fluid_type="coolant")
 
     intercooler_air_air.coolant_deltaT =  intercooler_air_air.coolant_T_out_K- intercooler_air_air.coolant_T_in_K
-
 
     # Instantiate the water separator
     water_separator = WaterSeparator(
@@ -531,17 +529,20 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     )
     water_separator.pressure_drop = water_separator.get_pressure_drop()
     water_separator.pressure_out = water_separator.pressure_in_Pa - water_separator.pressure_drop
+    print(f"NEWintercooler_air_air.coolant_T_out_K : {intercooler_air_air.coolant_T_out_K -273:.4f} ")
+
 
     # Instantiate the turbine
     turbine = Turbine(
         mass_estimator=_mass_estimator,
         isentropic_efficiency=_params_turbine.isentropic_efficiency,  # Turbine isentropic efficiency
-        temperature_in_K=intercooler_air_air.coolant_T_out_K ,  # Turbine inlet temperature for current_A
+        temperature_in_K=70.15+273 ,  # Turbine inlet temperature for current_A
         pressure_in_Pa=water_separator.pressure_out,  # Pressure from water separator outlet
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC14"],  # Turbine outlet pressure for current_A
         air_mass_flow_kg_s=humidifier.m_dot_total_wet_out  # Wet outlet mass flow from humidifier
     )
 
+    print(f"tebineT_out_K : {turbine.temperature_in_K -273:.4f} ")
 
     # Calculate turbine output temperature, efficiency, and power
     turbine.temperature_out_K = turbine.turbine_temperature_out()
@@ -573,7 +574,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Intercooler Air-Air Secondary(Cold) Temperature Difference (K)": f"{ intercooler_air_air.coolant_deltaT:.2f} ",
         "Intercooler Air-Air Secondary(Cold)  Pressure Drop (bara)": f"{intercooler_air_air.coolant_pressure_drop / 1e5:.4f} ",
         "Intercooler Air-Air Secondary(Cold)  Outlet Pressure (bara)": f"{intercooler_air_air.coolant_p_out_Pa / 1e5:.2f} ",
-        "Intercooler Air-Air Secondary(Cold)  Heat Transfer (kW)": f"{intercooler_air_air.coolant_Qdot_W/ 1000:.2f} ",
+        # "Intercooler Air-Air Secondary(Cold)  Heat Transfer (kW)": f"{intercooler_air_air.coolant_Qdot_W/ 1000:.2f} ",
 
         "mdot_vapor_4 (g/s)": f"{compressor.m_vapor_kg_s * 1000:.2f}",
         "mdot_vapor_11 (g/s)": f"{intercooler_air_air.m_vapor_kg_s* 1000:.2f}",
