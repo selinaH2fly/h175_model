@@ -13,7 +13,7 @@ import alphashape
 import os
 #
 from functools import partial, partialmethod
-from objectives_and_constraints import (nonlinear_constraint_Power, 
+from constraints import (nonlinear_constraint_Power, 
                          nonlinear_constraint_Temperature,
                          nonlinear_constraint_Temperature_delta,
                          nonlinear_constraint_Anode_Pressure,
