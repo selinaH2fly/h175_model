@@ -122,7 +122,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         pressure_in_Pa=inputs.pressures_Pa[current_idx]["PTC1"],  # Use pressure for the current
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC2"],  # Use pressure for the current
         compressor_map=compressor_map,
-        reference_ambient_conditions=(101325, 15 + 273.15)
+        reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K)
     )
 
     #Calculate mass flow of water vapor given temperature, pressure, RH_out, and total mass flow.
@@ -501,7 +501,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "Irismap_FL120.xlsx"
+    output_file = "Irismap_v1_FL120.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl

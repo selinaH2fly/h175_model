@@ -296,12 +296,14 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     if not converged:
         print("Warning: Solution did not converge within the maximum number of iterations")
 
-    #Start calculating with updated parameters after iteration
-    compressor.power_W = compressor.calculate_power()
+    # Proceed with calculations using final conditions
+    compressor.power_W = factor_parallel_compressor * compressor.calculate_power()
+    compressor.DC_power_W = compressor.power_W/ compressor.electric_efficiency
     compressor.RH_out = calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
+    compressor.cm = compressor.calculate_corrected_mass_flow()
+    compressor.PR = compressor.pressure_out_Pa/compressor.pressure_in_Pa
 
     # Re-instantiate the intercooler, air filter and humidifier with final compressor outlet conditions after convergence
-    # Instantiate and update the air-air intercooler with the compressor's outlet conditions
     intercooler_air_air = Intercooler(
         efficiency=_params_intercooler.efficiency,
         effectiveness=_params_intercooler.effectiveness_air_air,
@@ -468,7 +470,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     # mass flow of liquid water from stack
 
-    stack_m_H20_kg_s = (18.02* current_A *455)/(96485*42)/1000
+    stack_m_H20_kg_s = (18.02* current_A *455)/(96485*2)/1000
 
     intercooler_air_air.m_H20_kg_s = compressor.m_vapor_kg_s + stack_m_H20_kg_s - (0.2*stack_m_H20_kg_s) - intercooler_air_air.m_vapor_kg_s
 
@@ -548,21 +550,30 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Compressor Efficiency (%)": f"{compressor.isentropic_efficiency*100:.2f}",
         "Compressor Outlet Relative Humidity (%)": f"{compressor.RH_out:.2f}",
         "Compressor Power (kW)": f"{compressor.power_W / 1000:.2f}",
+        "DC  Input Power (kW)": f"{compressor.DC_power_W / 1000:.2f}",
+
         "Compressor Air Mass Flow Rate (g/s)": f"{dry_air_mass_flow_kg_s * 1000:.2f}",
 
-        "Intercooler Air-Air Primary(Warm) Outlet Temperature": f"{intercooler_air_air.primary_temperature_out_K - 273.15:.2f} °C",
-        "Intercooler Air-Air Primary(Warm) Temperature Difference": f"{intercooler_air_air.primary_deltaT:.2f} K",  # No conversion needed
-        "Intercooler Air-Air Primary(Warm) Pressure Drop": f"{intercooler_air_air.primary_pressure_drop / 1e5:.4f} bara",
-        "Intercooler Air-Air Primary(Warm) Outlet Pressure": f"{intercooler_air_air.primary_p_out_Pa/ 1e5:.2f} bara",
-        "Intercooler Air-Air Primary(Warm) Heat Transfer": f"{intercooler_air_air.primary_Qdot_W / 1000:.2f} kW",
-        "Intercooler Air-Air Primary(Warm) Mechanical Power Required(kW)": f"{intercooler_air_air.mechanical_power / 1000:.2f}",
+        "Intercooler Air-Air Primary(Warm) Outlet Temperature (°C)": f"{intercooler_air_air.primary_temperature_out_K - 273.15:.2f}",
+        "Intercooler Air-Air Primary(Warm) Temperature Difference( K)": f"{intercooler_air_air.primary_deltaT:.2f} ",
+        "Intercooler Air-Air Primary(Warm) Pressure Drop (bara)": f"{intercooler_air_air.primary_pressure_drop / 1e5:.4f} ",
+        "Intercooler Air-Air Primary(Warm) Outlet Pressure (bara)": f"{intercooler_air_air.primary_p_out_Pa/ 1e5:.2f} ",
+        "Intercooler Air-Air Primary(Warm) Heat Transfer (kW)": f"{intercooler_air_air.primary_Qdot_W / 1000:.2f} ",
+        "Intercooler Air-Air Primary(Warm) Mechanical Power Required( kW)": f"{intercooler_air_air.mechanical_power / 1000:.2f}",
 
-        "Intercooler Air-Air Secondary(Cold) Inlet Temperature": f"{intercooler_air_air.coolant_T_in_K - 273.15:.2f} °C",
-        "Intercooler Air-Air Secondary(Cold) Outlet Temperature": f"{intercooler_air_air.coolant_T_out_K- 273.15:.2f} °C",
-        "Intercooler Air-Air Secondary(Cold) Temperature Difference": f"{ intercooler_air_air.coolant_deltaT:.2f} K",  # No conversion needed
-        "Intercooler Air-Air Secondary(Cold)  Pressure Drop": f"{intercooler_air_air.coolant_pressure_drop / 1e5:.4f} bara",
-        "Intercooler Air-Air Secondary(Cold)  Outlet Pressure": f"{intercooler_air_air.coolant_p_out_Pa / 1e5:.2f} bara",
-        "Intercooler Air-Air Secondary(Cold)  Heat Transfer": f"{intercooler_air_air.coolant_Qdot_W/ 1000:.2f} kW",
+        "Intercooler Air-Air Secondary(Cold) Inlet Temperature (°C)": f"{intercooler_air_air.coolant_T_in_K - 273.15:.2f} ",
+        "Intercooler Air-Air Secondary(Cold) Outlet Temperature (°C)": f"{intercooler_air_air.coolant_T_out_K- 273.15:.2f} ",
+        "Intercooler Air-Air Secondary(Cold) Temperature Difference (K)": f"{ intercooler_air_air.coolant_deltaT:.2f} ",
+        "Intercooler Air-Air Secondary(Cold)  Pressure Drop (bara)": f"{intercooler_air_air.coolant_pressure_drop / 1e5:.4f} ",
+        "Intercooler Air-Air Secondary(Cold)  Outlet Pressure (bara)": f"{intercooler_air_air.coolant_p_out_Pa / 1e5:.2f} ",
+        "Intercooler Air-Air Secondary(Cold)  Heat Transfer (kW)": f"{intercooler_air_air.coolant_Qdot_W/ 1000:.2f} ",
+
+        "mdot_vapor_4 (g/s)": f"{compressor.m_vapor_kg_s * 1000:.2f}",
+        "mdot_vapor_11 (g/s)": f"{intercooler_air_air.m_vapor_kg_s* 1000:.2f}",
+        "mdot_stack_H20 (g/s)": f"{stack_m_H20_kg_s * 1000:.2f}",
+        "mdot_H2O_11 (g/s)": f"{intercooler_air_air.m_H20_kg_s* 1000:.2f}",
+        "mdot_H2O_12 (g/s)": f"{intercooler_air_air.coolant_out_mdot_in_kg_s *1000:.2f}",
+
 
         "Intercooler Air-Liquid Primary(Warm) Temperature Difference (K)": f"{intercooler_air_liquid.deltaT:.2f}",
         "Intercooler Air-Liquid Primary(Warm) Pressure Drop (bara)": f"{intercooler_air_liquid.pressure_drop / 1e5:.4f}",

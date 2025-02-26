@@ -274,9 +274,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         print("Warning: Solution did not converge within the maximum number of iterations")
 
     # Proceed with calculations using final conditions
-    compressor.power_W = compressor.calculate_power()
-
+    compressor.power_W = factor_parallel_compressor * compressor.calculate_power()
+    compressor.DC_power_W = compressor.power_W / compressor.electric_efficiency
     compressor.RH_out = calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
+    compressor.cm = compressor.calculate_corrected_mass_flow()
+    compressor.PR = compressor.pressure_out_Pa/compressor.pressure_in_Pa
 
     intercooler_air_liquid = Intercooler(
         efficiency=_params_intercooler.efficiency,
@@ -433,6 +435,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Compressor Efficiency (%)": f"{compressor.isentropic_efficiency*100:.2f}",
         "Compressor Outlet Relative Humidity (%)": f"{compressor.RH_out:.2f}",
         "Compressor Power (kW)": f"{compressor.power_W / 1000:.2f}",
+        "DC  Input Power (kW)": f"{compressor.DC_power_W / 1000:.2f}",
         "Compressor Air Mass Flow Rate (g/s)": f"{dry_air_mass_flow_kg_s * 1000:.2f}",
 
         "Intercooler Air-Liquid Primary(Warm) Temperature Difference (K)": f"{intercooler_air_liquid.deltaT:.2f}",
