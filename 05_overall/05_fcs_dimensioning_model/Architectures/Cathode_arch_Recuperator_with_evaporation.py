@@ -529,20 +529,17 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     )
     water_separator.pressure_drop = water_separator.get_pressure_drop()
     water_separator.pressure_out = water_separator.pressure_in_Pa - water_separator.pressure_drop
-    print(f"NEWintercooler_air_air.coolant_T_out_K : {intercooler_air_air.coolant_T_out_K -273:.4f} ")
 
 
     # Instantiate the turbine
     turbine = Turbine(
         mass_estimator=_mass_estimator,
-        isentropic_efficiency=_params_turbine.isentropic_efficiency,  # Turbine isentropic efficiency
-        temperature_in_K=70.15+273 ,  # Turbine inlet temperature for current_A
+        isentropic_efficiency=_params_turbine.isentropic_efficiency,
+        temperature_in_K=water_separator.temperature_in_K,
         pressure_in_Pa=water_separator.pressure_out,  # Pressure from water separator outlet
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC14"],  # Turbine outlet pressure for current_A
         air_mass_flow_kg_s=humidifier.m_dot_total_wet_out  # Wet outlet mass flow from humidifier
     )
-
-    print(f"tebineT_out_K : {turbine.temperature_in_K -273:.4f} ")
 
     # Calculate turbine output temperature, efficiency, and power
     turbine.temperature_out_K = turbine.turbine_temperature_out()
