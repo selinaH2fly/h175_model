@@ -475,20 +475,27 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     intercooler_air_air.m_H20_kg_s = compressor.m_vapor_kg_s + stack_m_H20_kg_s - (0.2*stack_m_H20_kg_s) - intercooler_air_air.m_vapor_kg_s
 
     #TODO shift to heat exchanger
+    Cp1 = intercooler_air_air.calculate_specific_heat("coolant")
+    Cp2 =intercooler_air_air.cp_water_coolprop()
+    print(f"Cp1: {Cp1:.4f} J/kg·K")
+    print(f"Cp2: {Cp2:.4f} J/kg·K")
+    print(f"Tin: {intercooler_air_air.coolant_T_in_K:.4f} ")
+    print(f"Pin: {intercooler_air_air.coolant_p_in_Pa:.4f} ")
+
 
     # 400K or 127 C is boiling point of water
-    intercooler_air_liquid.coolant_H2O_Qdot_W = (400 - intercooler_air_air.coolant_T_in_K)*intercooler_air_air.calculate_specific_heat("coolant")
+    intercooler_air_air.coolant_H2O_Qdot_W = (400 - intercooler_air_air.coolant_T_in_K)*intercooler_air_air.cp_water_coolprop()
 
-    intercooler_air_liquid.coolant_evap_Qdot_W = intercooler_air_air.m_H20_kg_s * 2180000 #enthalpy value
+    intercooler_air_air.coolant_evap_Qdot_W = intercooler_air_air.m_H20_kg_s * 2180000 #enthalpy value
 
-    intercooler_air_air.m_vaporization = (intercooler_air_liquid.primary_Qdot_W - intercooler_air_liquid.coolant_H2O_Qdot_W)/ 2180000
+    intercooler_air_air.m_vaporization = (intercooler_air_air.primary_Qdot_W - intercooler_air_air.coolant_H2O_Qdot_W)/ 2180000
     # Apply the conditions
     if intercooler_air_air.m_H20_kg_s > 0:
-        if intercooler_air_liquid.primary_Qdot_W  > (intercooler_air_liquid.coolant_H2O_Qdot_W +intercooler_air_liquid.coolant_evap_Qdot_W):
+        if intercooler_air_air.primary_Qdot_W  > (intercooler_air_air.coolant_H2O_Qdot_W +intercooler_air_air.coolant_evap_Qdot_W):
             intercooler_air_air.coolant_out_mdot_in_kg_s = intercooler_air_air.coolant_mdot_in_kg_s + intercooler_air_air.m_H20_kg_s
 
-            intercooler_air_air.coolant_T_out_K = ((intercooler_air_liquid.primary_Qdot_W -(intercooler_air_liquid.coolant_H2O_Qdot_W
-                                                +intercooler_air_liquid.coolant_evap_Qdot_W))/intercooler_air_air.calculate_specific_heat("coolant"))+ intercooler_air_air.coolant_T_in_K
+            intercooler_air_air.coolant_T_out_K = ((intercooler_air_air.primary_Qdot_W -(intercooler_air_air.coolant_H2O_Qdot_W
+                                                +intercooler_air_air.coolant_evap_Qdot_W))/intercooler_air_air.calculate_specific_heat("coolant"))+ intercooler_air_air.coolant_T_in_K
 
         else:
             intercooler_air_air.coolant_T_out_K = intercooler_air_air.calculate_coolant_T_out()
@@ -496,7 +503,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s + intercooler_air_air.m_vaporization
     else:
         intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s  # No change if intercooler_air_air_m_H2O_kg_s <= 0
-        intercooler_air_air.coolant_T_out_K = (intercooler_air_liquid.primary_Qdot_W /intercooler_air_air.calculate_specific_heat("coolant"))- intercooler_air_air.coolant_T_in_K
+        intercooler_air_air.coolant_T_out_K = (intercooler_air_air.primary_Qdot_W /intercooler_air_air.calculate_specific_heat("coolant"))- intercooler_air_air.coolant_T_in_K
 
     # intercooler_air_air.coolant_T_out_K = intercooler_air_air.calculate_coolant_T_out()
 
@@ -640,7 +647,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "simulation_results_evap_twoIC_FL120.xlsx"
+    output_file = "NEWsimulation_results_evap_twoIC_FL120.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
