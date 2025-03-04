@@ -308,12 +308,12 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         if consider_recup:
             # primary
             recuperator.primary_T_in_K = compressor.temperature_out_K
-            recuperator.primary_p_in_Pa = max(compressor.pressure_out_Pa, 1e-9)
+            recuperator.primary_p_in_Pa = max(compressor.pressure_out_Pa, pressure_ambient_Pa)
             
             #coolant
-            recuperator.coolant_T_in_K = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
+            recuperator.coolant_T_in_K = max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 273.15) 
             recuperator.coolant_mdot_in_kg_s = cathode_airflow_kg_s
-            recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, 1e-9)
+            recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, pressure_ambient_Pa)
             recuperator.calculate_outlet_temperature("primary")
             recuperator.calculate_outlet_temperature("coolant")
             recuperator.calculate_pressure_out("primary")
@@ -329,13 +329,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                 # Set turbine attributes
                 turbine_total_massflow_kg_s = recuperator.coolant_mdot_in_kg_s        
                 turbine.air_mass_flow_kg_s  = turbine_total_massflow_kg_s/factor_parallel_compressor
-                turbine.pressure_in_Pa      = max(recuperator.coolant_p_out_Pa, 1e-9)
+                turbine.pressure_in_Pa      = max(recuperator.coolant_p_out_Pa, pressure_ambient_Pa)
                 turbine.temperature_in_K    = recuperator.coolant_T_out_K
             else:
                 turbine_total_massflow_kg_s =  cathode_airflow_kg_s
                 turbine.air_mass_flow_kg_s  =  turbine_total_massflow_kg_s/factor_parallel_compressor
-                turbine.pressure_in_Pa      =  max(pressure_cathode_out_bop_Pa, 1e-9)
-                turbine.temperature_in_K    =  max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), 1e-9) 
+                turbine.pressure_in_Pa      =  max(pressure_cathode_out_bop_Pa, pressure_ambient_Pa)
+                turbine.temperature_in_K    =  max(convert(optimized_temp_coolant_outlet_degC, "degC", "K"), temperature_ambient_K) 
 
             # Compute the turbine power        
             turbine_shaft_power_W = turbine.calculate_power()
