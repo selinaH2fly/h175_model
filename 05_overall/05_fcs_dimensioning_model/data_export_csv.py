@@ -151,17 +151,17 @@ def plot_components(consider_recup):
     
     # Define function to add a text box
     def add_text_box_T_p(ax, x, y, Temp, prs):
-        ax.text(x, y, f"T = {Temp} K", fontsize=12, ha='left', va='center_baseline', color='red',
+        ax.text(x, y, f"$T = {Temp}$ K", fontsize=12, ha='left', va='center_baseline', color='red',
                 bbox=dict(facecolor='None', edgecolor='None'))
-        ax.text(x, y - 0.06, f"p = {prs} bar", fontsize=12, ha='left', va='center_baseline', color='blue',
+        ax.text(x, y - 0.06, f"$p = {prs}$ bar", fontsize=12, ha='left', va='center_baseline', color='blue',
                 bbox=dict(facecolor='None', edgecolor='None'))
     
     def add_text_box_P(ax, x, y, P):
-        ax.text(x, y, f"P = {P} kW", fontsize=12, ha='left', va='center_baseline', color='green',
+        ax.text(x, y, f"$P = {P}$ kW", fontsize=12, ha='left', va='center_baseline', color='green',
                 bbox=dict(facecolor='None', edgecolor='None'))
         
     def add_text_box_Q(ax, x, y, Q):
-        ax.text(x, y, f"Q = {Q} kW", fontsize=12, ha='left', va='center_baseline', color='black',
+        ax.text(x, y, f"$\\dot{{Q}} = {Q}$ kW", fontsize=12, ha='left', va='center_baseline', color='black',
                 bbox=dict(facecolor='None', edgecolor='None'))
         
     def load_and_filter_csvs():
