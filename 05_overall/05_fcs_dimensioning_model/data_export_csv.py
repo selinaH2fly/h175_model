@@ -311,7 +311,7 @@ def plot_components(consider_recup):
 
     
     if consider_recup == True:
-        plt.savefig('TOS_PnID_Overview_recoup.png', bbox_inches='tight')
+        plt.savefig('TOS_PnID_Overview_Recup.png', bbox_inches='tight')
     else:
         plt.savefig('TOS_PnID_Overview.png', bbox_inches='tight')
         
