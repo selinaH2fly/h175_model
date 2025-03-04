@@ -252,8 +252,8 @@ class Recuperator_Parameters:
     def __init__(self):
         self.effectiveness = 0.75 # value should be investigated..
         self.primary_fluid = "Air" # after Compressor out 
-        self.coolant_fluid = "Air" # before Turbine in
-        self.ALLOWED_FLUIDS = ['Air']
+        self.coolant_fluid = "MoistAir" # before Turbine in
+        self.coolant_rh = 1 # rel. humidity is derated in case of water mole fraction exceeding max. value of 0.94
         self.primary_nominal_pressure_drop_Pa = 0.04*1e5
         self.primary_nominal_flow_rate_kg_s = 0.130
         self.coolant_nominal_pressure_drop_Pa = 0.04*1e5
