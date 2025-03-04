@@ -162,3 +162,8 @@ def convert(value, input_unit , target_unit, fluid="Air", temperature=20, pressu
 # Pressure conversion: bar to Pascals
 #Inlet_Pressure_bar = 1.01325  # Inlet pressure in bar
 #outlet_Pressure_Pa = convert(Inlet_Pressure_bar, "Pa")
+
+# Temperature conversion: K to degC
+# temperature_K = 293.15
+# temperature_degC = convert(temperature_K, input_unit="K", target_unit="degC")
+# print(f"Temperature in °C: {temperature_degC}")

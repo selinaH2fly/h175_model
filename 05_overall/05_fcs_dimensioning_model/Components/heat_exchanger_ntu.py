@@ -8,9 +8,9 @@ class HeatExchanger_NTU:
     
     def __init__(self, effectiveness = 1.0, 
                  primary_fluid = "Air", primary_mdot_in_kg_s = 0, primary_T_in_K = 293.15, primary_p_in_Pa = 101325,
-                 primary_nominal_pressure_drop_Pa = 0.04*1e5, primary_nominal_flow_rate_kg_s = 0.130, primary_rh = 0.5,
+                 primary_nominal_pressure_drop_Pa = 0.04*1e5, primary_nominal_flow_rate_kg_s = 0.130, primary_rh = 1,
                  coolant_fluid = "Water", coolant_mdot_in_kg_s = 0, coolant_T_in_K = 0, coolant_p_in_Pa = 101325,
-                 coolant_nominal_pressure_drop_Pa = 0.04*1e5, coolant_nominal_flow_rate_kg_s = 0.130, coolant_rh = 0.5,
+                 coolant_nominal_pressure_drop_Pa = 0.04*1e5, coolant_nominal_flow_rate_kg_s = 0.130, coolant_rh = 1,
                  ALLOWED_FLUIDS = ['Water', 'Air', 'MEG', 'H2', 'MoistAir']):
         
         self.effectiveness = effectiveness
@@ -59,10 +59,31 @@ class HeatExchanger_NTU:
         """
 
         if fluid_type == "primary":
-            specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.primary_T_in_K, 'P', self.primary_p_in_Pa, self.primary_fluid) if self.primary_fluid != 'MoistAir' else HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa, "RH", self.primary_rh)
+            if self.primary_fluid == "MoistAir":
+                try:
+                    specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa, "RH", self.primary_rh)
+                except ValueError as e:
+                    if  "The water mole fraction value" in str(e):
+                        # print("Water mole fraction for primary fluid exceeded the limit. Lowering RH...")
+                        specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa, "Y", 0.94)
+                    else:
+                        raise                
+            else:
+                specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.primary_T_in_K, 'P', self.primary_p_in_Pa, self.primary_fluid)
             self.primary_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
         elif fluid_type == "coolant":
-            specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.coolant_T_in_K, 'P', self.coolant_p_in_Pa, self.coolant_fluid) if self.coolant_fluid != 'MoistAir' else HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "RH", self.coolant_rh)
+            if self.coolant_fluid == "MoistAir":
+                try:
+                    specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "RH", self.coolant_rh)
+                except ValueError as e:
+                    if  "The water mole fraction value" in str(e):
+                        # print("Water mole fraction for coolant exceeded the limit. Lowering RH...")
+                        specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "Y", 0.94)
+                    else:
+                        raise                
+            else:
+                specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.coolant_T_in_K, 'P', self.coolant_p_in_Pa, self.coolant_fluid)
+
             self.coolant_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
         else:
             raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
@@ -136,19 +157,21 @@ class Recuperator(HeatExchanger_NTU):
     
 #%% Example usage of the code:
 
-# # Create an instance of Intercooler
+# Create an instance of Intercooler
 # recuperator_ntu = Recuperator(
 #     effectiveness=0.75,
 #     primary_fluid="Air",
-#     coolant_fluid="Air",
-#     # coolant_fluid="MoistAir",
+#     # primary_fluid="MoistAir",
 #     primary_mdot_in_kg_s=0.13,
 #     primary_T_in_K=472.0,
 #     primary_p_in_Pa=3.2e5,
+#     primary_rh=1,
+#     # coolant_fluid="Air",
+#     coolant_fluid="MoistAir",
 #     coolant_mdot_in_kg_s=0.13,
-#     coolant_T_in_K=340.0,
-#     coolant_p_in_Pa=2.6e5
-#     # coolant_rh=0.5
+#     coolant_T_in_K=360,
+#     coolant_p_in_Pa=0.64e5,
+#     coolant_rh=1
 # )
 
 # # Calculate specific heat primary fluid

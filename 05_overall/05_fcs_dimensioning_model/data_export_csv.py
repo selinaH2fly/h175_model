@@ -1,6 +1,8 @@
 import csv
 import os
 
+from basic_physics import convert
+
 def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_count, 
                   flight_level_100ft, consider_turbine,consider_recup, end_of_life, 
                   multiobjective_weighting, filename='optimized_input_data.csv'):
@@ -151,7 +153,7 @@ def plot_components(consider_recup):
     
     # Define function to add a text box
     def add_text_box_T_p(ax, x, y, Temp, prs):
-        ax.text(x, y, f"$T = {Temp}$ K", fontsize=12, ha='left', va='center_baseline', color='red',
+        ax.text(x, y, f"$T = {Temp}$°C", fontsize=12, ha='left', va='center_baseline', color='red',
                 bbox=dict(facecolor='None', edgecolor='None'))
         ax.text(x, y - 0.06, f"$p = {prs}$ bar", fontsize=12, ha='left', va='center_baseline', color='blue',
                 bbox=dict(facecolor='None', edgecolor='None'))
@@ -251,8 +253,9 @@ def plot_components(consider_recup):
     y2 = 0.25
         
     # Compressor T,p IN
+    temperature_degC = convert(extracted_data['Compressor.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
     add_text_box_T_p(ax, 1.83, y, 
-                     f"{extracted_data['Compressor.csv']['temperature_in_K'].iloc[0]:.0f}", 
+                     f"{temperature_degC:.0f}",
                      f"{extracted_data['Compressor.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
     
     # Compressor P
@@ -260,14 +263,16 @@ def plot_components(consider_recup):
                    f"{extracted_data['Compressor.csv']['compressor_shaft_power_W'].iloc[0] / 1000:.0f}")
     
     # Compressor T,p OUT
-    add_text_box_T_p(ax, 1.28, y, 
-                     f'{extracted_data["Compressor.csv"]["temperature_out_K"].iloc[0]:.0f}',
+    temperature_degC = convert(extracted_data['Compressor.csv']['temperature_out_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 1.28, y,
+                     f"{temperature_degC:.0f}", 
                      f"{extracted_data['Compressor.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
     
     # Recuperator T,p OUT
     if consider_recup:
+        temperature_degC = convert(extracted_data['Recuperator.csv']['primary_T_out_K'].iloc[0], input_unit="K", target_unit="degC")
         add_text_box_T_p(ax, 0.76, y,
-                     f'{extracted_data["Recuperator.csv"]["primary_T_out_K"].iloc[0]:.0f}', 
+                     f"{temperature_degC:.0f}", 
                      f"{extracted_data['Recuperator.csv']['primary_p_out_Pa'].iloc[0] / 100000:.2f}")
     
     # Intercooler Qdot
@@ -275,8 +280,9 @@ def plot_components(consider_recup):
                     f"{extracted_data['Intercooler.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
 
     # Stack T,p IN
-    add_text_box_T_p(ax, 0.21, y, 
-                     f'{extracted_data["Stack.csv"]["temp_coolant_in_K"].iloc[0]:.0f}', 
+    temperature_degC = convert(extracted_data['Stack.csv']['temp_coolant_in_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 0.21, y,
+                     f"{temperature_degC:.0f}", 
                      f"{extracted_data['Stack.csv']['pressure_cathode_in_bara'].iloc[0]:.2f}")  # Assuming already in bar
     
     # Stack Qdot
@@ -289,20 +295,23 @@ def plot_components(consider_recup):
     
     # Stack Out
     if consider_recup:
-        add_text_box_T_p(ax, 0.5, y2, 
-                         f'{extracted_data["Recuperator.csv"]["coolant_T_in_K"].iloc[0]:.0f}', 
+        temperature_degC = convert(extracted_data['Recuperator.csv']['coolant_T_in_K'].iloc[0], input_unit="K", target_unit="degC")
+        add_text_box_T_p(ax, 0.5, y2,
+                         f"{temperature_degC:.0f}", 
                          f"{extracted_data['Recuperator.csv']['coolant_p_in_Pa'].iloc[0] / 100000:.2f}")
         add_text_box_Q(ax, 1.28, 0.45, 
                        f"{extracted_data['Recuperator.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
     
     # Turbine IN
-    add_text_box_T_p(ax, 1.28, y2, 
-                     f'{extracted_data["Turbine.csv"]["temperature_in_K"].iloc[0]:.0f}', 
+    temperature_degC = convert(extracted_data['Turbine.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 1.28, y2,
+                     f"{temperature_degC:.0f}", 
                      f"{extracted_data['Turbine.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
     
     # Turbine OUT
-    add_text_box_T_p(ax, 1.83, y2, 
-                     f'{extracted_data["Turbine.csv"]["temperature_out_K"].iloc[0]:.0f}', 
+    temperature_degC = convert(extracted_data['Turbine.csv']['temperature_out_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 1.83, y2,
+                     f"{temperature_degC:.0f}", 
                      f"{extracted_data['Turbine.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
     
     # Turbine Power
