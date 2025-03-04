@@ -157,19 +157,21 @@ class Recuperator(HeatExchanger_NTU):
     
 #%% Example usage of the code:
 
-# # Create an instance of Intercooler
+# Create an instance of Intercooler
 # recuperator_ntu = Recuperator(
 #     effectiveness=0.75,
 #     primary_fluid="Air",
-#     coolant_fluid="Air",
-#     # coolant_fluid="MoistAir",
+#     # primary_fluid="MoistAir",
 #     primary_mdot_in_kg_s=0.13,
 #     primary_T_in_K=472.0,
 #     primary_p_in_Pa=3.2e5,
+#     primary_rh=1,
+#     # coolant_fluid="Air",
+#     coolant_fluid="MoistAir",
 #     coolant_mdot_in_kg_s=0.13,
-#     coolant_T_in_K=340.0,
-#     coolant_p_in_Pa=2.6e5
-#     # coolant_rh=0.5
+#     coolant_T_in_K=360,
+#     coolant_p_in_Pa=0.64e5,
+#     coolant_rh=1
 # )
 
 # # Calculate specific heat primary fluid
