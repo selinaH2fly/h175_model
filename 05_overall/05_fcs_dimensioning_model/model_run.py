@@ -11,13 +11,14 @@ from parameters import Physical_Parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
+from basic_physics import  convert
  
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
                              compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
     
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
-
+    
     # Set the random seed for reproducibility
     if _params_optimization.seed is not None:
         random.seed(_params_optimization.seed)
@@ -64,9 +65,12 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
+    _params_optimization.bounds[3] = (np.array(_params_optimization.bounds[3]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[3]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    
     for name, value, bound in zip(gpr_model_cell_voltage.feature_names, results.optimized_input, _params_optimization.bounds):
-        lower_bound_formatted = f"{bound[0]}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
-        upper_bound_formatted = f"{bound[1]}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
+        lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
+        upper_bound_formatted = f"{bound[1]:.2f}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
         print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")
 
     print(f"\nOptimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
