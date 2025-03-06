@@ -30,10 +30,6 @@ class Input:
         ptc9_values = [1.04,1.05,2.17,2.67,2.78,2.77,2.75]# Pressure after stack
         ptc10_values = [1.059,1.061,1.9097, 2.78, 2.9, 2.8907,2.88]
 
-        # ptc8_values = [1.1,2.86,2.96] # Pressure before stack
-        # ptc9_values = [1.05,2.74,2.76]# Pressure after stack
-        # ptc10_values = [1.061, 2.8224, 2.8907]
-
         # Populate data dynamically for each stack current level
         for idx, current in enumerate(self.stack_current_levels):
             # Calculate and store pressures (bara) for each point
@@ -45,9 +41,9 @@ class Input:
             ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
             self.pressures_bara.append({
-                "PTC1": 0.63,  # Ambient pressure for FL120
+                # "PTC1": 0.63,  # Ambient pressure for FL120
                 # "PTC1": 0.833,  # Ambient pressure for FL50
-                # "PTC1": 1.003,  # Ambient pressure for sea level
+                "PTC1": 1.003,  # Ambient pressure for sea level
                 "PTC2": ptc2,  # Pressure after compressor
                 "PTC3": ptc3,  # Pressure after intercooler, air-air
                 "PTC4": ptc4,  # Pressure after intercooler, air-liquid
@@ -57,9 +53,9 @@ class Input:
                 "PTC9": ptc9_values[idx],  # Pressure after stack
                 "PTC10": ptc10_values[idx],  # Pressure after stack
 
-                "PTC14": 0.64, # Pressure after turbine exhaust
+                # "PTC14": 0.64, # Pressure after turbine exhaust
                 # "PTC14": 0.843,  # Pressure after turbine exhaust,FL50
-                # "PTC14": 1.013 # Pressure after turbine exhaust,sea level
+                "PTC14": 1.013 # Pressure after turbine exhaust,sea level
             })
 
             # # Predefined values for temperatures based on the relationships in the image
@@ -73,7 +69,7 @@ class Input:
             #
             # ttc8_values = [ttc8_mapping.get(current, 50) for current in self.stack_current_levels]
 
-            ttc8_values = [60 if current != 40.3 else 53 for current in self.stack_current_levels]
+            # ttc8_values = [60 if current != 40.3 else 53 for current in self.stack_current_levels]
 
             ttc8_values = [53, 60, 60, 60, 60, 60, 60]
             ttc7_values = ttc8_values
@@ -88,9 +84,9 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    "TTC1": 16.3,  # Ambient temperature for FL120
+                    # "TTC1": 16.3,  # Ambient temperature for FL120
                     # "TTC1": 30.3,  # Ambient temperature for FL50
-                    # "TTC1": 40,  # Ambient temperature for sea level
+                    "TTC1": 40,  # Ambient temperature for sea level
                     "TTC4": ttc4_values[idx],  # Derived value
                     "TTC5": ttc5_values[idx],  # Fixed value
                     "TTC7": ttc7_values[idx],  # Derived value
