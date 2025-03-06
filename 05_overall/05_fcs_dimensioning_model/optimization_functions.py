@@ -76,7 +76,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_coolant_pump = parameters.Coolant_Pump_Parameters()
     _params_radiator = parameters.Radiator_Parameters()
     _params_stack = parameters.Stack_Parameters()
-    _params_bop_surrogate = parameters.BoP_Surrogate_Parameters()
+    _params_bop_surrogate = parameters.BoP_Surrogate_Parameters() 
     _params_EoL = parameters.EoL_Parameters()
     _params_physics = parameters.Physical_Parameters()
     _params_intercooler = parameters.Intercooler_Parameters()
@@ -92,7 +92,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Adjust pressures of bounds to altitude
     _params_optimization.bounds[3] = (np.array(_params_optimization.bounds[3]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()# - convert(pressure_ambient_FL0_Pa, 'Pa','bar')
-    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[3]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()#- convert(pressure_ambient_FL0_Pa, 'Pa','bar')
+    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()#- convert(pressure_ambient_FL0_Pa, 'Pa','bar')
     
     # Load DoE-Data 
     DoE_data, _ = data_processing.load_high_amp_doe_data()
