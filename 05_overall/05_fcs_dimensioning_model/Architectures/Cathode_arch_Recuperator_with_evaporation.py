@@ -467,12 +467,13 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     # Calculate vapor mass flow (m_vapor)
     intercooler_air_air.m_vapor_kg_s = (Y * intercooler_air_air.coolant_mdot_in_kg_s) / (1 + Y)
-
     # mass flow of liquid water from stack
 
     stack_m_H20_kg_s = (18.02* current_A *455)/(96485*2)/1000
-
     intercooler_air_air.m_H20_kg_s = compressor.m_vapor_kg_s + stack_m_H20_kg_s - (0.2*stack_m_H20_kg_s) - intercooler_air_air.m_vapor_kg_s
+
+    if intercooler_air_air.m_H20_kg_s < 0:
+        intercooler_air_air.m_H20_kg_s = 0
 
     #TODO shift to heat exchanger
 
@@ -484,7 +485,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     intercooler_air_air.coolant_evap_Qdot_W = intercooler_air_air.m_H20_kg_s * 2180000 #enthalpy value
 
     intercooler_air_air.m_vaporization = (intercooler_air_air.primary_Qdot_W - intercooler_air_air.coolant_H2O_Qdot_W)/ 2180000
-
 
     # Apply the conditions
     if intercooler_air_air.m_H20_kg_s > 0:
@@ -500,10 +500,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s + intercooler_air_air.m_vaporization
     else:
         intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s
-        intercooler_air_air.coolant_T_out_K = (intercooler_air_air.primary_Qdot_W /intercooler_air_air.calculate_specific_heat("coolant"))- intercooler_air_air.coolant_T_in_K
-
-
-
+        intercooler_air_air.coolant_T_out_K = (intercooler_air_air.primary_Qdot_W /(intercooler_air_air.coolant_mdot_in_kg_s * intercooler_air_air.calculate_specific_heat("coolant")))+ intercooler_air_air.coolant_T_in_K
 
 
     intercooler_air_air.coolant_mean_T_K = (intercooler_air_air.coolant_T_out_K + intercooler_air_air.coolant_T_in_K) / 2
@@ -553,10 +550,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     turbine.power_W = turbine.calculate_power()
     compressor.DC_power_W = (compressor.power_W - turbine.power_W)/ compressor.electric_efficiency
 
-    print(f"current_idx: {current_idx}")
-    print(f"turbine.temperature_in_K : {turbine.temperature_in_K-273.15:.4f} ")
-
-    print(f"turbine.temperature_out_K : {turbine.temperature_out_K - 273.15 :.4f} ")
     # Dictionary to store the results with converted units
     results = {
         "Compressor Inlet Temperature (°C)": f"{compressor.temperature_in_K - 273.15:.2f}",
@@ -569,7 +562,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Compressor Power (kW)": f"{compressor.power_W / 1000:.2f}",
         "DC  Input Power (kW)": f"{compressor.DC_power_W / 1000:.2f}",
 
-        "Compressor Air Mass Flow Rate (g/s)": f"{dry_air_mass_flow_kg_s * 1000:.2f}",
+        "Each Compressor Air Mass Flow Rate (g/s)": f"{compressor.air_mass_flow_kg_s * 1000:.2f}",
 
         "Intercooler Air-Air Primary(Warm) Outlet Temperature (°C)": f"{intercooler_air_air.primary_temperature_out_K - 273.15:.2f}",
         "Intercooler Air-Air Primary(Warm) Temperature Difference( K)": f"{intercooler_air_air.primary_deltaT:.2f} ",
@@ -619,7 +612,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Turbine Inlet Pressure (bara)": f"{turbine.pressure_in_Pa / 1e5:.4f}",
         "Turbine Outlet Pressure (bara)": f"{turbine.pressure_out_Pa / 1e5:.4f}",
         "Turbine Efficiency (%)": f"{turbine.isentropic_efficiency * 100:.2f}",
-        "Turbine Power (kW)": f"{turbine.power_W / 1000:.6f}",
+        "Turbine Power (kW)": f"{turbine.power_W / 1000:.2f}",
         "Net Power (kW)": f"{(compressor.power_W - turbine.power_W) / 1000:.2f}",
     }
 
@@ -659,7 +652,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "Simulation_results_evap_twoIC_FL120_6March.xlsx"
+    output_file = "SL_Simulation_results_evap_twoIC_FL120_6March.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
