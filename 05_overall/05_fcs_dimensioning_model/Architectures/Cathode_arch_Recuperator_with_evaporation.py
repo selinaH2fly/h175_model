@@ -95,6 +95,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Calculate dry air mass flow based on stoich_cathode and stack current
     dry_air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=stoich_cathode, current_A=current_A,
                                                    cellcount=cellcount)
+    stack_dry_air_mass_flow_kg_s = dry_air_mass_flow_kg_s + dry_air_mass_flow_kg_s * 0.1
 
     # Calculate the oxygen mass flow rate consumed in the stack
     depleted_o2 = compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
@@ -114,7 +115,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         mass_estimator=_mass_estimator,
         isentropic_efficiency=_params_compressor.isentropic_efficiency,  # Use dynamic efficiency
         electric_efficiency=_params_compressor.electric_efficiency,
-        air_mass_flow_kg_s=dry_air_mass_flow_kg_s/factor_parallel_compressor ,
+        air_mass_flow_kg_s=stack_dry_air_mass_flow_kg_s /factor_parallel_compressor ,
         temperature_in_K=inputs.temperatures_K[current_idx]["TTC1"],  # Use temperature for the current
         pressure_in_Pa=inputs.pressures_Pa[current_idx]["PTC1"],  # Use pressure for the current
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC2"],  # Use pressure for the current
@@ -233,7 +234,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         #Set up the air filter with the latest calculated pressure out
         air_filter = FuelCellAirFilter(
-            air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,
+            air_mass_flow_kg_s=dry_air_mass_flow_kg_s,
             temperature_in_K=intercooler_air_liquid.primary_T_out_K,
             pressure_in_Pa=intercooler_air_liquid_primary_p_out_Pa,  # Set inlet pressure here
             temperature_out_K=intercooler_air_liquid.primary_T_out_K,
@@ -250,8 +251,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         # Instantiate the humidifier
         humidifier = Humidifier(
-            dry_air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,  # Mass flow rate from intercooler
-            stack_air_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s,
+            dry_air_mass_flow_kg_s=dry_air_mass_flow_kg_s,  # Mass flow rate from intercooler
+            stack_air_mass_flow_kg_s = dry_air_mass_flow_kg_s,
             o2_mass_flow_rate=depleted_o2,  # Oxygen mass flow rate
             dry_air_temperature_in_K=intercooler_air_liquid.primary_T_out_K,  # Temperature after intercooler
             dry_air_rh_in=intercooler_air_liquid.RH/100,  # Relative humidity of dry air inlet
@@ -298,7 +299,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     # Proceed with calculations using final conditions
     compressor.power_W = factor_parallel_compressor * compressor.calculate_power()
-    compressor.DC_power_W = compressor.power_W/ compressor.electric_efficiency
     compressor.RH_out = calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
     compressor.cm = compressor.calculate_corrected_mass_flow()
     compressor.PR = compressor.pressure_out_Pa/compressor.pressure_in_Pa
@@ -344,7 +344,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         primary_p_in_Pa=intercooler_air_air.primary_p_out_Pa,
         primary_T_in_K=intercooler_air_air.primary_temperature_out_K,
         primary_T_out_K=inputs.temperatures_K[current_idx]["TTC4"],
-        primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s * factor_parallel_compressor,
+        primary_mdot_in_kg_s=intercooler_air_air.primary_mdot_in_kg_s,
         coolant_T_in_K=inputs.temperatures_K[current_idx]["TTC10"] ,
         coolant_mdot_in_kg_s=_params_intercooler.coolant_mdot_in_kg_s
     )
@@ -376,7 +376,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     # Instantiate the air filter with an initial guess for pressure_out_Pa
     air_filter = FuelCellAirFilter(
-        air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,
+        air_mass_flow_kg_s=dry_air_mass_flow_kg_s,
         temperature_in_K=intercooler_air_liquid.primary_T_out_K,
         temperature_out_K=intercooler_air_liquid.primary_T_out_K,
         pressure_in_Pa=intercooler_air_liquid.primary_p_out_Pa,
@@ -503,9 +503,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         intercooler_air_air.coolant_T_out_K = (intercooler_air_air.primary_Qdot_W /intercooler_air_air.calculate_specific_heat("coolant"))- intercooler_air_air.coolant_T_in_K
 
 
-    print(f"current_idx: {current_idx}")
 
-    print(f"intercooler_air_air.coolant_T_out_K : {intercooler_air_air.coolant_T_out_K -273:.4f} ")
 
 
     intercooler_air_air.coolant_mean_T_K = (intercooler_air_air.coolant_T_out_K + intercooler_air_air.coolant_T_in_K) / 2
@@ -535,16 +533,30 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     turbine = Turbine(
         mass_estimator=_mass_estimator,
         isentropic_efficiency=_params_turbine.isentropic_efficiency,
-        temperature_in_K=water_separator.temperature_in_K,
+        temperature_in_K=intercooler_air_air.coolant_T_out_K,
         pressure_in_Pa=water_separator.pressure_out,  # Pressure from water separator outlet
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC14"],  # Turbine outlet pressure for current_A
         air_mass_flow_kg_s=humidifier.m_dot_total_wet_out  # Wet outlet mass flow from humidifier
     )
 
+    turbine.temperature_in_K = intercooler_air_air.coolant_T_out_K
+
+    # Check if turbine_temp is negative and update the turbine's temperature_in_K attribute
+    if turbine.temperature_in_K < 0:
+        turbine.temperature_in_K = 273
+    else:
+        turbine.temperature_in_K = intercooler_air_air.coolant_T_out_K
+
+
     # Calculate turbine output temperature, efficiency, and power
     turbine.temperature_out_K = turbine.turbine_temperature_out()
     turbine.power_W = turbine.calculate_power()
+    compressor.DC_power_W = (compressor.power_W - turbine.power_W)/ compressor.electric_efficiency
 
+    print(f"current_idx: {current_idx}")
+    print(f"turbine.temperature_in_K : {turbine.temperature_in_K-273.15:.4f} ")
+
+    print(f"turbine.temperature_out_K : {turbine.temperature_out_K - 273.15 :.4f} ")
     # Dictionary to store the results with converted units
     results = {
         "Compressor Inlet Temperature (°C)": f"{compressor.temperature_in_K - 273.15:.2f}",
@@ -604,6 +616,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "Turbine Inlet Temperature (°C)": f"{turbine.temperature_in_K - 273.15:.2f}",
         "Turbine Outlet Temperature (°C)": f"{turbine.temperature_out_K - 273.15:.2f}",
+        "Turbine Inlet Pressure (bara)": f"{turbine.pressure_in_Pa / 1e5:.4f}",
+        "Turbine Outlet Pressure (bara)": f"{turbine.pressure_out_Pa / 1e5:.4f}",
         "Turbine Efficiency (%)": f"{turbine.isentropic_efficiency * 100:.2f}",
         "Turbine Power (kW)": f"{turbine.power_W / 1000:.6f}",
         "Net Power (kW)": f"{(compressor.power_W - turbine.power_W) / 1000:.2f}",
@@ -645,7 +659,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "NEWsimulation_results_evap_twoIC_FL120.xlsx"
+    output_file = "Simulation_results_evap_twoIC_FL120_6March.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
