@@ -18,9 +18,7 @@ from scipy.interpolate import interp1d
 class Input:
     def __init__(self):
         # Stack current levels
-        # self.stack_current_levels = [50,150,300,400,600]
-        self.stack_current_levels = [50,400,600]
-
+        self.stack_current_levels = [40.3,140.1,300.2,419.4,487,552.5,610.8]
         # Initialize data series
         self.pressures_bara = []
         self.temperatures_degC = []
@@ -28,13 +26,13 @@ class Input:
         self.humidity_rh = []
 
         # Predefined values for PTC8 and PTC9 pressures
-        # ptc8_values = [1.1,1.7,2.83,2.86,2.96] # Pressure before stack
-        # ptc9_values = [1.05,1.63,2.73,2.74,2.76]# Pressure after stack
-        # ptc10_values = [1.061,1.9097, 2.82, 2.8224, 2.8907]
+        ptc8_values = [1.11,1.16,2.33,2.83,2.96,2.96,2.96] # Pressure before stack
+        ptc9_values = [1.04,1.05,2.17,2.67,2.78,2.77,2.75]# Pressure after stack
+        ptc10_values = [1.059,1.061,1.9097, 2.78, 2.9, 2.8907,2.88]
 
-        ptc8_values = [1.1,2.86,2.96] # Pressure before stack
-        ptc9_values = [1.05,2.74,2.76]# Pressure after stack
-        ptc10_values = [1.061, 2.8224, 2.8907]
+        # ptc8_values = [1.1,2.86,2.96] # Pressure before stack
+        # ptc9_values = [1.05,2.74,2.76]# Pressure after stack
+        # ptc10_values = [1.061, 2.8224, 2.8907]
 
         # Populate data dynamically for each stack current level
         for idx, current in enumerate(self.stack_current_levels):
@@ -64,29 +62,25 @@ class Input:
                 # "PTC14": 1.013 # Pressure after turbine exhaust,sea level
             })
 
-            # Predefined values for temperatures based on the relationships in the image
-            ttc8_mapping = {
-                50: 53,
-                400: 70,
-                600: 70,
-            }
+            # # Predefined values for temperatures based on the relationships in the image
+            # ttc8_mapping = {
+            #     40.3: 53,
+            #     150: 60,
+            #     300: 66,
+            #     400: 70,
+            #     600: 70,
+            # }
+            #
+            # ttc8_values = [ttc8_mapping.get(current, 50) for current in self.stack_current_levels]
 
-            ttc8_values = [ttc8_mapping.get(current, 50) for current in self.stack_current_levels]
+            ttc8_values = [60 if current != 40.3 else 53 for current in self.stack_current_levels]
 
-            # ttc8_values = [75 if current != 20 else 53 for current in self.stack_current_levels]
-            # ttc8_values = [
-            #     67.5 if current == 20 else
-            #     60.70 if current == 50 else
-            #     64.88 if current == 92 else
-            #     75
-            #     for current in self.stack_current_levels
-            # ]
-
+            ttc8_values = [53, 60, 60, 60, 60, 60, 60]
             ttc7_values = ttc8_values
-            ttc4_values = [60,60,60]
+            ttc4_values = ttc8_values
             ttc5_values = ttc4_values
-            ttc9_values = [55,77.5,80]
-            ttc10_values = [53,70,70]
+            ttc9_values = [55,63,64.1,67.8,69.1,69.8,70.7]
+            ttc10_values = [53, 60, 60, 60, 60, 60, 60]
 
             # Initialize data series for temperatures
             self.temperatures_degC = []
@@ -105,7 +99,7 @@ class Input:
                     "TTC10": ttc10_values[idx]  # Derived from the table
                 })
             # Predefined stoichiometry values based on stack current levels
-            stoich_values = [2.9, 1.6,1.6]  # Corresponds to the provided stack current levels
+            stoich_values = [2.88,1.62,1.89,1.65,1.6,1.6,1.6]  # Corresponds to the provided stack current levels
 
             # Initialize data series for stoichiometry
             self.stoich_actual = []
@@ -117,8 +111,7 @@ class Input:
                 })
 
             # Predefined values for RH_out based on the relationships in the image
-            # rh8_values = [49, 73, 81, 72, 68, 67, 75, 72]
-            rh8_values = [69.3,66,55]
+            rh8_values = [65,65,65,65,65,65,55]
 
             # Initialize data series for humidity
             self.humidity_rh = []
