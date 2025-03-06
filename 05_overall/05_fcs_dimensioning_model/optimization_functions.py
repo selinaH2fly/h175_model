@@ -663,16 +663,16 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     optimization_converged = result.success
     print(f'\n{result.message}\n')
     
-    DoE_constraint = np.array([nlc_DoE_cathode_rh(result.x, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh = alphashape_cathode_rh), 
-                               nlc_DoE_cathode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode = alphashape_stoich_cathode),
-                               nlc_DoE_pressure_stack(result.x, evaluate_models = evaluate_models, 
-                                                      cell_voltage_model = cell_voltage_model, 
-                                                      alphashape_pressure_cathode = alphashape_pressure_cathode, 
-                                                      alphashape_pressure_anode = alphashape_pressure_anode),
-                               nlc_DoE_coolant(result.x, cell_voltage_model = cell_voltage_model, 
-                                               alphashape_temp_coolant_in = alphashape_temp_coolant_in, 
-                                               alphashape_temp_coolant_out = alphashape_temp_coolant_out),
-                               nlc_DoE_anode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_anode = alphashape_stoich_anode)])
+    # DoE_constraint = np.array([nlc_DoE_cathode_rh(result.x, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh = alphashape_cathode_rh), 
+    #                            nlc_DoE_cathode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode = alphashape_stoich_cathode),
+    #                            nlc_DoE_pressure_stack(result.x, evaluate_models = evaluate_models, 
+    #                                                   cell_voltage_model = cell_voltage_model, 
+    #                                                   alphashape_pressure_cathode = alphashape_pressure_cathode, 
+    #                                                   alphashape_pressure_anode = alphashape_pressure_anode),
+    #                            nlc_DoE_coolant(result.x, cell_voltage_model = cell_voltage_model, 
+    #                                            alphashape_temp_coolant_in = alphashape_temp_coolant_in, 
+    #                                            alphashape_temp_coolant_out = alphashape_temp_coolant_out),
+    #                            nlc_DoE_anode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_anode = alphashape_stoich_anode)])
     
     #check convergence criteria #TODO kill it
     #if optimization_converged:
