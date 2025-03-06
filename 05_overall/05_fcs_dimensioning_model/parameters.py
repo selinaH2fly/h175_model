@@ -125,6 +125,9 @@ class Assumptions:
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
+        #Stack pressure deltas for constraint: from PC manual
+        self.min_stack_pressure_delta_bar = 0.05
+        self.max_stack_pressure_delta_bar = 0.450
 
 # TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:

@@ -621,6 +621,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         nlc = [nlc_power, nlc_temp, nlc_anode, nlc_temp_delta]
 
     # Normalize the bounds
+    _params_optimization.bounds[4]#+ icao_atmosphere
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
                          zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]    
 
