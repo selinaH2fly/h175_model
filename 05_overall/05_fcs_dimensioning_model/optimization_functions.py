@@ -594,7 +594,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                              alphashape_stoich_cathode= alphashape_stoich_cathode)
     
     wrapper_nlc_DoE_pressure_stack = partial(nlc_DoE_pressure_stack,
-                                             evaluate_models = evaluate_models,
                                              cell_voltage_model = cell_voltage_model,
                                              alphashape_pressure_cathode = alphashape_pressure_cathode,
                                              alphashape_pressure_anode = alphashape_pressure_anode)
