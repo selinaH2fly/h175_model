@@ -4,7 +4,7 @@ import numpy as np
 import torch
 import argparse
 import random
-
+import time
 # Import custom classes and functions
 import parameters
 from parameters import Physical_Parameters
@@ -15,7 +15,7 @@ from basic_physics import  convert
  
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
                              compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
-    
+    runtime_start = time.time()
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
     
@@ -49,6 +49,13 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                                             compressor_map=compressor_map,
                                             end_of_life=end_of_life, multiobjective_weighting=multiobjective_weighting,
                                             constraint=constraint)
+    runtime_stop = time.time()
+    elapsed_time = runtime_stop - runtime_start
+
+    # Convert to minutes and seconds
+    minutes = int(elapsed_time // 60)
+    seconds = elapsed_time % 60
+
 
     system_power_W = results.stack_power_W          \
                         - results.compressor_total_assemblies_electrical_power_W \
@@ -82,14 +89,20 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Print the resultant power numbers
     label_width = 45
     value_width = 10
+    total_width = label_width + value_width + 7
     print(f"Resultant Power Numbers (at FL{str(flight_level_100ft)}):")
     print(f"  {'Stack (Gross) Power Estimate:':<{label_width}}  {results.stack_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Compressor Assembly Power Estimate:':<{label_width}} -{results.compressor_total_assemblies_electrical_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Recirculation Pump Power Estimate:':<{label_width}} -{results.reci_pump_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Coolant Pump Power Estimate:':<{label_width}} -{results.coolant_pump_power_W/1000:>{value_width}.2f} kW")
-    print("-" * (label_width + value_width + 7))
+    print("-" * (total_width))
     print(f"  {'System (Net) Power (s.t. Optimization):':<{label_width}} ={results.system_power_W/1000:>{value_width}.2f} kW")
-    print("-" * (label_width + value_width + 7))
+    print("-" * (total_width))
+    # Print runtime centered within the === line
+    runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
+    print(f"{runtime_str:^{total_width}}")
+    print("=" * total_width)
+    
     # print(f"{'Fixed Dependent Mass:':<{label_width}} {results.fixed_mass:>{value_width+3}.2f} kg")
     # print(f"{'Power Dependent Mass - Compressor:':<{label_width}} {results.compressor_mass_kg:>{value_width}.2f} kg")
     # print(f"{'Power Dependent Mass - Rezi Pump:':<{label_width}} {results.rezi_pump_mass_kg:>{value_width}.2f} kg")
