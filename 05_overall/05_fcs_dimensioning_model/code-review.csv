@@ -1,0 +1,5 @@
+sha,filename,url,lines,title,comment,priority,category,additional,id,private
+"","\optimization_functions.py","","45:25-45:25","Unnecessary imports","Let's discard all libraries and variables that are not used (anymore)","1","Best Practices","","5da5569d-92b7-4946-89ec-d559076b3ad3","0"
+"","\optimization_functions.py","","270:8-270:34","Norm-Litre","These are litres, for sure. But isnt't norm-litres defined by refering to std. conditions (i.e., density at std. conditions)?","2","Reliability","","ec68cfa3-96f7-4462-a070-97d5b121634e","0"
+"","\optimization_functions.py","","677:0-678:0","Convergence Tracking","SteNo thinks that the cnovergence tracking below is unnecessary since it's already covered by the results.success return value of the optimizer.","1","Maintainability","","d3942127-9dc9-4580-a5c1-56434a5e34c2","0"
+"","\optimization_functions.py","","387:0-388:0","Norm-Litre 2","These are not norm-litre per minute. 5 lines below we add it to nlpm and state that the results are nlpm.","2","Reliability","","5a4548ef-7314-4fb6-ac09-5c07b577f376","0"

@@ -387,10 +387,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
         
         # Calculate volume flow from tank in liter per minute at anode inlet for H2 
-        tank_anode_volume_flow_in_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
+        tank_anode_volume_flow_in_nlpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
 
-        # Calculate total anode stack flow in lpm
-        total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_lpm
+        # Calculate total anode stack flow in nlpm
+        total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_nlpm
         
         # Compute the anode pressure out  
         stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_nlpm) # TODO: compute based on bop surrogate method
