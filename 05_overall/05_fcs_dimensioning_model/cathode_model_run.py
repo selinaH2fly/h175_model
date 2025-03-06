@@ -41,9 +41,9 @@ class Input:
             ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
             self.pressures_bara.append({
-                # "PTC1": 0.63,  # Ambient pressure for FL120
+                "PTC1": 0.63,  # Ambient pressure for FL120
                 # "PTC1": 0.833,  # Ambient pressure for FL50
-                "PTC1": 1.003,  # Ambient pressure for sea level
+                # "PTC1": 1.003,  # Ambient pressure for sea level
                 "PTC2": ptc2,  # Pressure after compressor
                 "PTC3": ptc3,  # Pressure after intercooler, air-air
                 "PTC4": ptc4,  # Pressure after intercooler, air-liquid
@@ -53,9 +53,9 @@ class Input:
                 "PTC9": ptc9_values[idx],  # Pressure after stack
                 "PTC10": ptc10_values[idx],  # Pressure after stack
 
-                # "PTC14": 0.64, # Pressure after turbine exhaust
+                "PTC14": 0.64, # Pressure after turbine exhaust
                 # "PTC14": 0.843,  # Pressure after turbine exhaust,FL50
-                "PTC14": 1.013 # Pressure after turbine exhaust,sea level
+                # "PTC14": 1.013 # Pressure after turbine exhaust,sea level
             })
 
             # # Predefined values for temperatures based on the relationships in the image
@@ -84,9 +84,9 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    # "TTC1": 16.3,  # Ambient temperature for FL120
+                    "TTC1": 16.3,  # Ambient temperature for FL120
                     # "TTC1": 30.3,  # Ambient temperature for FL50
-                    "TTC1": 40,  # Ambient temperature for sea level
+                    # "TTC1": 40,  # Ambient temperature for sea level
                     "TTC4": ttc4_values[idx],  # Derived value
                     "TTC5": ttc5_values[idx],  # Fixed value
                     "TTC7": ttc7_values[idx],  # Derived value
