@@ -674,8 +674,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                                alphashape_temp_coolant_in = alphashape_temp_coolant_in, 
                                                alphashape_temp_coolant_out = alphashape_temp_coolant_out),
                                nlc_DoE_anode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_anode = alphashape_stoich_anode)])
-    #check convergence criteria
     
+    #check convergence criteria #TODO kill it
     #if optimization_converged:
     #    if constraint and all(x > 0 for x in DoE_constraint) and 0<= wrapper_nonlinear_constraint_Power(result.x) <=1000:
     #        optimization_converged="True"
@@ -694,7 +694,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     #    print("\n solution not converged \n")
    
 
-#TODO kill it    # Evaluate the models with the optimal input
+    # Evaluate the models with the optimal input
     results, components = evaluate_models(result.x, final_bool=True)
     
     # Update results
