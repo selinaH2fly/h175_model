@@ -620,12 +620,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
     
     if constraint:            
-        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_temp_delta]
+        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anode, nlc_temp_delta]
     else:
         nlc = [nlc_power, nlc_temp, nlc_anode, nlc_temp_delta]
 
     # Normalize the bounds
-    #_params_optimization.bounds[4]#+ icao_atmosphere
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
                          zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]    
 
