@@ -3,6 +3,8 @@ import pandas as pd
 from shapely.geometry import Point
 import matplotlib.pyplot as plt
 import alphashape
+import parameters
+_params_assumptions = parameters.Assumptions()
 
 # It didn't work to refactor the opt function so this will be an open TODO for later
     # was using this in obj_func.py, got:
@@ -41,11 +43,11 @@ def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
     reci_pump_power_W = result_models.reci_pump_power_W
     coolant_pump_power_W = result_models.coolant_pump_power_W
     #+ turbine_shaft_power_W 
-    power_balance_offset = stack.cell_voltage_V * stack.cellcount * stack.current_A \
+    power_balance_offset_W = stack.cell_voltage_V * stack.cellcount * stack.current_A \
         - compressor_total_assemblies_electrical_power_W - reci_pump_power_W  - coolant_pump_power_W \
             - power_constraint_kW * 1000
 
-    return power_balance_offset        
+    return power_balance_offset_W        
 
 # %% Constraint to ensure that the coolant outlet temperature is higher than the inlet temperature
 def nonlinear_constraint_Temperature(x, cell_voltage_model):
@@ -66,8 +68,11 @@ def nonlinear_constraint_Anode_Pressure(x, evaluate_models, cell_voltage_model):
     - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
     pressure_delta_stack_out = ((x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))+result_models.anode_pressure_drop_bar) \
     - ((x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3])+result_models.cathode_pressure_drop_bar))
-    return 1 if 0.45 >= pressure_delta_stack_in >= 0.05 and 0.45 >= pressure_delta_stack_out >= 0.05 else -1
+    return 1 if _params_assumptions.max_stack_pressure_delta_mbar >= pressure_delta_stack_in >= _params_assumptions.min_stack_pressure_delta_mbar and\
+                _params_assumptions.max_stack_pressure_delta_mbar >= pressure_delta_stack_out >= _params_assumptions.min_stack_pressure_delta_mbar \
+             else -1
 
+_params_assumptions.min_stack_pressure_delta_mbar
 # %% DOE Constraints
 
 def nlc_DoE_cathode_rh(x, cell_voltage_model, alphashape_cathode_rh):
