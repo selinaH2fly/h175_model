@@ -36,7 +36,8 @@ class Stack:
         self.temp_coolant_out_K         = None
         # further variables:
         self.pressure_cathode_out_bara  = None #pressure in - pressuredrop
-        self.pressure_anode_out_bara    = None #pressure in - pressuredrop 
+        self.pressure_anode_out_bara    = None #pressure in - pressuredrop
+        self.anode_pressure_drop_Pa        = None
 
     def calculate_pressure_drop_anode(self, anode_pressure_drop_model, optimized_current_A, anode_stack_flow_in_nlpm)->float:
         """
