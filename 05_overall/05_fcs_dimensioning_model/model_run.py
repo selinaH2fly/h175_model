@@ -68,7 +68,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     params_physics = Physical_Parameters()                   
     system_efficiency = round((system_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
 
-    results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency, specific_power_kW_kg=specific_power_kW_kg)
+    results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency, specific_power_kW_kg=specific_power_kW_kg, runtime_s = elapsed_time)
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")

@@ -55,6 +55,7 @@ class VariableContainer:
         "module_mass_kg",
         "ambient_pressure_Pa",
         "ambient_temperature_K",
+        "runtime_s"
     ])
 
     def __init__(self):
