@@ -36,8 +36,6 @@ _params_assumptions = parameters.Assumptions()
 def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
     result_models, components = evaluate_models(x)
     stack = components["stack"]
-    optimal_input = result_models.optimized_input
-    cell_voltage = result_models.optimized_cell_voltage_V
     compressor_total_assemblies_electrical_power_W = result_models.compressor_total_assemblies_electrical_power_W
     #turbine_shaft_power_W = result_models.turbine_shaft_power_W
     reci_pump_power_W = result_models.reci_pump_power_W
