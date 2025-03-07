@@ -60,17 +60,19 @@ def nonlinear_constraint_Temperature_delta(x,cell_voltage_model):
         - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])))
 
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
-def nonlinear_constraint_Anode_Pressure(x, evaluate_models, cell_voltage_model):
+def nlc_pressure_delta_anodeIn_cathodeOut(x, evaluate_models, cell_voltage_model):
     result_models, _ = evaluate_models(x)
     pressure_anode_in_bara = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))
-    pressure_anode_out_bara = pressure_anode_in_bara - result_models.anode_pressure_drop_bar
+    # pressure_anode_out_bara = pressure_anode_in_bara - result_models.anode_pressure_drop_bar
     pressure_cathode_in_bara = (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
     pressure_cathode_out_bara = pressure_cathode_in_bara - result_models.cathode_pressure_drop_bar
     pressure_delta_anodeIN_cathodeOUT_bara = pressure_anode_in_bara - pressure_cathode_out_bara
-    pressure_delta_anodeOUT_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_in_bara
-    
-    return 1 if _params_assumptions.max_stack_pressure_delta_bar >= pressure_delta_anodeIN_cathodeOUT_bara >= _params_assumptions.min_stack_pressure_delta_bar and\
-                _params_assumptions.max_stack_pressure_delta_bar >= pressure_delta_anodeOUT_cathodeIN_bara >= _params_assumptions.min_stack_pressure_delta_bar else -1
+    # pressure_delta_anodeOUT_ = pressure_anode_out_bara - pressure_cathode_in_bara
+
+    # return 1 if _params_assumptions.max_stack_pressure_delta_bar >= pressure_delta_anodeIN_cathodeOUT_bara >= _params_assumptions.min_stack_pressure_delta_bar and\
+    #             _params_assumptions.max_stack_pressure_delta_bar >= pressure_delta_anodeOUT_cathodeIN_bara >= _params_assumptions.min_stack_pressure_delta_bar else -1
+
+    return pressure_delta_anodeIN_cathodeOUT_bara
 
 
 # %% DOE Constraints

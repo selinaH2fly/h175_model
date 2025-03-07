@@ -16,7 +16,7 @@ from functools import partial, partialmethod
 from constraints import (nonlinear_constraint_Power, 
                          nonlinear_constraint_Temperature,
                          nonlinear_constraint_Temperature_delta,
-                         nonlinear_constraint_Anode_Pressure,
+                         nlc_pressure_delta_anodeIn_cathodeOut,
                          nlc_DoE_cathode_rh,
                          nlc_DoE_cathode_stoich,
                          nlc_DoE_pressure_stack,
@@ -581,7 +581,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     wrapper_nonlinear_constraint_Temperature_delta = partial(nonlinear_constraint_Temperature_delta, 
                                                        cell_voltage_model = cell_voltage_model)
     
-    wrapper_nonlinear_constraint_Anode_Pressure = partial(nonlinear_constraint_Anode_Pressure, 
+    wrapper_nlc_pressure_delta_anodeIn_cathodeOut = partial(nlc_pressure_delta_anodeIn_cathodeOut, 
                                                  evaluate_models = evaluate_models, 
                                                  cell_voltage_model = cell_voltage_model)
     
@@ -611,7 +611,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
     nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1, np.inf)
     nlc_temp_delta = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature_delta, 0, np.inf)
-    nlc_anode = NonlinearConstraint(wrapper_nonlinear_constraint_Anode_Pressure,0, np.inf)
+    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
     nlc_DoE_cath_stoich = NonlinearConstraint(wrapper_nlc_DoE_cathode_stoich,0, np.inf)
     nlc_DoE_stack_pressure = NonlinearConstraint(wrapper_nlc_DoE_pressure_stack,0, np.inf)
@@ -619,9 +619,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
     
     if constraint:            
-        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anode, nlc_temp_delta]
+        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_temp_delta]
     else:
-        nlc = [nlc_power, nlc_temp, nlc_anode, nlc_temp_delta]
+        nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_temp_delta]
 
     # Normalize the bounds
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
