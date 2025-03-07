@@ -175,7 +175,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         # Instantiate the intercooler
         intercooler_air_liquid = Intercooler(
             efficiency=_params_intercooler.efficiency,
-            effectiveness=_params_intercooler.effectiveness,
+            effectiveness=_params_intercooler.effectiveness_air_liquid,
             primary_fluid="Air",
             coolant_fluid="INCOMP::MEG-50%",
             primary_p_in_Pa=compressor.pressure_out_Pa,  # Compressor outlet pressure
@@ -279,7 +279,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     intercooler_air_liquid = Intercooler(
         efficiency=_params_intercooler.efficiency,
-        effectiveness=_params_intercooler.effectiveness,
+        effectiveness=_params_intercooler.effectiveness_air_liquid,
         primary_fluid="Air",
         coolant_fluid="INCOMP::MEG-50%",
         primary_p_in_Pa=compressor.pressure_out_Pa,  # Compressor outlet pressure
@@ -465,21 +465,21 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     # Dictionary to store the results with units in variable names
     results = {
-        "Compressor Inlet Temperature (°C)": f"{compressor.temperature_in_K - 273.15:.2f}",
-        "Compressor Outlet Temperature (°C)": f"{compressor.temperature_out_K - 273.15:.2f}",
-        "Compressor Inlet Pressure (bara)": f"{compressor.pressure_in_Pa / 1e5:.4f}",
-        "Compressor Outlet Pressure (bara)": f"{compressor.pressure_out_Pa / 1e5:.4f}",
-        "Compressor Inlet Relative Humidity (%)": f"{compressor.RH_in:.2f}",
-        "Compressor Efficiency (%)": f"{compressor.isentropic_efficiency * 100:.2f}",
-        "Compressor Power (kW)": f"{compressor.power_W / 1000:.2f}",
-        "Compressor Air Mass Flow Rate (g/s)": f"{compressor.air_mass_flow_kg_s * 1000:.2f}",
-
-        "Intercooler Air-Liquid Primary(Warm) Temperature Difference (K)": f"{intercooler_air_liquid.deltaT:.2f}",
-        "Intercooler Air-Liquid Primary(Warm) Pressure Drop (bara)": f"{intercooler_air_liquid.pressure_drop / 1e5:.4f}",
-        "Intercooler Air-Liquid Primary(Warm) Outlet Pressure (bara)": f"{intercooler_air_liquid.primary_p_out_Pa / 1e5:.2f}",
-        "Intercooler Air-Liquid Primary(Warm) Heat Transfer (kW)": f"{intercooler_air_liquid.primary_Qdot_W / 1000:.2f}",
-        "Intercooler Air-Liquid Primary(Warm) Outlet Relative Humidity (%)": f"{intercooler_air_liquid.RH:.2f}",
-        "Intercooler Air-Liquid Secondary(Cold) Inlet Temperature (°C)": f"{intercooler_air_liquid.coolant_temperature_in_K - 273.15:.2f}",
+        # "Compressor Inlet Temperature (°C)": f"{compressor.temperature_in_K - 273.15:.2f}",
+        # "Compressor Outlet Temperature (°C)": f"{compressor.temperature_out_K - 273.15:.2f}",
+        # "Compressor Inlet Pressure (bara)": f"{compressor.pressure_in_Pa / 1e5:.4f}",
+        # "Compressor Outlet Pressure (bara)": f"{compressor.pressure_out_Pa / 1e5:.4f}",
+        # "Compressor Inlet Relative Humidity (%)": f"{compressor.RH_in:.2f}",
+        # "Compressor Efficiency (%)": f"{compressor.isentropic_efficiency * 100:.2f}",
+        # "Compressor Power (kW)": f"{compressor.power_W / 1000:.2f}",
+        # "Compressor Air Mass Flow Rate (g/s)": f"{compressor.air_mass_flow_kg_s * 1000:.2f}",
+        #
+        # "Intercooler Air-Liquid Primary(Warm) Temperature Difference (K)": f"{intercooler_air_liquid.deltaT:.2f}",
+        # "Intercooler Air-Liquid Primary(Warm) Pressure Drop (bara)": f"{intercooler_air_liquid.pressure_drop / 1e5:.4f}",
+        # "Intercooler Air-Liquid Primary(Warm) Outlet Pressure (bara)": f"{intercooler_air_liquid.primary_p_out_Pa / 1e5:.2f}",
+        # "Intercooler Air-Liquid Primary(Warm) Heat Transfer (kW)": f"{intercooler_air_liquid.primary_Qdot_W / 1000:.2f}",
+        # "Intercooler Air-Liquid Primary(Warm) Outlet Relative Humidity (%)": f"{intercooler_air_liquid.RH:.2f}",
+        # "Intercooler Air-Liquid Secondary(Cold) Inlet Temperature (°C)": f"{intercooler_air_liquid.coolant_temperature_in_K - 273.15:.2f}",
 
 
         "Humidifier Dry Air InletRelative Humidity (%)": f"{intercooler_air_liquid.RH:.2f}",
@@ -491,97 +491,97 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Humidifier  Vapor Inlet Dry Mass Flow (g/s)": f"{humidifier.m_dot_vap_dry_in * 1000:.2f}",
 
         "Humidifier Total Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_in * 1000:.2f}",
-        # "Humidifier  Air Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_air_wet_in  * 1000:.2f}",
-        # "Humidifier  Vapor Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_vap_wet_in* 1000:.2f}",
-        #
-        # "Humidifier  Dry Air Outlet Mass Flow (g/s)": f"{humidifier.m_dot_air_dry_out * 1000:.2f}",
-        # "Humidifier  Vapor Outlet Mass Flow (g/s)": f"{humidifier.m_dot_vap_dry_out * 1000:.2f}",
-        # "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_dry_out* 1000:.2f}",
-        #
-        # "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
-        #
-        # "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
-        #
-        # "Humidifier Total Wet Outlet Mass Flow (g/s)": f"{humidifier.wetmassout['total_mass_flow_wet_out'] * 1000:.2f}",
+        "Humidifier  Air Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_air_wet_in  * 1000:.2f}",
+        "Humidifier  Vapor Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_vap_wet_in* 1000:.2f}",
+
+        "Humidifier  Dry Air Outlet Mass Flow (g/s)": f"{humidifier.m_dot_air_dry_out * 1000:.2f}",
+        "Humidifier  Vapor Outlet Mass Flow (g/s)": f"{humidifier.m_dot_vap_dry_out * 1000:.2f}",
+        "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_dry_out* 1000:.2f}",
+
+        "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
+
+        "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
+
+        "Humidifier Total Wet Outlet Mass Flow (g/s)": f"{humidifier.wetmassout['total_mass_flow_wet_out'] * 1000:.2f}",
 
     }
 
     # Return the results dictionary
     return results
 
+#
+# if __name__ == "__main__":
+#     # Load inputs from cathode_model_run
+#     inputs = cathode_model_run.Input()
+#
+#     # Specify the current level for the simulation (e.g., 50 A)
+#     current_A = 600 # Change this value to simulate for a specific current
+#
+#     # Run the simulation for the specified current level
+#     results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+#
+#     # Add current_A to the results dictionary
+#     results = {"Current (A)": f"{current_A} A", **results}
+#
+#     # Display results in column format
+#     print("\nSimulation Results :")
+#     print("-" * 50)
+#     for key, value in results.items():
+#         print(f"{key:<40}: {value}")
+#     print("-" * 50)
+#
+
+
+
 
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
 
-    # Specify the current level for the simulation (e.g., 50 A)
-    current_A = 600 # Change this value to simulate for a specific current
+    # Initialize a dictionary to store results for all current levels
+    all_results = {}
 
-    # Run the simulation for the specified current level
-    results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+    # Loop over each stack current level
+    for idx, current_A in enumerate(inputs.stack_current_levels):
+        # Run the simulation for the current level
+        results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+        for key, value in results.items():
+            # Convert numerical part of the value to a float
+            numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
+            if key not in all_results:
+                all_results[key] = []
+            all_results[key].append(numerical_value)
 
-    # Add current_A to the results dictionary
-    results = {"Current (A)": f"{current_A} A", **results}
+    # Convert results to a DataFrame with variables as rows
+    df = pd.DataFrame.from_dict(all_results, orient="index")
 
-    # Display results in column format
-    print("\nSimulation Results :")
-    print("-" * 50)
-    for key, value in results.items():
-        print(f"{key:<40}: {value}")
-    print("-" * 50)
-#
+    # Set the column headers to the current values
+    df.columns = inputs.stack_current_levels
 
+    # Drop the "Current (A)" row if it exists (just in case it was added previously)
+    if "Current (A)" in df.index:
+        df = df.drop("Current (A)")
 
+    # Save results to Excel
+    output_file = "humreq.xlsx"
+    df.to_excel(output_file, index=True, header=True)
 
+    # Adjust column widths using openpyxl
+    wb = load_workbook(output_file)
+    ws = wb.active
 
-# if __name__ == "__main__":
-#     # Load inputs from cathode_model_run
-#     inputs = cathode_model_run.Input()
-#
-#     # Initialize a dictionary to store results for all current levels
-#     all_results = {}
-#
-#     # Loop over each stack current level
-#     for idx, current_A in enumerate(inputs.stack_current_levels):
-#         # Run the simulation for the current level
-#         results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
-#         for key, value in results.items():
-#             # Convert numerical part of the value to a float
-#             numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
-#             if key not in all_results:
-#                 all_results[key] = []
-#             all_results[key].append(numerical_value)
-#
-#     # Convert results to a DataFrame with variables as rows
-#     df = pd.DataFrame.from_dict(all_results, orient="index")
-#
-#     # Set the column headers to the current values
-#     df.columns = inputs.stack_current_levels
-#
-#     # Drop the "Current (A)" row if it exists (just in case it was added previously)
-#     if "Current (A)" in df.index:
-#         df = df.drop("Current (A)")
-#
-#     # Save results to Excel
-#     output_file = "New_FL120.xlsx"
-#     df.to_excel(output_file, index=True, header=True)
-#
-#     # Adjust column widths using openpyxl
-#     wb = load_workbook(output_file)
-#     ws = wb.active
-#
-#     # Set column widths based on the maximum length of data in each column
-#     for col in ws.columns:
-#         max_length = 0
-#         col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
-#         for cell in col:
-#             try:
-#                 if cell.value:
-#                     max_length = max(max_length, len(str(cell.value)))
-#             except Exception:
-#                 pass
-#         adjusted_width = max_length + 2  # Add some padding
-#         ws.column_dimensions[col_letter].width = adjusted_width
+    # Set column widths based on the maximum length of data in each column
+    for col in ws.columns:
+        max_length = 0
+        col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
+        for cell in col:
+            try:
+                if cell.value:
+                    max_length = max(max_length, len(str(cell.value)))
+            except Exception:
+                pass
+        adjusted_width = max_length + 2  # Add some padding
+        ws.column_dimensions[col_letter].width = adjusted_width
 
 
 
