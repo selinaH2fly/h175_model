@@ -1,77 +1,128 @@
 import CoolProp.CoolProp as CP
 from scipy.interpolate import interp1d
 import cathode_model_run as cmr
+from CoolProp.HumidAirProp import HAPropsSI
 
 class HeatExchanger:
     """
-    A class to model the basic physics of a heat exchanger. 
+    A class to model the basic physics of a heat exchanger.
     This class will later be used as a superclass for multiple heat exchanger types.
     """
-    
-    def __init__(self, efficiency = 1.0, effectiveness = 0.85,
-                 primary_fluid = "Air", primary_mdot_in_kg_s = 0, primary_T_in_K = 293.15, primary_T_out_K = 293.15, primary_p_in_Pa = 101325,
-                 primary_p_out_Pa = 101325,
-                 coolant_fluid = "Water", coolant_mdot_in_kg_s = 0, coolant_T_in_K = 0, coolant_T_out_K = 0, coolant_p_in_Pa = 101325,
-                 ALLOWED_FLUIDS = ['Water', 'Air', 'MEG', 'H2','INCOMP::MEG-50%']):
-        
-        self.efficiency = efficiency #TODO use it or kill it
-        self.effectiveness= effectiveness #TODO use it or kill it
 
-        # primary fluid or working fluid
+    def __init__(self, efficiency=1.0, effectiveness=1.0,
+                 primary_fluid="Air", primary_mdot_in_kg_s=0, primary_T_in_K=293.15, primary_T_out_K=293.15,
+                 primary_p_in_Pa=101325, primary_p_out_Pa=101325,
+                 primary_nominal_pressure_drop_Pa=0.04 * 1e5, primary_nominal_flow_rate_kg_s=0.130, primary_rh=0.5,
+                 coolant_fluid="Water", coolant_mdot_in_kg_s=140/1000, coolant_T_in_K=290, coolant_p_in_Pa=101325,
+                 coolant_nominal_pressure_drop_Pa=0.04 * 1e5, coolant_nominal_flow_rate_kg_s=0.130, coolant_rh=0.5,
+                 ALLOWED_FLUIDS=['Water', 'Air', 'MEG', 'H2', 'INCOMP::MEG-50%', 'MoistAir']):
+
+        self.effectiveness = effectiveness
+        self.efficiency = efficiency  # Fixed duplicate assignment
+
+        # Primary fluid or working fluid
         self.primary_fluid = primary_fluid
         self.primary_mdot_in_kg_s = primary_mdot_in_kg_s
         self.primary_T_in_K = primary_T_in_K
         self.primary_T_out_K = primary_T_out_K
-        self.primary_p_in_Pa = primary_p_in_Pa  
+        self.primary_p_in_Pa = primary_p_in_Pa
         self.primary_p_out_Pa = primary_p_out_Pa
-        
-        # coolant fluid
-        self.coolant_fluid  = coolant_fluid 
+        self.primary_nominal_pressure_drop_Pa = primary_nominal_pressure_drop_Pa
+        self.primary_nominal_flow_rate_kg_s = primary_nominal_flow_rate_kg_s
+        self.primary_rh = primary_rh
+
+        # Coolant fluid
+        self.coolant_fluid = coolant_fluid
         self.coolant_mdot_in_kg_s = coolant_mdot_in_kg_s
         self.coolant_T_in_K = coolant_T_in_K
-        self.coolant_T_out_K = None
+        self.coolant_T_out_K = None  # To be calculated
         self.coolant_p_in_Pa = coolant_p_in_Pa
-        self.coolant_p_out_Pa = None  
-        self.ALLOWED_FLUIDS = ALLOWED_FLUIDS
+        self.coolant_p_out_Pa = None  # To be calculated
+        self.coolant_nominal_pressure_drop_Pa = coolant_nominal_pressure_drop_Pa
+        self.coolant_nominal_flow_rate_kg_s = coolant_nominal_flow_rate_kg_s
+        self.coolant_rh = coolant_rh
 
-        # Check the entered *_fluid strings to match the predefined Fluids for Heat Exchangers
+        self.heat_flux_W = None
+        self.primary_specific_heat_capacity_J_kgK = None
+        self.coolant_specific_heat_capacity_J_kgK = None
+
+        # Check the entered *_fluid strings to match the predefined fluids for heat exchangers
+        self.ALLOWED_FLUIDS = ALLOWED_FLUIDS
         for fluid in [primary_fluid, coolant_fluid]:
             if fluid not in ALLOWED_FLUIDS:
                 raise ValueError(f"Fluid '{fluid}' is not allowed. Choose from: {', '.join(ALLOWED_FLUIDS)}.")
-    
-    def calculate_specific_heat(self, T_in_K, p_in_Pa, fluid) -> float:
+
+        # Check if relative humidity value is specified when using moist air
+        if (primary_fluid == "MoistAir" and primary_rh is None) or (coolant_fluid == "MoistAir" and coolant_rh is None):
+            raise ValueError("Relative humidity must be specified when using 'MoistAir' as a fluid.")
+
+    def calculate_specific_heat(self, fluid_type="primary") -> float:
         """
         Calculate the specific heat capacity of a fluid at a given temperature using CoolProp.
-        
+
         Args:
-            T_in_K: float of Temperature in Kelvin.
-            p_in_Pa: float of Pressure in Pascals.
-            fluid: String of a CP fluid type.
-            
+            fluid_type: Either "primary" or "coolant" to specify which fluid to calculate for.
+
         Returns:
-            Specific heat capacity (J/kg.K)
+            Specific heat capacity in J/(kg·K).
         """
-        return CP.PropsSI('C', 'T', T_in_K, 'P', p_in_Pa, fluid)
+        if fluid_type == "primary":
+            if self.primary_fluid != 'MoistAir':
+                specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.primary_T_in_K, 'P', self.primary_p_in_Pa,
+                                                          self.primary_fluid)
+            else:
+                specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa,
+                                                         "RH", self.primary_rh)
+            self.primary_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
+        elif fluid_type == "coolant":
+            if self.coolant_fluid != 'MoistAir':
+                specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.coolant_T_in_K, 'P', self.coolant_p_in_Pa,
+                                                          self.coolant_fluid)
+            else:
+                specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa,
+                                                         "RH", self.coolant_rh)
+            self.coolant_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
+        else:
+            raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
+
+        return specific_heat_capacity_J_kgK
+
+    def cp_water_coolprop(self):
+        """
+        Calculate the specific heat capacity (Cp) of liquid water using CoolProp.
+        T_K: Temperature in Kelvin (K)
+        P_Pa: Pressure in Pascals (Pa)
+        Returns: Cp in kJ/kg·K
+        """
+        # Get Cp using CoolProp
+        Cp = CP.PropsSI('C', 'T', self.coolant_T_in_K, 'P',self.coolant_p_in_Pa, 'Water')
+        return Cp
+
+
 
     def calculate_heat_flux(self, fluid_type="primary") -> float:
         """
         Calculate the heat flux (Qdot) for the specified fluid (primary or coolant).
-        
+
         Args:
             fluid_type: Either "primary" or "coolant" to specify which fluid to calculate for.
-            
+
         Returns:
             Qdot in W.
         """
         if fluid_type == "primary":
-            c_p = self.calculate_specific_heat(self.primary_T_in_K, self.primary_p_in_Pa, self.primary_fluid)
+            c_p = self.calculate_specific_heat("primary")
             Qdot_W = c_p * self.primary_mdot_in_kg_s * (self.primary_T_in_K - self.primary_T_out_K)
+            self.heat_flux_W = Qdot_W
         elif fluid_type == "coolant":
-            c_p = self.calculate_specific_heat(self.coolant_T_in_K, self.coolant_p_in_Pa, self.coolant_fluid)
+            c_p = self.calculate_specific_heat("coolant")
+            # Calculate coolant outlet temperature based on heat balance
+            if self.heat_flux_W is not None:
+                self.coolant_T_out_K = self.coolant_T_in_K + (self.heat_flux_W / (c_p * self.coolant_mdot_in_kg_s))
             Qdot_W = c_p * self.coolant_mdot_in_kg_s * (self.coolant_T_out_K - self.coolant_T_in_K)
         else:
             raise ValueError("Invalid fluid_type. Choose either 'primary' or 'coolant'.")
-        
+
         return Qdot_W
 
     def calculate_coolant_T_in(self):
@@ -87,23 +138,22 @@ class HeatExchanger:
 
     def calculate_primary_T_out(self) -> float:
         """
-        Calculate the increase in primary fuid temperature depending on the primary/coolant input temperatures.
+        Calculate the increase in primary fluid temperature depending on the primary/coolant input temperatures.
         This equation was provided by Chris Burger.
         """
         primary_T_out_K = self.primary_T_in_K - self.effectiveness * (self.primary_T_in_K - self.coolant_T_in_K)
-
         self.primary_T_out_K = primary_T_out_K
         return primary_T_out_K
-        
+
     def calculate_coolant_T_out(self) -> float:
         """
         Calculate the increase in coolant temperature depending on the heat flux from the primary fluid.
         This is only valid if we assume that all of the heat is transferred perfectly into the coolant.
         """
-        c_p_coolant = self.calculate_specific_heat(self.coolant_T_in_K, self.coolant_p_in_Pa, self.coolant_fluid)
-        Q_dot_primary = self.calculate_heat_flux("primary")
+        c_p_coolant = self.calculate_specific_heat("coolant")
+        Q_dot_primary = self.heat_flux_W  # Use the already calculated heat flux
         coolant_T_out_K = self.coolant_T_in_K + (Q_dot_primary / (c_p_coolant * self.coolant_mdot_in_kg_s))
-        
+        self.coolant_T_out_K = coolant_T_out_K
         return coolant_T_out_K
 
     def calculate_coolant_T_out_with_efficiency(self) -> float:
@@ -146,6 +196,34 @@ class Intercooler(HeatExchanger):
         R_specific_air = 287.06  # Specific gas constant for dry air in J/(kg·K)
         density = pressure_Pa / (R_specific_air * temperature_K)
         return density
+
+    def calculate_mechanical_power(self, temperature_K, pressure_Pa, side="hot"):
+        """
+        Calculate the mechanical power required to overcome the pressure drop in the intercooler.
+
+        Args:
+            temperature_K (float): Temperature in Kelvin
+            pressure_Pa (float): Pressure in Pascal
+            side (str): "hot" or "cold" for air-air intercooler; ignored for air-liquid intercooler.
+
+        Returns:
+            float: Mechanical power required in Watts
+        """
+        # Get the pressure drop in Pa
+        if self.intercooler_type == "air_liquid":
+            pressure_drop_pa = self.get_interpolated_pressure_drop(temperature_K, pressure_Pa)
+        elif self.intercooler_type == "air_air":
+            pressure_drop_pa = self.get_interpolated_pressure_drop(temperature_K, pressure_Pa, side)
+        else:
+            raise ValueError("Invalid intercooler type. Choose 'air_liquid' or 'air_air'.")
+
+        # Calculate the density of the fluid
+        density = self.calculate_density(temperature_K, pressure_Pa)
+
+        # Calculate the mechanical power required
+        mechanical_power = self.primary_mdot_in_kg_s * (pressure_drop_pa / density)
+
+        return mechanical_power
 
     def get_interpolated_pressure_drop(self, temperature_K, pressure_Pa, side="hot"):
         """
@@ -286,37 +364,31 @@ class Evaporator(HeatExchanger):
         
         return Qdot_W
     #We know: T_Tank, T_out, massflow , primary
-#
-# Create an instance of Intercooler for air-liquid
-intercooler_air_liquid = Intercooler(
-    intercooler_type="air_liquid",
-    effectiveness=0.85,
-    primary_fluid="Air",
-    coolant_fluid="INCOMP::MEG-50%",
-    primary_mdot_in_kg_s=0.078,
-    primary_T_in_K=(499+348/2),
-    primary_p_in_Pa=318775,
-    primary_p_out_Pa=315014.08
 
-)
-# #
-# # print(f"Intercooler Air-Liquid Primary (Warm) Pressure out: {intercooler_air_liquid.primary_p_out_Pa :.2f} Pa")
-# # print(f"Intercooler Air-Liquid Primary (Warm) Pressure in: {intercooler_air_liquid.primary_p_in_Pa :.2f} Pa")
-# # intercooler_air_liquid.mean_p_in_Pa = (
-# #                                                   intercooler_air_liquid.primary_p_in_Pa + intercooler_air_liquid.primary_p_out_Pa) / 2
-# # print(f"Intercooler mean Pressure out: {intercooler_air_liquid.mean_p_in_Pa :.2f} Pa")
-# # intercooler_air_liquid.mean_T_in_K = (
-# #                                                  intercooler_air_liquid.primary_T_in_K + intercooler_air_liquid.primary_T_out_K) / 2
-# # print(f"Iintercooler_air_liquid.primary_T_in_K: {intercooler_air_liquid.primary_T_in_K :.2f} Pa")
-# # # print(f"ntercooler_air_liquid.primary_T_out_K: {intercooler_air_liquid.primary_T_out_K :.2f} Pa")
-# # # print(f"Iintercooler_meanT: {intercooler_air_liquid.mean_T_in_K :.2f} Pa")
-# # #
-# # Calculate the pressure drop
-# intercooler_air_liquid.pressure_drop = intercooler_air_liquid.get_interpolated_pressure_drop(
-#     413,
-#     285615)
+# # Create an instance of Intercooler for air-liquid
+# intercooler_air_liquid = Intercooler(
+#     intercooler_type="air_liquid",
+#     effectiveness=0.85,
+#     primary_fluid="Air",
+#     coolant_fluid="INCOMP::MEG-50%",
+#     primary_mdot_in_kg_s=156.48/1000,
+#     primary_T_in_K=250+273,
+#     primary_T_out_K = 75+273,
+#     primary_p_in_Pa=305000,
+#     primary_p_out_Pa=301000
+# )
 #
-# print(f"Intercooler Air-Liquid Primary (Warm) Pressure Drop: {intercooler_air_liquid.pressure_drop :.2f} Pa")
+# # Calculate specific heat capacities
+# primary_cp = intercooler_air_liquid.calculate_specific_heat("primary")
+# coolant_cp = intercooler_air_liquid.calculate_specific_heat("coolant")
+#
+# # Calculate heat flux
+# primary_heat_flux = intercooler_air_liquid.calculate_heat_flux("primary")
+# coolant_heat_flux = intercooler_air_liquid.calculate_heat_flux("coolant")
+#
+# print(f"Primary Heat Flux: {primary_heat_flux} W")
+# print(f"Coolant Heat Flux: {coolant_heat_flux} W")
+# print(f"Coolant Outlet Temperature: {intercooler_air_liquid.coolant_T_out_K} K")
 
 
 
