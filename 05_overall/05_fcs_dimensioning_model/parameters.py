@@ -128,7 +128,12 @@ class Assumptions:
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
-        #Stack pressure deltas for constraint: from PC manual
+        
+        # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+        # Regular:   0.05 to 0.45 bar (g)
+        # Accepted: -0.55 to 0.55 bar (g)
+        # Soft:     -1    to 1    bar (g)
+        # Hard:     -1    to 1    bar (g)
         self.min_stack_pressure_delta_bar = 0.05
         self.max_stack_pressure_delta_bar = 0.450
 
