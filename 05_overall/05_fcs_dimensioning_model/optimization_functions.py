@@ -9,8 +9,7 @@ from scipy.optimize import differential_evolution, NonlinearConstraint
 from scipy.spatial import ConvexHull, Delaunay
 import CoolProp.CoolProp as CP
 from scipy.constants import physical_constants
-import alphashape
-import os
+from pathlib import Path
 #
 from functools import partial, partialmethod
 from constraints import (nonlinear_constraint_Power, 
@@ -44,6 +43,7 @@ from Components.bop_surrogate import calculate_quadratic_pressure_drop
 from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
 from shapely.geometry import Point
+import os
 
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
                                  power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
@@ -95,8 +95,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_optimization.bounds[3] = (np.array(_params_optimization.bounds[3]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()# - convert(pressure_ambient_FL0_Pa, 'Pa','bar')
     _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()#- convert(pressure_ambient_FL0_Pa, 'Pa','bar')
     
-    # Load DoE-Data 
-    DoE_data, _ = data_processing.load_high_amp_doe_data()
+    # Load DoE-Data
+    path = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/02_TV500106_750A/FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx")
+    DoE_data, _ = data_processing.load_high_amp_doe_data(path)
 
     # Reduce DoE-Data to optimized parameters
     Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)

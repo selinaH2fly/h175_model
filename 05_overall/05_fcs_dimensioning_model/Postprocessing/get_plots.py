@@ -94,7 +94,8 @@ def analyze_data(_file_path1, saving=True):
     #df1 = df1.loc[df1['Specified Cell Count'] != 455]
 
     # Load the DoE High AMP Data
-    DoE_data, _ = data_processing.load_high_amp_doe_data()
+    path = r"C:\dev\H175\03_stack\02_doe_data\01_p10_doe_basic_files\02_TV500106_750A\FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
+    DoE_data, _ = data_processing.load_high_amp_doe_data(path)
     
     # Change the working directory to the directory containing the .csv file
     file_dir = os.path.dirname(_file_path1)

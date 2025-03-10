@@ -4,11 +4,11 @@ import pandas as pd
 import torch
 
 # Load the high amp DoE data
-def load_high_amp_doe_data():
+def load_high_amp_doe_data(path):
     # Get path to data file
     my_dir = os.getcwd()
-    filename = "FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
-    path = os.path.join(Path(my_dir).parents[2],'03_Stack','02_doe_data', '01_p10_doe_basic_files', '02_TV500106_750A', filename)
+    #filename = "FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
+    #path = os.path.join(Path(my_dir).parents[2],'03_Stack','02_doe_data', '01_p10_doe_basic_files', '02_TV500106_750A', filename)
     # Load data file
     xls = pd.ExcelFile(path)
 
