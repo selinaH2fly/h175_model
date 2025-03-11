@@ -72,6 +72,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_optimization = parameters.Optimization_Parameters()
     _params_assumptions = parameters.Assumptions()
     _params_compressor = parameters.Compressor_Parameters()
+    _params_compressor.compressor_map = compressor_map # Set the compressor map into the parameters
     _params_turbine = parameters.Turbine_Parameters()
     _params_recirculation_pump = parameters.Recirculation_Pump_Parameters()
     _params_coolant_pump = parameters.Coolant_Pump_Parameters()
@@ -87,6 +88,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_mass = parameters.Mass_Parameters()
     _params_assumptions = parameters.Assumptions()
     
+    print(_params_compressor.compressor_map)
+    print(_params_compressor.factor_parallel_compressor)
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
     #_, pressure_ambient_FL0_Pa = icao_atmosphere(0)

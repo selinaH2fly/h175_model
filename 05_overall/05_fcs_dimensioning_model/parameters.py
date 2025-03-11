@@ -141,6 +141,8 @@ class Assumptions:
 class Compressor_Parameters:
 
     def __init__(self):
+        self.compressor_map = "None"
+        self.factor_parallel_compressor = 1
         path = os.getcwd()
         print(path)
         compressor_map_Iris = pd.read_csv('../Components/20211113_Verdichterkennfeld_Iris.csv')
@@ -154,9 +156,6 @@ class Compressor_Parameters:
         # Reference variables for airflow correction
         self.reference_pressure_Pa = 1.01325 * 1e5
         self.reference_temperature_K = 15 + 273.15
-
-        # Specify how many compressors in parallel are considered:
-        self.factor_parallel_compressor = 1
         
         # Compressor map parameters
         self.compressor_map_VSEC15 = {
@@ -192,6 +191,22 @@ class Compressor_Parameters:
             "reference_temperature_K": 25 + 273.15
         }
 
+    def set_factor_parallel_compressor(self):
+        """Automatically sets the parallel compressor factor based on compressor_map"""
+        self.factor_parallel_compressor = 2 if self.compressor_map == "Iris" else 1
+
+    # Getter and setter for compressor_map: automatically updates factor_parallel_compressor when compressor_map changes
+    @property
+    def compressor_map(self):
+        return self._compressor_map
+
+    @compressor_map.setter
+    def compressor_map(self, value):
+        """Automatically updates factor_parallel_compressor when compressor_map changes"""
+        self._compressor_map = value
+        self.set_factor_parallel_compressor()
+        
+        
 class Turbine_Parameters:
 
     def __init__(self):
