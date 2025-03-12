@@ -19,6 +19,8 @@ class Radiator:
         self.coolant_flow_m3_s = coolant_flow_m3_s
         self.nominal_pressure_drop_Pa = nominal_pressure_drop_Pa
         self.nominal_coolant_flow_m3_s = nominal_coolant_flow_m3_s
+        self.mass_kg = None
+
         # Set default for mass_by_power_kg_kW using Herve_Radiator_Model
         if mass_by_power_kg_kW == "Herve_Radiator_Model":
             radiator_params = Radiator_Parameters()  # Create an instance of Radiator_Parameters
@@ -26,7 +28,7 @@ class Radiator:
             self.mass_by_power_kg_kW = mass_by_power_kg_kW
             
         self.thermal_power_W = thermal_power_W
-        
+        self.radiator_pressure_drop_Pa = None
         # Create an interpolation function using scipy's interp1d
         self.interpolation_function = UnivariateSpline(
             self.mass_by_power_kg_kW["Herve_Radiator_Model"]["T_stack_out"],

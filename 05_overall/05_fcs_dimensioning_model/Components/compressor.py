@@ -21,8 +21,13 @@ class Compressor:
         self.pressure_out_Pa = pressure_out_Pa
         self.compressor_map = compressor_map
         
-        self.compressor_shaft_power_W = None
-        
+        self.shaft_power_W = None
+        self.torque_Nm = None
+        self.RPM = None 
+        self.compressor_totalassemblies_electrical_power_W = None
+        self.factor_parallel_compressor = None
+        self.mass_kg = None
+
         # Assign the reference ambient conditions
         self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
             if compressor_map is None else (self.compressor_map['reference_pressure_Pa'], self.compressor_map['reference_temperature_K'])
@@ -100,12 +105,14 @@ class Compressor:
             rpm = self._interpolate_rpm()
         else:
             rpm = 0
+        self.compressor_RPM = rpm
             
         # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid div by 0 error.
         if rpm and rpm != 0: 
             compressor_torque_Nm = compressor_assambly_shaft_power_W / (rpm*(2*np.pi/60))
         else:
-            compressor_torque_Nm = 0
+            self.compressor_torque_Nm = 0
+        self.compressor_torque_Nm = compressor_torque_Nm
         return compressor_torque_Nm
     
     def get_compressor_rpm(self) -> float:
