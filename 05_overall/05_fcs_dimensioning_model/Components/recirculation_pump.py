@@ -47,7 +47,7 @@ class Recirculation_Pump:
         self.hydrogen_recirculated_lpm = None
         self.nitrogen_recirculated_lpm = None
         self.reci_pump_anode_volume_flow_in_lpm = None
-        self.reci_pump_power_W = None
+        self.power_W = None
         self.mass_kg = None
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing

@@ -240,7 +240,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Get number of parallel single compressors
         factor_parallel_compressor = _params_compressor.factor_parallel_compressor 
-        compressor.factor_parallel_compressor = factor_parallel_compressor   
+        compressor.factor_parallel_compressor = factor_parallel_compressor  
+        compressor.compressor_map  = compressor_map
 
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
@@ -267,8 +268,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor.temperature_out_K = compressor.calculate_T_out()
         
         # Calculate compressor power
-        compressor.compressor_shaft_power_W =  compressor.calculate_power()
-        
+        compressor_shaft_power_W =  compressor.calculate_power()
+        compressor.shaft_power_W = compressor_shaft_power_W
         # Calculate air density after compressor
         air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
         
@@ -347,13 +348,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor_single_assembly_shaft_power_W = (compressor.compressor_shaft_power_W - turbine_shaft_power_W)
         
         # Calculate compressor torque and RPM for one assembly
-        compressor.compressor_torque_Nm = compressor.calculate_torque(compressor_single_assembly_shaft_power_W)
-        compressor.compressor_RPM = compressor.get_compressor_rpm()
+        compressor.torque_Nm = compressor.calculate_torque(compressor_single_assembly_shaft_power_W)
+        compressor.RPM = compressor.get_compressor_rpm()
         
         # Calculate electrical powers
         compressor_single_assembly_electrical_power_W = compressor_single_assembly_shaft_power_W/_params_compressor.electric_efficiency
         compressor_total_assemblies_electrical_power_W = factor_parallel_compressor * compressor_single_assembly_shaft_power_W/_params_compressor.electric_efficiency
-        compressor.compressor_totalassemblies_electrical_power_W = compressor_total_assemblies_electrical_power_W
+        compressor.totalassemblies_electrical_power_W = compressor_total_assemblies_electrical_power_W
         # %% Recirculation Pump
 
         # Set recirculation pump attributes

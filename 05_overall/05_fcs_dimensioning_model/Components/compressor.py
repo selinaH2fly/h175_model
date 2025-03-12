@@ -19,12 +19,17 @@ class Compressor:
         self.temperature_out_K = None
         self.pressure_in_Pa = pressure_in_Pa
         self.pressure_out_Pa = pressure_out_Pa
-        self.compressor_map = compressor_map
+        #self.compressor_map = "None"
+
+        if compressor_map == None:
+            self.compressor_map = "None"
+        else:
+            self.compressor_map = compressor_map
         
         self.shaft_power_W = None
         self.torque_Nm = None
-        self.RPM = None 
-        self.compressor_totalassemblies_electrical_power_W = None
+        self.RPM = 0 
+        self.totalassemblies_electrical_power_W = None
         self.factor_parallel_compressor = None
         self.mass_kg = None
 
@@ -111,8 +116,8 @@ class Compressor:
         if rpm and rpm != 0: 
             compressor_torque_Nm = compressor_assambly_shaft_power_W / (rpm*(2*np.pi/60))
         else:
-            self.compressor_torque_Nm = 0
-        self.compressor_torque_Nm = compressor_torque_Nm
+            compressor_torque_Nm = 0
+        self.torque_Nm = compressor_torque_Nm
         return compressor_torque_Nm
     
     def get_compressor_rpm(self) -> float:
