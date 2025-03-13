@@ -103,6 +103,7 @@ class Physical_Parameters:
         self.hydrogen_lhv_MJ_kg =  33.33
         self.sea_level_ambient_pressure_bar = 1.01325
         self.sea_level_ambient_temperature_K = 288.15
+        self.norm_temperature_K = 273.15
         self.temperature_lapse_rate_K_m = 0.0065
         self.oxygen_mol_fraction = 0.2095
 
