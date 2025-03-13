@@ -88,8 +88,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_mass = parameters.Mass_Parameters()
     _params_assumptions = parameters.Assumptions()
     
-    print(_params_compressor.compressor_map)
-    print(_params_compressor.factor_parallel_compressor)
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
     #_, pressure_ambient_FL0_Pa = icao_atmosphere(0)
@@ -272,26 +270,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
         
         # Calculate volumetric flow rate in cathode
-        cathode_stack_flow_in_nlpm = cathode_airflow_kg_s/air_density_kg_m3*60000
-
-        # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
-        current_for_dp_normalized = (stack.current_A - cathode_pressure_drop_model.input_data_mean[0]) / \
-            cathode_pressure_drop_model.input_data_std[0]
-        cathode_stack_flow_in_nlpm_for_dp_normalized = (cathode_stack_flow_in_nlpm - cathode_pressure_drop_model.input_data_mean[1]) / \
-            cathode_pressure_drop_model.input_data_std[1]
-        pressure_drop_model_input = torch.tensor([current_for_dp_normalized, cathode_stack_flow_in_nlpm_for_dp_normalized], dtype=torch.float).unsqueeze(0)
-
-        # Evaluate the cathode pressure drop model
-        cathode_pressure_drop_model.model.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
-
-        # Denormalize
-        cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
-            + cathode_pressure_drop_model.target_data_mean
+        cathode_stack_flow_in_lpm = cathode_airflow_kg_s/air_density_kg_m3*60000
+        #cathode_stack_flow_in_nlpm = cathode_stack_flow_in_lpm * (stack.pressure_cathode_in_bara/pref) * (t_ref/stack.temp_coolant_in_K) 
         
-        # Limit the cathode pressure drop to be non-negative
-        cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
+        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_nlpm)
         
         # Compute the cathode pressure out        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
