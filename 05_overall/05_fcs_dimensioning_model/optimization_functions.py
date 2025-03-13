@@ -241,7 +241,12 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Get number of parallel single compressors
         factor_parallel_compressor = _params_compressor.factor_parallel_compressor 
         compressor.factor_parallel_compressor = factor_parallel_compressor  
-        compressor.compressor_map  = compressor_map
+        compressor.compressor_map = compressor_map
+        if _params_compressor.compressor_map == None:
+            compressor.compressor_map_name = "No map selected"
+        else:
+            compressor.compressor_map_name  = _params_compressor.compressor_map
+   
 
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
@@ -428,14 +433,20 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Compute the coolant pump power for the HT circuit
         coolant_pump_ht.coolant_flow_m3_s = stack.coolant_flow_m3_s
         coolant_pump_ht.head_Pa = stack_pressure_drop_Pa + radiator_pressure_drop_Pa # coolant_pump.head_Pa = stack_pressure_drop + radiator_pressure_drop (including 0.1 bar additional HT pressure drop)
-        
+        coolant_pump_ht.component_name = "Coolant_Pump_HT"
         # Compute the (virtual) coolant pump power for the LT circuit (assuming a constant flow rate)
         coolant_pump_lt.coolant_flow_m3_s = _params_coolant_pump.nominal_coolant_flow_lt_m3_s
         coolant_pump_lt.head_Pa = _params_coolant_pump.nominal_pressure_drop_lt_Pa
+        coolant_pump_lt.component_name = "Coolant_Pump_LT"
 
         # Compute the actual coolant pump power
-        coolant_pump_power_W = coolant_pump_ht.calculate_power() + coolant_pump_lt.calculate_power()
-        coolant_pump_lt.coolant_pump_power_W = coolant_pump_power_W 
+       # coolant_pump_power_W = coolant_pump_ht.calculate_power() + coolant_pump_lt.calculate_power()
+        coolant_pump_lt_power_W = coolant_pump_lt.calculate_power()
+        coolant_pump_ht_power_W = coolant_pump_ht.calculate_power()
+        coolant_pump_power_W = coolant_pump_lt_power_W + coolant_pump_ht_power_W
+        #coolant_pump_lt.coolant_pump_power_W = coolant_pump_power_W 
+        coolant_pump_lt.coolant_pump_power_W = coolant_pump_lt_power_W
+        coolant_pump_ht.coolant_pump_power_W = coolant_pump_ht_power_W
         # %% Intercooler
         # Set T, p and m_dots here
         if consider_recup:
@@ -458,7 +469,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         evaporator.primary_mdot_in_kg_s = hydrogen_supply_rate_g_s/1000 #g -> kg
         _evaporator_cp = evaporator.calculate_specific_heat(evaporator.primary_fluid, evaporator.primary_T_in_K, evaporator.primary_T_out_K, evaporator.primary_p_in_Pa, 10)
         evaporator_heat_flux_W = evaporator.calculate_heat_flux("primary", _evaporator_cp, _params_physics.evaporation_enthalpy_J_kg)
-        
+        evaporator.heat_flux_W = evaporator_heat_flux_W
         # %% Radiator
         radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W)
         radiator_heat_flux_W = radiator.thermal_power_W
@@ -478,7 +489,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         rezi_pump_mass_kg = reci_pump.calculate_mass()["mean"]
         reci_pump.mass_kg = rezi_pump_mass_kg
         coolant_pump_mass_kg = coolant_pump_ht.calculate_mass()["mean"]
-        coolant_pump_lt.mass_kg = coolant_pump_mass_kg
+        coolant_pump_ht.mass_kg = coolant_pump_mass_kg
+        coolant_pump_lt_mass_kg = coolant_pump_lt.calculate_mass()["mean"]
+        coolant_pump_lt.mass_kg = coolant_pump_lt_mass_kg
         power_dependent_mass = sum([compressor_mass_kg, #Compressor + Turbine
                                 rezi_pump_mass_kg, 
                                 coolant_pump_mass_kg,

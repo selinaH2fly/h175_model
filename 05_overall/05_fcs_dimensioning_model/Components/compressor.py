@@ -19,13 +19,13 @@ class Compressor:
         self.temperature_out_K = None
         self.pressure_in_Pa = pressure_in_Pa
         self.pressure_out_Pa = pressure_out_Pa
-        #self.compressor_map = "None"
-
+        self.compressor_map_name = "None"
+        
         if compressor_map == None:
             self.compressor_map = "None"
         else:
             self.compressor_map = compressor_map
-        
+
         self.shaft_power_W = None
         self.torque_Nm = None
         self.RPM = 0 

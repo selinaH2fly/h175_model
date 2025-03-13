@@ -23,6 +23,7 @@ class Coolant_Pump:
         self.mass_by_power_kg_kW = mass_by_power_kg_kW
         self.coolant_pump_power_W = None
         self.mass_kg = None
+        self.component_name = "Coolant_Pump"
 
     def calculate_power(self) -> float:
         """
