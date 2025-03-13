@@ -228,19 +228,34 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Compute the coolant flow rate
         stack.coolant_flow_m3_s = stack.calculate_coolant_flow(ambient_pressure_Pa)
         
-        # Compute the pressure drop across the stack
+        # Compute the cooling pressure drop across the stack
         stack_pressure_drop_Pa = stack.calculate_pressure_drop_cooling() # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
             
         # Compute heat produced by the stack:
         stack_heat_flux_W = stack.calculate_heat_flux()
         
+        # Calculate the needed cathode air mass flow under consideration of the needed stoichiometry, current and cellcount
+        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
+        
+        # Calculate air density at the cathode inlet
+        air_density_kg_m3 = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", convert(stack.pressure_cathode_in_bara,"bar","Pa"), "Air")
+        
+        # Calculate volumetric flow rate in cathode
+        cathode_stack_flow_in_lpm = cathode_airflow_kg_s/air_density_kg_m3*60000
+        
+        # Convert flow rate to normal conditions at Stack inlet via eq: v_norm = v * (p/p_norm) * (T_norm/T)
+        cathode_stack_flow_in_NLPM = cathode_stack_flow_in_lpm * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
+        
+        # Compute the stack cathode pressure drop
+        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM)
+        
+        # Compute the cathode stack outlet pressure        
+        stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
+        
         # %% Compressor and Turbine
 
         # Get number of parallel single compressors
-        factor_parallel_compressor =_params_compressor.factor_parallel_compressor   
-
-        # Set compressor attributes
-        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
+        factor_parallel_compressor =_params_compressor.factor_parallel_compressor  
 
         if consider_recup:
             recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
@@ -265,19 +280,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Calculate compressor power
         compressor_shaft_power_W =  compressor.calculate_power()
-        
-        # Calculate air density after compressor
-        air_density_kg_m3 = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", convert(stack.pressure_cathode_in_bara,"bar","Pa"), "Air")
-        
-        # Calculate volumetric flow rate in cathode
-        cathode_stack_flow_in_lpm = cathode_airflow_kg_s/air_density_kg_m3*60000
-        # Convert flow rate to normal conditions at Stack inlet via eq: v_norm = v * (p/p_norm) * (T_norm/T)
-        cathode_stack_flow_in_NLPM = cathode_stack_flow_in_lpm * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
-        
-        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM)
-        
-        # Compute the cathode pressure out        
-        stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
         
         # Compute the pressure after surrogate cathode out BoP components
         pressure_cathode_out_bop_Pa = convert(stack.pressure_cathode_out_bara, "bar", "Pa") \
