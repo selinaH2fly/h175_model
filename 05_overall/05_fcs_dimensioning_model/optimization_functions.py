@@ -44,6 +44,10 @@ from basic_physics import compute_air_mass_flow, icao_atmosphere, convert, conve
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
 from shapely.geometry import Point
 import os
+import time
+# Define a global variable to track iterations
+current_iteration = 0
+last_time = time.time()  # Initialize the timer
 
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
                                  power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
@@ -652,8 +656,20 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         return objective
     
+    def callback_fn(xk, convergence):
+        global current_iteration, last_time
+        
+        # Calculate time taken for the last iteration
+        current_time = time.time()
+        iteration_time = current_time - last_time
+        last_time = current_time  # Update last_time for the next iteration
+        
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        
+        current_iteration += 1
+    
     # Perform the optimization using differential evolution
-    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=None,
+    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=callback_fn,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
                                     tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
