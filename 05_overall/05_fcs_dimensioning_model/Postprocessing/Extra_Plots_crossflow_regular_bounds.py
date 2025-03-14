@@ -39,6 +39,8 @@ def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
 #Accepted operation:
 #csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-145kW_455-455_120-120ft__1\optimized_parameters_20-145kW_455-455_120-120ft.csv"
 
+#Regular operation with no compressor map:
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-145kW_455-455_120-120ft__3\optimized_parameters_20-145kW_455-455_120-120ft.csv"
 
 # Accepted with no compressormap:
 csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-145kW_455-455_120-120ft__2\optimized_parameters_20-145kW_455-455_120-120ft.csv"
@@ -159,7 +161,7 @@ for data in dataset:
 
     # Add legends for both axes
     ax1.legend(loc='upper left', fontsize=12)
-    ax1.set_ylim([0.8,3.0])
+    ax1.set_ylim([0.8,3.3])
     # Title and layout adjustments
     #fig.suptitle('Compressor Metrics vs System Power (Filtered)', fontsize=16, weight='bold')
     #fig.tight_layout(rect=[0, 0, 1, 0.95])  # Leave space for the title
@@ -359,6 +361,71 @@ for data in dataset:
     plt.show()
     plt.close(fig)
 
+#%% Slop Plot of Felix & Flade
+net_power_wanted = 135
+for df in dataset:  # Loop through DataFrames
+    minanode =  (df["pressure_anode_in_bara (Value)"] - df["anode_pressure_drop_bar"]).min()
+    mincathode = (df["pressure_cathode_in_bara (Value)"] - df["cathode_pressure_drop_bar"]).min()
+    ymin = min(minanode,mincathode)-0.1
+    
+    minanode =  (df["pressure_anode_in_bara (Value)"]).max()
+    mincathode = (df["pressure_cathode_in_bara (Value)"]).max()
+    ymax = max(minanode,mincathode)+0.1
+    
+    for _, data in df.iterrows():  # Loop through each row
+        # Extract pressure values
+        A_in  = data["pressure_anode_in_bara (Value)"]
+        A_out = A_in - data["anode_pressure_drop_bar"]
+        C_in  = data["pressure_cathode_in_bara (Value)"]
+        C_out = C_in - data["cathode_pressure_drop_bar"]
+        name = data["Power Constraint (kW)"]
+        flight_level = data["Flight Level (100x ft)"]
+        recup = "w/o recuperator" if data["recuperator_(t/f)"] == False  else "w/ recuperator"
+        # Create figure and axis
+        fig, ax = plt.subplots(figsize=(5, 5), dpi=300)
+
+        # Plot points and connect them
+        ax.plot([0, 1], [A_out, A_in], 'o-', color='tab:blue', label="A*")  
+        ax.plot([0, 1], [C_in, C_out], 'o-', color='tab:orange', label="C*")  
+
+        # Add horizontal lines
+        ax.plot([-0.25, 0], [C_in, C_in], '-', color='tab:orange')  
+        ax.plot([-0.25, 0], [A_out, A_out], '-', color='tab:blue')  
+        ax.plot([1, 1.25], [A_in, A_in], '-', color='tab:blue')  
+        ax.plot([1, 1.25], [C_out, C_out], '-', color='tab:orange')  
+
+        # Set axis limits and make them black
+        ax.set_xlim(-0.25, 1.25)
+        ax.set_ylim(ymin, ymax)
+        #ax.set_ylim(min(C_out, A_out) - 0.1, max(A_in, C_in) + 0.1)
+
+        for spine in ax.spines.values():
+            spine.set_color('black')
+
+        # Add labels with bounding boxes
+        bbox_props = dict(boxstyle="round,pad=0.3", edgecolor="black", facecolor="white")
+
+        ax.text(-0.2, C_in, "C_in", va='center', ha='left', color='tab:orange', fontsize=10, bbox=bbox_props)
+        ax.text(-0.2, A_out, "A_out", va='center', ha='left', color='tab:blue', fontsize=10, bbox=bbox_props)
+        ax.text(1.22, A_in, "A_in", va='center', ha='right', color='tab:blue', fontsize=10, bbox=bbox_props)
+        ax.text(1.22, C_out, "C_out", va='center', ha='right', color='tab:orange', fontsize=10, bbox=bbox_props)
+
+        # Labels, grid, and layout
+        ax.set_ylabel("Pressure [bara]")
+        ax.set_title(f"Stack Crossflow Pressures at {name} kW, FL {flight_level}, {recup} ")
+        ax.set_xticks([])
+        ax.yaxis.set_tick_params(pad=0)
+
+        ax.grid(visible=True, which='major', color='black', linestyle='-')
+        #ax.grid(visible=True, which='minor', color='gray', linestyle='--')
+        ax.yaxis.set_major_locator(plt.MultipleLocator(0.1))
+        ax.yaxis.set_minor_locator(plt.MultipleLocator(0.025))
+        
+        
+        fig.tight_layout()
+        plt.show()
+        plt.close(fig)
+    
 # %% Plot the Cathode massflow:  
 
 for data in dataset:
@@ -387,18 +454,18 @@ for data in dataset:
     # Add annotations with connecting lines dynamically
     for i in range(len(x)):
         power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
-        y_offset = 0.1 * abs(max(y_1.max(), y_2.max()))  # Scaled offset for better spacing
+        y_offset = 0.1  # Scaled offset for better spacing
     
-        # Determine which function is on top
-        if y_1.iloc[i] > y_2.iloc[i]:
-            y1_text_pos = y_1.iloc[i] + y_offset  # Above y1
-            y2_text_pos = y_2.iloc[i] - y_offset  # Below y2
-        else:
-            y1_text_pos = y_1.iloc[i] - y_offset  # Below y1
-            y2_text_pos = y_2.iloc[i] + y_offset  # Above y2
+        # # Determine which function is on top
+        # if y_1.iloc[i] > y_2.iloc[i]:
+        #     y1_text_pos = y_1.iloc[i] + y_offset  # Above y1
+        #     y2_text_pos = y_2.iloc[i] - y_offset  # Below y2
+        # else:
+        #     y1_text_pos = y_1.iloc[i] - y_offset  # Below y1
+        #     y2_text_pos = y_2.iloc[i] + y_offset  # Above y2
     
         # y1 annotation
-        ax1.annotate(power_val, (x.iloc[i], y1_text_pos),
+        ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i] + y_offset),
                      textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
                      bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
                      arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
@@ -513,7 +580,7 @@ class Compressor_Parameters:
         
         # Add a line plot connecting the operating points
         plt.plot(
-            operating_points['Compressor Corrected Air Flow (g/s)']/2,
+            operating_points['Compressor Corrected Air Flow (g/s)'],
             operating_points['Compressor Pressure Ratio (-)'],
             color='k',
             linewidth=2,
@@ -524,7 +591,7 @@ class Compressor_Parameters:
         
         # Plot the operating points
         scatter = plt.scatter(
-            operating_points['Compressor Corrected Air Flow (g/s)']/2,
+            operating_points['Compressor Corrected Air Flow (g/s)'],
             operating_points['Compressor Pressure Ratio (-)'],
             c=operating_points['System Power (kW)'],
             cmap='jet',
@@ -537,7 +604,7 @@ class Compressor_Parameters:
         plt.colorbar(scatter, label="System Power (kW)", ticks=np.linspace(10, 150, 15))
         
         # Add annotations with connecting lines dynamically
-        x = operating_points['Compressor Corrected Air Flow (g/s)']/2
+        x = operating_points['Compressor Corrected Air Flow (g/s)']
         y_1 = operating_points['Compressor Pressure Ratio (-)']
         
         system_power = operating_points['System Power (kW)']
@@ -561,7 +628,7 @@ class Compressor_Parameters:
         plt.ylabel("Pressure Ratio (-)", fontsize=14)
         plt.legend(loc='upper left')
         plt.grid(True, linestyle='--', alpha=0.6)
-        plt.xlim([0,220])
+        plt.xlim([0,140])
         plt.ylim([0,7])
         recup = "w/o recuperator" if operating_points["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
         flight_level = operating_points["Flight Level (100x ft)"].iloc[0]
@@ -624,18 +691,10 @@ for data in dataset:
     # Add annotations with connecting lines dynamically
     for i in range(len(x)):
         power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
-        y_offset = 0.1 * abs(max(y_1.max(), y_2.max()))  # Scaled offset for better spacing
-    
-        # Determine which function is on top
-        if y_1.iloc[i] > y_2.iloc[i]:
-            y1_text_pos = y_1.iloc[i] + y_offset  # Above y1
-            y2_text_pos = y_2.iloc[i] - y_offset  # Below y2
-        else:
-            y1_text_pos = y_1.iloc[i] - y_offset  # Below y1
-            y2_text_pos = y_2.iloc[i] + y_offset  # Above y2
+        y_offset = 0.2  # Scaled offset for better spacing
     
         # y1 annotation
-        ax1.annotate(power_val, (x.iloc[i], y1_text_pos),
+        ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i]+y_offset),
                      textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
                      bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
                      arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
