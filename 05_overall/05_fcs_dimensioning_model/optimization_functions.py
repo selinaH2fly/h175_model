@@ -274,7 +274,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Convert flow rate to normal conditions at Stack inlet via eq: v_norm = v * (p/p_norm) * (T_norm/T)
         cathode_stack_flow_in_NLPM = cathode_stack_flow_in_lpm * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
         
-        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM)
+        #calculate cathode stack flow in nlpm, fitteded to pressure drop of 275 cells
+        cathode_stack_flow_in_NLPM_275=cathode_stack_flow_in_NLPM/cellcount*275
+
+        print("NLPM",cathode_stack_flow_in_NLPM)
+        print("LPM",cathode_stack_flow_in_lpm)
+        print("275nlpm fit",cathode_stack_flow_in_NLPM_275)
+        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM_275)
         
         # Compute the cathode pressure out        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
@@ -375,13 +381,16 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
         
         # Calculate volume flow from tank in liter per minute at anode inlet for H2 
-        tank_anode_volume_flow_in_nlpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
+        tank_anode_volume_flow_in_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
 
         # Calculate total anode stack flow in nlpm
-        total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_nlpm
-        
+        total_anode_stack_flow_in_lpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_lpm
+        total_anode_stack_flow_in_nlpm = total_anode_stack_flow_in_lpm *(stack.pressure_anode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
+
+        #calculate anode stack flow in lnpm, normed to pressure drop of 275 cells
+        total_anode_stack_flow_in_nlpm_275=total_anode_stack_flow_in_nlpm/cellcount*275
         # Compute the anode pressure out  
-        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_nlpm) # TODO: compute based on bop surrogate method
+        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_nlpm_275) # TODO: compute based on bop surrogate method
         anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")      
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - anode_pressure_drop_bar
         
@@ -650,7 +659,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=None,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
-                                    tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
+                                    tol=_params_optimization.tol, polish=False, init="latinhypercube", disp=False)#, , workers=-1
     
     optimization_converged = result.success
     print(f'\n{result.message}\n')
