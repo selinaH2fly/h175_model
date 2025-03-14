@@ -40,7 +40,7 @@ from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator
 from Components.heat_exchanger_ntu import Recuperator
 from Components.bop_surrogate import calculate_quadratic_pressure_drop
-from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
+from basic_physics import compute_air_mass_flow, icao_atmosphere, convert, convert2NLPM
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
 from shapely.geometry import Point
 import os
@@ -244,7 +244,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cathode_stack_flow_in_lpm = cathode_airflow_kg_s/air_density_kg_m3*60000
         
         # Convert flow rate to normal conditions at Stack inlet via eq: v_norm = v * (p/p_norm) * (T_norm/T)
-        cathode_stack_flow_in_NLPM = cathode_stack_flow_in_lpm * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
+        cathode_stack_flow_in_NLPM = convert2NLPM(cathode_stack_flow_in_lpm,stack.temp_coolant_in_K,stack.pressure_cathode_in_bara)# * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
         
         # Compute the stack cathode pressure drop
         cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM)
@@ -375,15 +375,17 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Define total reci-pump volume flow at Stack inlet
         reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
+        reci_pump_anode_volume_flow_in_NLPM = convert2NLPM(reci_pump_anode_volume_flow_in_lpm, stack.temp_coolant_outlet_degC, stack.pressure_anode_in_bara) 
         
         # Calculate volume flow from tank in liter per minute at anode inlet for H2 
         tank_anode_volume_flow_in_nlpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
+        tank_anode_volume_flow_in_NLPM = convert2NLPM(tank_anode_volume_flow_in_nlpm, stack.temp_coolant_outlet_degC, stack.pressure_anode_in_bara)
 
         # Calculate total anode stack flow in nlpm
-        total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_nlpm
-        
+        #total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_nlpm
+        total_anode_stack_flow_in_NLPM = reci_pump_anode_volume_flow_in_NLPM + tank_anode_volume_flow_in_NLPM
         # Compute the anode pressure out  
-        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_nlpm) # TODO: compute based on bop surrogate method
+        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_NLPM) # TODO: compute based on bop surrogate method
         anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")      
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - anode_pressure_drop_bar
         
