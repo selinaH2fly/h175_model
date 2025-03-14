@@ -80,7 +80,11 @@ def compute_air_mass_flow(stoichiometry, current_A, cellcount=275):
 def convert2NLPM(volume_flow_lpm, temperature_K, pressure_bara):
     """
     Convert a given volume flow rate from L/min to Nl/min.
+    volume_flow_lpm = volume flow rate in L/min
+    temperature_K = temperature in K
+    pressure_bara = pressure in bar
     """
+    
     # Load the physical parameters
     params_physics = Physical_Parameters()
     temperature_reference_K = params_physics.norm_temperature_K
