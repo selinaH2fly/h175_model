@@ -243,7 +243,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Calculate volumetric flow rate in cathode
         cathode_stack_flow_in_lpm = cathode_airflow_kg_s/air_density_kg_m3*60000
         
-        # Convert flow rate to normal conditions at Stack inlet via eq: v_norm = v * (p/p_norm) * (T_norm/T)
+        # Convert flow rate to normal conditions at Stack inlet
         cathode_stack_flow_in_NLPM = convert2NLPM(cathode_stack_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_cathode_in_bara)# * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
         
         # Compute the stack cathode pressure drop
