@@ -370,24 +370,24 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s-hydrogen_reci_g_s
         hydrogen_supply_by_lambda = hydrogen_supply_rate_g_s/hydrogen_consumption_rate_stack_g_s
         
-        # Define densities for H2 at normal conditions
-        H2_density = CP.PropsSI("D", "T", 273.15, "P", 101325, "Hydrogen")
-        
         # Transform mol_s in liter_per_minute (lpm)
-        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 # hydrogen_reci_g_s/(H2_density*1000)*60000
-        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  # nitrogen_reci_g_s/(N2_density*1000)*60000
+        hydrogen_recirculated_NLPM = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 # hydrogen_reci_g_s/(H2_density*1000)*60000
+        nitrogen_recirculated_NLPM = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  # nitrogen_reci_g_s/(N2_density*1000)*60000
 
         # Define total reci-pump volume flow at Stack inlet
-        reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
-        reci_pump_anode_volume_flow_in_NLPM = convert2NLPM(reci_pump_anode_volume_flow_in_lpm, stack.temp_coolant_in_K  , stack.pressure_anode_in_bara) 
+        reci_pump_anode_volume_flow_in_NLPM=hydrogen_recirculated_NLPM + nitrogen_recirculated_NLPM
+        #reci_pump_anode_volume_flow_in_NLPM = convert2NLPM(reci_pump_anode_volume_flow_in_lpm, stack.temp_coolant_in_K  , stack.pressure_anode_in_bara) 
+        
+        # Define densities for H2 at normal conditions
+        H2_density = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", stack.pressure_anode_in_bara, "Hydrogen")#273.15, 101325
         
         # Calculate volume flow from tank in liter per minute at anode inlet for H2 
-        tank_anode_volume_flow_in_nlpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
-        tank_anode_volume_flow_in_NLPM = convert2NLPM(tank_anode_volume_flow_in_nlpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
+        tank_anode_volume_flow_in_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
+        #tank_anode_volume_flow_in_NLPM = convert2NLPM(tank_anode_volume_flow_in_nlpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
 
         # Calculate total anode stack flow in nlpm
         #total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_nlpm
-        total_anode_stack_flow_in_NLPM = reci_pump_anode_volume_flow_in_NLPM + tank_anode_volume_flow_in_NLPM
+        total_anode_stack_flow_in_NLPM = reci_pump_anode_volume_flow_in_NLPM + convert2NLPM(tank_anode_volume_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
         
         # Compute the anode pressure out, scale the NLPM to 275 cells
         stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_NLPM*275/stack.cellcount) # TODO: compute based on bop surrogate method
