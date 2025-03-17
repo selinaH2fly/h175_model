@@ -88,6 +88,19 @@ def nlc_pressure_delta_anodeOut_cathodeIn(x, evaluate_models, cell_voltage_model
 
     return pressure_delta_anodeOUT_cathodeIN_bara
 
+def nlc_Stack_Pressure(x, evaluate_models, cell_voltage_model,alphashape_pressure_cathode, alphashape_pressure_anode):
+    result_models, _ = evaluate_models(x)
+    x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+    is_inside_cathode = alphashape_pressure_cathode.contains(Point(x_scaled[[0,3]]))
+    is_inside_anode = alphashape_pressure_anode.contains(Point(x_scaled[[0,7]]))   
+    pressure_anode_in_bara = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))
+    pressure_anode_out_bara = pressure_anode_in_bara - result_models.anode_pressure_drop_bar
+    pressure_cathode_in_bara = (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
+    pressure_cathode_out_bara = pressure_cathode_in_bara - result_models.cathode_pressure_drop_bar
+    pressure_delta_anodeIN_cathodeOUT_bara = pressure_anode_in_bara - pressure_cathode_out_bara
+    pressure_delta_anodeOUT_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_in_bara
+
+    return 1 if is_inside_anode and is_inside_cathode and _params_assumptions.min_stack_pressure_delta_bar <= pressure_delta_anodeIN_cathodeOUT_bara <= _params_assumptions.max_stack_pressure_delta_bar and _params_assumptions.min_stack_pressure_delta_bar <= pressure_delta_anodeOUT_cathodeIN_bara <= _params_assumptions.max_stack_pressure_delta_bar else -1
 
 # %% DOE Constraints
 
@@ -172,73 +185,60 @@ def alphashape_function(DoE_data, alpha, plot):
 
 
 
-def pop_init(Optimized_DoE_data_variables, 
-             DoE_envelope_Delaunay,
-             cell_voltage_model, 
-             _params_optimization, 
-             power_constraint_kW,
-             cellcount):
+def pop_init(ambient_pressure_Pa,_params_optimization,consider_recup,end_of_life,power_constraint_kW,flight_level_100ft,cell_voltage_model):
     """
     Function to generate a initialization population to accelerate convergence
 
     Returns:
     - population that is defined between the bounds and the DoE envelope
     """
-    def is_inside_convex_hull(point,delaunay):
-        return delaunay.find_simplex(point)>=0
-    
-    def generate_point_in_doe_envelope(delaunay, bounds):
-        while True:
-            DoE_point = np.random.uniform(low=bounds[:, 0], high=bounds[:, 1])
-            if delaunay.find_simplex(DoE_point) >=0:
-                return DoE_point
-            
-    # function not used, TODO ask Malte                        
-    # def evaluate_pop_in_DoE(points, delaunay):
-    #     points_scaled = points*cell_voltage_model.input_data_std.numpy()+cell_voltage_model.input_data_mean.numpy()
-    #     simplex = delaunay.find_simplex(points_scaled)
-    #     num_simplex = np.sum(simplex)
-    #     outside_simplex = np.sum(simplex== -1)
-    #     return num_simplex, outside_simplex
+    #use result file for solution init
+    path = "../Trained_Models/optimized_parameters_20-100kW_455-455_120-120ft.csv"
+    init_data= pd.read_csv(path)
+    init_data= init_data[["current_A (Value)","cathode_rh_in_perc (Value)","stoich_cathode (Value)","pressure_cathode_in_bara (Value)","temp_coolant_inlet_degC (Value)","temp_coolant_outlet_degC (Value)","stoich_anode (Value)","pressure_anode_in_bara (Value)","Power Constraint (kW)","Flight Level (100x ft)","recuperator_(t/f)","eol (t/f)"]]
+    # filter for some model run settings
+    if consider_recup:
+        init_data=init_data[init_data["recuperator_(t/f)"] == True]
+    else:
+        init_data=init_data[init_data["recuperator_(t/f)"] == False]
+    if end_of_life:
+        init_data=init_data[init_data["eol (t/f)"] == True]
+    else:
+        init_data=init_data[init_data["eol (t/f)"] == False]
 
-    #define current bounds by initial voltage and brutto deviation
-    current_lower = power_constraint_kW*1000/_params_optimization.init_cell_voltage/cellcount
-    current_upper = power_constraint_kW*1000*_params_optimization.brutto_deviation/_params_optimization.init_cell_voltage/cellcount
-    adjusted_lower = Optimized_DoE_data_variables[Optimized_DoE_data_variables['current_A'] < current_lower]['current_A'].max()
-    adjusted_upper = Optimized_DoE_data_variables[Optimized_DoE_data_variables['current_A'] > current_upper]['current_A'].min()
-    if pd.isna(adjusted_lower):
-        adjusted_lower = Optimized_DoE_data_variables['current_A'].min()
-    if pd.isna(adjusted_upper):
-        adjusted_upper = Optimized_DoE_data_variables['current_A'].max()
-    filtered_DoE = Optimized_DoE_data_variables[(Optimized_DoE_data_variables['current_A'] >= adjusted_lower) & (Optimized_DoE_data_variables['current_A'] <= adjusted_upper)]
+    if flight_level_100ft in init_data["Flight Level (100x ft)"]:
+        init_data=init_data[init_data["Flight Level (100x ft)"] == flight_level_100ft]
+    else:
+        closest_value = init_data["Flight Level (100x ft)"].iloc[(init_data["Flight Level (100x ft)"] - flight_level_100ft).abs().argmin()]
+        init_data=init_data[init_data["Flight Level (100x ft)"] == closest_value]
 
-    #filter DoE data by min,max bounds of estimated current
+    if power_constraint_kW in init_data["Power Constraint (kW)"]:
+        init_data=init_data[init_data["Power Constraint (kW)"] == power_constraint_kW]
+    else:
+        closest_value = init_data["Power Constraint (kW)"].iloc[(init_data["Power Constraint (kW)"] - power_constraint_kW).abs().argmin()]
+        init_data=init_data[init_data["Power Constraint (kW)"] == closest_value]
+
     n_bounds = len(_params_optimization.bounds)
     bounds_pop = np.zeros((n_bounds,2))
     init_pop = np.zeros((_params_optimization.popsize, n_bounds))
-    for i, column in enumerate(filtered_DoE.columns):
-        bounds_pop[i,0] = filtered_DoE[column].min()
-        bounds_pop[i,1] = filtered_DoE[column].max()
+    lower_bounds = [x[0] for x in _params_optimization.bounds]
+    upper_bounds = [x[1] for x in _params_optimization.bounds]
+
+    #define population bounds. Bound equals +- 10% of initial point
+    bounds_pop[:,0] = np.where(init_data.iloc[0,:n_bounds].values*0.8 <= lower_bounds, lower_bounds,init_data.iloc[0,:n_bounds].values*0.8)
+    bounds_pop[:,1] = np.where(init_data.iloc[0,:n_bounds].values*1.25 >= upper_bounds, upper_bounds,init_data.iloc[0,:n_bounds].values*1.25)
+
+    #print(_params_optimization.bounds([:,0]))
+    #bounds_pop[:,0] = np.where(bounds_pop[:,0] >= _params_optimization.bounds[:,0], _params_optimization.bounds[:,0, ],bounds_pop[:,0] )
     # build init population        
     for i in range(n_bounds):
         lower_bound, upper_bound = bounds_pop[i]
         init_pop[:,i] = np.random.uniform(lower_bound,upper_bound,_params_optimization.popsize)
-    
-    #fit init population into DoE envelope
+    #normalize population
     adjusted_pop_init = []
     for point in init_pop:
-        if is_inside_convex_hull(point, DoE_envelope_Delaunay):
-            point = (point-cell_voltage_model.input_data_mean.numpy())/cell_voltage_model.input_data_std.numpy()
-            adjusted_pop_init.append(point)
-            
-        else:
-            generated_point = (generate_point_in_doe_envelope(DoE_envelope_Delaunay, bounds_pop)-cell_voltage_model.input_data_mean.numpy())/cell_voltage_model.input_data_std.numpy()
-            adjusted_pop_init.append(generated_point)
-    adjusted_pop_init = np.array(adjusted_pop_init)
-    # pop_init_bounds = np.zeros((2, adjusted_pop_init.shape[1]))
-    # pop_init_bounds[0,:] = np.min(adjusted_pop_init, axis=0)
-    # pop_init_bounds[1,:] = np.max(adjusted_pop_init, axis=0)
-    #all_points, outside_points = evaluate_pop_in_DoE(adjusted_pop_init, DoE_envelope_Delaunay)
+        generated_point = (point-cell_voltage_model.input_data_mean.numpy())/cell_voltage_model.input_data_std.numpy()
+        adjusted_pop_init.append(generated_point)
     return adjusted_pop_init
 
 

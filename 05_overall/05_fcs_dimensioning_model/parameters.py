@@ -135,8 +135,8 @@ class Assumptions:
         # Accepted: -0.55 to 0.55 bar (g)
         # Soft:     -1    to 1    bar (g)
         # Hard:     -1    to 1    bar (g)
-        self.min_stack_pressure_delta_bar = -0.450
-        self.max_stack_pressure_delta_bar = 0.450
+        self.min_stack_pressure_delta_bar = 0.05
+        self.max_stack_pressure_delta_bar = 0.45
 
 # TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:

@@ -148,7 +148,6 @@ class Compressor:
         efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
                                 (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
 
-        
         return efficiency.item(), [pressure_ratio, corrected_mass_flow_g_s]
     
     def _interpolate_rpm(self) -> float:

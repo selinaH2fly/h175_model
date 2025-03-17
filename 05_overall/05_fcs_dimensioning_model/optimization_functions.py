@@ -20,6 +20,7 @@ from constraints import (nonlinear_constraint_Power,
                          nlc_DoE_cathode_rh,
                          nlc_DoE_cathode_stoich,
                          nlc_DoE_pressure_stack,
+                         nlc_Stack_Pressure,
                          nlc_DoE_coolant,
                          nlc_DoE_anode_stoich,
                          alphashape_function, pop_init#,
@@ -44,7 +45,10 @@ from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
 from shapely.geometry import Point
 import os
-
+import time
+# Define a global variable to track iterations
+current_iteration = 0
+last_time = time.time()  # Initialize the timer
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
                                  power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
                                  multiobjective_weighting=0, constraint=True):
@@ -121,9 +125,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     alphashape_pressure_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_anode_in_bara"]],0, plot_alphashapes)
 
     # Cut data and build convex hull of DoE parameters for init population
-    Optimized_DoE_data_variables_cut = Optimized_DoE_data_variables[::5]
-    DoE_envelope = ConvexHull(Optimized_DoE_data_variables_cut.values)
-    DoE_envelope_Delaunay = Delaunay(Optimized_DoE_data_variables_cut.values[DoE_envelope.vertices])
+    #Optimized_DoE_data_variables_cut = Optimized_DoE_data_variables[::5]
+    #DoE_envelope = ConvexHull(Optimized_DoE_data_variables_cut.values)
+    #DoE_envelope_Delaunay = Delaunay(Optimized_DoE_data_variables_cut.values[DoE_envelope.vertices])
 
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
@@ -238,7 +242,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Get number of parallel single compressors
         factor_parallel_compressor =_params_compressor.factor_parallel_compressor   
-
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
 
@@ -275,13 +278,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cathode_stack_flow_in_NLPM = cathode_stack_flow_in_lpm * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
         
         #calculate cathode stack flow in nlpm, fitteded to pressure drop of 275 cells
-        cathode_stack_flow_in_NLPM_275=cathode_stack_flow_in_NLPM/cellcount*275
+        cathode_stack_flow_in_NLPM_275=cathode_stack_flow_in_NLPM/stack.cellcount*275
 
-        print("NLPM",cathode_stack_flow_in_NLPM)
-        print("LPM",cathode_stack_flow_in_lpm)
-        print("275nlpm fit",cathode_stack_flow_in_NLPM_275)
         cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM_275)
-        
         # Compute the cathode pressure out        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
         
@@ -370,30 +369,32 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s-hydrogen_reci_g_s
         hydrogen_supply_by_lambda = hydrogen_supply_rate_g_s/hydrogen_consumption_rate_stack_g_s
         
-        # Define densities for H2 at normal conditions
-        H2_density = CP.PropsSI("D", "T", 273.15, "P", 101325, "Hydrogen")
         
         # Transform mol_s in liter_per_minute (lpm)
-        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 # hydrogen_reci_g_s/(H2_density*1000)*60000
-        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  # nitrogen_reci_g_s/(N2_density*1000)*60000
+        hydrogen_recirculated_nlpm = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 # hydrogen_reci_g_s/(H2_density*1000)*60000
+        nitrogen_recirculated_nlpm = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  # nitrogen_reci_g_s/(N2_density*1000)*60000
 
         # Define total reci-pump volume flow at Stack inlet
-        reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
+        reci_pump_anode_volume_flow_in_nlpm=hydrogen_recirculated_nlpm+nitrogen_recirculated_nlpm
         
+        # Define densities for H2 at normal conditions
+        H2_density = CP.PropsSI("D", "T", 273.15, "P", 101325, "Hydrogen")
+
         # Calculate volume flow from tank in liter per minute at anode inlet for H2 
-        tank_anode_volume_flow_in_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
+        tank_anode_volume_flow_in_nlpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
 
         # Calculate total anode stack flow in nlpm
-        total_anode_stack_flow_in_lpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_lpm
-        total_anode_stack_flow_in_nlpm = total_anode_stack_flow_in_lpm *(stack.pressure_anode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
+        tank_anode_volume_flow_in_nlpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
+        total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_nlpm+tank_anode_volume_flow_in_nlpm
+        #total_anode_stack_flow_in_nlpm = total_anode_stack_flow_in_lpm *(stack.pressure_anode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
 
         #calculate anode stack flow in lnpm, normed to pressure drop of 275 cells
-        total_anode_stack_flow_in_nlpm_275=total_anode_stack_flow_in_nlpm/cellcount*275
+        total_anode_stack_flow_in_nlpm_275=total_anode_stack_flow_in_nlpm/stack.cellcount*275
         # Compute the anode pressure out  
         stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_nlpm_275) # TODO: compute based on bop surrogate method
         anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")      
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - anode_pressure_drop_bar
-        
+
         # Estimate the BoP pressure drop in the recirculation loop
         #anode_BoP_pressure_drop_Pa = reci_pump.calculate_BoP_pressure_drop()
 
@@ -599,6 +600,12 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                              alphashape_pressure_cathode = alphashape_pressure_cathode,
                                              alphashape_pressure_anode = alphashape_pressure_anode)
     
+    wrapper_nlc_stack_pressure = partial(nlc_Stack_Pressure,
+                                             evaluate_models = evaluate_models,
+                                             cell_voltage_model = cell_voltage_model,
+                                             alphashape_pressure_cathode = alphashape_pressure_cathode,
+                                             alphashape_pressure_anode = alphashape_pressure_anode)                                       
+    
     wrapper_nlc_DoE_coolant     = partial(nlc_DoE_coolant, 
                                              cell_voltage_model = cell_voltage_model, 
                                              alphashape_temp_coolant_in = alphashape_temp_coolant_in,
@@ -614,6 +621,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_temp_delta = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature_delta, 0, np.inf)
     nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+    nlc_Pressure_Stack = NonlinearConstraint(wrapper_nlc_stack_pressure,0,np.inf)
     nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
     nlc_DoE_cath_stoich = NonlinearConstraint(wrapper_nlc_DoE_cathode_stoich,0, np.inf)
     nlc_DoE_stack_pressure = NonlinearConstraint(wrapper_nlc_DoE_pressure_stack,0, np.inf)
@@ -621,7 +629,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
     
     if constraint:            
-        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_temp_delta]
+        #nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_DoE_coolantPump, nlc_DoE_an_stoich,  nlc_temp_delta] #n
+        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_Pressure_Stack, nlc_DoE_coolantPump, nlc_DoE_an_stoich,  nlc_temp_delta]
     else:
         nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_temp_delta]
 
@@ -632,12 +641,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Set up initial population to speed up differential evolution 
     #callback = ConvergenceTracker(tolerance=1e-5, window_size=40) #activate if you need some convergence information
-    initial_population = pop_init(Optimized_DoE_data_variables, 
-                                    DoE_envelope_Delaunay,
-                                    cell_voltage_model, 
-                                    _params_optimization, 
-                                    power_constraint_kW,
-                                    cellcount)
+    initial_population = pop_init(ambient_pressure_Pa,_params_optimization,consider_recup,end_of_life,power_constraint_kW,flight_level_100ft,cell_voltage_model)
     
     # Define the objective function for optimization
     def objective_function(x):
@@ -654,12 +658,23 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
 
         return objective
+    def callback_fn(xk, convergence):
+        global current_iteration, last_time
+        
+        # Calculate time taken for the last iteration
+        current_time = time.time()
+        iteration_time = current_time - last_time
+        last_time = current_time  # Update last_time for the next iteration
+        
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        
+        current_iteration += 1
     
     # Perform the optimization using differential evolution
-    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=None,
+    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=callback_fn,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
-                                    tol=_params_optimization.tol, polish=False, init="latinhypercube", disp=False)#, , workers=-1
+                                    tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
     
     optimization_converged = result.success
     print(f'\n{result.message}\n')
