@@ -22,7 +22,7 @@ from constraints import (nonlinear_constraint_Power,
                          nlc_DoE_pressure_stack,
                          nlc_DoE_coolant,
                          nlc_DoE_anode_stoich,
-                         alphashape_function, pop_init#,
+                         alphashape_function, pop_init,callback_fn#,
                          #, ConvergenceTracker
                          )
 
@@ -655,18 +655,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
 
         return objective
-    
-    def callback_fn(xk, convergence):
-        global current_iteration, last_time
-        
-        # Calculate time taken for the last iteration
-        current_time = time.time()
-        iteration_time = current_time - last_time
-        last_time = current_time  # Update last_time for the next iteration
-        
-        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
-        
-        current_iteration += 1
     
     # Perform the optimization using differential evolution
     result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=callback_fn,
