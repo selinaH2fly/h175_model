@@ -43,6 +43,12 @@ class Recirculation_Pump:
         # TODO: No constant parameters in the class definition. Move to parameters.py
         self.stoich_0 = 1                            # stoich_0 1.02-1.05 "lost als H2 aus system = ~5%" TODO: rather specify the recirculation ratio!
         self.hydrogen_concentration_supply = 1          # H2 concentration in tank
+        
+        self.hydrogen_recirculated_lpm = None
+        self.nitrogen_recirculated_lpm = None
+        self.reci_pump_anode_volume_flow_in_lpm = None
+        self.power_W = None
+        self.mass_kg = None
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing
         if 'Recirculation_Pump' not in mass_estimator.masses_FCM_power_depended:

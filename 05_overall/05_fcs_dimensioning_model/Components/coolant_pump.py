@@ -21,6 +21,9 @@ class Coolant_Pump:
         self.head_Pa = head_Pa
         self.coolant_flow_m3_s = coolant_flow_m3_s
         self.mass_by_power_kg_kW = mass_by_power_kg_kW
+        self.coolant_pump_power_W = None
+        self.mass_kg = None
+        self.component_name = "Coolant_Pump"
 
     def calculate_power(self) -> float:
         """

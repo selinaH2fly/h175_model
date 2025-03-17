@@ -9,8 +9,8 @@ class Turbine:
         self.isentropic_efficiency = isentropic_efficiency
         self.air_mass_flow_kg_s = air_mass_flow_kg_s
         self.pressure_in_Pa = pressure_in_Pa
-        self.temperature_in_K = temperature_in_K
         self.pressure_out_Pa = pressure_out_Pa
+        self.temperature_in_K = temperature_in_K
         self.temperature_out_K = temperature_out_K
         
         self.turbine_shaft_power_W = None

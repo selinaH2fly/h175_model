@@ -17,6 +17,7 @@ class Tank:
         self.fixed_mass_kg = fixed_mass_kg # Evap included here
         self.tank_wet_mass_kg = None
         self.tank_dry_mass_kg = None
+        self.tank_anode_volume_flow_in_nlpm = None
         
     def calculate_H2_mass(self, flight_duration_h, H2_supply_rate_g_s)->float:
         flight_duration_s = flight_duration_h * 3600

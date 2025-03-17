@@ -34,6 +34,8 @@ class Stack:
         self.pressure_anode_in_bara     = None 
         self.temp_coolant_in_K          = None
         self.temp_coolant_out_K         = None
+        self.temp_coolant_inlet_degC = None
+        self.temp_coolant_outlet_degC = None
         # further variables:
         self.pressure_cathode_out_bara  = None #pressure in - pressuredrop
         self.pressure_anode_out_bara    = None #pressure in - pressuredrop
