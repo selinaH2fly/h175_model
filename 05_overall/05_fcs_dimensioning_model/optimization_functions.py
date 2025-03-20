@@ -40,10 +40,14 @@ from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator
 from Components.heat_exchanger_ntu import Recuperator
 from Components.bop_surrogate import calculate_quadratic_pressure_drop
-from basic_physics import compute_air_mass_flow, icao_atmosphere, convert
+from basic_physics import compute_air_mass_flow, icao_atmosphere, convert, convert2NLPM
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
 from shapely.geometry import Point
 import os
+import time
+# Define a global variable to track iterations
+current_iteration = 0
+last_time = time.time()  # Initialize the timer
 
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
                                  power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
@@ -88,8 +92,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_mass = parameters.Mass_Parameters()
     _params_assumptions = parameters.Assumptions()
     
-    print(_params_compressor.compressor_map)
-    print(_params_compressor.factor_parallel_compressor)
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
     #_, pressure_ambient_FL0_Pa = icao_atmosphere(0)
@@ -154,7 +156,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     radiator        =   Radiator(nominal_pressure_drop_Pa=_params_radiator.nominal_pressure_drop_Pa,
                                  nominal_coolant_flow_m3_s=_params_radiator.nominal_coolant_flow_m3_s)
     
-    stack           =   Stack(cellcount=cellcount, anode_pressure_drop_coefficients=_params_stack.anode_pressure_drop_coefficients,
+    stack           =   Stack(cellcount=cellcount, #anode_pressure_drop_coefficients=_params_stack.anode_pressure_drop_coefficients,
                               cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients)
     
     intercooler     =   Intercooler(effectiveness=_params_intercooler.effectiveness, primary_fluid = _params_intercooler.primary_fluid,
@@ -230,11 +232,29 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Compute the coolant flow rate
         stack.coolant_flow_m3_s = stack.calculate_coolant_flow(ambient_pressure_Pa)
         
-        # Compute the pressure drop across the stack
+        # Compute the cooling pressure drop across the stack
         stack_pressure_drop_Pa = stack.calculate_pressure_drop_cooling() # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
             
         # Compute heat produced by the stack:
         stack.heat_flux_W = stack.calculate_heat_flux()
+        
+        # Calculate the needed cathode air mass flow under consideration of the needed stoichiometry, current and cellcount
+        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
+        
+        # Calculate air density at the cathode inlet
+        air_density_kg_m3 = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", convert(stack.pressure_cathode_in_bara,"bar","Pa"), "Air")
+        
+        # Calculate volumetric flow rate in cathode
+        cathode_stack_flow_in_lpm = cathode_airflow_kg_s/air_density_kg_m3*60000
+        
+        # Convert flow rate to normal conditions at Stack inlet
+        cathode_stack_flow_in_NLPM = convert2NLPM(cathode_stack_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_cathode_in_bara)# * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
+        
+        # Compute the stack cathode pressure drop
+        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM)
+        
+        # Compute the cathode stack outlet pressure        
+        stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
         
         # %% Compressor and Turbine
 
@@ -275,33 +295,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Calculate compressor power
         compressor_shaft_power_W =  compressor.calculate_power()
         compressor.shaft_power_W = compressor_shaft_power_W
-        # Calculate air density after compressor
-        air_density_kg_m3 = CP.PropsSI("D", "T", compressor.temperature_out_K, "P", compressor.pressure_out_Pa, "Air")
-        
-        # Calculate volumetric flow rate in cathode
-        cathode_stack_flow_in_nlpm = cathode_airflow_kg_s/air_density_kg_m3*60000
-
-        # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
-        current_for_dp_normalized = (stack.current_A - cathode_pressure_drop_model.input_data_mean[0]) / \
-            cathode_pressure_drop_model.input_data_std[0]
-        cathode_stack_flow_in_nlpm_for_dp_normalized = (cathode_stack_flow_in_nlpm - cathode_pressure_drop_model.input_data_mean[1]) / \
-            cathode_pressure_drop_model.input_data_std[1]
-        pressure_drop_model_input = torch.tensor([current_for_dp_normalized, cathode_stack_flow_in_nlpm_for_dp_normalized], dtype=torch.float).unsqueeze(0)
-
-        # Evaluate the cathode pressure drop model
-        cathode_pressure_drop_model.model.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
-
-        # Denormalize
-        cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
-            + cathode_pressure_drop_model.target_data_mean
-        
-        # Limit the cathode pressure drop to be non-negative
-        cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
-        
-        # Compute the cathode pressure out        
-        stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
         
         # Compute the pressure after surrogate cathode out BoP components
         pressure_cathode_out_bop_Pa = convert(stack.pressure_cathode_out_bara, "bar", "Pa") \
@@ -388,27 +381,29 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s-hydrogen_reci_g_s
         hydrogen_supply_by_lambda = hydrogen_supply_rate_g_s/hydrogen_consumption_rate_stack_g_s
         
-        # Define densities for H2 at normal conditions
-        H2_density = CP.PropsSI("D", "T", 273.15, "P", 101325, "Hydrogen")
-        
         # Transform mol_s in liter_per_minute (lpm)
-        hydrogen_recirculated_lpm = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 # hydrogen_reci_g_s/(H2_density*1000)*60000
-        nitrogen_recirculated_lpm = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  # nitrogen_reci_g_s/(N2_density*1000)*60000
-        reci_pump.hydrogen_recirculated_lpm = hydrogen_recirculated_lpm
-        reci_pump.nitrogen_recirculated_lpm = nitrogen_recirculated_lpm
+        hydrogen_recirculated_NLPM = hydrogen_recirculated_mol_s*_params_physics.norm_volume*60000 # hydrogen_reci_g_s/(H2_density*1000)*60000
+        nitrogen_recirculated_NLPM = nitrogen_recirculated_mol_s*_params_physics.norm_volume*60000  # nitrogen_reci_g_s/(N2_density*1000)*60000
 
         # Define total reci-pump volume flow at Stack inlet
-        reci_pump_anode_volume_flow_in_lpm=hydrogen_recirculated_lpm+nitrogen_recirculated_lpm
-        reci_pump.reci_pump_anode_volume_flow_in_lpm = reci_pump_anode_volume_flow_in_lpm
-        # Calculate volume flow from tank in liter per minute at anode inlet for H2 
-        tank_anode_volume_flow_in_nlpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
-        tank.tank_anode_volume_flow_in_nlpm = tank_anode_volume_flow_in_nlpm
-        # Calculate total anode stack flow in nlpm
-        total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_nlpm
+        reci_pump_anode_volume_flow_in_NLPM=hydrogen_recirculated_NLPM + nitrogen_recirculated_NLPM
+        #reci_pump_anode_volume_flow_in_NLPM = convert2NLPM(reci_pump_anode_volume_flow_in_lpm, stack.temp_coolant_in_K  , stack.pressure_anode_in_bara) 
         
-        # Compute the anode pressure out  
-        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_nlpm) # TODO: compute based on bop surrogate method
-        anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")      
+        # Define densities for H2 at normal conditions
+        H2_density = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", stack.pressure_anode_in_bara, "Hydrogen")#273.15, 101325
+        
+        # Calculate volume flow from tank in liter per minute at anode inlet for H2 
+        tank_anode_volume_flow_in_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
+        #tank_anode_volume_flow_in_NLPM = convert2NLPM(tank_anode_volume_flow_in_nlpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
+
+        # Calculate total anode stack flow in nlpm
+        #total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_nlpm
+        total_anode_stack_flow_in_NLPM = reci_pump_anode_volume_flow_in_NLPM + convert2NLPM(tank_anode_volume_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
+        
+        # Compute the anode pressure out
+        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_NLPM) # TODO: compute based on bop surrogate method
+        anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")  
+    
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - anode_pressure_drop_bar
         
         # Estimate the BoP pressure drop in the recirculation loop
@@ -684,8 +679,20 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         return objective
     
+    def callback_fn(xk, convergence):
+        global current_iteration, last_time
+        
+        # Calculate time taken for the last iteration
+        current_time = time.time()
+        iteration_time = current_time - last_time
+        last_time = current_time  # Update last_time for the next iteration
+        
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        
+        current_iteration += 1
+    
     # Perform the optimization using differential evolution
-    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=None,
+    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=callback_fn,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
                                     tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
@@ -722,7 +729,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     #    optimization_converged="False"
     #    print("\n solution not converged \n")
    
-
     # Evaluate the models with the optimal input
     results, components = evaluate_models(result.x, final_bool=True)
     

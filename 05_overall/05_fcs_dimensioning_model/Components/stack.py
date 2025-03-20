@@ -9,7 +9,7 @@ class Stack:
     """
 
     def __init__(self, cellcount=455, current_A=400, cell_voltage_V = 0.7, 
-                 coolant_flow_m3_s=0.0, anode_pressure_drop_coefficients=[0, 0, 0],
+                 coolant_flow_m3_s=0.0,# anode_pressure_drop_coefficients=[0, 0, 0],
                  cooling_pressure_drop_coefficients=[0, 0, 0], 
                  temp_coolant_in_K=338.15, temp_coolant_out_K= 343.15):
         """
@@ -22,7 +22,7 @@ class Stack:
         self.current_A = current_A
         self.cell_voltage_V = cell_voltage_V
         self.coolant_flow_m3_s = coolant_flow_m3_s
-        self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
+        #self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
         self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
         self.heat_flux_W                = None
         self.power_W                    = None
@@ -44,7 +44,6 @@ class Stack:
     def calculate_pressure_drop_anode(self, anode_pressure_drop_model, optimized_current_A, anode_stack_flow_in_nlpm)->float:
         """
         Calculate the pressure drop across the anode for a given current.
-        The "model" is a simple quadratic relationship between pressure drop and current.
         """
 
         params_physics = Stack_Parameters()
@@ -73,6 +72,32 @@ class Stack:
                                   #  self.anode_pressure_drop_coefficients[2])*100
 
         return pressure_drop_Pa
+    
+    def calculate_pressure_drop_cathode(self, cathode_pressure_drop_model, current_A, cathode_stack_flow_in_nlpm)->float:
+        """
+        Calculate the pressure drop across the cathode for a given current.
+        """
+        
+        # Normalize current, stoichiometry, and pressure and temperature for evaluating the cathode pressure drop model
+        current_for_dp_normalized = (current_A - cathode_pressure_drop_model.input_data_mean[0]) / \
+            cathode_pressure_drop_model.input_data_std[0]
+        cathode_stack_flow_in_nlpm_for_dp_normalized = (cathode_stack_flow_in_nlpm - cathode_pressure_drop_model.input_data_mean[1]) / \
+            cathode_pressure_drop_model.input_data_std[1]
+        pressure_drop_model_input = torch.tensor([current_for_dp_normalized, cathode_stack_flow_in_nlpm_for_dp_normalized], dtype=torch.float).unsqueeze(0)
+
+        # Evaluate the cathode pressure drop model
+        cathode_pressure_drop_model.model.eval()
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
+
+        # Denormalize
+        cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
+            + cathode_pressure_drop_model.target_data_mean
+        
+        # Limit the cathode pressure drop to be non-negative
+        cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
+        
+        return cathode_pressure_drop_bar
     
     def calculate_pressure_drop_cooling(self)->float:
         """

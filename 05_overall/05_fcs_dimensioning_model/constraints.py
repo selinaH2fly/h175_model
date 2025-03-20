@@ -4,6 +4,7 @@ from shapely.geometry import Point
 import matplotlib.pyplot as plt
 import alphashape
 import parameters
+import time
 _params_assumptions = parameters.Assumptions()
 
 # It didn't work to refactor the opt function so this will be an open TODO for later
@@ -240,6 +241,21 @@ def pop_init(Optimized_DoE_data_variables,
     # pop_init_bounds[1,:] = np.max(adjusted_pop_init, axis=0)
     #all_points, outside_points = evaluate_pop_in_DoE(adjusted_pop_init, DoE_envelope_Delaunay)
     return adjusted_pop_init
+
+def callback_fn(xk, convergence):
+    global current_iteration, last_time
+    
+    # Calculate time taken for the last iteration
+    current_time = time.time()
+    iteration_time = current_time - last_time
+    last_time = current_time  # Update last_time for the next iteration
+    
+    #print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+    
+    current_iteration += 1
+
+
+
 
 
 # class ConvergenceTracker:
