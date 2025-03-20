@@ -64,7 +64,7 @@ def load_455_cell_DOE_data():
     # Get path to data file
     my_dir = os.getcwd()
     filename = "DOE data_TV500873.xlsx"
-    path = os.path.join(Path(my_dir).parents[1], '01_p10_doe_basic_files', '01_TV500837_550A', 'vendor_provision', 'raw_data', filename)
+    path = os.path.join(Path(my_dir).parents[1],'02_doe_data', '01_p10_doe_basic_files','01_TV500837_550A', 'vendor_provision', 'raw_data', filename)
     
     # Load data file
     xls = pd.ExcelFile(path)
@@ -74,9 +74,6 @@ def load_455_cell_DOE_data():
     
     # Load the second sheet into a DataFrame, skipping the first row
     df = pd.read_excel(path, sheet_name=first_sheet_name)
-    
-    # Set name of columns to first row of excel sheet 
-    df.columns = df.iloc[1]
     
     return df
     
