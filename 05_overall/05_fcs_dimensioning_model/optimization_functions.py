@@ -251,7 +251,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cathode_stack_flow_in_NLPM = convert2NLPM(cathode_stack_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_cathode_in_bara)# * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
         
         # Compute the stack cathode pressure drop, scale the NLPM to 275 cells
-        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM*275/stack.cellcount)
+        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM)
         
         # Compute the cathode stack outlet pressure        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
@@ -390,7 +390,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         total_anode_stack_flow_in_NLPM = reci_pump_anode_volume_flow_in_NLPM + convert2NLPM(tank_anode_volume_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
         
         # Compute the anode pressure out, scale the NLPM to 275 cells
-        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_NLPM*275/stack.cellcount) # TODO: compute based on bop surrogate method
+        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_NLPM) # TODO: compute based on bop surrogate method
         anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")  
     
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - anode_pressure_drop_bar
