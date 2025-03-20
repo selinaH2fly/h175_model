@@ -21,7 +21,7 @@ import argparse
 import parameters
 from file_handling import create_experiment_folder
 from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale
-from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, preprocess_data
+from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, load_455_cell_DOE_data, preprocess_data
 from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance, create_prediction_performance_video
 from partial_dependence_analysis import plot_partial_dependence
 
@@ -45,6 +45,8 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         pd_dataframe, _ = load_high_amp_doe_data()
     elif data == 'high_temp':
         pd_dataframe, _ = load_high_temp_doe_data()
+    elif data == '455_cell':
+        pd_dataframe = load_455_cell_DOE_data()
     else:
         raise ValueError('Invalid data selection!')
             

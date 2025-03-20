@@ -60,6 +60,31 @@ def load_high_temp_doe_data():
 
     return df, units
 
+def load_455_cell_DOE_data():
+    # Get path to data file
+    my_dir = os.getcwd()
+    filename = "DOE data_TV500873.xlsx"
+    path = os.path.join(Path(my_dir).parents[1], '01_p10_doe_basic_files', '01_TV500837_550A', 'vendor_provision', 'raw_data', filename)
+    
+    # Load data file
+    xls = pd.ExcelFile(path)
+    
+    # Get the name of the first sheet
+    first_sheet_name = xls.sheet_names[0]
+    
+    # Load the second sheet into a DataFrame, skipping the first row
+    df = pd.read_excel(path, sheet_name=first_sheet_name)
+    
+    # Set name of columns to first row of excel sheet 
+    df.columns = df.iloc[1]
+    
+    return df
+    
+    
+    
+    
+    
+    
 # Preprocess the data
 def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp'):
 
