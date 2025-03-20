@@ -180,14 +180,27 @@ def voltage_input_data_dict(df_dict, params_pyhsics):
     return input_data_dict
 
 # Cathode pressure drop modeling input data dict
+# def cathode_dp_input_data_dict(df_dict, params_physics):
+
+#     input_data_dict = {}
+
+#     # Variables believed to affect flow velocity and, therefore, pressure drop in the cathode
+#     input_data_dict['current_A'] = df_dict['current']
+#     # input_data_dict['cathode_rh_in_perc'] = [calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])]
+#     input_data_dict['total_cathode_stack_flow_in_nlpm'] = df_dict['total_cathode_stack_flow']
+
+#     return input_data_dict
+
 def cathode_dp_input_data_dict(df_dict, params_physics):
-
+    """
+    Variables for calculating the cathode pressure drop.
+    dp ~ V_dot, V_dot ~ m_dot/roh, m_dot ~ I & lambda
+    current
+    lambda_cathode
+    """
     input_data_dict = {}
-
-    # Variables believed to affect flow velocity and, therefore, pressure drop in the cathode
     input_data_dict['current_A'] = df_dict['current']
-    # input_data_dict['cathode_rh_in_perc'] = [calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])]
-    input_data_dict['total_cathode_stack_flow_in_nlpm'] = df_dict['total_cathode_stack_flow']
+    input_data_dict['cathode_stoich'] = df_dict['cathode_stoich']
 
     return input_data_dict
 
@@ -207,12 +220,27 @@ def calculate_relative_humidity(dewpoint_degC, gas_temp_degC):
     
     return rh_perc
 
+# def anode_dp_input_data_dict(df_dict, params_physics):
+
+#     input_data_dict = {}
+
+#     # Variables believed to affect flow velocity and, therefore, pressure drop in the anode
+#     input_data_dict['current_A'] = df_dict['current']
+#     input_data_dict['H2_concentration'] = df_dict['Anode_H2_Concentration'] 
+#     input_data_dict['total_anode_stack_flow_in_nlpm'] = df_dict['total_anode_stack_flow']
+#     return input_data_dict
+
 def anode_dp_input_data_dict(df_dict, params_physics):
-
+    """
+    Variables for calculating the anode pressure drop.
+    dp ~ V_dot, V_dot ~ m_dot/roh, m_dot ~ I & lambda & c(H2)
+    current
+    lambda_anode
+    H2_concentration
+    """
+    
     input_data_dict = {}
-
-    # Variables believed to affect flow velocity and, therefore, pressure drop in the anode
     input_data_dict['current_A'] = df_dict['current']
     input_data_dict['H2_concentration'] = df_dict['Anode_H2_Concentration'] 
-    input_data_dict['total_anode_stack_flow_in_nlpm'] = df_dict['total_anode_stack_flow']
+    input_data_dict['anode_stoich'] = df_dict['anode_stoich']
     return input_data_dict
