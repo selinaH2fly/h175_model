@@ -2,8 +2,9 @@
 
 from parameters import Physical_Parameters
 import CoolProp.CoolProp as CP
-from scipy.constants import physical_constants
 import inspect # for unit conversion
+from CoolProp.CoolProp import PropsSI
+from scipy.constants import physical_constants
 
 def icao_atmosphere(flight_level_100ft):
     """
@@ -58,6 +59,32 @@ def compute_reacted_o2_mass_flow_kg_s(current_A, cellcount):
     o2_mass_flow_rate_kg_s  = (current_A * cellcount * M_O2) / (4 * F)
 
     return o2_mass_flow_rate_kg_s
+
+def calculate_stack_water_mass_flow(current_A, cellcount):
+    """
+    Compute the mass flow rate of liquid water from a fuel cell stack in kg/s.
+
+    Parameters:
+        current_A (float): Electric current in Amperes (A).
+        cellcount (int): Number of fuel cells in the stack.
+
+    Returns:
+        float: Mass flow rate of liquid water in kg/s.
+    """
+
+    # Load Faraday's constant (C/mol)
+    F = physical_constants["Faraday constant"][0]  # 96485.33212 C/mol
+
+    # Molar mass of water in kg/mol
+    M_H2O = PropsSI("M", "Water") / 1000  # Convert g/mol to kg/mol
+
+    # Calculate the molar flow rate of water (mol/s)
+    water_flow_mol_s = (current_A * cellcount) / (2 * F)
+
+    # Convert to kg/s
+    stack_water_flow_kg_s = water_flow_mol_s * M_H2O
+
+    return stack_water_flow_kg_s
 
 def calculate_saturation_pressure_antoine(temp_K):
     """
