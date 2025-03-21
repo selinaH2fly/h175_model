@@ -74,15 +74,14 @@ def calculate_stack_water_mass_flow(current_A, cellcount):
 
     # Load Faraday's constant (C/mol)
     F = physical_constants["Faraday constant"][0]  # 96485.33212 C/mol
-
     # Molar mass of water in kg/mol
-    M_H2O = PropsSI("M", "Water") / 1000  # Convert g/mol to kg/mol
-
+    M_H2O = PropsSI("M", "Water")
     # Calculate the molar flow rate of water (mol/s)
     water_flow_mol_s = (current_A * cellcount) / (2 * F)
-
-    # Convert to kg/s
-    stack_water_flow_kg_s = water_flow_mol_s * M_H2O
+    stack_water_flow_kg_s = (current_A * cellcount * M_H2O) / (2 * F)
+    #
+    # # Convert to kg/s
+    # stack_water_flow_kg_s = water_flow_mol_s * M_H2O
 
     return stack_water_flow_kg_s
 
@@ -114,7 +113,7 @@ def calculate_partial_vapor_pressure(RH, temp_K):
         float: Partial vapor pressure in Pascals.
     """
     P_sat_Pa = calculate_saturation_pressure_antoine(temp_K)
-    P_vapor_Pa = (RH / 100) * P_sat_Pa
+    P_vapor_Pa = RH  * P_sat_Pa
     return P_vapor_Pa
 
 
@@ -213,13 +212,13 @@ def convert(value, target_unit):
     return conversion_function(value)
 
 
-# def main():
-#     # Define the flight level (FL150 means 15,000 feet)
-#     flight_level_100ft = 120
-#     # Example verification at 50°C (323.15 K)
-#     temp_K = 323.15
-#     P_sat = calculate_saturation_pressure(temp_K)
-#     print(P_sat)
-#
-# if __name__ == "__main__":
-#     main()
+def main():
+    # Define the flight level (FL150 means 15,000 feet)
+    flight_level_100ft = 120
+    # Example verification at 50°C (323.15 K)
+    temp_K = 323.15
+    water = calculate_stack_water_mass_flow(552.5, 455)
+    print(water)
+
+if __name__ == "__main__":
+    main()
