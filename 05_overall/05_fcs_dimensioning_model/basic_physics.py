@@ -59,7 +59,7 @@ def compute_reacted_o2_mass_flow_kg_s(current_A, cellcount):
 
     return o2_mass_flow_rate_kg_s
 
-def calculate_saturation_pressure(temperature_K):
+def calculate_saturation_pressure_antoine(temp_K):
     """
     Calculates the saturation vapor pressure of water using the Antoine equation.
 
@@ -69,20 +69,43 @@ def calculate_saturation_pressure(temperature_K):
     Returns:
         float: Saturation vapor pressure in Pascals.
     """
-    # Antoine equation constants for water (valid for 0°C to 100°C)
     A, B, C = 8.07131, 1730.63, 233.426
-
-    # Convert temperature to Celsius
-    temp_C = temperature_K - 273.15
-
-    # Calculate saturation vapor pressure in mmHg
-    P_sat_mmHg = 10 ** (A - (B / (C + temp_C)))
-
-    # Convert saturation pressure to Pascals
-    P_sat_Pa = P_sat_mmHg * 133.322
-
+    temp_C = temp_K - 273.15  # Convert to Celsius
+    P_sat_Pa = 10 ** (A - (B / (C + temp_C))) * 133.322  # Convert mmHg to Pa
     return P_sat_Pa
 
+
+def calculate_partial_vapor_pressure(RH, temp_K):
+    """
+    Calculates the partial vapor pressure of water vapor.
+
+    Parameters:
+        RH (float): Relative humidity in percentage (0-100).
+        temp_K (float): Temperature in Kelvin.
+
+    Returns:
+        float: Partial vapor pressure in Pascals.
+    """
+    P_sat_Pa = calculate_saturation_pressure_antoine(temp_K)
+    P_vapor_Pa = (RH / 100) * P_sat_Pa
+    return P_vapor_Pa
+
+
+def calculate_humidity_ratio(P_total_Pa, RH, temp_K):
+    """
+    Calculates the humidity ratio.
+
+    Parameters:
+        P_total_Pa (float): Total air pressure in Pascals.
+        RH (float): Relative humidity in percentage (0-100).
+        temp_K (float): Temperature in Kelvin.
+
+    Returns:
+        float: Humidity ratio (kg water vapor / kg dry air).
+    """
+    P_vapor_Pa = calculate_partial_vapor_pressure(RH, temp_K)
+    Y = (0.622 * P_vapor_Pa) / (P_total_Pa - P_vapor_Pa)
+    return Y
 
 # %% Unit conversion function:
 
