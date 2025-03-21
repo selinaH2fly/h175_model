@@ -93,6 +93,29 @@ def convert2NLPM(volume_flow_lpm, temperature_K, pressure_bara):
     
     return volume_flow_nlpm
 
+def convert_NLPM_2_g_s(flow_NLPM, gas, temperature_K, pressure_bara):
+    """
+    Convert Normal Liters Per Minute (NLPM) to grams per second (g/s)
+    
+    Args:
+        flow_NLPM (float): Flow rate in NLPM
+        gas (str): Gas type ("Hydrogen" or "Nitrogen")
+        temperature_K (float): Temperature in Kelvin
+        pressure_bara (float): Pressure in bar absolute
+        
+    Returns:
+        float: Mass flow rate in g/s
+    """
+    # Get gas density at operating conditions (kg/m³)
+    density = CP.PropsSI("D", "T", temperature_K, "P", pressure_bara * 1e5, gas)  # Convert bar to Pascal
+
+    # Convert NLPM to m³/s
+    flow_m3_s = (flow_NLPM * 1e-3) / 60
+    
+    # Convert m³/s to g/s
+    mass_flow_g_s = flow_m3_s * density * 1000  # Convert kg/s to g/s
+    
+    return mass_flow_g_s
 
 def get_variable_type(input_unit):
     """
