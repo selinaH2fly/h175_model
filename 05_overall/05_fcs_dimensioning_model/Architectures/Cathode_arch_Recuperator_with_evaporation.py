@@ -434,12 +434,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     intercooler_air_air.coolant_p_in_Pa = humidifier.wet_air_pressure_out_Pa
 
         #Calculate mass flow of water vapor given temperature, pressure, RH_out, and total mass flow.
-    intercooler_air_air.RH_in = inputs.humidity_rh[current_idx]["RH11"]
-
+    intercooler_air_air.coolant_rh = inputs.humidity_rh[current_idx]["RH11"]/100
     intercooler_air_air.primary_Qdot_W = intercooler_air_air.calculate_heat_flux_NTU()
 
     # Calculate humidity ratio (Y)
-    intercooler_air_air.humidity_ratio = basic_physics.calculate_humidity_ratio(intercooler_air_air.coolant_p_in_Pa,intercooler_air_air.RH_in, intercooler_air_air.coolant_T_in_K)
+    intercooler_air_air.humidity_ratio = basic_physics.calculate_humidity_ratio(intercooler_air_air.coolant_p_in_Pa,intercooler_air_air.coolant_rh, intercooler_air_air.coolant_T_in_K)
 
     # Calculate vapor mass flow (m_vapor)
     intercooler_air_air.m_vapor_kg_s = (intercooler_air_air.humidity_ratio * intercooler_air_air.coolant_mdot_in_kg_s) / (1 + intercooler_air_air.humidity_ratio )
@@ -462,9 +461,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     intercooler_air_air.coolant_T_out_K = intercooler_air_air.water_evaporation["coolant_T_out_K"]  # Outlet temperature of coolant (K)
     intercooler_air_air.coolant_out_mdot_kg_s = intercooler_air_air.water_evaporation["coolant_out_mdot_kg_s"]  # Outlet mass flow rate of coolant (kg/s)
 
+
     # Print the results
     print(f"Coolant Outlet Temperature: {intercooler_air_air.coolant_T_out_K - 273.15:.2f} °C")
-    print(f"Coolant Outlet Mass Flow Rate: {intercooler_air_air.coolant_out_mdot_kg_s:.6f} kg/s")
+    print(f"Coolant Outlet Mass Flow Rate: {intercooler_air_air.coolant_out_mdot_kg_s*1000:.4f} g/s")
+
 
     # Calculate mean temperature and pressure drop
     intercooler_air_air.coolant_mean_T_K = (
@@ -633,7 +634,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "FL120_Simulation_results_evap_twoIC_FL120_21March.xlsx"
+    output_file = "NEW_Water_FL120_Simulation_results_evap_twoIC_FL120_21March.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl

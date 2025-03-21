@@ -84,7 +84,7 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    "TTC1": 16.3,  # Ambient temperature for FL120
+                    "TTC1": 16.30,  # Ambient temperature for FL120
                     # "TTC1": 30.3,  # Ambient temperature for FL50
                     # "TTC1": 40,  # Ambient temperature for sea level
                     "TTC4": ttc4_values[idx],  # Derived value
@@ -186,6 +186,10 @@ class PhysicalParameters:
         # Retrieve the specific gas constant for water vapor (J/(kg·K))
         self.R_water_vapor = CP.PropsSI('GAS_CONSTANT', 'Water') / CP.PropsSI('M',
                                                                       'Water')  # Specific gas constant of water vapor
+
+        # Constants for water evaporation
+        self.h_fg = 2.257e6  # Latent heat of vaporization of water (J/kg)
+        self.T_evap = 127 + 273.15  # Evaporation temperature of water at 1 atm (K)
 
 
 class Compressor_Parameters:
