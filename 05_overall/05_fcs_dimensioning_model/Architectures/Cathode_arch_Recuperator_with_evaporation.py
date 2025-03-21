@@ -9,6 +9,7 @@ and turbines, calculating key outputs such as temperature, pressure, humidity, a
 # Import custom classes and functions
 import cathode_model_run
 import pandas as pd
+import basic_physics
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 from Components.compressor import Compressor
@@ -18,7 +19,6 @@ from Components.moist_exchanger import Humidifier
 from Components.valve import Valve
 from Components.water_separator import WaterSeparator
 from Components.turbine import Turbine
-from basic_physics import compute_air_mass_flow, compute_reacted_o2_mass_flow_kg_s, icao_atmosphere
 import CoolProp.HumidAirProp as HAP  # Ensure this library is installed or replace with an alternative
 
 
@@ -93,12 +93,12 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         raise ValueError(f"Stoichiometry not defined for the given current: {current_A}")
 
     # Calculate dry air mass flow based on stoich_cathode and stack current
-    dry_air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=stoich_cathode, current_A=current_A,
+    dry_air_mass_flow_kg_s = basic_physics.compute_air_mass_flow(stoichiometry=stoich_cathode, current_A=current_A,
                                                    cellcount=cellcount)
     stack_dry_air_mass_flow_kg_s = dry_air_mass_flow_kg_s + dry_air_mass_flow_kg_s * 0.1
 
     # Calculate the oxygen mass flow rate consumed in the stack
-    depleted_o2_mass_flow_kg_s = compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
+    depleted_o2_mass_flow_kg_s = basic_physics.compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
     # Get the index of the current level
     current_idx = inputs.stack_current_levels.index(current_A)
 
@@ -153,8 +153,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     converged = False
 
     # Initial guess for intercooler outlet pressure
-    intercooler_air_air_primary_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC3"]
-    intercooler_air_liquid_primary_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC4"]
+    intercooler_air_air_primary_p_out_Pa = inputs.pressures_Pa[current_idx]["PTC3"]
+    intercooler_air_liquid_primary_p_out_Pa = inputs.pressures_Pa[current_idx]["PTC4"]
     air_filter_pressure_out_Pa = inputs.pressures_Pa[current_idx]["PTC4"]
     # Initialize humidifier before the loop
     humidifier = None
@@ -177,22 +177,22 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         intercooler_air_air = Intercooler(
             efficiency=_params_intercooler.efficiency,
             effectiveness=_params_intercooler.effectiveness_air_air,
-            primary_fluid="Air", coolant_fluid="MoistAir",
+            primary_fluid="Air", coolant_fluid="Air",
             primary_p_in_Pa=compressor.pressure_out_Pa,  # Compressor outlet pressure
             primary_T_in_K=compressor.temperature_out_K,  # Compressor outlet temperature
             primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s * factor_parallel_compressor,  # Mass flow from compressor
             coolant_T_in_K=inputs.temperatures_K[current_idx]["TTC10"]       )
 
         # Use the current estimate of pout to calculate mean pressure and temperature
-        intercooler_air_air.primary_pressure_out_Pa = intercooler_air_air_primary_pressure_out_Pa
+        intercooler_air_air.primary_pressure_out_Pa = intercooler_air_air_primary_p_out_Pa
 
         intercooler_air_air.primary_temperature_out_K = intercooler_air_air.calculate_primary_T_out()
 
-        intercooler_air_air.mean_pressure_Pa = (intercooler_air_air.primary_pressure_in_Pa + intercooler_air_air.primary_pressure_out_Pa) / 2
-        intercooler_air_air.mean_Temperature_K = (intercooler_air_air.primary_Temperature_in_K + intercooler_air_air.primary_Temperature_out_K) / 2
+        intercooler_air_air.mean_p_Pa = (intercooler_air_air.primary_pressure_in_Pa + intercooler_air_air.primary_pressure_out_Pa) / 2
+        intercooler_air_air.mean_T_K = (intercooler_air_air.primary_Temperature_in_K + intercooler_air_air.primary_Temperature_out_K) / 2
 
         intercooler_air_air.primary_pressure_drop = intercooler_air_air.get_interpolated_pressure_drop(
-            intercooler_air_air.mean_Temperature_K, intercooler_air_air.mean_pressure_Pa, side="hot")
+            intercooler_air_air.mean_T_K, intercooler_air_air.mean_p_Pa, side="hot")
 
         if intercooler_air_air.primary_pressure_drop < 0:
             intercooler_air_air.primary_pressure_drop = 0
@@ -207,23 +207,23 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             primary_p_in_Pa=intercooler_air_air.primary_pressure_out_Pa,
             primary_T_in_K=intercooler_air_air.primary_temperature_out_K,
             primary_mdot_in_kg_s=intercooler_air_air.primary_mdot_in_kg_s,
-            primary_T_out_K=inputs.temperatures_K[current_idx]["TTC4"],
+            primary_T_out_K=inputs.temperatures_K[current_idx]["TTC4"],  # Temperature after air-liquid intercooler
         )
 
         # Use the current estimate of pout to calculate mean pressure and temperature
-        intercooler_air_liquid.primary_pressure_out_Pa = intercooler_air_liquid_primary_pressure_out_Pa
+        intercooler_air_liquid.primary_pressure_out_Pa = intercooler_air_liquid_primary_p_out_Pa
 
-        intercooler_air_liquid.mean_pressure_in_Pa = (
+        intercooler_air_liquid.mean_p_in_Pa = (
                                                       intercooler_air_liquid.primary_pressure_in_Pa + intercooler_air_liquid.primary_pressure_out_Pa
                                               ) / 2
 
-        intercooler_air_liquid.mean_Temperature_in_K = (
+        intercooler_air_liquid.mean_T_in_K = (
                                                      intercooler_air_liquid.primary_Temperature_in_K + intercooler_air_liquid.primary_Temperature_out_K
                                              ) / 2
 
         # Calculate intercooler pressure drop
         intercooler_air_liquid.pressure_drop = intercooler_air_liquid.get_interpolated_pressure_drop(
-            intercooler_air_liquid.mean_Temperature_in_K, intercooler_air_liquid.mean_pressure_in_Pa
+            intercooler_air_liquid.mean_T_in_K, intercooler_air_liquid.mean_p_in_Pa
         )
         if intercooler_air_liquid.pressure_drop < 0:
             intercooler_air_liquid.pressure_drop = 0
@@ -235,7 +235,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         air_filter = FuelCellAirFilter(
             air_mass_flow_kg_s=dry_air_mass_flow_kg_s,
             temperature_in_K=intercooler_air_liquid.primary_Temperature_out_K,
-            pressure_in_Pa=intercooler_air_liquid_primary_pressure_out_Pa,  # Set inlet pressure here
+            pressure_in_Pa=intercooler_air_liquid_primary_p_out_Pa,  # Set inlet pressure here
             temperature_out_K=intercooler_air_liquid.primary_Temperature_out_K,
             relative_humidity=_params_humidifier.dry_air_rh_in,
             pressure_out_Pa=air_filter_pressure_out_Pa  # Initialize with current value
@@ -283,8 +283,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         )
 
         # Update intercooler outlet pressure and air filter outlet pressure
-        intercooler_air_liquid_primary_pressure_out_Pa = humidifier.dry_air_pressure_in_Pa + air_filter.pressure_drop
-        intercooler_air_air_primary_pressure_out_Pa = intercooler_air_liquid_primary_pressure_out_Pa+intercooler_air_liquid.pressure_drop
+        intercooler_air_liquid_primary_p_out_Pa = humidifier.dry_air_pressure_in_Pa + air_filter.pressure_drop
+        intercooler_air_air_primary_p_out_Pa = intercooler_air_liquid_primary_p_out_Pa+intercooler_air_liquid.pressure_drop
         air_filter_pressure_out_Pa = humidifier.dry_air_pressure_in_Pa
 
         # Check if values have converged
@@ -312,22 +312,21 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s * factor_parallel_compressor,  # Mass flow from compressor
         coolant_T_in_K=inputs.temperatures_K[current_idx]["TTC10"]  )
 
-    intercooler_air_air.primary_pressure_out_Pa = intercooler_air_air_primary_pressure_out_Pa
+    intercooler_air_air.primary_pressure_out_Pa = intercooler_air_air_primary_p_out_Pa
 
     intercooler_air_air.primary_temperature_out_K = intercooler_air_air.calculate_primary_T_out()
 
     intercooler_air_air.primary_deltaT = intercooler_air_air.primary_Temperature_in_K - intercooler_air_air.primary_temperature_out_K
 
     # Use the final stored outlet pressure from the iteration
-    intercooler_air_air.mean_pressure_Pa = (intercooler_air_air.primary_pressure_in_Pa + intercooler_air_air.primary_pressure_out_Pa) / 2
-    intercooler_air_air.mean_Temperature_K = (intercooler_air_air.primary_Temperature_in_K + intercooler_air_air.primary_Temperature_out_K) / 2
+    intercooler_air_air.mean_p_Pa = (intercooler_air_air.primary_pressure_in_Pa + intercooler_air_air.primary_pressure_out_Pa) / 2
+    intercooler_air_air.mean_T_K = (intercooler_air_air.primary_Temperature_in_K + intercooler_air_air.primary_Temperature_out_K) / 2
 
     intercooler_air_air.primary_pressure_drop = intercooler_air_air.get_interpolated_pressure_drop(
-        intercooler_air_air.mean_Temperature_K, intercooler_air_air.mean_pressure_Pa, side="hot")
+        intercooler_air_air.mean_T_K, intercooler_air_air.mean_p_Pa, side="hot")
     if intercooler_air_air.primary_pressure_drop < 0:
         intercooler_air_air.primary_pressure_drop = 0
     intercooler_air_air.primary_pressure_out_Pa = intercooler_air_air.primary_pressure_in_Pa - intercooler_air_air.primary_pressure_drop
-
 
     intercooler_air_air.mechanical_power_W = intercooler_air_air.calculate_mechanical_power(temperature_K=intercooler_air_air.primary_Temperature_in_K, pressure_Pa=intercooler_air_air.primary_pressure_in_Pa, side="hot")
 
@@ -348,15 +347,15 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     )
 
     # Use the final stored outlet pressure from the iteration
-    intercooler_air_liquid.primary_pressure_out_Pa = intercooler_air_liquid_primary_pressure_out_Pa
+    intercooler_air_liquid.primary_pressure_out_Pa = intercooler_air_liquid_primary_p_out_Pa
 
 
-    intercooler_air_liquid.mean_pressure_in_Pa = (intercooler_air_liquid.primary_pressure_in_Pa + intercooler_air_liquid.primary_pressure_out_Pa) / 2
-    intercooler_air_liquid.mean_Temperature_in_K = (intercooler_air_liquid.primary_Temperature_in_K + intercooler_air_liquid.primary_Temperature_out_K) / 2
+    intercooler_air_liquid.mean_p_in_Pa = (intercooler_air_liquid.primary_pressure_in_Pa + intercooler_air_liquid.primary_pressure_out_Pa) / 2
+    intercooler_air_liquid.mean_T_in_K = (intercooler_air_liquid.primary_Temperature_in_K + intercooler_air_liquid.primary_Temperature_out_K) / 2
 
     # Calculate the pressure drop
-    intercooler_air_liquid.pressure_drop = intercooler_air_liquid.get_interpolated_pressure_drop(intercooler_air_liquid.mean_Temperature_in_K,
-                                                                                                 intercooler_air_liquid.mean_pressure_in_Pa)
+    intercooler_air_liquid.pressure_drop = intercooler_air_liquid.get_interpolated_pressure_drop(intercooler_air_liquid.mean_T_in_K,
+                                            intercooler_air_liquid.mean_p_in_Pa)
     if intercooler_air_liquid.pressure_drop < 0:
         intercooler_air_liquid.pressure_drop = 0
 
@@ -434,63 +433,52 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     intercooler_air_air.coolant_p_in_Pa = humidifier.wet_air_pressure_out_Pa
 
-    #Calculate mass flow of water vapor given temperature, pressure, RH_out, and total mass flow.
+        #Calculate mass flow of water vapor given temperature, pressure, RH_out, and total mass flow.
     intercooler_air_air.RH_in = inputs.humidity_rh[current_idx]["RH11"]
 
-
-    intercooler_air_air.primary_Qdot_W = intercooler_air_air.calculate_heat_flux_new()
-
-    # Antoine equation constants for water (valid for 0°C to 100°C)
-    A, B, C = 8.07131, 1730.63, 233.426
-
-    # Calculate saturation vapor pressure in mmHg
-    T_C = intercooler_air_air.coolant_T_in_K- 273.15  # Convert to Celsius
-    P_sat_mmHg = 10 ** (A - (B / (C + T_C)))
-
-    # Convert saturation pressure to Pascals
-    P_sat_Pa = P_sat_mmHg * 133.322
-
-    # Calculate partial vapor pressure (P_vapor)
-    P_vapor_Pa = (intercooler_air_air.RH_in / 100) * P_sat_Pa
+    intercooler_air_air.primary_Qdot_W = intercooler_air_air.calculate_heat_flux_NTU()
 
     # Calculate humidity ratio (Y)
-    Y = (0.622 * P_vapor_Pa) / (intercooler_air_air.coolant_p_in_Pa- P_vapor_Pa)
+    intercooler_air_air.humidity_ratio = basic_physics.calculate_humidity_ratio(intercooler_air_air.coolant_p_in_Pa,intercooler_air_air.RH_in, intercooler_air_air.coolant_T_in_K)
 
     # Calculate vapor mass flow (m_vapor)
-    intercooler_air_air.m_vapor_kg_s = (Y * intercooler_air_air.coolant_mdot_in_kg_s) / (1 + Y)
-    # mass flow of liquid water from stack
-    stack_m_H20_kg_s = (18.02* current_A *455)/(96485*2)/1000
-    intercooler_air_air.m_H20_kg_s = compressor.m_vapor_kg_s + stack_m_H20_kg_s - (0.2*stack_m_H20_kg_s) - intercooler_air_air.m_vapor_kg_s
+    intercooler_air_air.m_vapor_kg_s = (intercooler_air_air.humidity_ratio * intercooler_air_air.coolant_mdot_in_kg_s) / (1 + intercooler_air_air.humidity_ratio )
 
-    if intercooler_air_air.m_H20_kg_s < 0:
-        intercooler_air_air.m_H20_kg_s = 0
+    # Mass flow of liquid water from stack
+    water_mass_flow_kg_s  = basic_physics.calculate_stack_water_mass_flow(current_A, cellcount=455)
 
-    #TODO shift to heat exchanger
+    intercooler_air_air.water_mass_flow_kg_s = compressor.m_vapor_kg_s + water_mass_flow_kg_s - (
+                0.2 * water_mass_flow_kg_s ) - intercooler_air_air.m_vapor_kg_s
 
-    #TODO change all the variables name later
+    if intercooler_air_air.water_mass_flow_kg_s < 0:
+        intercooler_air_air.water_mass_flow_kg_s = 0
 
-    # 400K or 127 C is boiling point of water
-    intercooler_air_air.coolant_H2O_Qdot_W = intercooler_air_air.m_H20_kg_s * (400 - intercooler_air_air.coolant_T_in_K)*intercooler_air_air.cp_water_coolprop()
 
-    intercooler_air_air.coolant_evap_Qdot_W = intercooler_air_air.m_H20_kg_s * 2180000 #enthalpy value
+    # Call the calculate_recuperator_water_evaporation
 
-    intercooler_air_air.m_vaporization = (intercooler_air_air.primary_Qdot_W - intercooler_air_air.coolant_H2O_Qdot_W)/ 2180000
+    intercooler_air_air.water_evaporation = intercooler_air_air.calculate_recuperator_water_evaporation()
 
-    # Apply the conditions
-    if intercooler_air_air.m_H20_kg_s > 0:
-        if intercooler_air_air.primary_Qdot_W  > (intercooler_air_air.coolant_H2O_Qdot_W +intercooler_air_air.coolant_evap_Qdot_W):
-            intercooler_air_air.coolant_out_mdot_in_kg_s = intercooler_air_air.coolant_mdot_in_kg_s + intercooler_air_air.m_H20_kg_s
+    # Retrieve the return variables
+    intercooler_air_air.coolant_T_out_K = intercooler_air_air.water_evaporation["coolant_T_out_K"]  # Outlet temperature of coolant (K)
+    intercooler_air_air.coolant_out_mdot_kg_s = intercooler_air_air.water_evaporation["coolant_out_mdot_kg_s"]  # Outlet mass flow rate of coolant (kg/s)
 
-            intercooler_air_air.coolant_T_out_K = ((intercooler_air_air.primary_Qdot_W -(intercooler_air_air.coolant_H2O_Qdot_W
-                                                +intercooler_air_air.coolant_evap_Qdot_W))/(intercooler_air_air.coolant_mdot_in_kg_s * intercooler_air_air.calculate_specific_heat("coolant")))+ intercooler_air_air.coolant_T_in_K
+    # Print the results
+    print(f"Coolant Outlet Temperature: {intercooler_air_air.coolant_T_out_K - 273.15:.2f} °C")
+    print(f"Coolant Outlet Mass Flow Rate: {intercooler_air_air.coolant_out_mdot_kg_s:.6f} kg/s")
 
-        else:
-            intercooler_air_air.coolant_T_out_K = intercooler_air_air.coolant_T_in_K
+    # Calculate mean temperature and pressure drop
+    intercooler_air_air.coolant_mean_T_K = (
+                                                       intercooler_air_air.coolant_T_out_K + intercooler_air_air.coolant_T_in_K) / 2
+    intercooler_air_air.coolant_pressure_drop = intercooler_air_air.get_interpolated_pressure_drop(
+        intercooler_air_air.coolant_T_in_K, intercooler_air_air.coolant_p_in_Pa, side="cold"
+    )
+    if intercooler_air_air.coolant_pressure_drop < 0:
+        intercooler_air_air.coolant_pressure_drop = 0
+    intercooler_air_air.coolant_p_out_Pa = intercooler_air_air.coolant_p_in_Pa - intercooler_air_air.coolant_pressure_drop
 
-            intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s + intercooler_air_air.m_vaporization
-    else:
-        intercooler_air_air.coolant_out_mdot_in_kg_s= intercooler_air_air.coolant_mdot_in_kg_s
-        intercooler_air_air.coolant_T_out_K = (intercooler_air_air.primary_Qdot_W /(intercooler_air_air.coolant_mdot_in_kg_s * intercooler_air_air.calculate_specific_heat("coolant")))+ intercooler_air_air.coolant_T_in_K
+    # Calculate coolant deltaT
+    intercooler_air_air.coolant_deltaT = intercooler_air_air.coolant_T_out_K - intercooler_air_air.coolant_T_in_K
+
 
 
     intercooler_air_air.coolant_mean_T_K = (intercooler_air_air.coolant_T_out_K + intercooler_air_air.coolant_T_in_K) / 2
@@ -499,15 +487,20 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         intercooler_air_air.coolant_T_in_K, intercooler_air_air.coolant_p_in_Pa, side="cold")
     if intercooler_air_air.coolant_pressure_drop < 0:
         intercooler_air_air.coolant_pressure_drop = 0
+
     intercooler_air_air.coolant_p_out_Pa = intercooler_air_air.coolant_p_in_Pa - intercooler_air_air.coolant_pressure_drop
 
     # intercooler_air_air.coolant_Qdot_W = intercooler_air_air.calculate_heat_flux(fluid_type="coolant")
 
     intercooler_air_air.coolant_deltaT =  intercooler_air_air.coolant_T_out_K- intercooler_air_air.coolant_T_in_K
+    #
+    # print(f"intercooler_air_air.coolant_T_out_K: {intercooler_air_air.coolant_T_out_K-273} ")
+    # print(f"intercooler_air_air.coolant_out_mdot_in_kg_s: {intercooler_air_air.coolant_out_mdot_in_kg_s*1000} ")
+
 
     # Instantiate the water separator
     water_separator = WaterSeparator(
-        air_mass_flow_kg_s=intercooler_air_air.coolant_out_mdot_in_kg_s,
+        air_mass_flow_kg_s=intercooler_air_air.coolant_out_mdot_kg_s,
         temperature_in_K=intercooler_air_air.coolant_T_out_K,
         pressure_in_Pa=intercooler_air_air.coolant_p_out_Pa,
         relative_humidity=inputs.humidity_rh[current_idx]["RH11"]
@@ -570,9 +563,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "mdot_vapor_4 (g/s)": f"{compressor.m_vapor_kg_s * 1000:.2f}",
         "mdot_vapor_11 (g/s)": f"{intercooler_air_air.m_vapor_kg_s* 1000:.2f}",
-        "mdot_stack_H20 (g/s)": f"{stack_m_H20_kg_s * 1000:.2f}",
-        "mdot_H2O_11 (g/s)": f"{intercooler_air_air.m_H20_kg_s* 1000:.2f}",
-        "mdot_H2O_12 (g/s)": f"{intercooler_air_air.coolant_out_mdot_in_kg_s *1000:.2f}",
+        "mdot_stack_H20 (g/s)": f"{water_mass_flow_kg_s  * 1000:.2f}",
+        "mdot_H2O_11 (g/s)": f"{intercooler_air_air.water_mass_flow_kg_s * 1000:.2f}",
+        "mdot_H2O_12 (g/s)": f"{intercooler_air_air.coolant_out_mdot_kg_s *1000:.2f}",
 
 
         "Intercooler Air-Liquid Primary(Warm) Temperature Difference (K)": f"{intercooler_air_liquid.deltaT:.2f}",
@@ -609,10 +602,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Return the results dictionary
     return results
 
-    # Code to run the simulation and save results to Excel in column format
+# Code to run the simulation and save results to Excel in column format
 
-
-#
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
@@ -642,7 +633,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "FL120_Simulation_results_evap_twoIC_FL120_6March.xlsx"
+    output_file = "FL120_Simulation_results_evap_twoIC_FL120_21March.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
@@ -666,3 +657,4 @@ if __name__ == "__main__":
     wb.save(output_file)
 
     print(f"Simulation results have been saved to '{output_file}'")
+
