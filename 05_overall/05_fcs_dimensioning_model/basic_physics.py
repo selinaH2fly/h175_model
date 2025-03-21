@@ -24,7 +24,7 @@ def icao_atmosphere(flight_level_100ft):
 
     return temperature_K, pressure_Pa
     
-def compute_air_mass_flow(stoichiometry, current_A, cellcount=275):
+def compute_air_mass_flow(stoichiometry, current_A, cellcount):
     """
     Compute the air mass flow rate in kg/s.
     """
@@ -35,7 +35,6 @@ def compute_air_mass_flow(stoichiometry, current_A, cellcount=275):
     # Calculate the air flow rates
     air_flow_mol_s = current_A * cellcount * stoichiometry / (4 * physical_constants['Faraday constant'][0] * params_physics.oxygen_mol_fraction)
     air_flow_kg_s = air_flow_mol_s * CP.PropsSI('M','Air')
-
     return air_flow_kg_s
 
 def compute_reacted_o2_mass_flow_kg_s(current_A, cellcount):
@@ -59,6 +58,31 @@ def compute_reacted_o2_mass_flow_kg_s(current_A, cellcount):
     o2_mass_flow_rate_kg_s  = (current_A * cellcount * M_O2) / (4 * F)
 
     return o2_mass_flow_rate_kg_s
+
+def calculate_saturation_pressure(temperature_K):
+    """
+    Calculates the saturation vapor pressure of water using the Antoine equation.
+
+    Parameters:
+        temp_K (float): Temperature in Kelvin.
+
+    Returns:
+        float: Saturation vapor pressure in Pascals.
+    """
+    # Antoine equation constants for water (valid for 0°C to 100°C)
+    A, B, C = 8.07131, 1730.63, 233.426
+
+    # Convert temperature to Celsius
+    temp_C = temperature_K - 273.15
+
+    # Calculate saturation vapor pressure in mmHg
+    P_sat_mmHg = 10 ** (A - (B / (C + temp_C)))
+
+    # Convert saturation pressure to Pascals
+    P_sat_Pa = P_sat_mmHg * 133.322
+
+    return P_sat_Pa
+
 
 # %% Unit conversion function:
 
@@ -138,11 +162,14 @@ def convert(value, target_unit):
     # Perform the conversion using the fetched function
     return conversion_function(value)
 
-#Basic example:
-# Pressure conversion: Pascals to bar
-#Inlet_Pressure_Pa = 101325  # Inlet pressure in Pascals
-#outlet_Pressure_bar = convert(Inlet_Pressure_Pa, "bar")
 
-# Pressure conversion: bar to Pascals
-#Inlet_Pressure_bar = 1.01325  # Inlet pressure in bar
-#outlet_Pressure_Pa = convert(Inlet_Pressure_bar, "Pa")
+# def main():
+#     # Define the flight level (FL150 means 15,000 feet)
+#     flight_level_100ft = 120
+#     # Example verification at 50°C (323.15 K)
+#     temp_K = 323.15
+#     P_sat = calculate_saturation_pressure(temp_K)
+#     print(P_sat)
+#
+# if __name__ == "__main__":
+#     main()
