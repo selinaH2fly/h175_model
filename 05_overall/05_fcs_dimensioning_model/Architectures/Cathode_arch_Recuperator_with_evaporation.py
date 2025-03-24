@@ -95,7 +95,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Calculate dry air mass flow based on stoich_cathode and stack current
     dry_air_mass_flow_kg_s = basic_physics.compute_air_mass_flow(stoichiometry=stoich_cathode, current_A=current_A,
                                                    cellcount=cellcount)
-    stack_dry_air_mass_flow_kg_s = dry_air_mass_flow_kg_s + dry_air_mass_flow_kg_s * 0.1
+    stack_dry_air_mass_flow_kg_s = dry_air_mass_flow_kg_s #+ dry_air_mass_flow_kg_s * 0.1
 
     # Calculate the oxygen mass flow rate consumed in the stack
     depleted_o2_mass_flow_kg_s = basic_physics.compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
@@ -452,16 +452,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     if intercooler_air_air.water_mass_flow_kg_s < 0:
         intercooler_air_air.water_mass_flow_kg_s = 0
 
-    #
-    # # Call the calculate_recuperator_water_evaporation
-    # intercooler_air_air.water_evaporation = intercooler_air_air.calculate_recuperator_water_evaporation #calculate_recuperator_water_evaporation_other()
-    #
-    # # Retrieve the return variables
-    # intercooler_air_air.coolant_T_out_K = intercooler_air_air.water_evaporation["coolant_T_out_K"]  # Outlet temperature of coolant (K)
-    # intercooler_air_air.coolant_out_mdot_kg_s = intercooler_air_air.water_evaporation["coolant_out_mdot_kg_s"]  # Outlet mass flow rate of coolant (kg/s)
-    # intercooler_air_air.liquid_water_remaining_kg_s = intercooler_air_air.water_evaporation["liquid_water_remaining_kg_s"]  # Outlet mass flow rate of coolant (kg/s)
-    # Call the method and store the result
-    water_evaporation_result = intercooler_air_air.calculate_recuperator_water_evaporation_new()
+
+    water_evaporation_result = intercooler_air_air.calculate_recuperator_water_evaporation()
 
     # Access the outlet temperature of the coolant
     intercooler_air_air.coolant_T_out_K = water_evaporation_result["coolant_T_out_K"]
@@ -635,7 +627,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "Nom_FL120_Simulation_results_evap_twoIC_FL120_24March.xlsx"
+    output_file = "WC_WO_FL120_Simulation_results_evap_twoIC_FL120_24March.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl

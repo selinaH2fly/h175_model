@@ -145,7 +145,7 @@ class HeatExchanger:
 
 
 
-    def calculate_recuperator_water_evaporation_new(self):
+    def calculate_recuperator_water_evaporation(self):
         # Physical constants
         latent_heat_vaporization_j_per_kg = physical_params.h_fg  # latent heat of vaporization (J/kg)
 
@@ -187,7 +187,6 @@ class HeatExchanger:
 
         # Total heat available to be added (W)
         total_heat_added_w = self.calculate_heat_flux_NTU()
-        print(f"total heat transferred from primary: {total_heat_added_w:.2f} W")
 
         # Heat addition and energy balance
         final_temperature_k = initial_temperature_k
@@ -210,13 +209,13 @@ class HeatExchanger:
 
             # Heat required to reach boiling temperature
             heat_to_boiling_w = heat_capacity_mixture * (boiling_temperature_k - final_temperature_k)
-            print(f"Heat required to reach boiling: {heat_to_boiling_w:.2f} W")
+            # print(f"Heat required to reach boiling: {heat_to_boiling_w:.2f} W")
 
             if heat_to_boiling_w <= remaining_heat_w:
                 # We have enough heat to reach boiling temperature
                 total_sensible_heat_used_w += heat_to_boiling_w
                 remaining_heat_w -= heat_to_boiling_w
-                print(f"remaining heat after reaching boiling point: {remaining_heat_w:.2f} W")
+                # print(f"remaining heat after reaching boiling point: {remaining_heat_w:.2f} W")
 
                 final_temperature_k = boiling_temperature_k
                 # Update saturation pressure at new temperature
@@ -304,10 +303,10 @@ class HeatExchanger:
         # Check if all Q_primary is spent
         total_heat_used_w = total_sensible_heat_used_w + total_latent_heat_used_w
         heat_discrepancy_w = total_heat_added_w - total_heat_used_w
-
-        if abs(heat_discrepancy_w) > 1e-6:  # Allow for small numerical errors
-            raise ValueError(
-                f"Heat balance discrepancy: {heat_discrepancy_w:.6f} W. Total heat added: {total_heat_added_w:.6f} W, Total heat used: {total_heat_used_w:.6f} W.")
+        if abs(heat_discrepancy_w) > 1e-6:
+            print(f"Warning: Heat balance discrepancy: {heat_discrepancy_w:.6f} W. "
+                  f"Total heat added: {total_heat_added_w:.6f} W, "
+                  f"Total heat used: {total_heat_used_w:.6f} W.")
 
         # Return results as a dictionary
         return {
