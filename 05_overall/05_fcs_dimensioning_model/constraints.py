@@ -4,6 +4,9 @@ from shapely.geometry import Point
 import matplotlib.pyplot as plt
 import alphashape
 import parameters
+import data_processing
+from pathlib import Path
+
 _params_assumptions = parameters.Assumptions()
 
 # It didn't work to refactor the opt function so this will be an open TODO for later
@@ -133,7 +136,14 @@ def nlc_DoE_coolant(x, cell_voltage_model, alphashape_temp_coolant_in, alphashap
 def nlc_DoE_anode_stoich(x, cell_voltage_model, alphashape_stoich_anode):
     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
     is_inside = alphashape_stoich_anode.contains(Point(x_scaled[[0,6]]))
+    return 1 if is_inside else -1
 
+def nlc_Compressor_Map(x, alphashape_compressor, evaluate_models):#):
+    _, components = evaluate_models(x)
+    compressor = components["compressor"]
+    corrected_massflow_g_s = compressor.corrected_mass_flow_g_s
+    compressor_pressure_ratio=compressor.pressure_out_Pa/compressor.pressure_in_Pa
+    is_inside = alphashape_compressor.contains(Point(corrected_massflow_g_s,compressor_pressure_ratio))
     return 1 if is_inside else -1
 
 ######################### Helper functions for optimization #########################
@@ -185,7 +195,7 @@ def alphashape_function(DoE_data, alpha, plot):
 
 
 
-def pop_init(ambient_pressure_Pa,_params_optimization,consider_recup,end_of_life,power_constraint_kW,flight_level_100ft,cell_voltage_model):
+def pop_init_by_ToS_result_file(_params_optimization,consider_recup,end_of_life,power_constraint_kW,flight_level_100ft,cell_voltage_model):
     """
     Function to generate a initialization population to accelerate convergence
 
@@ -193,7 +203,7 @@ def pop_init(ambient_pressure_Pa,_params_optimization,consider_recup,end_of_life
     - population that is defined between the bounds and the DoE envelope
     """
     #use result file for solution init
-    path = "../Trained_Models/optimized_parameters_20-100kW_455-455_120-120ft.csv"
+    path = "../Trained_Models/optimized_parameters_20-145kW_455-455_120-120ft.csv"
     init_data= pd.read_csv(path)
     init_data= init_data[["current_A (Value)","cathode_rh_in_perc (Value)","stoich_cathode (Value)","pressure_cathode_in_bara (Value)","temp_coolant_inlet_degC (Value)","temp_coolant_outlet_degC (Value)","stoich_anode (Value)","pressure_anode_in_bara (Value)","Power Constraint (kW)","Flight Level (100x ft)","recuperator_(t/f)","eol (t/f)"]]
     # filter for some model run settings
@@ -241,6 +251,38 @@ def pop_init(ambient_pressure_Pa,_params_optimization,consider_recup,end_of_life
         adjusted_pop_init.append(generated_point)
     return adjusted_pop_init
 
+def pop_init_by_DoE_data(_params_physics, _params_optimization, power_constraint_kW,cellcount,cell_voltage_model):
+    path = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/02_TV500106_750A/FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx")
+    DoE_data, _ = data_processing.load_high_amp_doe_data(path)
+
+    # Reduce DoE-Data to optimized parameters
+    Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
+    Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
+    Optimized_DoE_data_variables = Optimized_DoE_data_variables.sort_values(by=["current_A"])
+    columns_list = Optimized_DoE_data_variables.columns.tolist()
+    estimated_current_Net = power_constraint_kW*1000/(_params_optimization.init_cell_voltage*cellcount)
+    estimated_current_Gross = estimated_current_Net*_params_optimization.brutto_deviation
+    filtered_Data = Optimized_DoE_data_variables[Optimized_DoE_data_variables["current_A"].between(estimated_current_Net,estimated_current_Gross)]
+    
+    filtered_Data = pd.DataFrame([filtered_Data.min(), filtered_Data.max()], index=["Min","Max"])
+    n_bounds = len(_params_optimization.bounds)
+    bounds_pop = np.zeros((n_bounds,2))
+    init_pop = np.zeros((_params_optimization.popsize, n_bounds))
+
+    lower_bounds = [x[0] for x in _params_optimization.bounds]
+    upper_bounds = [x[1] for x in _params_optimization.bounds]
+
+    bounds_pop[:,0] = np.where(filtered_Data.iloc[0,:n_bounds].values <= lower_bounds, lower_bounds,filtered_Data.iloc[0,:n_bounds].values)
+    bounds_pop[:,1] = np.where(filtered_Data.iloc[1,:n_bounds].values >= upper_bounds, upper_bounds,filtered_Data.iloc[1,:n_bounds].values)
+    for i in range(n_bounds):
+        lower_bound, upper_bound = bounds_pop[i]
+        init_pop[:,i] = np.random.uniform(lower_bound,upper_bound,_params_optimization.popsize)
+    #normalize population
+    adjusted_pop_init = []
+    for point in init_pop:
+        generated_point = (point-cell_voltage_model.input_data_mean.numpy())/cell_voltage_model.input_data_std.numpy()
+        adjusted_pop_init.append(generated_point)
+    return adjusted_pop_init
 
 # class ConvergenceTracker:
 #     """

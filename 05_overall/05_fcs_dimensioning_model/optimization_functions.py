@@ -23,7 +23,8 @@ from constraints import (nonlinear_constraint_Power,
                          nlc_Stack_Pressure,
                          nlc_DoE_coolant,
                          nlc_DoE_anode_stoich,
-                         alphashape_function, pop_init#,
+                         nlc_Compressor_Map,
+                         alphashape_function, pop_init_by_ToS_result_file, pop_init_by_DoE_data#,
                          #, ConvergenceTracker
                          )
 
@@ -124,14 +125,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     alphashape_stoich_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_anode"]], 0.001, plot_alphashapes)
     alphashape_pressure_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_anode_in_bara"]],0, plot_alphashapes)
 
-    # Cut data and build convex hull of DoE parameters for init population
-    #Optimized_DoE_data_variables_cut = Optimized_DoE_data_variables[::5]
-    #DoE_envelope = ConvexHull(Optimized_DoE_data_variables_cut.values)
-    #DoE_envelope_Delaunay = Delaunay(Optimized_DoE_data_variables_cut.values[DoE_envelope.vertices])
-
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
+    map_data = pd.DataFrame(compressor_map)
 
+    alphashape_compressor = alphashape_function(map_data[["corrected_massflow_g_s","pressure_ratio"]],0.01, plot_alphashapes)
 
     # Instantiate components
     compressor      =   Compressor(mass_estimator=_params_mass, isentropic_efficiency=_params_compressor.isentropic_efficiency,
@@ -538,6 +536,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 system_mass_kg=system_mass_kg,
                                 # power numbers
                                 compressor_shaft_power_W = compressor_shaft_power_W,
+                                compressor_pressure_ratio =  compressor.pressure_out_Pa/compressor.pressure_in_Pa,
                                 turbine_shaft_power_W=turbine_shaft_power_W,
                                 compressor_single_assembly_shaft_power_W = compressor_single_assembly_shaft_power_W,
                                 compressor_single_assembly_electrical_power_W = compressor_single_assembly_electrical_power_W,
@@ -614,6 +613,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     wrapper_nlc_DoE_anode_stoich = partial(nlc_DoE_anode_stoich,
                                            cell_voltage_model = cell_voltage_model,
                                            alphashape_stoich_anode = alphashape_stoich_anode)
+    wrapper_nlc_Compressor = partial(nlc_Compressor_Map,
+                                     alphashape_compressor = alphashape_compressor,
+                                     evaluate_models = evaluate_models)
+                                     #corrected_massflow_g_s=results.compressor_cor_mass_flow_g_s,
+                                     #compressor_pressure_ratio=results.compressor_pressure_ratio)
     
     # Check for DoE constraint setting and define the nonlinear constraints
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
@@ -627,10 +631,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_DoE_stack_pressure = NonlinearConstraint(wrapper_nlc_DoE_pressure_stack,0, np.inf)
     nlc_DoE_coolantPump = NonlinearConstraint(wrapper_nlc_DoE_coolant,0, np.inf)
     nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
+    nlc_Compressor = NonlinearConstraint(wrapper_nlc_Compressor,0,np.inf)
     
     if constraint:            
-        #nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_DoE_coolantPump, nlc_DoE_an_stoich,  nlc_temp_delta] #n
-        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_Pressure_Stack, nlc_DoE_coolantPump, nlc_DoE_an_stoich,  nlc_temp_delta]
+        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_DoE_coolantPump, nlc_DoE_an_stoich,  nlc_temp_delta]#,nlc_Compressor] #n
+        #nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_Pressure_Stack, nlc_DoE_coolantPump, nlc_DoE_an_stoich,  nlc_temp_delta, nlc_Compressor]
     else:
         nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_temp_delta]
 
@@ -641,8 +646,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Set up initial population to speed up differential evolution 
     #callback = ConvergenceTracker(tolerance=1e-5, window_size=40) #activate if you need some convergence information
-    initial_population = pop_init(ambient_pressure_Pa,_params_optimization,consider_recup,end_of_life,power_constraint_kW,flight_level_100ft,cell_voltage_model)
-    
+    initial_population = pop_init_by_ToS_result_file(_params_optimization,consider_recup,end_of_life,power_constraint_kW,flight_level_100ft,cell_voltage_model)
+    initial_population_DoE = pop_init_by_DoE_data(_params_physics,_params_optimization, power_constraint_kW,cellcount,cell_voltage_model)
+
     # Define the objective function for optimization
     def objective_function(x):
 
@@ -671,10 +677,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         current_iteration += 1
     
     # Perform the optimization using differential evolution
-    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=callback_fn,
+    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=None,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
-                                    tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
+                                    tol=_params_optimization.tol, polish=False, init=initial_population_DoE, disp=False)#, , workers=-1
     
     optimization_converged = result.success
     print(f'\n{result.message}\n')
