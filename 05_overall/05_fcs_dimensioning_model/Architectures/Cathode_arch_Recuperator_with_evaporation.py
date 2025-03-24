@@ -452,19 +452,25 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     if intercooler_air_air.water_mass_flow_kg_s < 0:
         intercooler_air_air.water_mass_flow_kg_s = 0
 
+    #
+    # # Call the calculate_recuperator_water_evaporation
+    # intercooler_air_air.water_evaporation = intercooler_air_air.calculate_recuperator_water_evaporation #calculate_recuperator_water_evaporation_other()
+    #
+    # # Retrieve the return variables
+    # intercooler_air_air.coolant_T_out_K = intercooler_air_air.water_evaporation["coolant_T_out_K"]  # Outlet temperature of coolant (K)
+    # intercooler_air_air.coolant_out_mdot_kg_s = intercooler_air_air.water_evaporation["coolant_out_mdot_kg_s"]  # Outlet mass flow rate of coolant (kg/s)
+    # intercooler_air_air.liquid_water_remaining_kg_s = intercooler_air_air.water_evaporation["liquid_water_remaining_kg_s"]  # Outlet mass flow rate of coolant (kg/s)
+    # Call the method and store the result
+    water_evaporation_result = intercooler_air_air.calculate_recuperator_water_evaporation_new()
 
-    # Call the calculate_recuperator_water_evaporation
-
-    intercooler_air_air.water_evaporation = intercooler_air_air.calculate_recuperator_water_evaporation()
-
-    # Retrieve the return variables
-    intercooler_air_air.coolant_T_out_K = intercooler_air_air.water_evaporation["coolant_T_out_K"]  # Outlet temperature of coolant (K)
-    intercooler_air_air.coolant_out_mdot_kg_s = intercooler_air_air.water_evaporation["coolant_out_mdot_kg_s"]  # Outlet mass flow rate of coolant (kg/s)
-
-
-    # Print the results
-    print(f"Coolant Outlet Temperature: {intercooler_air_air.coolant_T_out_K - 273.15:.2f} °C")
-    print(f"Coolant Outlet Mass Flow Rate: {intercooler_air_air.coolant_out_mdot_kg_s*1000:.4f} g/s")
+    # Access the outlet temperature of the coolant
+    intercooler_air_air.coolant_T_out_K = water_evaporation_result["coolant_T_out_K"]
+    intercooler_air_air.liquid_water_remaining_kg_s = water_evaporation_result["liquid_water_remaining_kg_s"]
+    water_vapor_mdot = water_evaporation_result["water_vapor_mdot_kg_s"]
+    intercooler_air_air.coolant_out_mdot_kg_s= water_evaporation_result["coolant_out_mdot_kg_s"]
+    intercooler_air_air.total_sensible_heat_added_w = water_evaporation_result["total_sensible_heat_used_w"]
+    intercooler_air_air.total_latent_heat_added_w = water_evaporation_result["total_latent_heat_used_w"]
+    intercooler_air_air.total_heat_added_w = water_evaporation_result["total_heat_added_w"]
 
 
     # Calculate mean temperature and pressure drop
@@ -517,7 +523,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         temperature_in_K=intercooler_air_air.coolant_T_out_K,
         pressure_in_Pa=water_separator.pressure_out,  # Pressure from water separator outlet
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC14"],  # Turbine outlet pressure for current_A
-        air_mass_flow_kg_s=humidifier.m_dot_total_wet_out  # Wet outlet mass flow from humidifier
+        air_mass_flow_kg_s=intercooler_air_air.coolant_out_mdot_kg_s # Wet outlet mass flow from humidifier
     )
 
     turbine.temperature_in_K = intercooler_air_air.coolant_T_out_K
@@ -533,6 +539,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     turbine.temperature_out_K = turbine.turbine_temperature_out()
     turbine.power_W = turbine.calculate_power()
     compressor.DC_power_W = (compressor.power_W - turbine.power_W)/ compressor.electric_efficiency
+
 
     # Dictionary to store the results with converted units
     results = {
@@ -560,14 +567,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Intercooler Air-Air Secondary(Cold) Temperature Difference (K)": f"{ intercooler_air_air.coolant_deltaT:.2f} ",
         "Intercooler Air-Air Secondary(Cold)  Pressure Drop (bara)": f"{intercooler_air_air.coolant_pressure_drop / 1e5:.4f} ",
         "Intercooler Air-Air Secondary(Cold)  Outlet Pressure (bara)": f"{intercooler_air_air.coolant_p_out_Pa / 1e5:.2f} ",
-        # "Intercooler Air-Air Secondary(Cold)  Heat Transfer (kW)": f"{intercooler_air_air.coolant_Qdot_W/ 1000:.2f} ",
-
-        "mdot_vapor_4 (g/s)": f"{compressor.m_vapor_kg_s * 1000:.2f}",
-        "mdot_vapor_11 (g/s)": f"{intercooler_air_air.m_vapor_kg_s* 1000:.2f}",
-        "mdot_stack_H20 (g/s)": f"{water_mass_flow_kg_s  * 1000:.2f}",
-        "mdot_H2O_11 (g/s)": f"{intercooler_air_air.water_mass_flow_kg_s * 1000:.2f}",
-        "mdot_H2O_12 (g/s)": f"{intercooler_air_air.coolant_out_mdot_kg_s *1000:.2f}",
-
+        "Intercooler Air-Air Secondary(Cold) Outlet Mass Flow (g/s)": f"{intercooler_air_air.coolant_out_mdot_kg_s * 1000:.2f}",
+        "Intercooler Air-Air Secondary(Cold) Liquid Water Remaining (g/s)": f"{intercooler_air_air.liquid_water_remaining_kg_s* 1000:.2f}",
 
         "Intercooler Air-Liquid Primary(Warm) Temperature Difference (K)": f"{intercooler_air_liquid.deltaT:.2f}",
         "Intercooler Air-Liquid Primary(Warm) Pressure Drop (bara)": f"{intercooler_air_liquid.pressure_drop / 1e5:.4f}",
@@ -604,7 +605,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     return results
 
 # Code to run the simulation and save results to Excel in column format
-
+#
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
@@ -634,7 +635,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "NEW_Water_FL120_Simulation_results_evap_twoIC_FL120_21March.xlsx"
+    output_file = "Nom_FL120_Simulation_results_evap_twoIC_FL120_24March.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl

@@ -1,8 +1,11 @@
 import CoolProp.CoolProp as CP
 from scipy.interpolate import griddata
-from scipy.spatial import ConvexHull
-import numpy as np
 import matplotlib.pyplot as plt
+from scipy.spatial import ConvexHull
+from scipy.interpolate import griddata
+import numpy as np
+
+import cathode_model_run
 from parameters import Mass_Parameters
 
 class Compressor:
@@ -33,7 +36,7 @@ class Compressor:
 
         # Retrieve mass data from the mass_estimator instance
         self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Compressor']
-    
+
     def calculate_T_out(self) -> float:
         """
         Calculate the outlet Temperature of the isentropic compression by the compressor
@@ -45,12 +48,12 @@ class Compressor:
         # Compute the specific heat ratio of air
         specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
             CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-        
+
         temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(self.isentropic_efficiency) + 1)
-        #self.temperature_out_K = temperature_out_K
-        
+        self.temperature_out_K = temperature_out_K
+
         return temperature_out_K
-    
+
     def calculate_power(self) -> float:
         """
         Calculate the electrical power consumed by the compressor using a real-world compressor map.
@@ -83,7 +86,7 @@ class Compressor:
         # Compute the electric power
         compressor_electric_power_W = compressor_shaft_power_W / self.electric_efficiency
 
-        return compressor_electric_power_W
+        return compressor_shaft_power_W
 
     def _interpolate_efficiency(self) -> float:
         """
@@ -103,7 +106,7 @@ class Compressor:
         efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
                                 (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
 
-        
+
         return efficiency.item(), [pressure_ratio, corrected_mass_flow_g_s]
     def plot_compressor_map(self):
         """
@@ -132,10 +135,12 @@ class Compressor:
         contour_lines = plt.contour(massflow_convex_hull, pressure_ratio_convex_hull, efficiency_convex_hull, levels=30, colors='black', linestyles='--')
         plt.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
 
+        # # Highlight the operating point
+        # plt.plot(operating_point_corrected_massflow_g_s, operating_point_pressure_ratio, 'ro', markersize=10,
+        #         label=f'T ={self.temperature_in_K-273:.2f}°C,P ={self.pressure_in_Pa/ 1e5:.2f}bara'
+        #               f' \nPR={operating_point_pressure_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: {efficiency_interp:.2f}')
         # Highlight the operating point
-        plt.plot(operating_point_corrected_massflow_g_s, operating_point_pressure_ratio, 'ro', markersize=10,
-                label=f'Optimized Operating Point\nPR={operating_point_pressure_ratio:.2f}, Corrected Massflow={operating_point_corrected_massflow_g_s:.1f} g/s, Efficiency: {efficiency_interp:.2f}')
-
+        plt.plot(label=f'T ={self.temperature_in_K-273:.2f}°C,P ={self.pressure_in_Pa/ 1e5:.2f}bara')
         plt.grid(True)
 
         # Labels and title
@@ -193,7 +198,7 @@ class Compressor:
         pressure_drop_Pa = pressure_drop_coefficient * self.air_mass_flow_kg_s**2
 
         return pressure_drop_Pa
-    
+
     def calculate_corrected_mass_flow(self)->float:
         """
         Calculate the corrected mass flow rate of the compressor based on the reference ambient conditions.
@@ -201,7 +206,6 @@ class Compressor:
         Returns:
         - corrected_mass_flow_g_s: The corrected mass flow rate in kg/s.
         """
-
         corrected_mass_flow_kg_s = self.air_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
             * (self.temperature_in_K / self.reference_temperature_K)**0.5
         return corrected_mass_flow_kg_s
@@ -219,17 +223,8 @@ class Compressor:
         compressor_el_power_W = self.calculate_power()
         compressor_mass_mean_kg = self.mass_by_power_kg_kW["mean"] * compressor_el_power_W / 1000
         compressor_mass_sd_kg = self.mass_by_power_kg_kW["sd"] * compressor_el_power_W / 1000
-        
+
         return {
         "mean": compressor_mass_mean_kg,
         "sd": compressor_mass_sd_kg
         }
-
-# %% Example Usage:
-
-mass_estimator = Mass_Parameters()
-C1 = Compressor(mass_estimator, isentropic_efficiency=0.75, electric_efficiency=0.95, air_mass_flow_kg_s=1.2,
-                temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=2.013e5)
-
-#power_el,_ = C1.calculate_power()
-#mass = C1.calculate_mass()

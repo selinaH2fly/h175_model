@@ -97,7 +97,7 @@ class FuelCellAirFilter:
 # # Example usage of FuelCellAirFilter class
 #
 # # Define example input parameters
-# example_air_mass_flow_kg_s = 155/1000     # Air mass flow in kg/s
+# example_air_mass_flow_kg_s = 156.48/1000     # Air mass flow in kg/s
 # example_temperature_in_K = 273+59.61        # Air temperature in Kelvin
 # example_pressure_in_Pa = 134000          # Air pressure in Pascals
 # example_relative_humidity = 3/100        # Relative humidity (0.9 represents 90%)
@@ -115,7 +115,7 @@ class FuelCellAirFilter:
 # # Calculate the pressure drop across the air filter
 # primary_pressure_drop = air_filter.get_pressure_drop()
 # print(f"Calculated Pressure Drop: {primary_pressure_drop:.2f} Pa")
-
+#
 # # # Calculate the density of humid air using two methods
 # # density = air_filter.calculate_density()
 # # check_density = air_filter.calculate_density()

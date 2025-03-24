@@ -555,24 +555,24 @@ class Humidifier(MoistExchanger):
 
 #TODO check the numerical value of heat transfer again!
 
-#Initialize a Humidifier instance with specific parameters
-humidifier = Humidifier(
-    dry_air_mass_flow_kg_s= 0.017342,  # Dry air mass flow rate in kg/s
-    o2_mass_flow_rate=0.022636,       # Oxygen mass flow rate in kg/s
-    dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
-    dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
-    dry_air_rh_in=0.3,              # Dry air relative humidity at inlet
-    dry_air_temperature_out_K=273+70,  # Dry air outlet temperature in Kelvin (78°C)
-    dry_air_pressure_out_Pa=110000, # Dry air outlet pressure in Pa
-    wet_air_temperature_in_K=355,   # Wet air inlet temperature in Kelvin (82°C)
-    wet_air_pressure_in_Pa=270000,  # Wet air inlet pressure in Pa
-    wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
-    wet_air_temperature_out_K=350,  # Wet air outlet temperature in Kelvin (77°C)
-)
-
-# # Calculate the humidifier efficiency
-# efficiency = humidifier.get_efficiency()/100
+# #Initialize a Humidifier instance with specific parameters
+# humidifier = Humidifier(
+#     dry_air_mass_flow_kg_s= 0.017342,  # Dry air mass flow rate in kg/s
+#     o2_mass_flow_rate=0.022636,       # Oxygen mass flow rate in kg/s
+#     dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
+#     dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
+#     dry_air_rh_in=0.3,              # Dry air relative humidity at inlet
+#     dry_air_temperature_out_K=273+70,  # Dry air outlet temperature in Kelvin (78°C)
+#     dry_air_pressure_out_Pa=110000, # Dry air outlet pressure in Pa
+#     wet_air_temperature_in_K=355,   # Wet air inlet temperature in Kelvin (82°C)
+#     wet_air_pressure_in_Pa=270000,  # Wet air inlet pressure in Pa
+#     wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
+#     wet_air_temperature_out_K=350,  # Wet air outlet temperature in Kelvin (77°C)
+# )
 #
-# humidifier.wetmassout = humidifier.calculate_wet_outlet_mass_flows(efficiency)
-# humidifier.total_mass_flow_wet_out = humidifier.wetmassout["total_mass_flow_wet_out"]
-# print(f"Total Wet Outlet Mass Flow: {humidifier.total_mass_flow_wet_out:.6f} kg/s")
+# # # Calculate the humidifier efficiency
+# # efficiency = humidifier.get_efficiency()/100
+# #
+# # humidifier.wetmassout = humidifier.calculate_wet_outlet_mass_flows(efficiency)
+# # humidifier.total_mass_flow_wet_out = humidifier.wetmassout["total_mass_flow_wet_out"]
+# # print(f"Total Wet Outlet Mass Flow: {humidifier.total_mass_flow_wet_out:.6f} kg/s")

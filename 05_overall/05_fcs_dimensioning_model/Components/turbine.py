@@ -4,7 +4,7 @@ from parameters import Mass_Parameters
 class Turbine:
 
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.85,
-                 air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
+                 air_mass_flow_kg_s=1, temperature_in_K=343, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
                  nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130):
 
         self.isentropic_efficiency = isentropic_efficiency
@@ -42,7 +42,7 @@ class Turbine:
         turbine_shaft_power_W = turbine_isentopic_power_W * self.isentropic_efficiency
 
         return turbine_shaft_power_W
-    
+
     def calculate_BoP_pressure_drop(self)->float:
         """
         Calculate the pressure drop across the BoP components upstream the turbine for a given air mass flow rate.
@@ -56,11 +56,11 @@ class Turbine:
         pressure_drop_Pa = pressure_drop_coefficient * self.air_mass_flow_kg_s**2
 
         return pressure_drop_Pa
-    
+
     def calculate_mass(self)->dict:
         """
         Calculate predicted mass of the tubine utilizing the mass_by_power_kg_kW dict of the class.
-        
+
         Returns:
         - result: A dictionary containing:
             - "mean": Turbine mass in kg based on the mean value of mass_by_power_kg_kW.
@@ -75,30 +75,124 @@ class Turbine:
         "mean": turbine_mass_mean_kg,
         "sd": turbine_mass_sd_kg
         }
-    
+
     def calculate_T_out(self) -> float:
         """
-        Calculate the outlet Temperature of the isentropic relaxation by the turbine
+        Calculate the outlet temperature of the isentropic relaxation by the turbine.
 
         Returns:
-        - temperature_out_K: T in K at the turbine outlet
+            temperature_out_K: Temperature in K at the turbine outlet.
+        """
 
+        # Validate input values
+        if self.temperature_in_K <= 0:
+            raise ValueError(f"Invalid temperature: {self.temperature_in_K} K. Temperature must be positive.")
+        if self.pressure_in_Pa <= 0:
+            raise ValueError(f"Invalid pressure: {self.pressure_in_Pa} Pa. Pressure must be positive.")
+        if self.pressure_out_Pa <= 0:
+            raise ValueError(f"Invalid outlet pressure: {self.pressure_out_Pa} Pa. Pressure must be positive.")
+        if self.isentropic_efficiency <= 0 or self.isentropic_efficiency > 1:
+            raise ValueError(f"Invalid isentropic efficiency: {self.isentropic_efficiency}. Must be between 0 and 1.")
+
+        # Check if temperature is below the minimum valid temperature for air
+        min_valid_temperature_K = 59.75  # Minimum valid temperature for air
+        if self.temperature_in_K < min_valid_temperature_K:
+            raise ValueError(
+                f"Temperature {self.temperature_in_K} K is below the minimum valid temperature "
+                f"({min_valid_temperature_K} K) for air."
+            )
+
+        try:
+            # Compute the specific heat ratio of air (Cp/Cv)
+            cp = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
+            cv = CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
+            specific_heat_ratio = cp / cv
+        except ValueError as e:
+            raise ValueError(f"Error in CoolProp calculation: {e}")
+
+        # Calculate the outlet temperature using the isentropic relation
+        pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+        temperature_out_K = self.temperature_in_K * (
+                (pressure_ratio ** ((specific_heat_ratio - 1) / specific_heat_ratio) - 1
+                 ) * self.isentropic_efficiency + 1)
+
+        self.temperature_out_K = temperature_out_K
+
+        # Debugging: Print output temperature
+
+
+        return temperature_out_K
+
+    def turbine_temperature_out(self):
+        """
+        Calculate the turbine outlet temperature using isentropic expansion.
+
+        Parameters:
+        temp_in_K (float): Inlet temperature in Kelvin.
+        pressure_in_Pa (float): Inlet pressure in Pascals.
+        pressure_out_Pa (float): Outlet pressure in Pascals.
+        isentropic_efficiency (float): Turbine isentropic efficiency (0 to 1).
+        specific_heat_ratio (float): Ratio of specific heats (default 1.4 for air).
+
+        Returns:
+        float: Outlet temperature in Kelvin.
+        """
+        specific_heat_ratio = 1.4
+        pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+
+        # Isentropic temperature drop
+        temp_out_isentropic_K = self.temperature_in_K * (pressure_ratio ** ((specific_heat_ratio - 1) / specific_heat_ratio))
+
+        # Actual temperature considering efficiency
+        temp_out_K = self.temperature_in_K  - self.isentropic_efficiency * (self.temperature_in_K - temp_out_isentropic_K)
+
+        return temp_out_K
+
+
+    def calculate_T_out_EES(self) -> float:
+        """
+        Calculate the outlet temperature considering isentropic efficiency in the turbine.
+
+        Returns:
+        - temperature_out_K: Outlet temperature (T_out) in Kelvin
         """
         # Compute the specific heat ratio of air
         specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
-            CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
-        
-        temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)*(self.isentropic_efficiency) + 1)
-        #self.temperature_out_K = temperature_out_K
-        
-        return temperature_out_K
-    
-# %% Example usage:
+                              CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
 
-mass_estimator = Mass_Parameters()
+        # Calculate isentropic outlet temperature
+        T_isentropic_out = self.temperature_in_K * (self.pressure_out_Pa / self.pressure_in_Pa) ** (
+                    (specific_heat_ratio - 1) / specific_heat_ratio)
 
-C1 = Turbine(mass_estimator, isentropic_efficiency=0.85, air_mass_flow_kg_s=1,
-             temperature_in_K=350.15, pressure_in_Pa=2e5, pressure_out_Pa=1e5, temperature_out_K=293.15)
-           
-power_el = C1.calculate_power()
-mass = C1.calculate_mass()
+        # Calculate actual outlet temperature using isentropic efficiency
+        temperature_out_K_EES = self.temperature_in_K - self.isentropic_efficiency * (
+                    self.temperature_in_K - T_isentropic_out)
+        self.temperature_out_K = temperature_out_K_EES
+
+        return temperature_out_K_EES
+
+#
+# #
+# # Example instantiation
+# from cathode_model_run import Mass_Parameters, TurbineParameters
+#
+# # Instantiate Mass_Parameters to provide mass data
+# mass_estimator = Mass_Parameters()
+#
+# # Create an instance of the Turbine class with a fixed efficiency
+# turbine_instance = Turbine(
+#     mass_estimator=mass_estimator,
+#     isentropic_efficiency=0.75,       # Define a fixed efficiency
+#     air_mass_flow_kg_s= 0.018,         # Example input mass flow rate in kg/s
+#     temperature_in_K=273.15+74.18,        # Example inlet temperature in Kelvin
+#     pressure_in_Pa=0.938* 1e5 ,            # Example inlet pressure in Pa
+#     pressure_out_Pa=1.013 * 1e5 ,           # Example outlet pressure in Pa
+# )
+# #
+#
+#
+# # Calculate and print the turbine outlet temperature
+# temperature_out_existing = turbine_instance.calculate_T_out()
+# print(f"Turbine Outlet Temperature_Existing: {temperature_out_existing-273:.2f} C")
+# power_W = turbine_instance.calculate_power()
+# print(power_W/1000)

@@ -43,11 +43,7 @@ class Valve:
         # Calculate pressure drop in kPa
         pressure_drop_kpa = (self.pressure_input_pa - self.pressure_output_pa) / 1000
 
-        # Validate pressure drop
-        if pressure_drop_kpa <= 0 or np.isnan(pressure_drop_kpa):
-            raise ValueError("Invalid pressure drop. Ensure input and output pressures are correct.")
-
-        # Select the appropriate pressure drop data array
+        # Select the appropriate pressure drop data array from ValveParameters
         if pressure_drop_kpa <= 1:
             pressure_data = self.valve_parameters.pressure_1kpa
         elif pressure_drop_kpa <= 2:
@@ -61,32 +57,8 @@ class Valve:
         else:
             pressure_data = self.valve_parameters.pressure_30kpa
 
-        # Validate pressure data and PWM array
-        pressure_data = np.array(pressure_data)
-        self.valve_parameters.pwm = np.array(self.valve_parameters.pwm)
-
-        if len(pressure_data) == 0 or len(self.valve_parameters.pwm) == 0:
-            raise ValueError("Pressure data or PWM array is empty.")
-        if len(pressure_data) != len(self.valve_parameters.pwm):
-            raise ValueError("Mismatch between pressure data and PWM array lengths.")
-        if np.any(np.isnan(pressure_data)):
-            raise ValueError(f"Pressure data contains NaN values: {pressure_data}")
-        if np.any(np.isnan(self.valve_parameters.pwm)):
-            raise ValueError(f"PWM array contains NaN values: {self.valve_parameters.pwm}")
-
-        # Check mass flow range
-        if mass_flow_g_s < min(pressure_data) or mass_flow_g_s > max(pressure_data):
-            raise ValueError(
-                f"Mass flow ({mass_flow_g_s} g/s) is out of range. "
-                f"Pressure data range: {min(pressure_data)} to {max(pressure_data)} g/s"
-            )
-
         # Interpolate the valve opening (PWM) based on mass flow and selected pressure drop data
         opening_percentage = np.interp(mass_flow_g_s, pressure_data, self.valve_parameters.pwm)
-
-        # Check if interpolation resulted in a valid value
-        if np.isnan(opening_percentage):
-            raise ValueError("Interpolation resulted in NaN. Check pressure data and mass flow inputs.")
 
         # Round up to the next highest integer for valve opening percentage
         opening_percentage_rounded = int(np.ceil(opening_percentage))
@@ -95,9 +67,7 @@ class Valve:
         mechanical_angle = np.interp(opening_percentage_rounded, self.valve_parameters.pwm,
                                      self.valve_parameters.mechanical_angle)
 
-        return opening_percentage_rounded, mechanical_angle
-
-        return opening_percentage_rounded, mechanical_angle
+        return opening_percentage_rounded
 
 # if __name__ == "__main__":
 #     # Define parameters

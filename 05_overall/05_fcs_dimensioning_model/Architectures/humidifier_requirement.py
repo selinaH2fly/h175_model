@@ -187,13 +187,13 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         )
 
         # Use the current estimate of pout to calculate mean pressure and temperature
-        intercooler_air_liquid.primary_p_out_Pa = intercooler_air_liquid_primary_p_out_Pa
+        intercooler_air_liquid.primary_pressure_out_Pa = intercooler_air_liquid_primary_p_out_Pa
 
         intercooler_air_liquid.mean_p_in_Pa = (
-                                                      intercooler_air_liquid.primary_p_in_Pa + intercooler_air_liquid.primary_p_out_Pa
+                                                      intercooler_air_liquid.primary_pressure_in_Pa + intercooler_air_liquid.primary_pressure_out_Pa
                                               ) / 2
         intercooler_air_liquid.mean_T_in_K = (
-                                                     intercooler_air_liquid.primary_T_in_K + intercooler_air_liquid.primary_T_out_K
+                                                     intercooler_air_liquid.primary_Temperature_in_K + intercooler_air_liquid.primary_Temperature_out_K
                                              ) / 2
 
         # Calculate intercooler pressure drop
@@ -203,16 +203,16 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         if intercooler_air_liquid.pressure_drop < 0:
             intercooler_air_liquid.pressure_drop = 0
 
-        intercooler_air_liquid.RH = calculate_relative_humidity(intercooler_air_liquid.primary_T_out_K,intercooler_air_liquid.primary_p_out_Pa ,
-                                                    compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
+        intercooler_air_liquid.RH = calculate_relative_humidity(intercooler_air_liquid.primary_Temperature_out_K, intercooler_air_liquid.primary_pressure_out_Pa,
+                                                                compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
         # print(f"Intercooler Air-Liquid Primary(Warm) Relative Humidity: {intercooler_air_liquid.RH:.2f} %")
 
         #Set up the air filter with the latest calculated pressure out
         air_filter = FuelCellAirFilter(
             air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,
-            temperature_in_K=intercooler_air_liquid.primary_T_out_K,
+            temperature_in_K=intercooler_air_liquid.primary_Temperature_out_K,
             pressure_in_Pa=intercooler_air_liquid_primary_p_out_Pa,  # Set inlet pressure here
-            temperature_out_K=intercooler_air_liquid.primary_T_out_K,
+            temperature_out_K=intercooler_air_liquid.primary_Temperature_out_K,
             relative_humidity=_params_humidifier.dry_air_rh_in,
             pressure_out_Pa=air_filter_pressure_out_Pa  # Initialize with current value
         )
@@ -229,7 +229,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             dry_air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,  # Mass flow rate from intercooler
             stack_air_mass_flow_kg_s = intercooler_air_liquid.primary_mdot_in_kg_s,
             o2_mass_flow_rate=depleted_o2,  # Oxygen mass flow rate
-            dry_air_temperature_in_K=intercooler_air_liquid.primary_T_out_K,  # Temperature after intercooler
+            dry_air_temperature_in_K=intercooler_air_liquid.primary_Temperature_out_K,  # Temperature after intercooler
             dry_air_rh_in=intercooler_air_liquid.RH/100,  # Relative humidity of dry air inlet
             dry_air_temperature_out_K=inputs.temperatures_K[current_idx]["TTC7"],  # Dry air outlet temperature
             dry_air_pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC7"],  # Dry air pressure after humidifier
@@ -291,11 +291,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     )
 
     # Use the final stored outlet pressure from the iteration
-    intercooler_air_liquid.primary_p_out_Pa = intercooler_air_liquid_primary_p_out_Pa
+    intercooler_air_liquid.primary_pressure_out_Pa = intercooler_air_liquid_primary_p_out_Pa
 
 
-    intercooler_air_liquid.mean_p_in_Pa = (intercooler_air_liquid.primary_p_in_Pa + intercooler_air_liquid.primary_p_out_Pa) / 2
-    intercooler_air_liquid.mean_T_in_K = (intercooler_air_liquid.primary_T_in_K + intercooler_air_liquid.primary_T_out_K) / 2
+    intercooler_air_liquid.mean_p_in_Pa = (intercooler_air_liquid.primary_pressure_in_Pa + intercooler_air_liquid.primary_pressure_out_Pa) / 2
+    intercooler_air_liquid.mean_T_in_K = (intercooler_air_liquid.primary_Temperature_in_K + intercooler_air_liquid.primary_Temperature_out_K) / 2
 
     # Calculate the pressure drop
     intercooler_air_liquid.pressure_drop = intercooler_air_liquid.get_interpolated_pressure_drop(intercooler_air_liquid.mean_T_in_K,
@@ -303,21 +303,21 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     if intercooler_air_liquid.pressure_drop < 0:
         intercooler_air_liquid.pressure_drop = 0
 
-    intercooler_air_liquid.deltaT = intercooler_air_liquid.primary_T_in_K - intercooler_air_liquid.primary_T_out_K
+    intercooler_air_liquid.deltaT = intercooler_air_liquid.primary_Temperature_in_K - intercooler_air_liquid.primary_Temperature_out_K
 
     intercooler_air_liquid.coolant_temperature_in_K = intercooler_air_liquid.calculate_coolant_T_in()
 
     intercooler_air_liquid.primary_Qdot_W = intercooler_air_liquid.calculate_heat_flux()
-    intercooler_air_liquid.RH = calculate_relative_humidity(intercooler_air_liquid.primary_T_out_K,
-                                                            intercooler_air_liquid.primary_p_out_Pa,
+    intercooler_air_liquid.RH = calculate_relative_humidity(intercooler_air_liquid.primary_Temperature_out_K,
+                                                            intercooler_air_liquid.primary_pressure_out_Pa,
                                                             compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
 
     # Instantiate the air filter with an initial guess for pressure_out_Pa
     air_filter = FuelCellAirFilter(
         air_mass_flow_kg_s=intercooler_air_liquid.primary_mdot_in_kg_s,
-        temperature_in_K=intercooler_air_liquid.primary_T_out_K,
-        temperature_out_K=intercooler_air_liquid.primary_T_out_K,
-        pressure_in_Pa=intercooler_air_liquid.primary_p_out_Pa,
+        temperature_in_K=intercooler_air_liquid.primary_Temperature_out_K,
+        temperature_out_K=intercooler_air_liquid.primary_Temperature_out_K,
+        pressure_in_Pa=intercooler_air_liquid.primary_pressure_out_Pa,
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC4"] , # Provide an initial value for pressure_out_Pa
         relative_humidity=_params_humidifier.dry_air_rh_in
     )
@@ -330,7 +330,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
 
     # print(f"intercooler_air_liquid.RH: {intercooler_air_liquid.RH :.6f}")
-    # print(f"intercooler_air_liquid.primary_T_out_K: {intercooler_air_liquid.primary_T_out_K:.6f}")
+    # print(f"intercooler_air_liquid.primary_Temperature_out_K: {intercooler_air_liquid.primary_Temperature_out_K:.6f}")
 
     humidifier.dry_air_pressure_in_Pa = humidifier.dry_air_pressure_out_Pa + humidifier.dry_pressure_drop
     # print(f"humidifier.dry_air_pressure_in_Pa : {humidifier.dry_air_pressure_in_Pa :.6f}")
@@ -434,7 +434,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     #
     #     "Intercooler Air-Liquid Primary(Warm) Temperature Difference (K)": f"{intercooler_air_liquid.deltaT:.2f}",
     #     "Intercooler Air-Liquid Primary(Warm) Pressure Drop (bara)": f"{intercooler_air_liquid.pressure_drop / 1e5:.4f}",
-    #     "Intercooler Air-Liquid Primary(Warm) Outlet Pressure (bara)": f"{intercooler_air_liquid.primary_p_out_Pa / 1e5:.2f}",
+    #     "Intercooler Air-Liquid Primary(Warm) Outlet Pressure (bara)": f"{intercooler_air_liquid.primary_pressure_out_Pa / 1e5:.2f}",
     #     "Intercooler Air-Liquid Primary(Warm) Heat Transfer (kW)": f"{intercooler_air_liquid.primary_Qdot_W / 1000:.2f}",
     #     "Intercooler Air-Liquid Primary(Warm) Outlet Relative Humidity (%)": f"{intercooler_air_liquid.RH:.2f}",
     #     "Intercooler Air-Liquid Secondary(Cold) Inlet Temperature (°C)": f"{intercooler_air_liquid.coolant_temperature_in_K - 273.15:.2f}",
@@ -476,14 +476,14 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         #
         # "Intercooler Air-Liquid Primary(Warm) Temperature Difference (K)": f"{intercooler_air_liquid.deltaT:.2f}",
         # "Intercooler Air-Liquid Primary(Warm) Pressure Drop (bara)": f"{intercooler_air_liquid.pressure_drop / 1e5:.4f}",
-        # "Intercooler Air-Liquid Primary(Warm) Outlet Pressure (bara)": f"{intercooler_air_liquid.primary_p_out_Pa / 1e5:.2f}",
+        # "Intercooler Air-Liquid Primary(Warm) Outlet Pressure (bara)": f"{intercooler_air_liquid.primary_pressure_out_Pa / 1e5:.2f}",
         # "Intercooler Air-Liquid Primary(Warm) Heat Transfer (kW)": f"{intercooler_air_liquid.primary_Qdot_W / 1000:.2f}",
         # "Intercooler Air-Liquid Primary(Warm) Outlet Relative Humidity (%)": f"{intercooler_air_liquid.RH:.2f}",
         # "Intercooler Air-Liquid Secondary(Cold) Inlet Temperature (°C)": f"{intercooler_air_liquid.coolant_temperature_in_K - 273.15:.2f}",
 
 
         "Humidifier Dry Air InletRelative Humidity (%)": f"{intercooler_air_liquid.RH:.2f}",
-        "Humidifier Dry Air Inlet Temperature (°C)": f"{intercooler_air_liquid.primary_T_out_K - 273.15:.2f}",
+        "Humidifier Dry Air Inlet Temperature (°C)": f"{intercooler_air_liquid.primary_Temperature_out_K - 273.15:.2f}",
 
         "Humidifier Dry Air Inlet Pressure (bara)": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.4f}",
         "Humidifier Total Inlet Dry Mass Flow (g/s)": f"{humidifier.dry_air_mass_flow_kg_s * 1000:.2f}",
