@@ -116,6 +116,19 @@ def calculate_partial_vapor_pressure(RH, temp_K):
     P_vapor_Pa = RH  * P_sat_Pa
     return P_vapor_Pa
 
+def boiling_temperature(pressure_pa):
+    """
+    Returns the boiling temperature of water at a given pressure.
+
+    Parameters:
+    pressure_pa (float): Pressure in Pascals (Pa)
+
+    Returns:
+    float: Boiling temperature in Kelvin (K)
+    """
+    return PropsSI('T', 'P', pressure_pa, 'Q', 0, 'Water')
+
+
 
 def calculate_humidity_ratio(P_total_Pa, RH, temp_K):
     """
@@ -212,13 +225,3 @@ def convert(value, target_unit):
     return conversion_function(value)
 
 
-def main():
-    # Define the flight level (FL150 means 15,000 feet)
-    flight_level_100ft = 120
-    # Example verification at 50°C (323.15 K)
-    temp_K = 323.15
-    water = calculate_stack_water_mass_flow(552.5, 455)
-    print(water)
-
-if __name__ == "__main__":
-    main()
