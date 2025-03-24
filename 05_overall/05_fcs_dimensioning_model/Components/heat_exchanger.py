@@ -143,133 +143,188 @@ class HeatExchanger:
 
         return Qdot_W
 
-    def calculate_recuperator_water_evaporation(self):
-        """
-        Simulate the water evaporation process in the recuperator, accounting for:
-        - Sensible heat to raise liquid water temperature to boiling point.
-        - Latent heat of vaporization to convert liquid water to vapor.
-        Updates the outlet temperature and mass flow rate of the coolant.
-        Includes debug prints for heat-related calculations.
-        """
-        # Access the constants
-        h_fg = physical_params.h_fg  # Latent heat of vaporization of water (J/kg)
-        T_evap = physical_params.T_evap  # Evaporation temperature of water at 1 atm (K)
-        R_vapor = physical_params.R_water_vapor  # Specific gas constant for water vapor (J/kg·K)
 
-        # Get specific heat capacities using existing methods
-        Cp_water = self.cp_water_coolprop()  # Specific heat capacity of liquid water (J/kg·K)
-        Cp_air = self.calculate_specific_heat(fluid_type="coolant")  # Specific heat capacity of moist air (J/kg·K)
 
-        # Total heat to be transferred
-        Q_primary = 27000#self.calculate_heat_flux_NTU()
-        print(f"Total heat to be transferred (Q_primary): {Q_primary:.2f} W")
+    def calculate_recuperator_water_evaporation_new(self):
+        # Physical constants
+        latent_heat_vaporization_j_per_kg = physical_params.h_fg  # latent heat of vaporization (J/kg)
 
-        # Initialize variables
-        T_current = self.coolant_T_in_K  # Current temperature (K)
-        water_mass_current = self.water_mass_flow_kg_s  # Current liquid water mass flow rate (kg/s)
-        coolant_mdot_current = self.coolant_mdot_in_kg_s  # Current coolant mass flow rate (kg/s)
-        delta_Q = 100  # Heat increment per step (W)
-        Q_transferred_total = 0  # Track total heat transferred (W)
+        # Initial conditions from the system
+        initial_temperature_k = self.coolant_T_in_K  # starting temperature of the mixture (K)
+        initial_liquid_water_mass_flow_rate_kg_per_s = self.water_mass_flow_kg_s  # liquid water mass flow rate (kg/s)
+        air_mass_flow_rate_kg_per_s = self.coolant_mdot_in_kg_s  # air mass flow rate (kg/s)
+        total_pressure_pa = self.coolant_p_in_Pa  # total pressure (Pa)
+        relative_humidity_fraction = self.coolant_rh  # relative humidity (fraction, e.g., 0.99)
 
-        # Step-by-step heat transfer loop
-        while Q_primary > 1e-3:  # Continue until all heat is applied
-            # Transfer a small amount of heat to the air first
-            Q_transferred = min(delta_Q, Q_primary)
-            Q_primary -= Q_transferred
-            Q_transferred_total += Q_transferred  # Accumulate total heat transferred
-            print(f"\nStep: Transferred {Q_transferred:.2f} W (Remaining Q_primary: {Q_primary:.2f} W)")
+        ##ToDO add water vapor to CP calculation method then remove these code snippet
+        # Heat capacity functions (simplified)
+        def cp_air(T):
+            return 1005 + (T - 300) * 0.1  # J/(kg·K)
 
-            # Update air temperature
-            delta_T_air = Q_transferred / (coolant_mdot_current * Cp_air)
-            T_current += delta_T_air
-            print(f"Air temperature updated to {T_current:.2f} K (ΔT: {delta_T_air:.2f} K)")
+        def cp_water_vapor(T):
+            return 1865 + (T - 300) * 0.3  # J/(kg·K)
 
-            # Calculate new saturation pressure
-            P_sat = basic_physics.calculate_saturation_pressure_antoine(T_current)
-            print(f"Saturation pressure (P_sat): {P_sat:.2f} Pa")
-            print(f"RH (fraction): {self.coolant_rh:.2f}")
+        def cp_liquid_water():
+            return 4186  # J/(kg·K)
 
-            # Calculate current water vapor pressure in the air
-            if self.coolant_rh < 0 or self.coolant_rh > 1:
-                raise ValueError(
-                    f"Invalid relative humidity: {self.coolant_rh * 100:.2f}%. RH must be between 0% and 100%.")
+        # Validate relative humidity
+        if relative_humidity_fraction < 0 or relative_humidity_fraction > 1:
+            raise ValueError(
+                f"Invalid relative humidity: {relative_humidity_fraction * 100:.2f}%. RH must be between 0% and 100%.")
 
-            # Calculate partial vapor pressure using RH as a fraction
-            P_vapor = basic_physics.calculate_partial_vapor_pressure(self.coolant_rh, T_current)
-            print(f"Water vapor pressure (P_vapor): {P_vapor:.2f} Pa")
+        # Calculate initial saturation and partial vapor pressure (Pa)
+        current_saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(initial_temperature_k)
+        current_partial_vapor_pressure_pa = basic_physics.calculate_partial_vapor_pressure(
+            relative_humidity_fraction, initial_temperature_k)
 
-            # Check if liquid water exists
-            if water_mass_current > 0:
-                print(f"Liquid water available: {water_mass_current:.6f} kg/s")
+        # Calculate initial humidity ratio
+        initial_humidity_ratio_kg_vapor_per_kg_dry_air = basic_physics.calculate_humidity_ratio(total_pressure_pa,
+                                                                                                relative_humidity_fraction,
+                                                                                                initial_temperature_k)
 
-                # Calculate sensible heat required to raise liquid water to boiling point
-                Q_sensible = water_mass_current * Cp_water * (T_evap - T_current)
-                print(f"Sensible heat required to reach boiling point: {Q_sensible:.2f} W")
+        # Initial mass flow rate of water vapor
+        initial_water_vapor_mass_flow_rate_kg_per_s = air_mass_flow_rate_kg_per_s * initial_humidity_ratio_kg_vapor_per_kg_dry_air
 
-                if Q_transferred >= Q_sensible:
-                    # Deduct sensible heat from transferred heat
-                    Q_transferred -= Q_sensible
-                    T_current = T_evap  # Liquid water reaches boiling point
-                    print(
-                        f"Sensible heat applied. Liquid water now at boiling point ({T_evap:.2f} K). Remaining Q_transferred: {Q_transferred:.2f} W")
+        # Total heat available to be added (W)
+        total_heat_added_w = self.calculate_heat_flux_NTU()
+        print(f"total heat transferred from primary: {total_heat_added_w:.2f} W")
 
-                    # Calculate latent heat required for evaporation
-                    Q_latent = water_mass_current * h_fg
-                    print(f"Latent heat required for evaporation: {Q_latent:.2f} W")
+        # Heat addition and energy balance
+        final_temperature_k = initial_temperature_k
+        temperature_increment_k = 0.1  # Small temperature increment for iterative calculation
+        remaining_heat_w = total_heat_added_w
 
-                    if Q_transferred >= Q_latent:
-                        # Deduct latent heat from transferred heat
-                        Q_transferred -= Q_latent
+        # Track total sensible and latent heat used
+        total_sensible_heat_used_w = 0
+        total_latent_heat_used_w = 0
 
-                        # Evaporate all liquid water
-                        evaporated_mass = water_mass_current
-                        water_mass_current = 0  # No liquid water remaining
-                        coolant_mdot_current += evaporated_mass  # Add vapor to coolant
+        # Calculate boiling temperature at current pressure
+        boiling_temperature_k = basic_physics.boiling_temperature(total_pressure_pa)
 
-                        # Update water vapor pressure
-                        P_vapor += evaporated_mass * R_vapor * T_current
-                        print(
-                            f"Latent heat applied. All liquid water evaporated. Remaining Q_transferred: {Q_transferred:.2f} W")
-                    else:
-                        # Partial evaporation
-                        evaporated_mass = Q_transferred / h_fg
-                        water_mass_current -= evaporated_mass
-                        coolant_mdot_current += evaporated_mass
+        # First phase: heat the mixture to boiling temperature (if not already there)
+        if final_temperature_k < boiling_temperature_k and remaining_heat_w > 0:
+            # Calculate heat capacity of the mixture (air + liquid water + water vapor)
+            heat_capacity_mixture = (air_mass_flow_rate_kg_per_s * cp_air(final_temperature_k) +
+                                     initial_liquid_water_mass_flow_rate_kg_per_s * cp_liquid_water() +
+                                     initial_water_vapor_mass_flow_rate_kg_per_s * cp_water_vapor(final_temperature_k))
 
-                        # Update water vapor pressure
-                        P_vapor += evaporated_mass * R_vapor * T_current
-                        Q_transferred = 0  # All heat used for evaporation
-                        print(
-                            f"Partial evaporation. Evaporated mass: {evaporated_mass:.6f} kg/s. Remaining liquid water: {water_mass_current:.6f} kg/s")
-                else:
-                    # Heat is insufficient to reach boiling point
-                    delta_T_water = Q_transferred / (water_mass_current * Cp_water)
-                    T_current += delta_T_water
-                    Q_transferred = 0  # All heat used for sensible heating
-                    print(
-                        f"Insufficient heat to reach boiling point. Liquid water temperature increased to {T_current:.2f} K (ΔT: {delta_T_water:.2f} K)")
+            # Heat required to reach boiling temperature
+            heat_to_boiling_w = heat_capacity_mixture * (boiling_temperature_k - final_temperature_k)
+            print(f"Heat required to reach boiling: {heat_to_boiling_w:.2f} W")
 
-            # Recalculate relative humidity
-            if P_sat == 0:
-                raise ValueError("Saturation pressure (P_sat) is zero. Check temperature input.")
-            self.coolant_rh = (P_vapor / P_sat)  # Update RH as a fraction
-            print(f"Relative humidity updated to {self.coolant_rh * 100:.2f}%")  # Display RH as a percentage
+            if heat_to_boiling_w <= remaining_heat_w:
+                # We have enough heat to reach boiling temperature
+                total_sensible_heat_used_w += heat_to_boiling_w
+                remaining_heat_w -= heat_to_boiling_w
+                print(f"remaining heat after reaching boiling point: {remaining_heat_w:.2f} W")
 
-        # Calculate coolant mass flow difference
-        coolant_mass_flow_difference = coolant_mdot_current - self.coolant_mdot_in_kg_s
+                final_temperature_k = boiling_temperature_k
+                # Update saturation pressure at new temperature
+                current_saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(
+                    final_temperature_k)
+            else:
+                # Not enough heat to reach boiling - use all remaining heat
+                temperature_increase = remaining_heat_w / heat_capacity_mixture
+                final_temperature_k += temperature_increase
+                total_sensible_heat_used_w += remaining_heat_w
+                remaining_heat_w = 0
+                # Update saturation pressure at new temperature
+                current_saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(
+                    final_temperature_k)
 
-        # Print final results
-        print("\nFinal Results:")
-        print(f"Liquid water remaining: {water_mass_current:.6f} kg/s")
-        print(f"Coolant mass flow difference: {coolant_mass_flow_difference:.6f} kg/s")
-        print(f"Coolant Outlet Temperature: {T_current - 273.15:.2f} °C")  # Convert K to °C
-        print(f"Coolant Outlet Mass Flow Rate: {coolant_mdot_current * 1000:.4f} g/s")  # Convert kg/s to g/s
+        # Second phase: evaporation at constant boiling temperature (only if Pvapor < Psat)
+        if (final_temperature_k >= boiling_temperature_k and
+                remaining_heat_w > 0 and
+                initial_liquid_water_mass_flow_rate_kg_per_s > 0):
 
-        # Final state
+            # Update current partial vapor pressure based on current humidity ratio
+            current_partial_vapor_pressure_pa = (initial_humidity_ratio_kg_vapor_per_kg_dry_air * total_pressure_pa) / (
+                    0.622 + initial_humidity_ratio_kg_vapor_per_kg_dry_air)
+
+            # Only evaporate if there's room for more vapor (Pvapor < Psat)
+            if current_partial_vapor_pressure_pa < current_saturation_pressure_pa:
+                # Calculate maximum possible evaporation based on pressure difference
+                max_evaporation_pressure_based = ((current_saturation_pressure_pa - current_partial_vapor_pressure_pa) /
+                                                  total_pressure_pa * air_mass_flow_rate_kg_per_s)
+
+                # Calculate maximum possible evaporation based on available heat
+                max_evaporation_heat_based = remaining_heat_w / latent_heat_vaporization_j_per_kg
+
+                # Calculate maximum possible evaporation based on available liquid water
+                max_evaporation_water_based = initial_liquid_water_mass_flow_rate_kg_per_s
+
+                # Actual evaporation is the minimum of these three limits
+                actual_evaporation_kg_per_s = min(max_evaporation_pressure_based,
+                                                  max_evaporation_heat_based,
+                                                  max_evaporation_water_based)
+
+                # Update values
+                latent_heat_w = actual_evaporation_kg_per_s * latent_heat_vaporization_j_per_kg
+                remaining_heat_w -= latent_heat_w
+                total_latent_heat_used_w += latent_heat_w
+
+                initial_liquid_water_mass_flow_rate_kg_per_s -= actual_evaporation_kg_per_s
+                initial_water_vapor_mass_flow_rate_kg_per_s += actual_evaporation_kg_per_s
+                initial_humidity_ratio_kg_vapor_per_kg_dry_air = initial_water_vapor_mass_flow_rate_kg_per_s / air_mass_flow_rate_kg_per_s
+
+                # Update partial vapor pressure after evaporation
+                current_partial_vapor_pressure_pa = (
+                                                                initial_humidity_ratio_kg_vapor_per_kg_dry_air * total_pressure_pa) / (
+                                                            0.622 + initial_humidity_ratio_kg_vapor_per_kg_dry_air)
+
+        # Third phase: if all water is evaporated or air is saturated, heat the air/vapor mixture
+        if remaining_heat_w > 0:
+            # Ensure we have current pressure values
+            if 'current_partial_vapor_pressure_pa' not in locals():
+                current_partial_vapor_pressure_pa = (
+                                                                initial_humidity_ratio_kg_vapor_per_kg_dry_air * total_pressure_pa) / (
+                                                            0.622 + initial_humidity_ratio_kg_vapor_per_kg_dry_air)
+            if 'current_saturation_pressure_pa' not in locals():
+                current_saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(
+                    final_temperature_k)
+
+            # Check if we should heat the mixture (no liquid left or saturated)
+            if (initial_liquid_water_mass_flow_rate_kg_per_s <= 0 or
+                    current_partial_vapor_pressure_pa >= current_saturation_pressure_pa):
+                # Calculate heat capacity of the remaining air/vapor mixture
+                heat_capacity_mixture = (
+                            air_mass_flow_rate_kg_per_s * self.calculate_specific_heat(fluid_type="primary") +
+                            initial_water_vapor_mass_flow_rate_kg_per_s * self.calculate_specific_heat(
+                        fluid_type="coolant"))
+
+                # Calculate temperature increase possible with remaining heat
+                temperature_increase = remaining_heat_w / heat_capacity_mixture
+                final_temperature_k += temperature_increase
+                total_sensible_heat_used_w += remaining_heat_w
+                remaining_heat_w = 0
+
+        # Calculate final mass flow rate of moist air
+        final_moist_air_mass_flow_rate_kg_per_s = air_mass_flow_rate_kg_per_s + initial_water_vapor_mass_flow_rate_kg_per_s
+
+        # Check if all Q_primary is spent
+        total_heat_used_w = total_sensible_heat_used_w + total_latent_heat_used_w
+        heat_discrepancy_w = total_heat_added_w - total_heat_used_w
+
+        if abs(heat_discrepancy_w) > 1e-6:  # Allow for small numerical errors
+            raise ValueError(
+                f"Heat balance discrepancy: {heat_discrepancy_w:.6f} W. Total heat added: {total_heat_added_w:.6f} W, Total heat used: {total_heat_used_w:.6f} W.")
+
+        # Return results as a dictionary
         return {
-            "coolant_T_out_K": T_current,  # Outlet temperature of coolant (K)
-            "coolant_out_mdot_kg_s": coolant_mdot_current  # Outlet mass flow rate of coolant (kg/s)
+            "coolant_T_out_K": final_temperature_k,
+            "Final Humidity Ratio (kg_vapor/kg_dry_air)": initial_humidity_ratio_kg_vapor_per_kg_dry_air,
+            "liquid_water_remaining_kg_s": initial_liquid_water_mass_flow_rate_kg_per_s,
+            "water_vapor_mdot_kg_s": initial_water_vapor_mass_flow_rate_kg_per_s,
+            "coolant_out_mdot_kg_s": final_moist_air_mass_flow_rate_kg_per_s,
+            "total_sensible_heat_used_w": total_sensible_heat_used_w,
+            "total_latent_heat_used_w": total_latent_heat_used_w,
+            "total_heat_added_w": total_heat_added_w,
+            "boiling_temperature_reached_K": boiling_temperature_k if final_temperature_k >= boiling_temperature_k else None,
+            "is_saturated": current_partial_vapor_pressure_pa >= current_saturation_pressure_pa,
+            "final_partial_vapor_pressure_Pa": current_partial_vapor_pressure_pa,
+            "final_saturation_pressure_Pa": current_saturation_pressure_pa
         }
+
 
     def calculate_coolant_T_in(self):
         """
@@ -311,7 +366,6 @@ class HeatExchanger:
 
 
         return coolant_T_out_K
-
 class Intercooler(HeatExchanger):
     def __init__(self, intercooler_type="air_liquid", **kwargs):
         super().__init__(**kwargs)
