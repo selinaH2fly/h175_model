@@ -64,7 +64,7 @@ def load_455_cell_DOE_data():
     # Get path to data file
     my_dir = os.getcwd()
     filename = "DOE data_TV500873.xlsx"
-    path = os.path.join(Path(my_dir).parents[1],'02_doe_data', '01_p10_doe_basic_files','01_TV500837_550A', 'vendor_provision', 'raw_data', filename)
+    path = os.path.join(Path(my_dir).parents[1], '01_p10_doe_basic_files','01_TV500837_550A', 'vendor_provision', 'raw_data', filename)
     
     # Load data file
     xls = pd.ExcelFile(path)
@@ -77,17 +77,13 @@ def load_455_cell_DOE_data():
     
     return df
     
-    
-    
-    
-    
-    
 # Preprocess the data
 def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp'):
 
     # Drop data points from the dataframe with current values below the cutoff value
     df = df[df['current'] >= cutoff_current]
-
+    df = df[df['cathode_stoich'] <= 5.0]
+    
     # Assign target data and input data
     target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
 
@@ -223,7 +219,11 @@ def cathode_dp_input_data_dict(df_dict, params_physics):
     input_data_dict = {}
     input_data_dict['current_A'] = df_dict['current']
     input_data_dict['cathode_stoich'] = df_dict['cathode_stoich']
-
+    #input_data_dict['cathode_flow'] =df_dict["flow_cathode_air_mfc_total"]
+    input_data_dict['temp_coolant_inlet'] = df_dict['temp_coolant_inlet']
+    input_data_dict['temp_coolant_outlet'] = df_dict['temp_coolant_outlet']
+    input_data_dict['pressure_cathode_inlet'] = df_dict['pressure_cathode_inlet']
+    
     return input_data_dict
 
 # Helper function for calculating the relative humidity
@@ -263,6 +263,20 @@ def anode_dp_input_data_dict(df_dict, params_physics):
     
     input_data_dict = {}
     input_data_dict['current_A'] = df_dict['current']
-    input_data_dict['H2_concentration'] = df_dict['Anode_H2_Concentration'] 
+    
+    _H2_flow_NLPM = df_dict["flow_anode_h2_mfc_total"]
+    _N2_flow_NLPM = df_dict["flow_anode_n2_mfc_total"]
+    #total_flow = _H2_flow_NLPM + _N2_flow_NLPM # only for testing
+    
+    input_data_dict['H2_concentration'] = [_H2_flow_NLPM / (_H2_flow_NLPM + _N2_flow_NLPM) for _H2_flow_NLPM, _N2_flow_NLPM in zip(df_dict["flow_anode_h2_mfc_total"], df_dict["flow_anode_n2_mfc_total"])]
+    
+    #[pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
+    #input_data_dict['H2_concentration'] =  _H2_flow_NLPM[row]/(_H2_flow_NLPM[row] + _N2_flow_NLPM[row]) for row in df_dict["flow_anode_h2_mfc_total"]
+    #[calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])
+    
+    input_data_dict['temp_coolant_inlet'] = df_dict['temp_coolant_inlet']
+    input_data_dict['temp_coolant_outlet'] = df_dict['temp_coolant_outlet']
+    input_data_dict['pressure_anode_inlet'] = df_dict['pressure_anode_inlet']
     input_data_dict['anode_stoich'] = df_dict['anode_stoich']
+
     return input_data_dict
