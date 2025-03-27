@@ -63,7 +63,7 @@ def load_gpr_model(file_path):
     save_dict = torch.load(file_path)
     
     # Extract components
-    model_state_dict = save_dict['model_state_dict']
+    #model_state_dict = save_dict['model_state_dict']
     likelihood_state_dict = save_dict['likelihood_state_dict']
     input_data_mean = save_dict['input_data_mean']
     input_data_std = save_dict['input_data_std']
@@ -78,7 +78,7 @@ def load_gpr_model(file_path):
     model = ExactGPModel(train_input_tensor, train_target_tensor, likelihood)
     
     # Load the state dictionaries into the model and likelihood
-    model.load_state_dict(model_state_dict)
+    #model.load_state_dict(model_state_dict)
     likelihood.load_state_dict(likelihood_state_dict)
 
     # Set the model and likelihood in evaluation mode
