@@ -28,6 +28,16 @@ def load_high_amp_doe_data(path):
 
     return df, units
 
+# Function to normalize a list of input values
+def normalize_GRM_features(model, feature_List):
+    normalized_input_List = []
+    for idx, feature in enumerate(feature_List):
+        mean = model.input_data_mean[idx]
+        std  = model.input_data_std[idx] 
+        normalized_input_List.append((feature-mean)/std)
+        
+    return  torch.tensor(normalized_input_List, dtype=torch.float).unsqueeze(0)
+
 # Preprocess the data
 def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None):
 
@@ -147,18 +157,19 @@ def voltage_input_data_dict(df_dict, params_pyhsics):
     return input_data_dict
 
 # Cathode pressure drop modeling input data dict
-def cathode_dp_input_data_dict(df_dict, params_physics):
+#old cathode dp model:
+#def cathode_dp_input_data_dict(df_dict, params_physics):
 
-    input_data_dict = {}
+#    input_data_dict = {}
 
     # Variables believed to affect flow velocity and, therefore, pressure drop in the cathode
-    input_data_dict['current_A'] = df_dict['current']
+#    input_data_dict['current_A'] = df_dict['current']
     # input_data_dict['cathode_rh_in_perc'] = [calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])]
-    input_data_dict['stoich_cathode'] = df_dict['cathode_stoich']
-    input_data_dict['pressure_cathode_in_bara'] = [pressure_barg + params_physics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
-    input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet'] # assumption: gas temperature \approx "stack" temperature, right after gas enters stack (cf. Powercell assumption for dewpoint computations)
+#    input_data_dict['stoich_cathode'] = df_dict['cathode_stoich']
+#    input_data_dict['pressure_cathode_in_bara'] = [pressure_barg + params_physics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
+#    input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet'] # assumption: gas temperature \approx "stack" temperature, right after gas enters stack (cf. Powercell assumption for dewpoint computations)
 
-    return input_data_dict
+#    return input_data_dict
 
 # Helper function for calculating the relative humidity TODO: Check this function!
 def calculate_relative_humidity(dewpoint_degC, air_temp_degC):
@@ -176,3 +187,4 @@ def calculate_relative_humidity(dewpoint_degC, air_temp_degC):
     rh_perc = 100 * (10 ** exponent)
     
     return rh_perc
+
