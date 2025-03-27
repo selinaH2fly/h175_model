@@ -239,7 +239,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         stack.heat_flux_W = stack.calculate_heat_flux()
         
         # Calculate the needed cathode air mass flow under consideration of the needed stoichiometry, current and cellcount
-        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
+        cathode_airflow_kg_s   = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
+        stack.cathode_flow_g_s = 1e3*cathode_airflow_kg_s
         
         # Calculate air density at the cathode inlet
         air_density_kg_m3 = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", convert(stack.pressure_cathode_in_bara,"bar","Pa"), "Air")
@@ -248,10 +249,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cathode_stack_flow_in_lpm = cathode_airflow_kg_s/air_density_kg_m3*60000
         
         # Convert flow rate to normal conditions at Stack inlet
-        cathode_stack_flow_in_NLPM = convert2NLPM(cathode_stack_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_cathode_in_bara)# * (stack.pressure_cathode_in_bara/_params_physics.sea_level_ambient_pressure_bar) * (_params_physics.norm_temperature_K/stack.temp_coolant_in_K) 
+        stack.cathode_flow_NLPM = convert2NLPM(cathode_stack_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_cathode_in_bara)
         
         # Compute the stack cathode pressure drop
-        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model, stack.current_A, cathode_stack_flow_in_NLPM)
+        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model)
         
         # Compute the cathode stack outlet pressure        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
@@ -360,7 +361,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         reci_pump.temperature_in_K = convert(stack.temp_coolant_outlet_degC,"degC","K")
         reci_pump.pressure_out_Pa = convert(stack.pressure_anode_in_bara,"bara",'Pa')    # reci_out == anode_in \approx: cathode_in + 0.2 bar (cf. PowerLayout); TODO: include p_anode_in in cell voltage model
         reci_pump.stoich_anode = stack.stoich_anode                                                 # TODO: include anode stoichiometry in cell voltage model
-        reci_pump.fixed_recirculation_ratio=70/30
+        #reci_pump.fixed_recirculation_ratio=reci_pump.fixed_recirculation_ratio
 
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
         hydrogen_consumption_rate_stack_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
@@ -375,10 +376,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = reci_pump.calculate_flows_fixed_recirculation_ratio(reci_pump.fixed_recirculation_ratio)
         
         # Transform reci gas in g_s --> PropsSI delivers in kg/Mol
-        hydrogen_reci_g_s = hydrogen_recirculated_mol_s*CP.PropsSI('M', 'Hydrogen')*1000
+        hydrogen_reci_g_s = hydrogen_recirculated_mol_s * CP.PropsSI('M', 'Hydrogen') * 1000
 
         # Calculate hydrogen supply rate delivered by tank
-        hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s-hydrogen_reci_g_s
+        hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s - hydrogen_reci_g_s
         hydrogen_supply_by_lambda = hydrogen_supply_rate_g_s/hydrogen_consumption_rate_stack_g_s
         
         # Transform mol_s in liter_per_minute (lpm)
@@ -389,25 +390,25 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         nitrogen_recirculated_g_s = convert_NLPM_2_g_s(nitrogen_recirculated_NLPM, "N2", stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
         
         # Define total reci-pump volume flow at Stack inlet
-        reci_pump_anode_volume_flow_in_NLPM=hydrogen_recirculated_NLPM + nitrogen_recirculated_NLPM
+        reci_pump_anode_volume_flow_in_NLPM = hydrogen_recirculated_NLPM + nitrogen_recirculated_NLPM
 
-        
         # Define densities for H2 at normal conditions
-        H2_density = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", stack.pressure_anode_in_bara, "Hydrogen")#273.15, 101325
+        #H2_density = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", convert(stack.pressure_anode_in_bara,"bara","Pa"), "Hydrogen")#273.15, 101325
+        H2_density = CP.PropsSI("D", "T", 273.15, "P", 101325, "Hydrogen")#273.15, 101325
         
         # Calculate volume flow from tank in liter per minute at anode inlet for H2 
         tank_anode_volume_flow_in_lpm = hydrogen_supply_rate_g_s/(H2_density*1000)*60000
         #tank_anode_volume_flow_in_NLPM = convert2NLPM(tank_anode_volume_flow_in_nlpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
 
         # Calculate total anode stack flow in nlpm
-        #total_anode_stack_flow_in_nlpm = reci_pump_anode_volume_flow_in_lpm+tank_anode_volume_flow_in_nlpm
-        total_anode_stack_flow_in_NLPM = reci_pump_anode_volume_flow_in_NLPM + convert2NLPM(tank_anode_volume_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
-        total_anode_stack_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s + hydrogen_supply_rate_g_s
+        stack.anode_flow_NLPM = reci_pump_anode_volume_flow_in_NLPM + convert2NLPM(tank_anode_volume_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_anode_in_bara)
+        stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s + hydrogen_supply_rate_g_s
+        
+        # Compute the anode pressure drop        
+        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model) # TODO: compute based on bop surrogate method
+        anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")  
         
         # Compute the anode pressure out
-        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model, stack.current_A, total_anode_stack_flow_in_NLPM) # TODO: compute based on bop surrogate method
-        anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")  
-    
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - anode_pressure_drop_bar
         
         # Estimate the BoP pressure drop in the recirculation loop
@@ -515,8 +516,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 cell_voltage_V=stack.cell_voltage_V,
                                 hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
                                 hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
-                                cathode_airflow_g_s = 1e3*cathode_airflow_kg_s,
-                                anode_flow_g_s = total_anode_stack_flow_g_s,
+                                cathode_airflow_g_s = stack.cathode_flow_g_s,
+                                anode_flow_g_s = stack.anode_flow_g_s,
                                 stack_out_pressure_bara = stack.pressure_cathode_out_bara,
                                 # power numbers
                                 stack_power_W = stack.power_W,
@@ -703,7 +704,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                     tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
     
     optimization_converged = result.success
-    print(f'\n{result.message}\n')
+    print(f'\n{result.message} Within {current_iteration} Iterations.\n')
     
     # DoE_constraint = np.array([nlc_DoE_cathode_rh(result.x, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh = alphashape_cathode_rh), 
     #                            nlc_DoE_cathode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode = alphashape_stoich_cathode),
