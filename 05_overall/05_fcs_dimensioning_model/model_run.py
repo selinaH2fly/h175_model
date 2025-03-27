@@ -12,7 +12,7 @@ from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import  convert
- 
+
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
                              compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
     runtime_start = time.time()
@@ -33,10 +33,10 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage.pth"))
 
     # Load the trained cathode pressure drop model from the "Trained_Models" folder
-    gpr_model_cathode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cathode_pressure_drop.pth"))
+    gpr_model_cathode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
 
     # Load the trained anode pressure drop model from the "Trained_Models" folder
-    gpr_model_anode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_anode_pressure_drop.pth"))
+    gpr_model_anode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
 
     # Create a folder to store the training results
     create_experiment_folder(_params_optimization=_params_optimization, type='optimization')
@@ -55,7 +55,6 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Convert to minutes and seconds
     minutes = int(elapsed_time // 60)
     seconds = elapsed_time % 60
-
 
     system_power_W = results.stack_power_W          \
                         - results.compressor_total_assemblies_electrical_power_W \
