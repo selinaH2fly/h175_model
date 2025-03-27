@@ -219,7 +219,6 @@ def cathode_dp_input_data_dict(df_dict, params_physics):
     input_data_dict = {}
     input_data_dict['current_A'] = df_dict['current']
     input_data_dict['cathode_stoich'] = df_dict['cathode_stoich']
-    #input_data_dict['cathode_flow'] =df_dict["flow_cathode_air_mfc_total"]
     input_data_dict['temp_coolant_inlet'] = df_dict['temp_coolant_inlet']
     input_data_dict['temp_coolant_outlet'] = df_dict['temp_coolant_outlet']
     input_data_dict['pressure_cathode_inlet'] = df_dict['pressure_cathode_inlet']
@@ -266,14 +265,8 @@ def anode_dp_input_data_dict(df_dict, params_physics):
     
     _H2_flow_NLPM = df_dict["flow_anode_h2_mfc_total"]
     _N2_flow_NLPM = df_dict["flow_anode_n2_mfc_total"]
-    #total_flow = _H2_flow_NLPM + _N2_flow_NLPM # only for testing
     
     input_data_dict['H2_concentration'] = [_H2_flow_NLPM / (_H2_flow_NLPM + _N2_flow_NLPM) for _H2_flow_NLPM, _N2_flow_NLPM in zip(df_dict["flow_anode_h2_mfc_total"], df_dict["flow_anode_n2_mfc_total"])]
-    
-    #[pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
-    #input_data_dict['H2_concentration'] =  _H2_flow_NLPM[row]/(_H2_flow_NLPM[row] + _N2_flow_NLPM[row]) for row in df_dict["flow_anode_h2_mfc_total"]
-    #[calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])
-    
     input_data_dict['temp_coolant_inlet'] = df_dict['temp_coolant_inlet']
     input_data_dict['temp_coolant_outlet'] = df_dict['temp_coolant_outlet']
     input_data_dict['pressure_anode_inlet'] = df_dict['pressure_anode_inlet']

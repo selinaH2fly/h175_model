@@ -9,6 +9,7 @@ from scipy.constants import physical_constants
 import parameters
 from file_handling import load_gpr_model
 
+# %%
 # Instantiate parameters
 params_physics = parameters.Physical_Parameters()
 
@@ -84,6 +85,7 @@ def process_gpr_analysis(gpr_model_path, compute_mass_func, title, xlabel, is_an
     temp_coolant_inlet = 60
     temp_coolant_outlet = 65
     pressure_anode_inlet = 1.9
+    pressure_cathode_inlet = 1.9
     
     results = {}
     for stoich in stoich_values:
@@ -106,8 +108,16 @@ def process_gpr_analysis(gpr_model_path, compute_mass_func, title, xlabel, is_an
                 for current in currents
                 for H2_concentration in H2_concentration_values
             ]
-        else:
-            input_data = [{feature_names[0]: current, feature_names[1]: stoich} for current in currents]
+        # else:
+        #     input_data = [{feature_names[0]: current, feature_names[1]: stoich} for current in currents]
+        else: 
+            input_data = [{feature_names[0]: current, 
+                            feature_names[1]: stoich,
+                            feature_names[2]: temp_coolant_inlet,
+                            feature_names[3]: temp_coolant_outlet,
+                            feature_names[4]: pressure_cathode_inlet,
+                           
+                            } for current in currents]
         
         mean, std_dev = predict_gpr_response(gpr_model, input_data)
         results[stoich] = (currents, mean, std_dev)
@@ -116,17 +126,24 @@ def process_gpr_analysis(gpr_model_path, compute_mass_func, title, xlabel, is_an
 
 # Execute GPR Analysis for Cathode and Anode
 path_cathode = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\cathode_IL_3_experiment_gpr_doe_model_455_cells\gpr_model_cathode_pressure_drop.pth"
+path_cathode_tandp = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\7_experiment_gpr_doe_model_455_cells\gpr_model_cathode_pressure_drop.pth"
+
 path_anode = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\4_experiment_gpr_doe_model_455_cells\gpr_model_anode_pressure_drop.pth"
-path_anode_tandp = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\6_experiment_gpr_doe_model_455_cells\gpr_model_anode_pressure_drop.pth"
+path_anode_tandp = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\Anode_dp_model_features_I_stoich_cH2_Tin_Tout_pin\gpr_model_anode_pressure_drop.pth"
 
 # process_gpr_analysis(path_cathode, lambda s, c: compute_mass_flow_cathode(s, c), 
-#                      "Cathode Pressure Drop vs. Cathode Flow", "Air Mass Flow (g/s)")
+#                       "Cathode Pressure Drop vs. Cathode Flow, without t and p", "Air Mass Flow (g/s)")
+
+process_gpr_analysis(path_cathode_tandp, lambda s, c: compute_mass_flow_cathode(s, c), 
+                      "Cathode Pressure Drop vs. Cathode Flow with p and t", "Air Mass Flow (g/s)")
+
 
 # process_gpr_analysis(path_anode, lambda s, c: compute_mass_flow_anode(s, c), 
 #                     "Anode Pressure Drop vs. Anode Flow, fixed ratio 70/30", "Anode Flow (g/s)", 
 #                     is_anode=True)
 
 process_gpr_analysis(path_anode_tandp, lambda s, c: compute_mass_flow_anode(s, c), 
-                      "Anode Pressure Drop vs. Anode Flow, fixed ratio 70/30, with T and p as features", "Anode Flow (g/s)", 
+                      "Anode Pressure Drop vs. Anode Flow, fixed H2 ratio 70/30", "Anode Flow (g/s)", 
                       is_anode=True)
+
 
