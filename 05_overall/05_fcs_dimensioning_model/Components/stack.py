@@ -55,13 +55,12 @@ class Stack:
         """
 
         params_physics = Stack_Parameters()
-        
         # Assign input features, sequence is important:
         anode_pressure_drop_features = [self.current_A, 
-                                        params_physics.H2_concentration_fix, 
-                                        convert(self.pressure_anode_in_bara, "bara", "barg"), # TODO Conversion is done with FL0 pressure... adjust?  
+                                        params_physics.H2_concentration_fix*1e-2,#70 -> 0.7 
                                         self.temp_coolant_inlet_degC, 
                                         self.temp_coolant_outlet_degC, 
+                                        convert(self.pressure_anode_in_bara, "bara", "barg"), # TODO Conversion is done with FL0 pressure... adjust?  
                                         self.stoich_anode]
         
         #Normalize input variables and generate tensor:
@@ -73,8 +72,7 @@ class Stack:
             anode_pressure_drop = anode_pressure_drop_model.model(anode_pressure_drop_model_input).mean.item()
         
         # Denormalize
-        anode_pressure_drop_bar = anode_pressure_drop * anode_pressure_drop_model.target_data_std \
-            + anode_pressure_drop_model.target_data_mean
+        anode_pressure_drop_bar = anode_pressure_drop * anode_pressure_drop_model.target_data_std + anode_pressure_drop_model.target_data_mean
             
         # Limit the anode pressure drop to be non-negative
         anode_pressure_drop_bar = max(anode_pressure_drop_bar.item(), 1e-9)
