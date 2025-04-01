@@ -628,8 +628,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Check for DoE constraint setting and define the nonlinear constraints
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
-    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1, np.inf)
-    nlc_temp_delta = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature_delta, 0, np.inf)
+    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
     nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)

@@ -55,10 +55,10 @@ def nonlinear_constraint_Temperature(x, cell_voltage_model):
         - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
         
 # %% Constraint to ensure that the coolant delta T over the stack is below 15 K
-def nonlinear_constraint_Temperature_delta(x,cell_voltage_model):
+# def nonlinear_constraint_Temperature_delta(x,cell_voltage_model):
 
-    return 15 - ((x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
-        - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])))
+#     return 15 - ((x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
+#         - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])))
 
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
 def nlc_pressure_delta_anodeIn_cathodeOut(x, evaluate_models, cell_voltage_model):
