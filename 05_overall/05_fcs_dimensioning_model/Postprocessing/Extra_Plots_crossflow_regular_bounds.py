@@ -4,7 +4,7 @@ import numpy as np
 
 #%% define functions:
 def filter_data(df,FL,recup):
-    filtered_df = df[(df['converged (t/f)'] == True) & (df["recuperator_(t/f)"] == recup) & (df["Flight Level (100x ft)"] == FL)]
+    filtered_df = df[(df['converged (t/f)'] == True)& (df["recuperator_(t/f)"] == recup) & (df["Flight Level (100x ft)"] == FL)]
     return filtered_df.sort_values(by="Power Constraint (kW)")
 
 def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
@@ -24,12 +24,12 @@ def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
         power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
         y_offset = flip * 0.032 * (y.max() - y.min())  # Dynamic vertical offset
 
-        ax.annotate(power_val, 
-                    (x.iloc[i], y.iloc[i] + y_offset),
-                    textcoords="offset points", xytext=(0, flip * 10), ha='center', 
-                    fontsize=10, color=color,
-                    bbox=dict(facecolor='white', edgecolor=edge_color, boxstyle='round,pad=0.3'),
-                    arrowprops=dict(arrowstyle='-', color=color, linewidth=0.8))
+        # ax.annotate(power_val, 
+        #             (x.iloc[i], y.iloc[i] + y_offset),
+        #             textcoords="offset points", xytext=(0, flip * 10), ha='center', 
+        #             fontsize=10, color=color,
+        #             bbox=dict(facecolor='white', edgecolor=edge_color, boxstyle='round,pad=0.3'),
+        #             arrowprops=dict(arrowstyle='-', color=color, linewidth=0.8))
         
 # %% ETL
 # File path to the CSV file
@@ -43,16 +43,35 @@ def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
 #csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-145kW_455-455_120-120ft__3\optimized_parameters_20-145kW_455-455_120-120ft.csv"
 
 # Accepted with no compressormap:
-csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-145kW_455-455_120-120ft__2\optimized_parameters_20-145kW_455-455_120-120ft.csv"
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-145kW_455-455_120-120ft__2\optimized_parameters_20-145kW_455-455_120-120ft.csv"
+
+#newest csv
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_0-150ft__1\optimized_parameters_20-160kW_455-455_0-150ft.csv"
+
+#newest 2x run no compressor map:
+csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_0-150ft__2\optimized_parameters_20-160kW_455-455_0-150ft.csv"
+
+#newest run no compressor, anode presusre= 3.0
+#csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_0-150ft__4\optimized_parameters_20-160kW_455-455_0-150ft.csv"
+
+
+#newest run multiple FL120 multiple times
+csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__2\optimized_parameters_20-160kW_455-455_120-120ft.csv"
+
+
+# newest run multirun more iter
+csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__3\optimized_parameters_20-160kW_455-455_120-120ft.csv"
 
 # Process the data:
 df = pd.read_csv(csv_file_path)    
 
 filtered_df = filter_data(df,120, True)
-filtered_dg = filter_data(df,120, False)
+filtered_dg = filter_data(df,0, True)
 #filtered_dh = filter_data(100, True)
 #filtered_di = filter_data(100, False)
-dataset = [filtered_df, filtered_dg]#, filtered_dh, filtered_di] 
+#correct compressor_massflow if compressor map was None:
+filtered_df["Compressor Corrected Air Flow (g/s)"] =  filtered_df["Compressor Corrected Air Flow (g/s)"]/2   
+dataset = [filtered_df]#, filtered_dg]#, filtered_dh, filtered_di] 
 
 # %% Plot the anode pressure in and outs
 
@@ -78,7 +97,7 @@ for data in dataset:
                   data['System Power (kW)'], "k", "k", 1)
     
     
-    ax1.plot(x, y["pressure_anode_in_bara (Value)"]-y["anode_pressure_drop_bar"], label='Anode out', color='tab:blue', linewidth=2, zorder=0)
+    ax1.plot(x, y["pressure_anode_in_bara (Value)"]-y["anode_pressure_drop_bar"], label='Anode out', color='tab:blue', linewidth=2, zorder=0, linestyle = "--")
     ax1.scatter(x, y["pressure_anode_in_bara (Value)"]-y["anode_pressure_drop_bar"], 
                 linewidth=1, zorder=1,
                 c=data['System Power (kW)'],
@@ -135,7 +154,7 @@ for data in dataset:
                   data['System Power (kW)'], "k", "k", 1)
     
     
-    ax1.plot(x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], label='Cathode out', color='tab:blue', linewidth=2, zorder=0)
+    ax1.plot(x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], label='Cathode out', color='tab:blue', linewidth=2, zorder=0, linestyle = "--")
     ax1.scatter(x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], 
                 linewidth=1, zorder=1,
                 c=data['System Power (kW)'],
@@ -183,7 +202,7 @@ for data in dataset:
 
     # Plot lines
     ax1.plot(x, y_anode, label='Anode Pressure Drop', color='k', linewidth=2, zorder=0)
-    ax1.plot(x, y_cathode, label='Cathode Pressure Drop', color='tab:blue', linewidth=2, zorder=0)
+    ax1.plot(x, y_cathode, label='Cathode Pressure Drop', color='tab:blue', linewidth=2, zorder=0, linestyle = "--")
 
     # Scatter plots with color coding
     sc1 = ax1.scatter(x, y_anode, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
@@ -225,7 +244,8 @@ for data in dataset:
     # Grid and legend
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='upper left', fontsize=12)
-    ax1.set_ylim([0, 0.27])
+    ax1.set_ylim([0, 0.5])
+    ax1.set_xlim([0, 600])
     # Improve layout
     fig.tight_layout()
     plt.show()
@@ -339,10 +359,13 @@ for data in dataset:
                      arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
         
         
-    plt.hlines(0, 0, 600, 'k')
+    ax1.hlines(0, 0, 600, 'k')
+    ax1.hlines(0.550, 0, 600, 'tab:red', "--")
+    ax1.hlines(-0.550, 0, 600, 'tab:red', "--")
+    
     # Adjust tick density
     ax1.xaxis.set_major_locator(plt.MaxNLocator(21))
-    ax1.yaxis.set_major_locator(plt.MaxNLocator(21))
+    ax1.yaxis.set_major_locator(plt.MaxNLocator(23))
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
@@ -355,7 +378,7 @@ for data in dataset:
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='lower left', fontsize=12)
     ax1.set_xlim([0, 600])
-    ax1.set_ylim([-0.550, 0.65])
+    ax1.set_ylim([-0.65, 0.65])
     # Improve layout
     fig.tight_layout()
     plt.show()
@@ -727,7 +750,71 @@ for data in dataset:
     fig.tight_layout()
     plt.show()    
     plt.close(fig)    
-   
+  
+# %% Plot the Anode stoich
+
+for data in dataset:
+    # Extract relevant columns
+    x = data['current_A (Value)']
+    y_1 = data["stoich_anode (Value)"]
+    #y_2 = anode_out - data["pressure_cathode_in_bara (Value)"]
+    system_power = data['System Power (kW)']
+
+    # Create the figure and axes
+    fig, ax1 = plt.subplots(figsize=(12, 8))
+
+    # Plot lines
+    ax1.plot(x, y_1, label='stoich_anode (Value)', color='k', linewidth=2, zorder=0)
+    #ax1.plot(x, y_2, label='Anode_OUT - Cathode_IN', linestyle  = '--', color='tab:blue', linewidth=2, zorder=0)
+
+    # Scatter plots with color coding
+    sc1 = ax1.scatter(x, y_1, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+    #sc2 = ax1.scatter(x, y_2, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+
+    # Add colorbar
+    cbar = plt.colorbar(sc1, ax=ax1, label="System Power (kW)", pad=0.02)
+    cbar.ax.tick_params(labelsize=12)
+    sc1.set_clim(20, 140)
+    
+    # Add annotations with connecting lines dynamically
+    for i in range(len(x)):
+        power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
+        y_offset = 0.2  # Scaled offset for better spacing
+    
+        # y1 annotation
+        ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i]+y_offset),
+                     textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
+                     bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
+                     arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+    
+        # y2 annotation
+        # ax1.annotate(power_val, (x.iloc[i], y2_text_pos),
+        #              textcoords="offset points", xytext=(0, -10), ha='center', fontsize=10, color='tab:blue',
+        #              bbox=dict(facecolor='white', edgecolor='blue', boxstyle='round,pad=0.3'),
+        #              arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+        
+        
+    #plt.hlines(0, 0, 600, 'k')
+    # Adjust tick density
+    ax1.xaxis.set_major_locator(plt.MaxNLocator(21))
+    ax1.yaxis.set_major_locator(plt.MaxNLocator(21))
+
+    # Titles and labels
+    flight_level = data["Flight Level (100x ft)"].iloc[0]
+    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Anode Stoichiometry at FL {flight_level}, {recup}", fontsize=14)
+    ax1.set_xlabel("Current [A]", fontsize=12)
+    ax1.set_ylabel("Stoichiometry", fontsize=12)
+
+    # Grid and legend
+    ax1.grid(True, linestyle='--', alpha=0.6)
+    ax1.legend(loc='upper right', fontsize=12)
+    ax1.set_xlim([0, 600])
+    ax1.set_ylim([1, 4.5])
+    # Improve layout
+    fig.tight_layout()
+    plt.show()    
+    plt.close(fig)     
 # %% Plot the Compressor and turbine Power
 
 for data in dataset:
@@ -840,10 +927,10 @@ for data in dataset:
         #     y2_text_pos = y_2.iloc[i] + y_offset  # Above y2
     
         # y1 annotation
-        ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i]-y_offset),
-                     textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
-                     bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
-                     arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+        # ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i]-y_offset),
+        #              textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
+        #              bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
+        #              arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
     
         # y2 annotation
         # ax1.annotate(power_val, (x.iloc[i], y2_text_pos),
@@ -874,11 +961,172 @@ for data in dataset:
     plt.show()    
     plt.close(fig)      
    
+    #%% Ana old data:
+csv_file_path = r"S:\01_Python\01_TOS\01_KW-06_HPC_vs_MPC\consolidated_20-150kW_455-455_120-120ft__1_2xIris_cstoich1_6\optimized_parameters_20-150kW_455-455_120-120ft.csv"
+df = pd.read_csv(csv_file_path)   
+ 
+def filter_data(df,FL,recup):
+    filtered_df = df[(df['converged (t/f)'] == True)& (df["Flight Level (100x ft)"] == FL)]# (df["recuperator_(t/f)"] == recup) &
+    return filtered_df.sort_values(by="Power Constraint (kW)")
+
+
+filtered_df = filter_data(df,120, True)
+dataset = [filtered_df]  
+
+#Plot under new crossflow constraint
+for data in dataset:
+    # Extract relevant columns
+    x = data['current_A (Value)']
+    cathode_out = data["pressure_cathode_in_bara (Value)"] - data["cathode_pressure_drop_bar"]
+    anode_out = data["pressure_anode_in_bara (Value)"] - data["anode_pressure_drop_bar"]
+    y_1 = data["pressure_anode_in_bara (Value)"] - cathode_out
+    y_2 = anode_out - data["pressure_cathode_in_bara (Value)"]
+    system_power = data['System Power (kW)']
+
+    # Create the figure and axes
+    fig, ax1 = plt.subplots(figsize=(12, 8))
+
+    # Plot lines
+    ax1.plot(x, y_1, label='Anode_In - Cathode_OUT', color='k', linewidth=2, zorder=0)
+    ax1.plot(x, y_2, label='Anode_OUT - Cathode_IN', linestyle  = '--', color='tab:blue', linewidth=2, zorder=0)
+
+    # Scatter plots with color coding
+    sc1 = ax1.scatter(x, y_1, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+    sc2 = ax1.scatter(x, y_2, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+
+    # Add colorbar
+    cbar = plt.colorbar(sc1, ax=ax1, label="System Power (kW)", pad=0.02)
+    cbar.ax.tick_params(labelsize=12)
+    sc1.set_clim(20, 140)
     
-   
+    # Add annotations with connecting lines dynamically
+    for i in range(len(x)):
+        power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
+        y_offset = 0.1 * abs(max(y_1.max(), y_2.max()))  # Scaled offset for better spacing
     
-   
+        # Determine which function is on top
+        if y_1.iloc[i] > y_2.iloc[i]:
+            y1_text_pos = y_1.iloc[i] + y_offset  # Above y1
+            y2_text_pos = y_2.iloc[i] - y_offset  # Below y2
+        else:
+            y1_text_pos = y_1.iloc[i] - y_offset  # Below y1
+            y2_text_pos = y_2.iloc[i] + y_offset  # Above y2
     
+        # y1 annotation
+        ax1.annotate(power_val, (x.iloc[i], y1_text_pos),
+                     textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
+                     bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
+                     arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+    
+        # y2 annotation
+        ax1.annotate(power_val, (x.iloc[i], y2_text_pos),
+                     textcoords="offset points", xytext=(0, -10), ha='center', fontsize=10, color='tab:blue',
+                     bbox=dict(facecolor='white', edgecolor='blue', boxstyle='round,pad=0.3'),
+                     arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+        
+        
+    ax1.hlines(0, 0, 600, 'k')
+    ax1.hlines(0.550, 0, 600, 'tab:red', "--")
+    ax1.hlines(-0.550, 0, 600, 'tab:red', "--")
+    
+    # Adjust tick density
+    ax1.xaxis.set_major_locator(plt.MaxNLocator(21))
+    ax1.yaxis.set_major_locator(plt.MaxNLocator(23))
+
+    # Titles and labels
+    flight_level = data["Flight Level (100x ft)"].iloc[0]
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    #plt.title(f"Pressure difference between Anode and Cathode in and outputs FL {flight_level}, {recup}", fontsize=14)
+    ax1.set_xlabel("Current [A]", fontsize=12)
+    ax1.set_ylabel("Pressure [bar]", fontsize=12)
+
+    # Grid and legend
+    ax1.grid(True, linestyle='--', alpha=0.6)
+    ax1.legend(loc='lower left', fontsize=12)
+    ax1.set_xlim([0, 600])
+    ax1.set_ylim([-0.65, 0.65])
+    # Improve layout
+    fig.tight_layout()
+    plt.show()
+    plt.close(fig)    
+
+    
+# Plot under old constraint:
+for data in dataset:
+    # Extract relevant columns
+    x = data['current_A (Value)']
+    cathode_out = data["pressure_cathode_in_bara (Value)"] - data["cathode_pressure_drop_bar"]
+    anode_out = data["pressure_anode_in_bara (Value)"] - data["anode_pressure_drop_bar"]
+    y_1 = data["pressure_anode_in_bara (Value)"] - data["pressure_cathode_in_bara (Value)"]
+    y_2 = anode_out - cathode_out
+    system_power = data['System Power (kW)']
+
+    # Create the figure and axes
+    fig, ax1 = plt.subplots(figsize=(12, 8))
+
+    # Plot lines
+    ax1.plot(x, y_1, label='Anode_In - Cathode_OUT', color='k', linewidth=2, zorder=0)
+    ax1.plot(x, y_2, label='Anode_OUT - Cathode_IN', linestyle  = '--', color='tab:blue', linewidth=2, zorder=0)
+
+    # Scatter plots with color coding
+    sc1 = ax1.scatter(x, y_1, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+    sc2 = ax1.scatter(x, y_2, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+
+    # Add colorbar
+    cbar = plt.colorbar(sc1, ax=ax1, label="System Power (kW)", pad=0.02)
+    cbar.ax.tick_params(labelsize=12)
+    sc1.set_clim(20, 140)
+    
+    # Add annotations with connecting lines dynamically
+    for i in range(len(x)):
+        power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
+        y_offset = 0.1 * abs(max(y_1.max(), y_2.max()))  # Scaled offset for better spacing
+    
+        # Determine which function is on top
+        if y_1.iloc[i] > y_2.iloc[i]:
+            y1_text_pos = y_1.iloc[i] + y_offset  # Above y1
+            y2_text_pos = y_2.iloc[i] - y_offset  # Below y2
+        else:
+            y1_text_pos = y_1.iloc[i] - y_offset  # Below y1
+            y2_text_pos = y_2.iloc[i] + y_offset  # Above y2
+    
+        # y1 annotation
+        ax1.annotate(power_val, (x.iloc[i], y1_text_pos),
+                     textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
+                     bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
+                     arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+    
+        # y2 annotation
+        ax1.annotate(power_val, (x.iloc[i], y2_text_pos),
+                     textcoords="offset points", xytext=(0, -10), ha='center', fontsize=10, color='tab:blue',
+                     bbox=dict(facecolor='white', edgecolor='blue', boxstyle='round,pad=0.3'),
+                     arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+        
+        
+    ax1.hlines(0, 0, 600, 'k')
+    ax1.hlines(0.550, 0, 600, 'tab:red', "--")
+    ax1.hlines(-0.550, 0, 600, 'tab:red', "--")
+    
+    # Adjust tick density
+    ax1.xaxis.set_major_locator(plt.MaxNLocator(21))
+    ax1.yaxis.set_major_locator(plt.MaxNLocator(23))
+
+    # Titles and labels
+    flight_level = data["Flight Level (100x ft)"].iloc[0]
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    #plt.title(f"Pressure difference between Anode and Cathode in and outputs FL {flight_level}, {recup}", fontsize=14)
+    ax1.set_xlabel("Current [A]", fontsize=12)
+    ax1.set_ylabel("Pressure [bar]", fontsize=12)
+
+    # Grid and legend
+    ax1.grid(True, linestyle='--', alpha=0.6)
+    ax1.legend(loc='lower left', fontsize=12)
+    ax1.set_xlim([0, 600])
+    ax1.set_ylim([-0.65, 0.65])
+    # Improve layout
+    fig.tight_layout()
+    plt.show()
+    plt.close(fig)       
    
     
    
