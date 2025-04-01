@@ -107,12 +107,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Reduce DoE-Data to optimized parameters
     Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
     Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
-    columns_list = Optimized_DoE_data_variables.columns.tolist()
-
-    # Cut DoE data at upper bounds
-    #for i in range((len(_params_optimization.bounds))):
-    #    if i != 0:
-    #        Optimized_DoE_data_variables.loc[Optimized_DoE_data_variables[columns_list[i]]>_params_optimization.bounds[i][1], columns_list[i]] = _params_optimization.bounds[i][1]
 
     # Define alpha shape function
     plot_alphashapes = False # Set True if alpha shapes of DOE data should be plotted.
@@ -648,7 +642,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
     
     # Set up initial population to speed up differential evolution 
-    #callback = ConvergenceTracker(tolerance=1e-5, window_size=40) #activate if you need some convergence information
     initial_population = pop_init(Optimized_DoE_data_variables, 
                                     DoE_envelope_Delaunay,
                                     cell_voltage_model, 
@@ -689,45 +682,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
                                     tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
-    
     optimization_converged = result.success
     print(f'\n{result.message} Within {current_iteration} Iterations.\n')
-    
-    # DoE_constraint = np.array([nlc_DoE_cathode_rh(result.x, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh = alphashape_cathode_rh), 
-    #                            nlc_DoE_cathode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode = alphashape_stoich_cathode),
-    #                            nlc_DoE_pressure_stack(result.x, evaluate_models = evaluate_models, 
-    #                                                   cell_voltage_model = cell_voltage_model, 
-    #                                                   alphashape_pressure_cathode = alphashape_pressure_cathode, 
-    #                                                   alphashape_pressure_anode = alphashape_pressure_anode),
-    #                            nlc_DoE_coolant(result.x, cell_voltage_model = cell_voltage_model, 
-    #                                            alphashape_temp_coolant_in = alphashape_temp_coolant_in, 
-    #                                            alphashape_temp_coolant_out = alphashape_temp_coolant_out),
-    #                            nlc_DoE_anode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_anode = alphashape_stoich_anode)])
-    
-    #check convergence criteria #TODO kill it
-    #if optimization_converged:
-    #    if constraint and all(x > 0 for x in DoE_constraint) and 0<= wrapper_nonlinear_constraint_Power(result.x) <=1000:
-    #        optimization_converged="True"
-    #        print("\n solution converged \n")
-    #    elif constraint and (nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or any(x < 0 for x in DoE_constraint)):
-    #        optimization_converged= "False"
-    #        print("\n DoE constraint not converged \n")
-    #    elif nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or nonlinear_constraint_Anode_Pressure(result.x)<0.05 or wrapper_nonlinear_constraint_Temperature(result.x)<0:
-    #        optimization_converged= "False"
-    #        print("\n DoE constraint not converged \n")
-    #    else:
-    #        optimization_converged="True"
-    #        print("\n solution converged \n")
-    #else:
-    #    optimization_converged="False"
-    #    print("\n solution not converged \n")
    
     # Evaluate the models with the optimal input
     results, components = evaluate_models(result.x, final_bool=True)
     
     # Update results
     results = results._replace(
-        #stack_power_W = stack_power_W,
         optimization_converged = optimization_converged,
         ambient_pressure_Pa = round(ambient_pressure_Pa,2),
         ambient_temperature_K = round(ambient_temperature_K,2),
