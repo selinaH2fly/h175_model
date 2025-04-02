@@ -616,7 +616,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         system_mass_equivalent = system_mass_kg / 100 * 2
 
         # Compute the objective function
-        objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
+        # objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
+        objective = (hydrogen_supply_rate_g_s - 2.0)/1
 
         return objective
     
