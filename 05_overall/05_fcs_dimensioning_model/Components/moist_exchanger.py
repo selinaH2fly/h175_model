@@ -297,6 +297,8 @@ class MoistExchanger:
         """
         # Convert dry mass flow rate from kg/s to SLPM
         mass_flow_slpm = self.convert_kg_s_to_slpm(self.dry_air_mass_flow_kg_s)
+        print(f"Dry Mass Flow Rate: {self.dry_air_mass_flow_kg_s*1000:.2f} g/s")
+        print(f"Dry Mass Flow Rate: {mass_flow_slpm:.2f} sLPM")
 
         # Extract the flow rates and efficiencies for interpolation
         flow_rates = list(self.humidifier_efficiency_map.keys())
@@ -375,50 +377,52 @@ class MoistExchanger:
 
         return vapor_mass_flow_kg_s
 
-
-
     def calculate_heat_transfer(self):
         """
-        Calculate the total heat transfer in the humidifier.
+        Calculate the total heat transfer in the humidifier, including sensible and latent components.
 
         Returns:
-        - total_heat_transfer: Total heat transfer in the humidifier (W)
+        - dict: Dictionary containing:
+            - q_dry_air: Sensible heat from dry air (W)
+            - q_vapor: Sensible heat from water vapor (W)
+            - q_latent: Latent heat from phase change (W)
+            - total_heat_transfer: Sum of all heat components (W)
         """
         # Constants
-        latent_heat_vaporization = 2257e3  # Latent heat of vaporization for water in J/kg
+        #TODO: transfer to parameetr
+        latent_heat_vaporization = 2257e3  # J/kg (more accurate value for typical HVAC conditions)
 
-        # Dry air properties
-        cp_dry_air_in = self.calculate_specific_heat(self.dry_air_temperature_in_K,
-                                                     self.dry_air_pressure_in_Pa,
-                                                     self.dry_air_rh_in)
-        cp_dry_air_out = self.calculate_specific_heat(self.dry_air_temperature_out_K,
-                                                      self.dry_air_pressure_out_Pa,
-                                                      self.dry_air_rh_out)
-
-        # Vapor properties
-        cp_vapor_in = self.calculate_specific_heat(self.dry_air_temperature_in_K,
-                                                   self.dry_air_pressure_in_Pa,
-                                                   self.dry_air_rh_in)
-        cp_vapor_out = self.calculate_specific_heat(self.dry_air_temperature_out_K,
-                                                    self.dry_air_pressure_out_Pa,
-                                                    self.dry_air_rh_out)
-
-        # Inlet and outlet mass flows
+        # Calculate mass flows once (more efficient)
         dry_inlet_flows = self.calculate_dry_inlet_mass_flows()
+        dry_outlet_flows = self.calculate_dry_outlet_mass_flows()
+
+        # Extract mass flow rates
         m_dot_air_dry_in = dry_inlet_flows["m_dot_air_dry_in"]
         m_dot_vap_dry_in = dry_inlet_flows["m_dot_vap_dry_in"]
-
-        dry_outlet_flows = self.calculate_dry_outlet_mass_flows()
-        m_dot_air_dry_out = dry_outlet_flows["m_dot_air_dry_out"]
         m_dot_vap_dry_out = dry_outlet_flows["m_dot_vap_dry_out"]
 
-        # Sensible heat for dry air
-        q_dry_air = m_dot_air_dry_in * cp_dry_air_in * (self.dry_air_temperature_out_K - self.dry_air_temperature_in_K)
+        # Temperature difference (calculate once)
+        delta_T = self.dry_air_temperature_out_K - self.dry_air_temperature_in_K
 
-        # Sensible heat for vapor
-        q_vapor = m_dot_vap_dry_in * cp_vapor_in * (self.dry_air_temperature_out_K - self.dry_air_temperature_in_K)
+        # Calculate specific heats (using consistent method)
+        # Note: Should use proper psychrometric calculations for air-vapor mixtures
+        cp_dry_air = self.calculate_specific_heat(
+            (self.dry_air_temperature_in_K + self.dry_air_temperature_out_K) / 2,  # Average temp
+            (self.dry_air_pressure_in_Pa + self.dry_air_pressure_out_Pa) / 2,  # Average pressure
+            0  # RH=0 for dry air calculation
+        )
 
-        # Latent heat due to vaporization or condensation
+        cp_vapor = self.calculate_specific_heat(
+            (self.dry_air_temperature_in_K + self.dry_air_temperature_out_K) / 2,
+            (self.dry_air_pressure_in_Pa + self.dry_air_pressure_out_Pa) / 2,
+            100  # RH=100% for pure vapor calculation
+        )
+
+        # Sensible heat calculations
+        q_dry_air = m_dot_air_dry_in * cp_dry_air * delta_T
+        q_vapor = m_dot_vap_dry_in * cp_vapor * delta_T
+
+        # Latent heat calculation - corrected sign convention
         delta_m_vapor = m_dot_vap_dry_out - m_dot_vap_dry_in
         q_latent = delta_m_vapor * latent_heat_vaporization
 
@@ -431,6 +435,8 @@ class MoistExchanger:
             "q_latent": q_latent,
             "total_heat_transfer": total_heat_transfer
         }
+
+
     def check_condensation(self):
         """
         Check if condensation occurs in the humidifier.
@@ -553,11 +559,11 @@ class Humidifier(MoistExchanger):
         """
         super().__init__(**kwargs)
 
-#TODO check the numerical value of heat transfer again!
-
+# #TODO check the numerical value of heat transfer again!
+#
 # #Initialize a Humidifier instance with specific parameters
 # humidifier = Humidifier(
-#     dry_air_mass_flow_kg_s= 0.017342,  # Dry air mass flow rate in kg/s
+#     dry_air_mass_flow_kg_s= 144.09/1000,  # Dry air mass flow rate in kg/s
 #     o2_mass_flow_rate=0.022636,       # Oxygen mass flow rate in kg/s
 #     dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
 #     dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
@@ -571,8 +577,7 @@ class Humidifier(MoistExchanger):
 # )
 #
 # # # Calculate the humidifier efficiency
-# # efficiency = humidifier.get_efficiency()/100
-# #
-# # humidifier.wetmassout = humidifier.calculate_wet_outlet_mass_flows(efficiency)
-# # humidifier.total_mass_flow_wet_out = humidifier.wetmassout["total_mass_flow_wet_out"]
-# # print(f"Total Wet Outlet Mass Flow: {humidifier.total_mass_flow_wet_out:.6f} kg/s")
+# efficiency = humidifier.get_efficiency()/100
+#
+# print(f"efficiency: {efficiency*100:.2f} %")
+3
