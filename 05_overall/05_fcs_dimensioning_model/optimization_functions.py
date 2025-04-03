@@ -3,28 +3,13 @@ import torch
 import gpytorch
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
 from scipy.optimize import differential_evolution, NonlinearConstraint
 from scipy.spatial import ConvexHull, Delaunay
 import CoolProp.CoolProp as CP
 from scipy.constants import physical_constants
 from pathlib import Path
-#
-from functools import partial, partialmethod
-from constraints import (nonlinear_constraint_Power, 
-                         nonlinear_constraint_Temperature,
-                         nonlinear_constraint_Temperature_delta,
-                         nlc_pressure_delta_anodeIn_cathodeOut,
-                         nlc_pressure_delta_anodeOut_cathodeIn,
-                         nlc_DoE_cathode_rh,
-                         nlc_DoE_cathode_stoich,
-                         nlc_DoE_pressure_stack,
-                         nlc_DoE_coolant,
-                         nlc_DoE_anode_stoich,
-                         alphashape_function, pop_init#,
-                         #, ConvergenceTracker
-                         )
+from functools import partial
+import time
 
 # Import custom classes and functions
 import parameters
@@ -42,9 +27,19 @@ from Components.heat_exchanger_ntu import Recuperator
 from Components.bop_surrogate import calculate_quadratic_pressure_drop
 from basic_physics import compute_air_mass_flow, icao_atmosphere, convert, convert2NLPM, convert_NLPM_2_g_s
 from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
-from shapely.geometry import Point
-import os
-import time
+from constraints import (nonlinear_constraint_Power, 
+                         nonlinear_constraint_Temperature,
+                         nlc_pressure_delta_anodeIn_cathodeOut,
+                         nlc_pressure_delta_anodeOut_cathodeIn,
+                         nlc_DoE_cathode_rh,
+                         nlc_DoE_cathode_stoich,
+                         nlc_DoE_pressure_stack,
+                         nlc_DoE_coolant,
+                         nlc_DoE_anode_stoich,
+                         alphashape_function,
+                         pop_init
+                         )
+
 # Define a global variable to track iterations
 current_iteration = 0
 last_time = time.time()  # Initialize the timer
@@ -94,7 +89,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
-    #_, pressure_ambient_FL0_Pa = icao_atmosphere(0)
     
     # Adjust pressures of bounds to altitude
     _params_optimization.bounds[3] = (np.array(_params_optimization.bounds[3]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()# - convert(pressure_ambient_FL0_Pa, 'Pa','bar')
@@ -107,12 +101,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Reduce DoE-Data to optimized parameters
     Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
     Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
-    columns_list = Optimized_DoE_data_variables.columns.tolist()
-
-    # Cut DoE data at upper bounds
-    #for i in range((len(_params_optimization.bounds))):
-    #    if i != 0:
-    #        Optimized_DoE_data_variables.loc[Optimized_DoE_data_variables[columns_list[i]]>_params_optimization.bounds[i][1], columns_list[i]] = _params_optimization.bounds[i][1]
 
     # Define alpha shape function
     plot_alphashapes = False # Set True if alpha shapes of DOE data should be plotted.
@@ -132,47 +120,36 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
 
-
     # Instantiate components
     compressor      =   Compressor(mass_estimator=_params_mass, isentropic_efficiency=_params_compressor.isentropic_efficiency,
-                                   electric_efficiency=_params_compressor.electric_efficiency,
-                                   temperature_in_K=ambient_temperature_K, pressure_in_Pa=ambient_pressure_Pa,
+                                   electric_efficiency=_params_compressor.electric_efficiency, temperature_in_K=ambient_temperature_K, pressure_in_Pa=ambient_pressure_Pa,
                                    compressor_map=compressor_map, reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K))
-    
     turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency, pressure_out_Pa=ambient_pressure_Pa)
-    
     reci_pump       =   Recirculation_Pump(mass_estimator=_params_mass, isentropic_efficiency=_params_recirculation_pump.isentropic_efficiency,
                                            electric_efficiency=_params_recirculation_pump.electric_efficiency,
                                            n_cell=cellcount, cell_area_m2=_params_stack.cell_area_m2,
                                            fixed_recirculation_ratio=_params_recirculation_pump.fixed_recirculation_ratio,
                                            nominal_BoP_pressure_drop_Pa=_params_recirculation_pump.nominal_BoP_pressure_drop_Pa)
-    
     coolant_pump_ht =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency)
-    
     coolant_pump_lt =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency) # virtual LT coolant pump for straight-forward power computation
-    
     radiator        =   Radiator(nominal_pressure_drop_Pa=_params_radiator.nominal_pressure_drop_Pa,
                                  nominal_coolant_flow_m3_s=_params_radiator.nominal_coolant_flow_m3_s)
-    
-    stack           =   Stack(cellcount=cellcount, #anode_pressure_drop_coefficients=_params_stack.anode_pressure_drop_coefficients,
-                              cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients)
-    
+    stack           =   Stack(cellcount=cellcount, cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients)
     intercooler     =   Intercooler(effectiveness=_params_intercooler.effectiveness, primary_fluid = _params_intercooler.primary_fluid,
                                     coolant_fluid=_params_intercooler.primary_fluid , ALLOWED_FLUIDS=_params_intercooler.ALLOWED_FLUIDS)
-    
     evaporator      =   Evaporator(effectiveness=_params_evaporator.effectiveness, primary_p_in_Pa = _params_evaporator.primary_p_in_Pa,
                                    primary_fluid = _params_evaporator.primary_fluid , coolant_fluid=_params_evaporator.primary_fluid , ALLOWED_FLUIDS=_params_evaporator.ALLOWED_FLUIDS)
+    tank            =   Tank(massfraction=_params_tank.massfraction , H2_mass_kg=0 , fixed_mass_kg=_params_tank.fixed_mass_kg,
+                             pressure_bar=_params_tank.pressure_bar)
     if consider_recup:
-        recuperator     =   Recuperator(effectiveness=_params_recuperator.effectiveness, primary_fluid = _params_recuperator.primary_fluid, coolant_fluid=_params_recuperator.coolant_fluid,
+        recuperator =   Recuperator(effectiveness=_params_recuperator.effectiveness, primary_fluid = _params_recuperator.primary_fluid, coolant_fluid=_params_recuperator.coolant_fluid,
                                         primary_nominal_pressure_drop_Pa = _params_recuperator.primary_nominal_pressure_drop_Pa, primary_nominal_flow_rate_kg_s = _params_recuperator.primary_nominal_flow_rate_kg_s,
                                         coolant_nominal_pressure_drop_Pa = _params_recuperator.coolant_nominal_pressure_drop_Pa, coolant_nominal_flow_rate_kg_s = _params_recuperator.coolant_nominal_flow_rate_kg_s)
     
-    tank            =   Tank(massfraction=_params_tank.massfraction , H2_mass_kg=0 , fixed_mass_kg=_params_tank.fixed_mass_kg,
-                             pressure_bar=_params_tank.pressure_bar)
-    
-    def evaluate_models(x, final_bool=False): # TODO: refactor this function that became too long and complex
+    # Model evaluation: This is the core of the TOS
+    def evaluate_models(x, final_bool=False):
         """
         Helper function to evaluate models and compute necessary values.
 
@@ -586,50 +563,20 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         return ResultModels.result, components
     
-    wrapper_nonlinear_constraint_Power = partial(nonlinear_constraint_Power, 
-                                                 evaluate_models = evaluate_models, 
-                                                 power_constraint_kW = power_constraint_kW)
-    
-    wrapper_nonlinear_constraint_Temperature = partial(nonlinear_constraint_Temperature, 
-                                                       cell_voltage_model = cell_voltage_model)
-    
-    wrapper_nonlinear_constraint_Temperature_delta = partial(nonlinear_constraint_Temperature_delta, 
-                                                       cell_voltage_model = cell_voltage_model)
-    
-    wrapper_nlc_pressure_delta_anodeIn_cathodeOut = partial(nlc_pressure_delta_anodeIn_cathodeOut, 
-                                                 evaluate_models = evaluate_models, 
-                                                 cell_voltage_model = cell_voltage_model)
-    
-    wrapper_nlc_pressure_delta_anodeOut_cathodeIn = partial(nlc_pressure_delta_anodeOut_cathodeIn, 
-                                                 evaluate_models = evaluate_models, 
-                                                 cell_voltage_model = cell_voltage_model)
-    
-    wrapper_nlc_DoE_cathode_rh = partial(nlc_DoE_cathode_rh, 
-                                             cell_voltage_model = cell_voltage_model,
-                                             alphashape_cathode_rh= alphashape_cathode_rh)
-    
-    wrapper_nlc_DoE_cathode_stoich = partial(nlc_DoE_cathode_stoich, 
-                                             cell_voltage_model = cell_voltage_model,
-                                             alphashape_stoich_cathode= alphashape_stoich_cathode)
-    
-    wrapper_nlc_DoE_pressure_stack = partial(nlc_DoE_pressure_stack,
-                                             cell_voltage_model = cell_voltage_model,
-                                             alphashape_pressure_cathode = alphashape_pressure_cathode,
-                                             alphashape_pressure_anode = alphashape_pressure_anode)
-    
-    wrapper_nlc_DoE_coolant     = partial(nlc_DoE_coolant, 
-                                             cell_voltage_model = cell_voltage_model, 
-                                             alphashape_temp_coolant_in = alphashape_temp_coolant_in,
-                                             alphashape_temp_coolant_out = alphashape_temp_coolant_out)
-    
-    wrapper_nlc_DoE_anode_stoich = partial(nlc_DoE_anode_stoich,
-                                           cell_voltage_model = cell_voltage_model,
-                                           alphashape_stoich_anode = alphashape_stoich_anode)
+    # Define constraint wrapper functions
+    wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
+    wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
+    wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
+    wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
+    wrapper_nlc_DoE_cathode_rh                      = partial(nlc_DoE_cathode_rh, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh= alphashape_cathode_rh)
+    wrapper_nlc_DoE_cathode_stoich                  = partial(nlc_DoE_cathode_stoich, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode= alphashape_stoich_cathode)
+    wrapper_nlc_DoE_pressure_stack                  = partial(nlc_DoE_pressure_stack, cell_voltage_model = cell_voltage_model, alphashape_pressure_cathode = alphashape_pressure_cathode, alphashape_pressure_anode = alphashape_pressure_anode)
+    wrapper_nlc_DoE_coolant                         = partial(nlc_DoE_coolant, cell_voltage_model = cell_voltage_model, alphashape_temp_coolant_in = alphashape_temp_coolant_in, alphashape_temp_coolant_out = alphashape_temp_coolant_out)
+    wrapper_nlc_DoE_anode_stoich                    = partial(nlc_DoE_anode_stoich, cell_voltage_model = cell_voltage_model, alphashape_stoich_anode = alphashape_stoich_anode)
     
     # Check for DoE constraint setting and define the nonlinear constraints
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
-    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1, np.inf)
-    nlc_temp_delta = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature_delta, 0, np.inf)
+    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
     nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
@@ -638,10 +585,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_DoE_coolantPump = NonlinearConstraint(wrapper_nlc_DoE_coolant,0, np.inf)
     nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
     
+    # Assign the constraints
     if constraint:            
-        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_temp_delta]
+        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
     else:
-        nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_temp_delta]
+        nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
 
     # Normalize the bounds
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
@@ -649,7 +597,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
     
     # Set up initial population to speed up differential evolution 
-    #callback = ConvergenceTracker(tolerance=1e-5, window_size=40) #activate if you need some convergence information
     initial_population = pop_init(Optimized_DoE_data_variables, 
                                     DoE_envelope_Delaunay,
                                     cell_voltage_model, 
@@ -669,7 +616,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         system_mass_equivalent = system_mass_kg / 100 * 2
 
         # Compute the objective function
-        objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
+        # objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
+        objective = (hydrogen_supply_rate_g_s - 2.0)/1
 
         return objective
     
@@ -681,7 +629,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        # print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
         
         current_iteration += 1
     
@@ -690,45 +638,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
                                     tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
-    
     optimization_converged = result.success
     print(f'\n{result.message} Within {current_iteration} Iterations.\n')
-    
-    # DoE_constraint = np.array([nlc_DoE_cathode_rh(result.x, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh = alphashape_cathode_rh), 
-    #                            nlc_DoE_cathode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode = alphashape_stoich_cathode),
-    #                            nlc_DoE_pressure_stack(result.x, evaluate_models = evaluate_models, 
-    #                                                   cell_voltage_model = cell_voltage_model, 
-    #                                                   alphashape_pressure_cathode = alphashape_pressure_cathode, 
-    #                                                   alphashape_pressure_anode = alphashape_pressure_anode),
-    #                            nlc_DoE_coolant(result.x, cell_voltage_model = cell_voltage_model, 
-    #                                            alphashape_temp_coolant_in = alphashape_temp_coolant_in, 
-    #                                            alphashape_temp_coolant_out = alphashape_temp_coolant_out),
-    #                            nlc_DoE_anode_stoich(result.x, cell_voltage_model = cell_voltage_model, alphashape_stoich_anode = alphashape_stoich_anode)])
-    
-    #check convergence criteria #TODO kill it
-    #if optimization_converged:
-    #    if constraint and all(x > 0 for x in DoE_constraint) and 0<= wrapper_nonlinear_constraint_Power(result.x) <=1000:
-    #        optimization_converged="True"
-    #        print("\n solution converged \n")
-    #    elif constraint and (nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or any(x < 0 for x in DoE_constraint)):
-    #        optimization_converged= "False"
-    #        print("\n DoE constraint not converged \n")
-    #    elif nonlinear_constraint_Power(result.x)<0 or nonlinear_constraint_Power(result.x)>1000 or nonlinear_constraint_Anode_Pressure(result.x)<0.05 or wrapper_nonlinear_constraint_Temperature(result.x)<0:
-    #        optimization_converged= "False"
-    #        print("\n DoE constraint not converged \n")
-    #    else:
-    #        optimization_converged="True"
-    #        print("\n solution converged \n")
-    #else:
-    #    optimization_converged="False"
-    #    print("\n solution not converged \n")
    
     # Evaluate the models with the optimal input
     results, components = evaluate_models(result.x, final_bool=True)
     
     # Update results
     results = results._replace(
-        #stack_power_W = stack_power_W,
         optimization_converged = optimization_converged,
         ambient_pressure_Pa = round(ambient_pressure_Pa,2),
         ambient_temperature_K = round(ambient_temperature_K,2),
