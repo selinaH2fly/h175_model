@@ -73,7 +73,7 @@ class Optimization_Parameters:
 
         # Bounds for the optimization problem TODO: make these a dictionary
         self.bounds = [ (20,  2e3),     # current_A
-                        (30,  120),     # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
+                        #(30,  120),     # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
                         (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
                         (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
                         (60,  90),      # temp_coolant_inlet_degC

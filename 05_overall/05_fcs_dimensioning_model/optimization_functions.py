@@ -31,7 +31,7 @@ from constraints import (nonlinear_constraint_Power,
                          nonlinear_constraint_Temperature,
                          nlc_pressure_delta_anodeIn_cathodeOut,
                          nlc_pressure_delta_anodeOut_cathodeIn,
-                         nlc_DoE_cathode_rh,
+                         #nlc_DoE_cathode_rh,
                          nlc_DoE_cathode_stoich,
                          nlc_DoE_pressure_stack,
                          nlc_DoE_coolant,
@@ -91,8 +91,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
     
     # Adjust pressures of bounds to altitude
-    _params_optimization.bounds[3] = (np.array(_params_optimization.bounds[3]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()# - convert(pressure_ambient_FL0_Pa, 'Pa','bar')
-    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()#- convert(pressure_ambient_FL0_Pa, 'Pa','bar')
+    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Cathode pressure bound
+    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Anode pressure bound
     
     # Load DoE-Data
     path = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/02_TV500106_750A/FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx")
@@ -104,7 +104,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
     # Define alpha shape function
     plot_alphashapes = False # Set True if alpha shapes of DOE data should be plotted.
-    alphashape_cathode_rh = alphashape_function(Optimized_DoE_data_variables[["current_A","cathode_rh_in_perc"]], 0.01, plot_alphashapes)
+    #alphashape_cathode_rh = alphashape_function(Optimized_DoE_data_variables[["current_A","cathode_rh_in_perc"]], 0.01, plot_alphashapes)
     alphashape_stoich_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_cathode"]], 0.001, plot_alphashapes)
     alphashape_pressure_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_cathode_in_bara"]], 0.001, plot_alphashapes)
     alphashape_temp_coolant_in = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_inlet_degC"]], 0.005, plot_alphashapes)
@@ -185,14 +185,22 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         optimized_cell_voltage_V = (cell_voltage * cell_voltage_model.target_data_std + cell_voltage_model.target_data_mean).numpy()
         
         # %% Stack
+        #stack.current_A = optimized_input[0]
+        #stack.cathode_rh_in_perc = optimized_input[1]
+        #stack.stoich_cathode = optimized_input[2]
+        #stack.pressure_cathode_in_bara = optimized_input[3]
+        #stack.temp_coolant_inlet_degC = optimized_input[4]
+        #stack.temp_coolant_outlet_degC = optimized_input[5]
+        #stack.stoich_anode = optimized_input[6]
+        #stack.pressure_anode_in_bara = optimized_input[7]
+        
         stack.current_A = optimized_input[0]
-        stack.cathode_rh_in_perc = optimized_input[1]
-        stack.stoich_cathode = optimized_input[2]
-        stack.pressure_cathode_in_bara = optimized_input[3]
-        stack.temp_coolant_inlet_degC = optimized_input[4]
-        stack.temp_coolant_outlet_degC = optimized_input[5]
-        stack.stoich_anode = optimized_input[6]
-        stack.pressure_anode_in_bara = optimized_input[7]
+        stack.stoich_cathode = optimized_input[1]
+        stack.pressure_cathode_in_bara = optimized_input[2]
+        stack.temp_coolant_inlet_degC = optimized_input[3]
+        stack.temp_coolant_outlet_degC = optimized_input[4]
+        stack.stoich_anode = optimized_input[5]
+        stack.pressure_anode_in_bara = optimized_input[6]
 
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
@@ -568,7 +576,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
-    wrapper_nlc_DoE_cathode_rh                      = partial(nlc_DoE_cathode_rh, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh= alphashape_cathode_rh)
+    #wrapper_nlc_DoE_cathode_rh                      = partial(nlc_DoE_cathode_rh, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh= alphashape_cathode_rh)
     wrapper_nlc_DoE_cathode_stoich                  = partial(nlc_DoE_cathode_stoich, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode= alphashape_stoich_cathode)
     wrapper_nlc_DoE_pressure_stack                  = partial(nlc_DoE_pressure_stack, cell_voltage_model = cell_voltage_model, alphashape_pressure_cathode = alphashape_pressure_cathode, alphashape_pressure_anode = alphashape_pressure_anode)
     wrapper_nlc_DoE_coolant                         = partial(nlc_DoE_coolant, cell_voltage_model = cell_voltage_model, alphashape_temp_coolant_in = alphashape_temp_coolant_in, alphashape_temp_coolant_out = alphashape_temp_coolant_out)
@@ -579,7 +587,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
     nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-    nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
+    #nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
     nlc_DoE_cath_stoich = NonlinearConstraint(wrapper_nlc_DoE_cathode_stoich,0, np.inf)
     nlc_DoE_stack_pressure = NonlinearConstraint(wrapper_nlc_DoE_pressure_stack,0, np.inf)
     nlc_DoE_coolantPump = NonlinearConstraint(wrapper_nlc_DoE_coolant,0, np.inf)
@@ -587,7 +595,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Assign the constraints
     if constraint:            
-        nlc = [nlc_power, nlc_DoE_rh, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
+        nlc = [nlc_power, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]#nlc_DoE_rh,
     else:
         nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
 
@@ -595,7 +603,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
                          zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]    
 
-    
     # Set up initial population to speed up differential evolution 
     initial_population = pop_init(Optimized_DoE_data_variables, 
                                     DoE_envelope_Delaunay,
