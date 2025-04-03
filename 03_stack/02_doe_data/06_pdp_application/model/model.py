@@ -35,16 +35,13 @@ class Modelcontainer:
         self.target_normalization = self._get_normalization(trained_model.target_data_mean, trained_model.target_data_std)
         return trained_model
 
-
-
-    
-
     def denormalize_input(self, normalization): 
         #targets = target_tensor.numpy() * target_normalization[1].numpy() + target_normalization[0].numpy()
         #X_temp_new_norm =  (input_denormalized - normalization[0]) / normalization[1]
         return self.model.model.train_inputs[0] * normalization[1]  + normalization[0]
         
     def load_gpr_model(self, file_path):
+        
         # Load the saved dictionary
         save_dict = torch.load(file_path)
         
@@ -58,10 +55,19 @@ class Modelcontainer:
         feature_names = save_dict['feature_names']
         train_input_tensor = save_dict['train_input_tensor']
         train_target_tensor = save_dict['train_target_tensor']
+        model_type = save_dict['model_type']
 
-        # Initialize the model and likelihood
+
+        # Initialize the likelihood
         likelihood = gpytorch.likelihoods.GaussianLikelihood()
-        model = ExactGPModel(train_input_tensor, train_target_tensor, likelihood)
+
+        # Initialize the model
+        if model_type == 'rbf_simple':
+            model = ExactGPModel_RBF(train_input_tensor, train_target_tensor, likelihood)
+        elif model_type == 'rbf_multilenscale':
+            model = ExactGPModel_RBF_MultiLenscale(train_input_tensor, train_target_tensor, likelihood)
+        else:
+            raise ValueError('Invalid model type in saved file!')
         
         # Load the state dictionaries into the model and likelihood
         model.load_state_dict(model_state_dict)
@@ -75,12 +81,34 @@ class Modelcontainer:
         return GPRModelContainer(model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names)
 
 
-# Define a GP model
-class ExactGPModel(gpytorch.models.ExactGP):
+# This is the basic default model with RBF kernel we have been using throughout
+class ExactGPModel_RBF(gpytorch.models.ExactGP):
     def __init__(self, train_x, train_y, likelihood):
-        super(ExactGPModel, self).__init__(train_x, train_y, likelihood=gpytorch.likelihoods.GaussianLikelihood())
+        super(ExactGPModel_RBF, self).__init__(train_x, train_y, likelihood=likelihood)
         self.mean_module = gpytorch.means.ConstantMean()
         self.covar_module = gpytorch.kernels.ScaleKernel(gpytorch.kernels.RBFKernel())
+
+    def forward(self, x):
+        mean_x = self.mean_module(x)
+        covar_x = self.covar_module(x)
+        return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
+
+# More complex model with linear combination of 3 RBF kernels, initialized at 3 different lengthscales 0.1, 1, 10
+class ExactGPModel_RBF_MultiLenscale(gpytorch.models.ExactGP):
+    def __init__(self, train_x, train_y, likelihood):
+        super(ExactGPModel_RBF_MultiLenscale, self).__init__(train_x, train_y, likelihood=likelihood)
+        self.mean_module = gpytorch.means.ConstantMean()
+
+       # Create three RBF kernels and set different initial length scales
+        rbf_kernels = [gpytorch.kernels.ScaleKernel(gpytorch.kernels.RBFKernel()) for _ in range(3)]
+        
+        # Set different initial length scales using the `.initialize` method
+        initial_lengthscales = [0.1, 1.0, 10.0]
+        for i, kernel in enumerate(rbf_kernels):
+            kernel.base_kernel.initialize(lengthscale=initial_lengthscales[i])
+
+        # Combine the kernels using AdditiveKernel
+        self.covar_module = gpytorch.kernels.AdditiveKernel(*rbf_kernels)
 
     def forward(self, x):
         mean_x = self.mean_module(x)
