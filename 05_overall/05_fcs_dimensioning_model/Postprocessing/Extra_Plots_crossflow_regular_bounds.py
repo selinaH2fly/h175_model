@@ -49,18 +49,22 @@ def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
 #csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_0-150ft__1\optimized_parameters_20-160kW_455-455_0-150ft.csv"
 
 #newest 2x run no compressor map:
-csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_0-150ft__2\optimized_parameters_20-160kW_455-455_0-150ft.csv"
+#csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_0-150ft__2\optimized_parameters_20-160kW_455-455_0-150ft.csv"
 
 #newest run no compressor, anode presusre= 3.0
 #csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_0-150ft__4\optimized_parameters_20-160kW_455-455_0-150ft.csv"
 
 
 #newest run multiple FL120 multiple times
-csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__2\optimized_parameters_20-160kW_455-455_120-120ft.csv"
+#csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__2\optimized_parameters_20-160kW_455-455_120-120ft.csv"
 
 
 # newest run multirun more iter
 csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__3\optimized_parameters_20-160kW_455-455_120-120ft.csv"
+
+# newest run multi run only FL120, 120 kW x40
+csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_120-120kW_455-455_120-120ft__1\optimized_parameters_120-120kW_455-455_120-120ft.csv"
+
 
 # Process the data:
 df = pd.read_csv(csv_file_path)    
@@ -124,6 +128,7 @@ for data in dataset:
     # Add legends for both axes
     ax1.legend(loc='upper left', fontsize=12)
     ax1.set_ylim([1.0,3.2])
+    ax1.set_xlim([0,600])
     # Title and layout adjustments
     #fig.suptitle('Compressor Metrics vs System Power (Filtered)', fontsize=16, weight='bold')
     #fig.tight_layout(rect=[0, 0, 1, 0.95])  # Leave space for the title
