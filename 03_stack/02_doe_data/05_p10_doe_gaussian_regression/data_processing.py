@@ -236,7 +236,7 @@ def calculate_relative_humidity(dewpoint_degC, gas_temp_degC):
     constant1 = 7.337936
     constant2 = 229.3975
     
-    exponent = constant1 * ((dewpoint_degC / (dewpoint_degC + constant2)) - (air_temp_degC / (air_temp_degC + constant2)))
+    exponent = constant1 * ((dewpoint_degC / (dewpoint_degC + constant2)) - (gas_temp_degC / (gas_temp_degC + constant2)))
     rh_perc = 100 * (10 ** exponent)
     
     return rh_perc
