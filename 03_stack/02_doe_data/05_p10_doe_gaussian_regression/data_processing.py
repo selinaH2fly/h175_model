@@ -212,7 +212,7 @@ def voltage_input_data_dict(df_dict, params_pyhsics):
 def cathode_dp_input_data_dict(df_dict, params_physics):
     """
     Variables for calculating the cathode pressure drop.
-    dp ~ V_dot, V_dot ~ m_dot/roh, m_dot ~ I & lambda
+    dp ~ V_dot, V_dot ~ m_dot/rho, m_dot ~ I & lambda
     current
     lambda_cathode
     """
@@ -236,7 +236,7 @@ def calculate_relative_humidity(dewpoint_degC, gas_temp_degC):
     constant1 = 7.337936
     constant2 = 229.3975
     
-    exponent = constant1 * ((dewpoint_degC / (dewpoint_degC + constant2)) - (air_temp_degC / (air_temp_degC + constant2)))
+    exponent = constant1 * ((dewpoint_degC / (dewpoint_degC + constant2)) - (gas_temp_degC / (gas_temp_degC + constant2)))
     rh_perc = 100 * (10 ** exponent)
     
     return rh_perc
@@ -254,7 +254,7 @@ def calculate_relative_humidity(dewpoint_degC, gas_temp_degC):
 def anode_dp_input_data_dict(df_dict, params_physics):
     """
     Variables for calculating the anode pressure drop.
-    dp ~ V_dot, V_dot ~ m_dot/roh, m_dot ~ I & lambda & c(H2)
+    dp ~ V_dot, V_dot ~ m_dot/rho, m_dot ~ I & lambda & c(H2)
     current
     lambda_anode
     H2_concentration
