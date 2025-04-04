@@ -60,12 +60,29 @@ def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
 
 
 # newest run multirun more iter
-csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__3\optimized_parameters_20-160kW_455-455_120-120ft.csv"
+#csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__3\optimized_parameters_20-160kW_455-455_120-120ft.csv"
 
-# newest run multi run only FL120, 120 kW x40
-csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_120-120kW_455-455_120-120ft__1\optimized_parameters_120-120kW_455-455_120-120ft.csv"
+# newest run multi run only FL120, 120 kW x40 
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_120-120kW_455-455_120-120ft__1\optimized_parameters_120-120kW_455-455_120-120ft.csv"
 
+# newest run multi with new Stack Model, iris 100 kW recombi 0.8
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_100-100kW_455-455_120-120ft__1\optimized_parameters_100-100kW_455-455_120-120ft.csv"
 
+# multi run new stack model, none 120 kw:    recombi 0.8
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_120-120kW_455-455_120-120ft__8\optimized_parameters_120-120kW_455-455_120-120ft.csv"
+
+#multi run new stack model, iris 120 kW with recombi 0.9
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_120-120kW_455-455_120-120ft__9\optimized_parameters_120-120kW_455-455_120-120ft.csv"
+
+# power sweep new stack model, iris, regular operation:
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__5\optimized_parameters_20-160kW_455-455_120-120ft.csv"
+
+# power sweep new stack model, iris, accepted  operation:
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__6\optimized_parameters_20-160kW_455-455_120-120ft.csv"
+ 
+# power sweep multi run with iris, accepted:
+csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__7\optimized_parameters_20-160kW_455-455_120-120ft.csv"
+    
 # Process the data:
 df = pd.read_csv(csv_file_path)    
 
@@ -74,7 +91,7 @@ filtered_dg = filter_data(df,0, True)
 #filtered_dh = filter_data(100, True)
 #filtered_di = filter_data(100, False)
 #correct compressor_massflow if compressor map was None:
-filtered_df["Compressor Corrected Air Flow (g/s)"] =  filtered_df["Compressor Corrected Air Flow (g/s)"]/2   
+filtered_df["Compressor Corrected Air Flow (g/s)"] =  filtered_df["Compressor Corrected Air Flow (g/s)"]
 dataset = [filtered_df]#, filtered_dg]#, filtered_dh, filtered_di] 
 
 # %% Plot the anode pressure in and outs
@@ -159,13 +176,13 @@ for data in dataset:
                   data['System Power (kW)'], "k", "k", 1)
     
     
-    ax1.plot(x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], label='Cathode out', color='tab:blue', linewidth=2, zorder=0, linestyle = "--")
-    ax1.scatter(x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], 
-                linewidth=1, zorder=1,
-                c=data['System Power (kW)'],
-                cmap='jet', s=120, edgecolor='black')
-    annotate_data(ax1, x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], 
-                  data['System Power (kW)'],"tab:blue", "tab:blue", -1)
+    # ax1.plot(x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], label='Cathode out', color='tab:blue', linewidth=2, zorder=0, linestyle = "--")
+    # ax1.scatter(x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], 
+    #             linewidth=1, zorder=1,
+    #             c=data['System Power (kW)'],
+    #             cmap='jet', s=120, edgecolor='black')
+    # annotate_data(ax1, x, y["pressure_cathode_in_bara (Value)"]-y["cathode_pressure_drop_bar"], 
+    #               data['System Power (kW)'],"tab:blue", "tab:blue", -1)
     
     # Add colorbar
 
@@ -451,8 +468,8 @@ for df in dataset:  # Loop through DataFrames
         
         
         fig.tight_layout()
-        plt.show()
-        plt.close(fig)
+        #plt.show()
+        #plt.close(fig)
     
 # %% Plot the Cathode massflow:  
 

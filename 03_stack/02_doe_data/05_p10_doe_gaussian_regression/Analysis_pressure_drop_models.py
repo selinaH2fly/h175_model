@@ -109,6 +109,35 @@ def plot_results(results, compute_mass_func, title, xlabel):
     plt.legend(loc= "upper left")
     plt.grid(True, which='both', linestyle='--', linewidth=0.5)
     plt.show()
+    
+def plot_results_I(results, title, xlabel):
+    """Plot GPR predictions with uncertainty."""
+    
+    fig, ax1 = plt.subplots(figsize=(12, 8))
+    for stoich, (currents, mean_values, std_values) in results.items():
+        
+        #mass_flow_g_s = np.array([compute_mass_func(stoich, i) for i in currents]) * 1000
+        
+        ax1.plot(currents, mean_values, label=f"Stoich = {stoich}", marker='o')
+        ax1.fill_between(currents, mean_values - 1.96 * std_values, mean_values + 1.96 * std_values, alpha=0.2)
+        
+        #mass_flow_g_s_series = pd.Series(mass_flow_g_s)
+        #mean_values_series = pd.Series(mean_values)
+            # Loop through and annotate
+        #for mass_flow, mean_val, current in zip(mass_flow_g_s_series, mean_values_series, currents):
+        #    annotate_data(ax1, pd.Series([mass_flow]), pd.Series([mean_val]), pd.Series([current]), "k", "k", flip=1)
+    
+    # Enable minor ticks & grids
+    plt.minorticks_on()
+    plt.grid(visible=True, which='major', linestyle='-', linewidth=1)
+    plt.grid(visible=True, which='minor', linestyle='--', linewidth=0.5)
+    plt.xlabel("current [A]")
+    plt.ylabel("Pressure Drop (bar)")
+    plt.ylim([0.0, 0.40])
+    plt.title(title)
+    plt.legend(loc= "upper left")
+    plt.grid(True, which='both', linestyle='--', linewidth=0.5)
+    plt.show()
 
 def process_gpr_analysis(gpr_model_path, compute_mass_func, title, xlabel, is_anode=False):
     """Load model, prepare data, predict, and plot results."""
@@ -156,8 +185,9 @@ def process_gpr_analysis(gpr_model_path, compute_mass_func, title, xlabel, is_an
         mean, std_dev = predict_gpr_response(gpr_model, input_data)
         results[stoich] = (currents, mean, std_dev)
     
-    plot_results(results, compute_mass_func, title, xlabel)
-
+    #plot_results(results, compute_mass_func, title, xlabel)
+    plot_results_I(results,title, xlabel)
+    
 # Execute GPR Analysis for Cathode and Anode
 path_cathode = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\cathode_IL_3_experiment_gpr_doe_model_455_cells\gpr_model_cathode_pressure_drop.pth"
 path_cathode_tandp = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\7_experiment_gpr_doe_model_455_cells\gpr_model_cathode_pressure_drop.pth"
