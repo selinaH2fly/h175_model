@@ -60,12 +60,30 @@ def load_high_temp_doe_data():
 
     return df, units
 
+def load_455_cell_DOE_data():
+    # Get path to data file
+    my_dir = os.getcwd()
+    filename = "DOE data_TV500873.xlsx"
+    path = os.path.join(Path(my_dir).parents[1], '01_p10_doe_basic_files','01_TV500837_550A', 'vendor_provision', 'raw_data', filename)
+    
+    # Load data file
+    xls = pd.ExcelFile(path)
+    
+    # Get the name of the first sheet
+    first_sheet_name = xls.sheet_names[0]
+    
+    # Load the second sheet into a DataFrame, skipping the first row
+    df = pd.read_excel(path, sheet_name=first_sheet_name)
+    
+    return df
+    
 # Preprocess the data
 def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp'):
 
     # Drop data points from the dataframe with current values below the cutoff value
     df = df[df['current'] >= cutoff_current]
-
+    df = df[df['cathode_stoich'] <= 5.0]
+    
     # Assign target data and input data
     target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
 
@@ -194,14 +212,17 @@ def voltage_input_data_dict(df_dict, params_pyhsics):
 def cathode_dp_input_data_dict(df_dict, params_physics):
     """
     Variables for calculating the cathode pressure drop.
-    dp ~ V_dot, V_dot ~ m_dot/roh, m_dot ~ I & lambda
+    dp ~ V_dot, V_dot ~ m_dot/rho, m_dot ~ I & lambda
     current
     lambda_cathode
     """
     input_data_dict = {}
     input_data_dict['current_A'] = df_dict['current']
     input_data_dict['cathode_stoich'] = df_dict['cathode_stoich']
-
+    input_data_dict['temp_coolant_inlet'] = df_dict['temp_coolant_inlet']
+    input_data_dict['temp_coolant_outlet'] = df_dict['temp_coolant_outlet']
+    input_data_dict['pressure_cathode_inlet'] = df_dict['pressure_cathode_inlet']
+    
     return input_data_dict
 
 # Helper function for calculating the relative humidity
@@ -215,7 +236,7 @@ def calculate_relative_humidity(dewpoint_degC, gas_temp_degC):
     constant1 = 7.337936
     constant2 = 229.3975
     
-    exponent = constant1 * ((dewpoint_degC / (dewpoint_degC + constant2)) - (air_temp_degC / (air_temp_degC + constant2)))
+    exponent = constant1 * ((dewpoint_degC / (dewpoint_degC + constant2)) - (gas_temp_degC / (gas_temp_degC + constant2)))
     rh_perc = 100 * (10 ** exponent)
     
     return rh_perc
@@ -233,7 +254,7 @@ def calculate_relative_humidity(dewpoint_degC, gas_temp_degC):
 def anode_dp_input_data_dict(df_dict, params_physics):
     """
     Variables for calculating the anode pressure drop.
-    dp ~ V_dot, V_dot ~ m_dot/roh, m_dot ~ I & lambda & c(H2)
+    dp ~ V_dot, V_dot ~ m_dot/rho, m_dot ~ I & lambda & c(H2)
     current
     lambda_anode
     H2_concentration

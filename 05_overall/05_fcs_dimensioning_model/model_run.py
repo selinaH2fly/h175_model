@@ -5,6 +5,7 @@ import torch
 import argparse
 import random
 import time
+
 # Import custom classes and functions
 import parameters
 from parameters import Physical_Parameters
@@ -12,10 +13,13 @@ from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import  convert
- 
+
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
                              compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
+    
+    # Start the clock
     runtime_start = time.time()
+
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
     
@@ -25,18 +29,20 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
         np.random.seed(_params_optimization.seed)
         torch.manual_seed(_params_optimization.seed)
 
+    # Print specified high-level input variables
     print(f"\nOptimization System (Net) Power Constraint: {power_constraint_kW:.0f} kW")
     print(f"Specified Flight Level: {flight_level_100ft} (100x ft)")
     print(f"Specified Cell Count: {specified_cell_count}")
 
     # Load the trained cell voltage model from the "Trained_Models" folder
-    gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage.pth"))
-
+    #gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage.pth"))
+    gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
+    
     # Load the trained cathode pressure drop model from the "Trained_Models" folder
-    gpr_model_cathode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cathode_pressure_drop.pth"))
+    gpr_model_cathode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
 
     # Load the trained anode pressure drop model from the "Trained_Models" folder
-    gpr_model_anode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_anode_pressure_drop.pth"))
+    gpr_model_anode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
 
     # Create a folder to store the training results
     create_experiment_folder(_params_optimization=_params_optimization, type='optimization')
@@ -49,6 +55,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                                             compressor_map=compressor_map,
                                             end_of_life=end_of_life, multiobjective_weighting=multiobjective_weighting,
                                             constraint=constraint)
+    
+    # Stop the clock
     runtime_stop = time.time()
     elapsed_time = runtime_stop - runtime_start
 
@@ -56,24 +64,23 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     minutes = int(elapsed_time // 60)
     seconds = elapsed_time % 60
 
-
+    # Compute system net power
     system_power_W = results.stack_power_W          \
                         - results.compressor_total_assemblies_electrical_power_W \
                         - results.reci_pump_power_W    \
-                        - results.coolant_pump_power_W
-                           
+                        - results.coolant_pump_power_W                        
     specific_power_kW_kg = system_power_W * 1e-3/results.module_mass_kg
                 
     # Load the physical parameters
     params_physics = Physical_Parameters()                   
     system_efficiency = round((system_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
 
-    results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency, specific_power_kW_kg=specific_power_kW_kg, runtime_s = elapsed_time)
+    results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency, specific_power_kW_kg=specific_power_kW_kg, runtime_s=elapsed_time)
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
-    _params_optimization.bounds[3] = (np.array(_params_optimization.bounds[3]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
-    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
     
     for name, value, bound in zip(gpr_model_cell_voltage.feature_names, results.optimized_input, _params_optimization.bounds):
         lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
@@ -90,6 +97,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     label_width = 45
     value_width = 10
     total_width = label_width + value_width + 7
+    runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
     print(f"Resultant Power Numbers (at FL{str(flight_level_100ft)}):")
     print(f"  {'Stack (Gross) Power Estimate:':<{label_width}}  {results.stack_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Compressor Assembly Power Estimate:':<{label_width}} -{results.compressor_total_assemblies_electrical_power_W/1000:>{value_width}.2f} kW")
@@ -98,23 +106,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     print("-" * (total_width))
     print(f"  {'System (Net) Power (s.t. Optimization):':<{label_width}} ={results.system_power_W/1000:>{value_width}.2f} kW")
     print("-" * (total_width))
-    # Print runtime centered within the === line
-    runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
     print(f"{runtime_str:^{total_width}}")
     print("=" * total_width)
-    
-    # print(f"{'Fixed Dependent Mass:':<{label_width}} {results.fixed_mass:>{value_width+3}.2f} kg")
-    # print(f"{'Power Dependent Mass - Compressor:':<{label_width}} {results.compressor_mass_kg:>{value_width}.2f} kg")
-    # print(f"{'Power Dependent Mass - Rezi Pump:':<{label_width}} {results.rezi_pump_mass_kg:>{value_width}.2f} kg")
-    # print(f"{'Power Dependent Mass - Coolant Pump:':<{label_width}} {results.coolant_pump_mass_kg:>{value_width}.2f} kg")
-    # print(f"{'Power Dependent Mass - Radiator:':<{label_width}} {results.radiator_mass_kg:>{value_width}.2f} kg")
-    # print(f"{'Power Dependent Mass:':<{label_width}} {results.power_dependent_mass:>{value_width+3}.2f} kg")
-    # print(f"{'Cell  Dependent Mass:':<{label_width}} {results.cellcount_dependent_mass:>{value_width+3}.2f} kg")
-    # print(f"{'H2    Dependent Mass:':<{label_width}} {results.H2_dependend_mass:>{value_width+3}.2f} kg")
-    # print("-" * (label_width + value_width + 7))
-    # print(f"{'System Mass:':<{label_width}} {results.system_mass_kg:>{value_width+3}.2f} kg")
-    # print("-" * (label_width + value_width + 7))
-    #results_final = results._asdict()
     
     # Save results to a .csv file 
     export_to_csv(
