@@ -636,7 +636,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        # print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
         
         current_iteration += 1
     
@@ -656,6 +656,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         optimization_converged = optimization_converged,
         ambient_pressure_Pa = round(ambient_pressure_Pa,2),
         ambient_temperature_K = round(ambient_temperature_K,2),
+        iteration = current_iteration
         )
     
     # Plot the compressor map with the optimized operating point highlighted

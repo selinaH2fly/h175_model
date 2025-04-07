@@ -56,7 +56,8 @@ class VariableContainer:
         "module_mass_kg",
         "ambient_pressure_Pa",
         "ambient_temperature_K",
-        "runtime_s"
+        "runtime_s",
+        "iteration"
     ])
 
     def __init__(self):
@@ -83,9 +84,9 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 2000             # maximum number of iterations
+        self.maxiter = 750             # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
-        self.recombination = 0.7        # recombination rate \in [0, 1];
+        self.recombination = 0.8        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
         self.seed = None                # set random seed for reproducibility
         self.init_cell_voltage = 0.7    # cell voltage for init population
