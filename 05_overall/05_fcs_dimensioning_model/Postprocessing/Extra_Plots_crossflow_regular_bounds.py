@@ -62,16 +62,16 @@ def condense_data(df, use=True):
 def add_errorbars(ax, df_mean, df_std, x_col, y_col, orientation="vertical", **kwargs):
     x = df_mean[x_col]
     y = df_mean[y_col]
-    err = df_std[y_col]
+    
 
     if orientation == "vertical":
+        err = df_std[y_col]
         ax.errorbar(x, y, yerr=err, fmt='none', ecolor='k', alpha=1, capsize=4, zorder=2, **kwargs)
     elif orientation == "horizontal":
+        err = df_std[x_col]
         ax.errorbar(x, y, xerr=err, fmt='none', ecolor='k', alpha=1, capsize=4, zorder=2, **kwargs)
 
 
-
-    
 # %% ETL
 # File path to the CSV file
 #Regular operation:
@@ -721,6 +721,7 @@ class Compressor_Parameters:
         
         if use_error_bars:
             add_errorbars(ax1, operating_points, std,'Compressor Corrected Air Flow (g/s)','Compressor Pressure Ratio (-)')
+            add_errorbars(ax1, operating_points, std,'Compressor Corrected Air Flow (g/s)','Compressor Pressure Ratio (-)',orientation="horizontal")
             
         system_power = operating_points['System Power (kW)']
         for i in range(len(x)):
@@ -1350,3 +1351,23 @@ for data in dataset:
 
 
 # %%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
