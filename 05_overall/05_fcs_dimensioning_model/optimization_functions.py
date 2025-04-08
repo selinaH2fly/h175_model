@@ -218,7 +218,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         stack.coolant_flow_m3_s = stack.calculate_coolant_flow(ambient_pressure_Pa)
         
         # Compute the cooling pressure drop across the stack
-        stack_pressure_drop_Pa = stack.calculate_pressure_drop_cooling() # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
+        stack_coolant_pressure_drop_Pa = stack.calculate_pressure_drop_cooling() # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
             
         # Compute heat produced by the stack:
         stack.heat_flux_W = stack.calculate_heat_flux()
@@ -405,7 +405,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Compute the coolant pump power for the HT circuit
         coolant_pump_ht.coolant_flow_m3_s = stack.coolant_flow_m3_s
-        coolant_pump_ht.head_Pa = stack_pressure_drop_Pa + radiator_pressure_drop_Pa # coolant_pump.head_Pa = stack_pressure_drop + radiator_pressure_drop (including 0.1 bar additional HT pressure drop)
+        coolant_pump_ht.head_Pa = stack_coolant_pressure_drop_Pa + radiator_pressure_drop_Pa # coolant_pump.head_Pa = stack_pressure_drop + radiator_pressure_drop (including 0.1 bar additional HT pressure drop)
         coolant_pump_ht.component_name = "Coolant_Pump_HT"
         # Compute the (virtual) coolant pump power for the LT circuit (assuming a constant flow rate)
         coolant_pump_lt.coolant_flow_m3_s = _params_coolant_pump.nominal_coolant_flow_lt_m3_s
@@ -457,29 +457,29 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # fixed or constant masses:
         fixed_mass, _ = sum_fixed_mass(_params_mass.masses_FCM_constants)
         #masses which depend on Power:
-        compressor_mass_kg = factor_parallel_compressor * compressor.calculate_mass()["mean"]
-        compressor.mass_kg = compressor_mass_kg
-        rezi_pump_mass_kg = reci_pump.calculate_mass()["mean"]
-        reci_pump.mass_kg = rezi_pump_mass_kg
-        coolant_pump_mass_kg = coolant_pump_ht.calculate_mass()["mean"]
-        coolant_pump_ht.mass_kg = coolant_pump_mass_kg
-        coolant_pump_lt_mass_kg = coolant_pump_lt.calculate_mass()["mean"]
-        coolant_pump_lt.mass_kg = coolant_pump_lt_mass_kg
-        power_dependent_mass = sum([compressor_mass_kg, #Compressor + Turbine
-                                rezi_pump_mass_kg, 
-                                coolant_pump_mass_kg,
-                                #incluce_tank_and_radiator_mass is set in parameters file
-                                radiator_mass_kg if _params_assumptions.incluce_tank_and_radiator_mass else 0 
-                                ])
+        #compressor_mass_kg = factor_parallel_compressor * compressor.calculate_mass()["mean"]
+        #compressor.mass_kg = compressor_mass_kg
+        #rezi_pump_mass_kg = reci_pump.calculate_mass()["mean"]
+        #reci_pump.mass_kg = rezi_pump_mass_kg
+        #coolant_pump_mass_kg = coolant_pump_ht.calculate_mass()["mean"]
+        #coolant_pump_ht.mass_kg = coolant_pump_mass_kg
+        #coolant_pump_lt_mass_kg = coolant_pump_lt.calculate_mass()["mean"]
+        #coolant_pump_lt.mass_kg = coolant_pump_lt_mass_kg
+        #power_dependent_mass = sum([compressor_mass_kg, #Compressor + Turbine
+        #                        rezi_pump_mass_kg, 
+        #                        coolant_pump_mass_kg,
+        #                        #incluce_tank_and_radiator_mass is set in parameters file
+        #                        radiator_mass_kg if _params_assumptions.incluce_tank_and_radiator_mass else 0 
+        #                        ])
         
         #Other dependend masses:
         cellcount_dependent_mass = stack.calculate_mass()
         H2_dependend_mass = tank_mass_wet_kg
         #incluce_tank_and_radiator_mass is set in parameters file to ex\include Tank and Radiator into system_mass_kg
-        system_mass_kg = fixed_mass + power_dependent_mass + cellcount_dependent_mass + (H2_dependend_mass if _params_assumptions.incluce_tank_and_radiator_mass else 0)
-        module_mass_kg = fixed_mass + sum([compressor_mass_kg, rezi_pump_mass_kg, coolant_pump_mass_kg]) + cellcount_dependent_mass
+        system_mass_kg = fixed_mass + cellcount_dependent_mass + (H2_dependend_mass if _params_assumptions.incluce_tank_and_radiator_mass else 0) #+ power_dependent_mass 
+        module_mass_kg = fixed_mass + cellcount_dependent_mass #+ sum([compressor_mass_kg, rezi_pump_mass_kg, coolant_pump_mass_kg])
         
-        thermal_pressure_drop_Pa = stack_pressure_drop_Pa #+ radiator_pressure_drop_Pa
+        thermal_pressure_drop_Pa = stack_coolant_pressure_drop_Pa #+ radiator_pressure_drop_Pa
         thermal_pressure_drop_bar = convert(thermal_pressure_drop_Pa, "Pa", "bar")
 
         # %% Return
@@ -514,10 +514,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 system_mass_kg=system_mass_kg,
                                 module_mass_kg=module_mass_kg,
                                 fixed_mass=fixed_mass, 
-                                power_dependent_mass=power_dependent_mass,
-                                compressor_mass_kg=compressor_mass_kg, 
-                                rezi_pump_mass_kg=rezi_pump_mass_kg, 
-                                coolant_pump_mass_kg=coolant_pump_mass_kg, 
+                                #power_dependent_mass=power_dependent_mass,
+                                #compressor_mass_kg=compressor_mass_kg, 
+                                #rezi_pump_mass_kg=rezi_pump_mass_kg, 
+                                #coolant_pump_mass_kg=coolant_pump_mass_kg, 
                                 radiator_mass_kg=radiator_mass_kg,
                                 cellcount_dependent_mass=cellcount_dependent_mass, 
                                 H2_dependend_mass=H2_dependend_mass,

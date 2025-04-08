@@ -333,19 +333,17 @@ class Mass_Parameters:
     def __init__(self):
         # Mass estimates for fixed mass components
         # Components with 0 will be scaled masses, resembled by the first line of each component.
-        self.masses_FCM_constants = {
+        self.masses_FCM_constants = {       # C.T.: assumption stack weight optimization = 10%
             'Stack': {'Stack': 0, 
                       'CVM': 0.5, 'SMI': 1.5, 'Hose clamps': 0.18, 'Screws': 0.09, 'HV+LV Cable': 1.20},
        
-       # assumption stack weight optimization = 10%
-            
             'Cathode': {'Compressor': 10.0, 'Compressor Inverter': 4.4, 'Turbine': 0.0,
                         'Filter': 0.2, 'HFM': 0.1,  'Compressor inverter': 4.4, 'Intercooler': 1.0,'Humidifier': 1.0,
                         'Valves': 1.5, 'Drain valve': 0.05, 'Water separator': 0.2,'Cathode pressure control valve': 0.0,
                         'Sensors': 0.3, 'Silicon hoses': 0.5, 'Hose clamps': 0.12, 'Connectors': 0.8,
                         'Screws': 0.18, 'HV+LV Cable': 0.67}, 
       
-      # Each IRIS compressor weighs 3.5 kg w/o coolant manifold and burst containment --> assumption: 5 kg each
+      # C.T.: Each IRIS compressor weighs 3.5 kg w/o coolant manifold and burst containment --> assumption: 5 kg each
       # Each compressor inverter weighs 2.2 kg w/o enclosure (ok, because integrated in the HPDU 3.0)
       # Recuperator and Intercooler incl. housing approx 1 kg according to calc from Christina V1.0 (24.03.2025)
             
@@ -376,6 +374,6 @@ class Mass_Parameters:
    #TODO: think about that when doing Herves task. 
    #'Tank mass fraction': 40%,  
    #'Flight radiator': ???
-   #Assumption: Mass fraction lh2 = lh2_mass/(lh2_mass+tank_empty) = 40%
-  # Anode System Inlet Pressure = 5 bara
+   # Assumption: Mass fraction lh2 = lh2_mass/(lh2_mass+tank_empty) = 40%
+   # Anode System Inlet Pressure = 5 bara
         }

@@ -16,11 +16,11 @@ class Turbine:
         self.turbine_shaft_power_W = None
         
         # Ensure the component is available in masses_FCM_depended; raise error if missing
-        if 'Turbine' not in mass_estimator.masses_FCM_power_depended:
-            raise ValueError("Component 'Turbine' not found in mass estimator's dependent masses.")
+        #if 'Turbine' not in mass_estimator.masses_FCM_power_depended:
+        #    raise ValueError("Component 'Turbine' not found in mass estimator's dependent masses.")
 
         # Retrieve mass data from the mass_estimator instance
-        self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Turbine']
+        #self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Turbine']
 
     def calculate_power(self)->float:
         """
@@ -45,24 +45,24 @@ class Turbine:
         self.turbine_shaft_power_W = turbine_shaft_power_W
         return turbine_shaft_power_W
     
-    def calculate_mass(self)->dict:
-        """
-        Calculate predicted mass of the tubine utilizing the mass_by_power_kg_kW dict of the class.
+    # def calculate_mass(self)->dict:
+    #     """
+    #     Calculate predicted mass of the tubine utilizing the mass_by_power_kg_kW dict of the class.
         
-        Returns:
-        - result: A dictionary containing:
-            - "mean": Turbine mass in kg based on the mean value of mass_by_power_kg_kW.
-            - "sd": Turbine mass in kg based on the standard deviation of mass_by_power_kg_kW.
+    #     Returns:
+    #     - result: A dictionary containing:
+    #         - "mean": Turbine mass in kg based on the mean value of mass_by_power_kg_kW.
+    #         - "sd": Turbine mass in kg based on the standard deviation of mass_by_power_kg_kW.
 
 
-        """
-        turbine_el_power_W = self.calculate_power()
-        turbine_mass_mean_kg = self.mass_by_power_kg_kW["mean"] * turbine_el_power_W / 1000
-        turbine_mass_sd_kg = self.mass_by_power_kg_kW["sd"] * turbine_el_power_W / 1000
-        return {
-        "mean": turbine_mass_mean_kg,
-        "sd": turbine_mass_sd_kg
-        }
+    #     """
+    #     turbine_el_power_W = self.calculate_power()
+    #     turbine_mass_mean_kg = self.mass_by_power_kg_kW["mean"] * turbine_el_power_W / 1000
+    #     turbine_mass_sd_kg = self.mass_by_power_kg_kW["sd"] * turbine_el_power_W / 1000
+    #     return {
+    #     "mean": turbine_mass_mean_kg,
+    #     "sd": turbine_mass_sd_kg
+    #     }
     
     def calculate_T_out(self) -> float:
         """
@@ -83,10 +83,10 @@ class Turbine:
     
 # %% Example usage:
 
-mass_estimator = Mass_Parameters()
+# mass_estimator = Mass_Parameters()
 
-C1 = Turbine(mass_estimator, isentropic_efficiency=0.85, air_mass_flow_kg_s=1,
-             temperature_in_K=350.15, pressure_in_Pa=2e5, pressure_out_Pa=1e5, temperature_out_K=293.15)
+# C1 = Turbine(mass_estimator, isentropic_efficiency=0.85, air_mass_flow_kg_s=1,
+#              temperature_in_K=350.15, pressure_in_Pa=2e5, pressure_out_Pa=1e5, temperature_out_K=293.15)
            
-power_el = C1.calculate_power()
-mass = C1.calculate_mass()
+# power_el = C1.calculate_power()
+# mass = C1.calculate_mass()
