@@ -83,7 +83,7 @@ class Optimization_Parameters:
                         (0.0, 2.3)]     # pressure_anode_in_barg
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
-        self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
+        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
         self.maxiter = 750             # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
         self.recombination = 0.8        # recombination rate \in [0, 1];

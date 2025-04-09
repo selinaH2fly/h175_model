@@ -121,14 +121,14 @@ def add_errorbars(ax, df_mean, df_std, x_col, y_col, orientation="vertical", **k
 # power sweep new stack model, iris, accepted  operation:
 #csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__6\optimized_parameters_20-160kW_455-455_120-120ft.csv"
  
-# power sweep multi run with iris, accepted:
+# power sweep multi run with iris, accepted:#
 #csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__7\optimized_parameters_20-160kW_455-455_120-120ft.csv"
  
 # big run over weekend: IRIS, regular, FL120 
 csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__4\optimized_parameters_40-160kW_455-455_120-120ft.csv"
 
 #Big run: IRIS, accepted, FL120
-#csv_file_path =r""
+#csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__8\optimized_parameters_40-160kW_455-455_120-120ft.csv"
 
 # Process the data:
 df = pd.read_csv(csv_file_path)    
@@ -147,13 +147,14 @@ filtered_dg = filter_data(df,0, True)
 #correct compressor_massflow if compressor map was None:
 #filtered_df["Compressor Corrected Air Flow (g/s)"] =  filtered_df["Compressor Corrected Air Flow (g/s)"]
 
-filtered_df = filtered_df[filtered_df["current_A (Value)"] <= 600]
+#filtered_df = filtered_df[filtered_df["current_A (Value)"] <= 600]
 
 df_mean, df_std = condense_data(filtered_df)
 dataset = [[df_mean, df_std]]#, filtered_dg]#, filtered_dh, filtered_di] 
 
 
 use_error_bars = True
+xmax = 660
 # %% Plot the anode pressure in and outs
 
 for data, std in dataset:
@@ -207,7 +208,7 @@ for data, std in dataset:
     # Add legends for both axes
     ax1.legend(loc='upper left', fontsize=12)
     ax1.set_ylim([1.0,3.2])
-    ax1.set_xlim([0,600])
+    ax1.set_xlim([0,xmax])
     # Title and layout adjustments
     #fig.suptitle('Compressor Metrics vs System Power (Filtered)', fontsize=16, weight='bold')
     #fig.tight_layout(rect=[0, 0, 1, 0.95])  # Leave space for the title
@@ -259,7 +260,7 @@ for data, std in dataset:
     flight_level = data["Flight Level (100x ft)"].iloc[0]
     recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
     plt.title(f"Cathode in and out pressure at FL {flight_level}, {recup}")
-    #ax1.set_xlim([0,650])
+    ax1.set_xlim([0,xmax])
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.set_xlabel("Current [A]")
     ax1.set_ylabel("Pressure [bara]")
@@ -335,7 +336,7 @@ for data, std in dataset:
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='upper left', fontsize=12)
     ax1.set_ylim([0, 0.3])
-    ax1.set_xlim([0, 600])
+    ax1.set_xlim([0, xmax])
     # Improve layout
     fig.tight_layout()
     plt.show()
@@ -394,7 +395,7 @@ for data, std in dataset:
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='upper left', fontsize=12)
     ax1.set_ylim([0, 2*120])
-    ax1.set_xlim([0, 600])
+    ax1.set_xlim([0, xmax])
     # Improve layout
     fig.tight_layout()
     plt.show()
@@ -474,7 +475,7 @@ for data, std in dataset:
     # Grid and legend
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='lower left', fontsize=12)
-    ax1.set_xlim([0, 600])
+    ax1.set_xlim([0, xmax])
     ax1.set_ylim([-0.65, 0.65])
     # Improve layout
     fig.tight_layout()
@@ -604,7 +605,7 @@ for df, std in dataset:
     # Grid and legend
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='upper left', fontsize=12)
-    ax1.set_xlim([0, 600])
+    ax1.set_xlim([0, xmax])
     #ax1.set_ylim([-0.550, 0.65])
     # Improve layout
     fig.tight_layout()
@@ -838,7 +839,7 @@ for df, std in dataset:
     # Grid and legend
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='upper right', fontsize=12)
-    ax1.set_xlim([0, 600])
+    ax1.set_xlim([0, xmax])
     ax1.set_ylim([1, 4.5])
     # Improve layout
     fig.tight_layout()
@@ -907,7 +908,7 @@ for df, std in dataset:
     # Grid and legend
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='upper right', fontsize=12)
-    ax1.set_xlim([0, 600])
+    ax1.set_xlim([0, xmax])
     ax1.set_ylim([1, 4.5])
     # Improve layout
     fig.tight_layout()
@@ -983,7 +984,7 @@ for df, std in dataset:
     # Grid and legend
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='upper left', fontsize=12)
-    ax1.set_xlim([0, 600])
+    ax1.set_xlim([0, xmax])
     #ax1.set_ylim([0, 16])
     # Improve layout
     fig.tight_layout()
@@ -1011,7 +1012,7 @@ for data, std in dataset:
     #sc2 = ax1.scatter(x, y_2, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
     
     if use_error_bars:
-        add_errorbars(ax1, df, std,'current_A (Value)',"system_efficiency")
+        add_errorbars(ax1, data, std,'current_A (Value)',"system_efficiency")
           
     # Add colorbar
     cbar = plt.colorbar(sc1, ax=ax1, label="System Power (kW)", pad=0.02)
@@ -1059,8 +1060,8 @@ for data, std in dataset:
     # Grid and legend
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.legend(loc='upper left', fontsize=12)
-    ax1.set_xlim([0, 600])
-    ax1.set_ylim([0.44, .6])
+    ax1.set_xlim([0, xmax])
+    ax1.set_ylim([0.40, .53])
     # Improve layout
     fig.tight_layout()
     plt.show()    
@@ -1246,74 +1247,74 @@ for data, std in dataset:
 # %% Histogram of data in a power sweep
 
 import matplotlib.pyplot as plt
+data = df
 
-for data in dataset:
-    # Define the column of interest
-    y_col = "Power Constraint (kW)"
+# Define the column of interest
+y_col = "Power Constraint (kW)"
 
-    # Extract Series
-    y_data = data[y_col]
-    y_df = df[y_col]
+# Extract Series
+y_data = data[y_col]
+y_df = df[y_col]
 
-    # Value counts for both: converged and all simulated
-    count_data = y_data.value_counts().sort_index()
-    count_df = y_df.value_counts().sort_index()
+# Value counts for both: converged and all simulated
+count_data = y_data.value_counts().sort_index()
+count_df = y_df.value_counts().sort_index()
 
-    # Align indices (bar positions)
-    all_indices = count_data.index.union(count_df.index).sort_values()
-    count_data = count_data.reindex(all_indices, fill_value=0)
-    count_df = count_df.reindex(all_indices, fill_value=0)
+# Align indices (bar positions)
+all_indices = count_data.index.union(count_df.index).sort_values()
+count_data = count_data.reindex(all_indices, fill_value=0)
+count_df = count_df.reindex(all_indices, fill_value=0)
 
-    # Plot
-    fig, ax = plt.subplots(figsize=(12, 8))
+# Plot
+fig, ax = plt.subplots(figsize=(12, 8))
 
-    bar_width = 1.5
-    ax.bar(
-        all_indices,
-        count_data.values,
-        width=bar_width,
-        color="#4C72B0",  # Blue
-        edgecolor='black',
-        alpha=1,
-        align='center',
-        label="Converged Points"
-    )
+bar_width = 1.5
+ax.bar(
+    all_indices,
+    count_data.values,
+    width=bar_width,
+    color="#4C72B0",  # Blue
+    edgecolor='black',
+    alpha=1,
+    align='center',
+    label="Converged Points"
+)
 
-    ax.bar(
-        all_indices+2,
-        count_df.values,
-        width=bar_width,
-        color="#DD8452",  # Orange
-        edgecolor='black',
-        alpha=1,
-        align='center',
-        label="Simulated Points"
-    )
+ax.bar(
+    all_indices+2,
+    count_df.values,
+    width=bar_width,
+    color="#DD8452",  # Orange
+    edgecolor='black',
+    alpha=1,
+    align='center',
+    label="Simulated Points"
+)
 
-    # Horizontal line at y=40
-    ax.axhline(y=40, color='gray', linestyle='--', linewidth=1.5)
+# Horizontal line at y=40
+ax.axhline(y=40, color='gray', linestyle='--', linewidth=1.5)
 
-    # Legend with convergence fraction
-    converged_frac = df["converged (t/f)"].mean()  # fraction that are True
-    legend_title = f"Convergence Rate: {converged_frac:.1%}"
-    ax.legend(title=legend_title, fontsize=12, title_fontsize=12)
+# Legend with convergence fraction
+converged_frac = df["converged (t/f)"].mean()  # fraction that are True
+legend_title = f"Convergence Rate: {converged_frac:.1%}"
+ax.legend(title=legend_title, fontsize=12, title_fontsize=12)
 
-    # Title and axes
-    flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if not data["recuperator_(t/f)"].iloc[0] else "w/ recuperator"
-    title = f"Power Constraint Distribution at FL {flight_level}, {recup}, Regular Operation."
-    ax.set_title(title)
+# Title and axes
+flight_level = data["Flight Level (100x ft)"].iloc[0]
+recup = "w/o recuperator" if not data["recuperator_(t/f)"].iloc[0] else "w/ recuperator"
+title = f"Power Constraint Distribution at FL {flight_level}, {recup}, Regular Operation."
+ax.set_title(title)
 
-    ax.set_xlabel("Power Constraint [kW]", fontsize=13)
-    ax.set_ylabel("Count", fontsize=13)
-    ax.tick_params(axis='both', labelsize=11)
+ax.set_xlabel("Power Constraint [kW]", fontsize=13)
+ax.set_ylabel("Count", fontsize=13)
+ax.tick_params(axis='both', labelsize=11)
 
-    ax.set_ylim(0, max(count_df.max(), 40) * 1.2)
-    ax.grid(True, linestyle='--', alpha=0.5, zorder=0)
+ax.set_ylim(0, max(count_df.max(), 40) * 1.2)
+ax.grid(True, linestyle='--', alpha=0.5, zorder=0)
 
-    plt.tight_layout()
-    plt.show()
-    plt.close(fig)
+plt.tight_layout()
+plt.show()
+plt.close(fig)
 
 
 
@@ -1351,6 +1352,95 @@ for data in dataset:
 
 
 # %%
+
+# big run over weekend: IRIS, regular, FL120 
+csv_file_path_regular = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__4\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+# Process the data:
+df = pd.read_csv(csv_file_path_regular)    
+filtered_df = filter_data(df,120, True)
+
+#Big run: IRIS, accepted, FL120
+csv_file_path_accepted =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__8\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+# Process the data:
+dg = pd.read_csv(csv_file_path_accepted)    
+filtered_dg = filter_data(dg,120, True)
+
+df_mean, df_std = condense_data(filtered_df) #regular
+dg_mean, dg_std = condense_data(filtered_dg) #accepted
+dataset = [[df_mean, df_std], [dg_mean, dg_std]]
+
+styles = [["k","regular","-",-1],["tab:blue","accepted","--",1]]
+# Create the figure and axes
+fig, ax1 = plt.subplots(figsize=(12, 8))
+
+for (data, std), (color, label, linestyle, sign) in zip(dataset, styles):
+    x = data['current_A (Value)']
+    y_1 = data["system_efficiency"]
+    #y_2 = data["turbine_shaft_power_kW"]
+    system_power = data['System Power (kW)']
+
+    # Create the figure and axes
+    #fig, ax1 = plt.subplots(figsize=(12, 8))
+
+    # Plot lines
+    ax1.plot(x, y_1, label=f'{label} operation', color=color, linewidth=2, zorder=0, linestyle = linestyle)
+    #ax1.plot(x, y_2, label='turbine_shaft_power_kW', linestyle  = '--', color='tab:blue', linewidth=2, zorder=0)
+
+    # Scatter plots with color coding
+    sc1 = ax1.scatter(x, y_1, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+    #sc2 = ax1.scatter(x, y_2, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+    
+    if use_error_bars:
+        add_errorbars(ax1, data, std,'current_A (Value)',"system_efficiency")
+          
+
+    
+    #Add annotations with connecting lines dynamically
+    for i in range(len(x)):
+        power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
+        y_offset = 0.004 # Scaled offset for better spacing
+    
+    
+        #y1 annotation
+        ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i]+sign*y_offset),
+                      textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
+                      bbox=dict(facecolor='white', edgecolor=color, boxstyle='round,pad=0.3'),
+                      arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+
+        #y2 annotation
+        # ax1.annotate(power_val, (x.iloc[i], y2_text_pos),
+        #               textcoords="offset points", xytext=(0, -10), ha='center', fontsize=10, color='tab:blue',
+        #               bbox=dict(facecolor='white', edgecolor='blue', boxstyle='round,pad=0.3'),
+        #               arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+        
+
+
+# Add colorbar
+cbar = plt.colorbar(sc1, ax=ax1, label="System Power (kW)", pad=0.02)
+cbar.ax.tick_params(labelsize=12)
+sc1.set_clim(20, 160)
+        
+#plt.hlines(0, 0, 600, 'k')
+# Adjust tick density
+ax1.xaxis.set_major_locator(plt.MaxNLocator(21))
+ax1.yaxis.set_major_locator(plt.MaxNLocator(21))
+
+# Titles and labels
+flight_level = data["Flight Level (100x ft)"].iloc[0]
+recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+plt.title(f"at FL {flight_level}, {recup}", fontsize=14)
+ax1.set_xlabel("Current [A]", fontsize=12)
+ax1.set_ylabel("system_efficiency", fontsize=12)
+
+# Grid and legend
+ax1.grid(True, linestyle='--', alpha=0.6)
+ax1.legend(loc='upper right', fontsize=12)
+ax1.set_xlim([0, 650])
+ax1.set_ylim([0.42, .52])
+# Improve layout
+fig.tight_layout()
+plt.show()    
+plt.close(fig) 
 
 
 
