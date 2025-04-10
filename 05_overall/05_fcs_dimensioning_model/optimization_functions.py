@@ -31,6 +31,8 @@ from constraints import (nonlinear_constraint_Power,
                          nonlinear_constraint_Temperature,
                          nlc_pressure_delta_anodeIn_cathodeOut,
                          nlc_pressure_delta_anodeOut_cathodeIn,
+                         nlc_pressure_delta_anodeIn_cathodeIn,
+                         nlc_pressure_delta_anodeOut_cathodeOut,
                          #nlc_DoE_cathode_rh,
                          nlc_DoE_cathode_stoich,
                          nlc_DoE_pressure_stack,
@@ -574,8 +576,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Define constraint wrapper functions
     wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
     wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
+    #Cross-flow
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
+    #Co-flow
+    wrapper_nlc_pressure_delta_anodeIn_cathodeIn   = partial(nlc_pressure_delta_anodeIn_cathodeIn, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
+    wrapper_nlc_pressure_delta_anodeOut_cathodeOut   = partial(nlc_pressure_delta_anodeOut_cathodeOut, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
+    
     #wrapper_nlc_DoE_cathode_rh                      = partial(nlc_DoE_cathode_rh, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh= alphashape_cathode_rh)
     wrapper_nlc_DoE_cathode_stoich                  = partial(nlc_DoE_cathode_stoich, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode= alphashape_stoich_cathode)
     wrapper_nlc_DoE_pressure_stack                  = partial(nlc_DoE_pressure_stack, cell_voltage_model = cell_voltage_model, alphashape_pressure_cathode = alphashape_pressure_cathode, alphashape_pressure_anode = alphashape_pressure_anode)
@@ -585,8 +592,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Check for DoE constraint setting and define the nonlinear constraints
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
     nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
-    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+    
+    if _params_optimization.crossflow:# Crossflow constraints:
+        nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+        nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+    else:# Co-flow constraints:
+        nlc_anodeIn_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+        nlc_anodeOut_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+    
     #nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
     nlc_DoE_cath_stoich = NonlinearConstraint(wrapper_nlc_DoE_cathode_stoich,0, np.inf)
     nlc_DoE_stack_pressure = NonlinearConstraint(wrapper_nlc_DoE_pressure_stack,0, np.inf)
@@ -594,10 +607,20 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
     
     # Assign the constraints
-    if constraint:            
-        nlc = [nlc_power, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]#nlc_DoE_rh,
+    if constraint:
+        if _params_optimization.crossflow:           
+            print("\n System operation under cross-flow\n")
+            nlc = [nlc_power, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
+        else:
+            print("\n System operation under co-flow\n")
+            nlc = [nlc_power, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeIn, nlc_anodeOut_cathodeOut] 
     else:
-        nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
+        if _params_optimization.crossflow:
+            print("\n System operation under cross-flow\n")
+            nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn] # cross flow withot DOE
+        else: 
+            print("\n System operation under co-flow\n")
+            nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeIn, nlc_anodeOut_cathodeOut] # co flow without DOE
 
     # Normalize the bounds
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \

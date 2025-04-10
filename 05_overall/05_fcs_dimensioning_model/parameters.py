@@ -97,6 +97,9 @@ class Optimization_Parameters:
         if maxiter_env is not None:
             self.maxiter = int(maxiter_env)
         
+        # Switch between cross-flow and co-flow constraints:
+        self.crossflow = True 
+        
 class Physical_Parameters:
      
     def __init__(self):
