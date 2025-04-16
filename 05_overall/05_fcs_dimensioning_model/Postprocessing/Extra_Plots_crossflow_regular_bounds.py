@@ -1,3 +1,4 @@
+#%% Imports
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
@@ -125,10 +126,19 @@ def add_errorbars(ax, df_mean, df_std, x_col, y_col, orientation="vertical", **k
 #csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__7\optimized_parameters_20-160kW_455-455_120-120ft.csv"
  
 # big run over weekend: IRIS, regular, FL120 
-csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__4\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__4\optimized_parameters_40-160kW_455-455_120-120ft.csv"
 
 #Big run: IRIS, accepted, FL120
 #csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__8\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+
+#Big run: IRIS, accepted, FL120, Co-flow:
+csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__9\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+
+#Big run_ IRIS, regular, FL12 Co-flow:   
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__10\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+
+#Big run with FL changes:
+csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-60kW_455-455_80-100ft__1\optimized_parameters_40-60kW_455-455_80-100ft.csv"    
 
 # Process the data:
 df = pd.read_csv(csv_file_path)    
@@ -140,21 +150,24 @@ df["pressure_anode_out_bara"] = df["pressure_anode_in_bara (Value)"] - df["anode
 df["pressure_Ain_Cout"] = df["pressure_anode_in_bara (Value)"] - df["pressure_cathode_out_bara"]
 df["pressure_Aout_Cin"] = df["pressure_anode_out_bara"] - df["pressure_cathode_in_bara (Value)"]
 
-filtered_df = filter_data(df,120, True)
-filtered_dg = filter_data(df,0, True)
-#filtered_dh = filter_data(100, True)
-#filtered_di = filter_data(100, False)
+filtered_df = filter_data(df,80, True)
+filtered_dg = filter_data(df,100, True)
+filtered_dh = filter_data(df,120, True)
+
 #correct compressor_massflow if compressor map was None:
 #filtered_df["Compressor Corrected Air Flow (g/s)"] =  filtered_df["Compressor Corrected Air Flow (g/s)"]
 
 #filtered_df = filtered_df[filtered_df["current_A (Value)"] <= 600]
 
 df_mean, df_std = condense_data(filtered_df)
-dataset = [[df_mean, df_std]]#, filtered_dg]#, filtered_dh, filtered_di] 
+dg_mean, dg_std = condense_data(filtered_dg)
+dh_mean, dh_std = condense_data(filtered_dh)
 
+dataset = [[df_mean, df_std],[dg_mean, dg_std],[dh_mean, dh_std]]
 
 use_error_bars = True
 xmax = 660
+
 # %% Plot the anode pressure in and outs
 
 for data, std in dataset:
@@ -779,7 +792,7 @@ for data, std in dataset:
 # temp = extract[["Power Constraint (kW)","current_A (Value)","stoich_cathode (Value)","Compressor Corrected Air Flow (g/s)","Compressor Pressure Ratio (-)"]]
 # %% Plot the Cathode stoich
 
-for df, std in dataset:
+for data, std in dataset:
     # Extract relevant columns
     x = data['current_A (Value)']
     y_1 = data["stoich_cathode (Value)"]
@@ -798,7 +811,7 @@ for df, std in dataset:
     #sc2 = ax1.scatter(x, y_2, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
 
     if use_error_bars:
-        add_errorbars(ax1, df, std,'current_A (Value)',"stoich_cathode (Value)")
+        add_errorbars(ax1, data, std,'current_A (Value)',"stoich_cathode (Value)")
        
         
     # Add colorbar
@@ -997,7 +1010,6 @@ for data, std in dataset:
     # Extract relevant columns
     x = data['current_A (Value)']
     y_1 = data["system_efficiency"]
-    #y_2 = data["turbine_shaft_power_kW"]
     system_power = data['System Power (kW)']
 
     # Create the figure and axes
@@ -1024,26 +1036,12 @@ for data, std in dataset:
         power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
         y_offset = 0.009 # Scaled offset for better spacing
     
-        # Determine which function is on top
-        if y_1.iloc[i] > y_2.iloc[i]:
-            y1_text_pos = y_1.iloc[i] + y_offset  # Above y1
-            y2_text_pos = y_2.iloc[i] - y_offset  # Below y2
-        else:
-            y1_text_pos = y_1.iloc[i] - y_offset  # Below y1
-            y2_text_pos = y_2.iloc[i] + y_offset  # Above y2
-    
         #y1 annotation
-        ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i]-y_offset),
+        ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i] + y_offset),
                       textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
                       bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
                       arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
     
-        #y2 annotation
-        # ax1.annotate(power_val, (x.iloc[i], y2_text_pos),
-        #               textcoords="offset points", xytext=(0, -10), ha='center', fontsize=10, color='tab:blue',
-        #               bbox=dict(facecolor='white', edgecolor='blue', boxstyle='round,pad=0.3'),
-        #               arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
-        
         
     #plt.hlines(0, 0, 600, 'k')
     # Adjust tick density
@@ -1066,7 +1064,68 @@ for data, std in dataset:
     fig.tight_layout()
     plt.show()    
     plt.close(fig)      
-   
+
+# %%  H2 consumption vs Net power "Flade" plot 
+
+for data, std in dataset:
+    # Extract relevant columns
+    x = data['System Power (kW)']
+    y_1 = data["Hydrogen Supply Rate (g/s)"]
+    system_power = data['System Power (kW)']
+
+    # Create the figure and axes
+    fig, ax1 = plt.subplots(figsize=(12, 8))
+
+    # Plot lines
+    ax1.plot(x, y_1, label='Hydrogen Supply Rate (g/s)', color='k', linewidth=2, zorder=0)
+    #ax1.plot(x, y_2, label='turbine_shaft_power_kW', linestyle  = '--', color='tab:blue', linewidth=2, zorder=0)
+
+    # Scatter plots with color coding
+    sc1 = ax1.scatter(x, y_1, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+    #sc2 = ax1.scatter(x, y_2, linewidth=1, zorder=1, c=system_power, cmap='jet', s=120, edgecolor='black')
+    
+    if use_error_bars:
+        add_errorbars(ax1, data, std,'System Power (kW)', "Hydrogen Supply Rate (g/s)")
+          
+    # Add colorbar
+    cbar = plt.colorbar(sc1, ax=ax1, label="System Power (kW)", pad=0.02)
+    cbar.ax.tick_params(labelsize=12)
+    sc1.set_clim(20, 140)
+    
+    # Add annotations with connecting lines dynamically
+    for i in range(len(x)):
+        power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
+        y_offset = 0.1 # Scaled offset for better spacing
+    
+        #y1 annotation
+        ax1.annotate(power_val, (x.iloc[i], y_1.iloc[i] + y_offset),
+                      textcoords="offset points", xytext=(0, 5), ha='center', fontsize=10, color='k',
+                      bbox=dict(facecolor='white', edgecolor='k', boxstyle='round,pad=0.3'),
+                      arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
+    
+        
+    #plt.hlines(0, 0, 600, 'k')
+    # Adjust tick density
+    ax1.xaxis.set_major_locator(plt.MaxNLocator(21))
+    ax1.yaxis.set_major_locator(plt.MaxNLocator(21))
+
+    # Titles and labels
+    flight_level = data["Flight Level (100x ft)"].iloc[0]
+    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"at FL {flight_level}, {recup}", fontsize=14)
+    ax1.set_xlabel("System Net Power [kW]", fontsize=12)
+    ax1.set_ylabel("Hydrogen Supply Rate [g/s]", fontsize=12)
+
+    # Grid and legend
+    ax1.grid(True, linestyle='--', alpha=0.6)
+    ax1.legend(loc='upper left', fontsize=12)
+    #ax1.set_xlim([0, xmax])
+    #ax1.set_ylim([0.40, .53])
+    # Improve layout
+    fig.tight_layout()
+    plt.show()    
+    plt.close(fig)
+       
 # %% Ana old data:
 # csv_file_path = r"S:\01_Python\01_TOS\01_KW-06_HPC_vs_MPC\consolidated_20-150kW_455-455_120-120ft__1_2xIris_cstoich1_6\optimized_parameters_20-150kW_455-455_120-120ft.csv"
 # df = pd.read_csv(csv_file_path)   
@@ -1245,83 +1304,81 @@ for data, std in dataset:
     
     
 # %% Histogram of data in a power sweep
+# Define the flight levels and recuperator condition
+flight_levels = [80, 100, 120]
+recup = True  # Example recuperator condition
 
-import matplotlib.pyplot as plt
-data = df
+# Iterate over each flight level
+for flight_level in flight_levels:
+    # Filter the original dataframe for the current flight level and conditions
+    filtered_original_df = df[(df["Flight Level (100x ft)"] == flight_level) & (df["recuperator_(t/f)"] == recup)]
 
-# Define the column of interest
-y_col = "Power Constraint (kW)"
+    # Iterate over the dataset (converged data) and compare to the original filtered dataframe
+    for data, std in dataset:
+        # Define the column of interest
+        y_col = "Power Constraint (kW)"
 
-# Extract Series
-y_data = data[y_col]
-y_df = df[y_col]
+        # Extract Series
+        y_data = data[y_col]  # Converged data
+        y_original = filtered_original_df[y_col]  # All simulated data
 
-# Value counts for both: converged and all simulated
-count_data = y_data.value_counts().sort_index()
-count_df = y_df.value_counts().sort_index()
+        # Value counts for both: converged and all simulated
+        count_data = y_data.value_counts().sort_index()
+        count_original = y_original.value_counts().sort_index()
 
-# Align indices (bar positions)
-all_indices = count_data.index.union(count_df.index).sort_values()
-count_data = count_data.reindex(all_indices, fill_value=0)
-count_df = count_df.reindex(all_indices, fill_value=0)
+        # Align indices (bar positions)
+        all_indices = count_data.index.union(count_original.index).sort_values()
+        count_data = count_data.reindex(all_indices, fill_value=0)
+        count_original = count_original.reindex(all_indices, fill_value=0)
 
-# Plot
-fig, ax = plt.subplots(figsize=(12, 8))
+        # Plot
+        fig, ax = plt.subplots(figsize=(12, 8))
 
-bar_width = 1.5
-ax.bar(
-    all_indices,
-    count_data.values,
-    width=bar_width,
-    color="#4C72B0",  # Blue
-    edgecolor='black',
-    alpha=1,
-    align='center',
-    label="Converged Points"
-)
+        bar_width = 1.5
+        ax.bar(
+            all_indices,
+            count_data.values,
+            width=bar_width,
+            color="#4C72B0",  # Blue
+            edgecolor='black',
+            alpha=1,
+            align='center',
+            label="Converged Points"
+        )
 
-ax.bar(
-    all_indices+2,
-    count_df.values,
-    width=bar_width,
-    color="#DD8452",  # Orange
-    edgecolor='black',
-    alpha=1,
-    align='center',
-    label="Simulated Points"
-)
+        ax.bar(
+            all_indices + 2,  # Offset for better visibility
+            count_original.values,
+            width=bar_width,
+            color="#DD8452",  # Orange
+            edgecolor='black',
+            alpha=1,
+            align='center',
+            label="Simulated Points"
+        )
 
-# Horizontal line at y=40
-ax.axhline(y=40, color='gray', linestyle='--', linewidth=1.5)
+        # Horizontal line at y=40 (optional)
+        ax.axhline(y=40, color='gray', linestyle='--', linewidth=1.5)
 
-# Legend with convergence fraction
-converged_frac = df["converged (t/f)"].mean()  # fraction that are True
-legend_title = f"Convergence Rate: {converged_frac:.1%}"
-ax.legend(title=legend_title, fontsize=12, title_fontsize=12)
+        # Legend with convergence fraction
+        converged_frac = len(y_data) / len(y_original) if len(y_original) > 0 else 0
+        legend_title = f"Convergence Rate: {converged_frac:.1%}"
+        ax.legend(title=legend_title, fontsize=12, title_fontsize=12)
 
-# Title and axes
-flight_level = data["Flight Level (100x ft)"].iloc[0]
-recup = "w/o recuperator" if not data["recuperator_(t/f)"].iloc[0] else "w/ recuperator"
-title = f"Power Constraint Distribution at FL {flight_level}, {recup}, Regular Operation."
-ax.set_title(title)
+        # Title and axes
+        title = f"Power Constraint Distribution at FL {flight_level}, {'w/ recuperator' if recup else 'w/o recuperator'}"
+        ax.set_title(title, fontsize=14)
 
-ax.set_xlabel("Power Constraint [kW]", fontsize=13)
-ax.set_ylabel("Count", fontsize=13)
-ax.tick_params(axis='both', labelsize=11)
+        ax.set_xlabel("Power Constraint [kW]", fontsize=13)
+        ax.set_ylabel("Count", fontsize=13)
+        ax.tick_params(axis='both', labelsize=11)
 
-ax.set_ylim(0, max(count_df.max(), 40) * 1.2)
-ax.grid(True, linestyle='--', alpha=0.5, zorder=0)
+        ax.set_ylim(0, max(count_original.max(), 40) * 1.2)
+        ax.grid(True, linestyle='--', alpha=0.5, zorder=0)
 
-plt.tight_layout()
-plt.show()
-plt.close(fig)
-
-
-
-
-
-
-
+        plt.tight_layout()
+        plt.show()
+        plt.close(fig)
 
 
 
@@ -1351,16 +1408,28 @@ plt.close(fig)
 
 
 
-# %%
+
+
+
+
+
+
+
+# %% System eff 2 datasets 1 plot
 
 # big run over weekend: IRIS, regular, FL120 
-csv_file_path_regular = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__4\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+#csv_file_path_regular = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__4\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+csv_file_path_regular = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__10\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+
 # Process the data:
 df = pd.read_csv(csv_file_path_regular)    
 filtered_df = filter_data(df,120, True)
 
 #Big run: IRIS, accepted, FL120
-csv_file_path_accepted =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__8\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+#csv_file_path_accepted =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__8\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+csv_file_path_accepted = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__9\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+
+
 # Process the data:
 dg = pd.read_csv(csv_file_path_accepted)    
 filtered_dg = filter_data(dg,120, True)
@@ -1442,22 +1511,169 @@ fig.tight_layout()
 plt.show()    
 plt.close(fig) 
 
+# %% Violine plot of anode & cathode pressure and cathode stoich:
+import seaborn as sns
+import matplotlib.pyplot as plt
 
+# Function to create violin plots for anode or cathode pressure
+def plot_violin_pressure(df, y_col, title, ylabel):
+    # Filter the data for 80 kW and 100 kW points
+    filtered_80kW = df[df["Power Constraint (kW)"] == 80]
+    filtered_100kW = df[df["Power Constraint (kW)"] == 100]
 
+    # Combine the filtered data for plotting
+    filtered_data = pd.concat([filtered_80kW, filtered_100kW])
+    filtered_data["Power Constraint (kW)"] = filtered_data["Power Constraint (kW)"].astype(str)  # Convert to string for grouping
 
+    # Create the violin plot
+    fig, ax = plt.subplots(figsize=(12, 8))
 
+    sns.violinplot(
+        data=filtered_data,
+        x="Power Constraint (kW)",
+        y=y_col,
+        inner="quartile",  # Show quartiles inside the violin
+        scale="width",  # Scale violins by width
+        palette=["tab:blue", "tab:orange"],  # Different colors for violins
+        ax=ax
+    )
 
+    # Add scatter points for individual data points
+    sns.stripplot(
+        data=filtered_data,
+        x="Power Constraint (kW)",
+        y=y_col,
+        color="black",
+        size=4,
+        jitter=False,  # Add jitter for better visibility
+        ax=ax
+    )
 
+    # Add mean points as red X
+    mean_values = filtered_data.groupby("Power Constraint (kW)")[y_col].mean()
+    for power, mean in mean_values.items():
+        ax.scatter(
+            [power],  # Use the power constraint as the x-coordinate
+            [mean],  # Use the mean value as the y-coordinate
+            color="red",  # Red color for mean points
+            s=100,
+            label=f"{power} kW: Mean: {mean:.2f}",  # Include power and mean value in the legend
+            marker="X",
+            zorder=3
+        )
 
+    # Add median points as green X
+    median_values = filtered_data.groupby("Power Constraint (kW)")[y_col].median()
+    for power, median in median_values.items():
+        ax.scatter(
+            [power],  # Use the power constraint as the x-coordinate
+            [median],  # Use the median value as the y-coordinate
+            color="green",  # Green color for median points
+            s=100,
+            label=f"{power} kW: Median: {median:.2f}",  # Include power and median value in the legend
+            marker="X",
+            zorder=3
+        )
 
+    # Titles and labels
+    ax.set_title(title, fontsize=14)
+    ax.set_xlabel("Power Constraint [kW]", fontsize=12)
+    ax.set_ylabel(ylabel, fontsize=12)
 
+    # Add legend
+    ax.legend(title="Legend", fontsize=12, title_fontsize=12, loc="upper right")
 
+    # Grid and layout
+    ax.grid(True, linestyle="--", alpha=0.6)
+    fig.tight_layout()
 
+    # Show the plot
+    plt.show()
 
+# Define flight levels
+flight_levels = [80, 100, 120]
 
+# Loop over flight levels and generate violin plots
+for flight_level in flight_levels:
+    # Filter the data for the current flight level
+    filtered_df = df[df["Flight Level (100x ft)"] == flight_level]
 
+    # Plot for anode pressure
+    plot_violin_pressure(
+        filtered_df,
+        y_col="pressure_anode_in_bara (Value)",
+        title=f"Anode Pressure Distribution at FL {flight_level}",
+        ylabel="Anode Pressure [bara]"
+    )
 
+    # Plot for cathode pressure
+    plot_violin_pressure(
+        filtered_df,
+        y_col="pressure_cathode_in_bara (Value)",
+        title=f"Cathode Pressure Distribution at FL {flight_level}",
+        ylabel="Cathode Pressure [bara]"
+    )
+    
+    # Plot for cathode pressure
+    plot_violin_pressure(
+        filtered_df,
+        y_col="stoich_cathode (Value)",
+        title=f"Cathode Stoichometry Distribution at FL {flight_level}",
+        ylabel="Cathode Stoichometry [-]"
+    )
+    
+# %% manuel extraction of point for H2 mass calclation
 
+import csv
 
+# Prepare the dataset
+dataset = [[df_mean, df_std], [dg_mean, dg_std], [dh_mean, dh_std]]
 
+# Prepare the output data for saving to a CSV file
+output_data = []
 
+# Print header for the table
+header = f"{'Flight Level':^15}{'Power (kW)':^15}{'Duration (h)':^15}{'H2 Mass (kg)':^15}"
+print(header)
+print("-" * 60)
+
+# Add header to the output data
+output_data.append(["Flight Level", "Power (kW)", "Duration (h)", "H2 Mass (kg)","H2 Rate (g/s)"])
+
+for df, std in dataset:
+    # Extract relevant columns for Power Constraint (kW) = 60
+    power = 60
+    if power in df.index:
+        h2_rate_mean = df.loc[power, "Hydrogen Supply Rate (g/s)"]
+        h2_rate_std = std.loc[power, "Hydrogen Supply Rate (g/s)"]
+        flight_level = int(round(df.loc[power, "Flight Level (100x ft)"], 0))  # Convert to integer
+    else:
+        print(f"{'N/A':^15}{power:^15}{'N/A':^15}{'N/A':^15}")
+        output_data.append(["N/A", power, "N/A", "N/A"])
+        continue
+
+    # Convert hydrogen supply rate from g/s to kg/h
+    hydrogen_supply_rate_kg_per_h = 2 * h2_rate_mean * 3.6  # 1 g/s = 3.6 kg/h
+
+    # Loop through each mission duration and calculate total H2 mass
+    mission_durations = [1.5]  # Mission durations in hours
+    for duration in mission_durations:
+        total_h2_mass_kg = round(hydrogen_supply_rate_kg_per_h * duration, 1)  # Multiply by mission duration
+        # Print the results in a clean, tabular format
+        print(f"{flight_level:^15}{power*2:^15}{duration:^15.1f}{total_h2_mass_kg:^15.1f}{h2_rate_mean*2:^15.3f}")
+        # Add the results to the output data
+        output_data.append([flight_level, round(power, 0), round(duration, 1), round(total_h2_mass_kg, 1), round(h2_rate_mean, 3)])
+
+# Save the output data to a CSV file
+output_file = f"h2_mass_calculation_{power}.csv"
+with open(output_file, mode="w", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerows(output_data)
+
+print(f"\nResults saved to {output_file}")
+
+        
+#save the data to a csv file
+#df.to_csv(f"h2_mass_calculation_{power}.csv", index=False)
+
+# %%
