@@ -295,8 +295,8 @@ class MenuFrame(ctk.CTkFrame):
             if len(self.model_container) == 3:
                 self.model_container.pop()  
             
-            print("uploaded File 1. Modell: ", self.model_container[0].path)
-            print("uploaded File 2. Modell: ", self.model_container[1].path)
+            print("Uploaded File 1. Model: ", self.model_container[0].path)
+            print("Uploaded File 2. Model: ", self.model_container[1].path)
        
             grids, pdps=[], []
             for model in self.model_container:
