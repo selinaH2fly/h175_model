@@ -63,6 +63,19 @@ def sort_prefilter_df(df, current_upper_bound):
     df = df[(df["current_A (Value)"] < current_upper_bound)]
     return df
 
+def calculate_median_by_power_constraint(df):
+    """
+    Groups the DataFrame by 'Power Constraint (kW)' and calculates the median for each group.
+
+    Parameters:
+    - df: DataFrame to process
+
+    Returns:
+    - DataFrame with median values for each 'Power Constraint (kW)'
+    """
+    group_columns = ["Power Constraint (kW)", "Specified Cell Count", "Flight Level (100x ft)"]
+    return df.groupby(group_columns).median().reset_index()
+
 # Split the data based on 'Specified Cell Count'
 def split_data_based_on_cell_count(df): 
     return  [group for _, group in df.groupby('Specified Cell Count')]
@@ -87,7 +100,7 @@ def change_show_plot_pipeline(dict):
     if show_plot_env is not None:
           dict.update({'show_plot': False})
 
-def analyze_data(_file_path1, saving=True):
+def analyze_data(_file_path1, saving=True, statistic_mode=False):
     
     # Load the CSV file into a DataFrame
     df1 = pd.read_csv(_file_path1)
@@ -120,6 +133,10 @@ def analyze_data(_file_path1, saving=True):
     #df1 = df1[(df1['recuperator_(t/f)'] == False)]
     df1 = sort_prefilter_df(df1, current_upper_bound)
 
+    if statistic_mode:  # Check if statistic_mode is True
+        print("Calculating median over data points grouped by 'Power Constraint (kW)'...")
+        df1 = calculate_median_by_power_constraint(df1)
+    
     if check_empty_df(df1): 
         print("df is empty after prefilter, skip plotting")
         return
@@ -200,7 +217,7 @@ def analyze_data(_file_path1, saving=True):
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [40,60,80,100,120,140,160],#[40,40,60,60,80,80,100,100,120,120,140,140,160,160],#[40,60,80,100,120,140,160], 
+    'power_range' : [40,60,80,100,120,140,150,160],#[40,40,60,60,80,80,100,100,120,120,140,140,160,160],#[40,60,80,100,120,140,160], 
     # Adjust labels for the secondary x-axis
     'names': ["C & T el. (+)", "Turbine (-)", "Reci. Pump (+)", "Coolant Pump (+)", "Stack (-)"],   
     # List of pd column names of data for components which will be considered.
@@ -220,7 +237,7 @@ def analyze_data(_file_path1, saving=True):
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [40,60,80,100,120,140,160],#[90,100,120,130,140] 
+    'power_range' : [40,60,80,100,120,140,150,160],#[90,100,120,130,140] 
     'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (*)", "Radiator (+)"],   
     'components' :  ["Power Constraint (kW)",
                   "current_A (Value)",
@@ -408,7 +425,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__8\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-60kW_455-455_80-100ft__1\optimized_parameters_40-60kW_455-455_80-100ft.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 
@@ -418,5 +435,7 @@ if __name__ == "__main__":
     # Convert 'True'/'False' string to boolean
     saving = args.saving == "True"#"True"
     
+    statistic_mode = True
+    
     # Run analyze_data as an example if the script is called directly
-    analyze_data(args.filepath, saving)
+    analyze_data(args.filepath, saving, statistic_mode)
