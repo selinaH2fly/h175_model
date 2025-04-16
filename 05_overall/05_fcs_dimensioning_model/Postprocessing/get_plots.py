@@ -389,7 +389,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
         'x_lim': [0, 700],
         'y_label': '',
         'y_lim': None,  
-        'opt_parameters' : ['cathode_rh_in_perc (Value)',
+        'opt_parameters' : [
                       'stoich_cathode (Value)',
                       'pressure_cathode_in_bara (Value)',
                       'temp_coolant_inlet_degC (Value)',
@@ -401,7 +401,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
         'vmax' : 150, 
     }
 
-    yranges = get_min_max_values_axes(['cathode_rh_in_perc',
+    yranges = get_min_max_values_axes([
                       'stoich_cathode',
                       'pressure_cathode_in_bara',
                       'temp_coolant_inlet_degC',
