@@ -262,14 +262,6 @@ def anode_dp_input_data_dict(df_dict, params_physics):
     
     input_data_dict = {}
     input_data_dict['current_A'] = df_dict['current']
-    
-    _H2_flow_NLPM = df_dict["flow_anode_h2_mfc_total"]
-    _N2_flow_NLPM = df_dict["flow_anode_n2_mfc_total"]
-    
-    input_data_dict['H2_concentration'] = [_H2_flow_NLPM / (_H2_flow_NLPM + _N2_flow_NLPM) for _H2_flow_NLPM, _N2_flow_NLPM in zip(df_dict["flow_anode_h2_mfc_total"], df_dict["flow_anode_n2_mfc_total"])]
-    input_data_dict['temp_coolant_inlet'] = df_dict['temp_coolant_inlet']
-    input_data_dict['temp_coolant_outlet'] = df_dict['temp_coolant_outlet']
-    input_data_dict['pressure_anode_inlet'] = df_dict['pressure_anode_inlet']
+    input_data_dict['H2_concentration'] = df_dict['Anode_H2_Concentration'] 
     input_data_dict['anode_stoich'] = df_dict['anode_stoich']
-
     return input_data_dict

@@ -35,8 +35,9 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     print(f"Specified Cell Count: {specified_cell_count}")
 
     # Load the trained cell voltage model from the "Trained_Models" folder
-    gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_MultiLenScale.pth"))
-
+    #gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage.pth"))
+    gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
+    
     # Load the trained cathode pressure drop model from the "Trained_Models" folder
     gpr_model_cathode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
 
@@ -78,8 +79,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
-    _params_optimization.bounds[3] = (np.array(_params_optimization.bounds[3]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
-    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
     
     for name, value, bound in zip(gpr_model_cell_voltage.feature_names, results.optimized_input, _params_optimization.bounds):
         lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"

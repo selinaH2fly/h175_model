@@ -53,9 +53,10 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
                            'Compressor Pressure Out (bara)', 'Cathode Total Airflow (g/s)','anode_flow_g_s','compressor_torque_Nm','compressor_rpm',
                            'Stack_out_pressure_bara',
                            "Stack Heat Flux (kW)", "Intercooler Heat Flux (kW)", "recuperator_heat_flux_kW","Evaporator Heat Flux (kW)","Radiator Heat Flux (kW)", "System Mass (kg)",
-                           "module_mass_kg", "fixed Mass (kg)", "power dependent Mass (kg)", "Cell dependent Mass (kg)", "H2 dependent Mass (kg)", "system_efficiency",
+                           "module_mass_kg", "fixed Mass (kg)",# "power dependent Mass (kg)",
+                           "Cell dependent Mass (kg)", "H2 dependent Mass (kg)", "system_efficiency",
                            "cathode_pressure_drop_bar", "anode_pressure_drop_bar", "thermal_pressure_drop_bar", "specific_power_kW_kg", "ambient_pressure_(Pa)", "ambient_temperature_(K)",
-                           "turbine (t/f)","recuperator_(t/f)","eol (t/f)", "weighting ([0,1])","runtime_s", "converged (t/f)"])
+                           "turbine (t/f)","recuperator_(t/f)","eol (t/f)", "weighting ([0,1])","runtime_s","iteration", "converged (t/f)"])
             writer.writerow(header)
             
         # Prepare data for export, converting relevant fields to the desired units
@@ -83,12 +84,12 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             f'{results.recuperator_heat_flux_W / 1000:.2f}',
             f'{results.evaporator_heat_flux_W / 1000:.2f}', f'{results.radiator_heat_flux_W / 1000:.2f}', 
             f'{results.system_mass_kg:.2f}',  f'{results.module_mass_kg:.2f}',
-            f'{results.fixed_mass:.2f}', f'{results.power_dependent_mass:.2f}',
+            f'{results.fixed_mass:.2f}', #f'{results.power_dependent_mass:.2f}',
             f'{results.cellcount_dependent_mass:.2f}',f'{results.H2_dependend_mass:.2f}', f'{results.system_efficiency}',
             f"{results.cathode_pressure_drop_bar:.4f}",f"{results.anode_pressure_drop_bar:.4f}", f"{results.thermal_pressure_drop_bar:.4f}", f'{results.specific_power_kW_kg:.2f}',
             f'{results.ambient_pressure_Pa:.2f}', f'{results.ambient_temperature_K:.2f}',
             f'{consider_turbine}',f'{consider_recup}', f'{end_of_life}', 
-            f'{multiobjective_weighting}', f'{results.runtime_s:.0f}', f'{results.optimization_converged}'  
+            f'{multiobjective_weighting}', f'{results.runtime_s:.0f}',f'{results.iteration:.0f}', f'{results.optimization_converged}'  
         ])
         
         # Write the data row to the CSV

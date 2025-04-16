@@ -31,6 +31,34 @@ def compute_mass_flow_anode(stoichiometry, current_A, H2_concentration=0.7, cell
     anode_flow_kg_s = anode_H2_flow_mol_s * molar_mass_H2_kg_mol + anode_N2_flow_mol_s * molar_mass_N2_kg_mol
     return anode_flow_kg_s
 
+def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
+    """
+    Annotates scatter points with 'System Power (kW)' values.
+
+    Parameters:
+        ax (matplotlib.axes.Axes): The plot axis to annotate.
+        x (pandas.Series): X-values (current in A).
+        y (pandas.Series): Y-values (pressure drop in bar).
+        system_power (pandas.Series): System power values (for annotation).
+        color (str): Text and arrow color.
+        edge_color (str): Box edge color.
+        flip (int): 1 for annotation above points, -1 for below.
+    """
+    for i in range(len(x)):
+        power_val = f"{system_power.iloc[i]:.0f}"  # Format to 1 decimal place
+        y_offset = flip * 0.1#0.0 * (y.max() - y.min())  # Dynamic vertical offset
+
+        ax.annotate(power_val, 
+                    (x.iloc[i], y.iloc[i] + y_offset),
+                    textcoords="offset points", xytext=(0, flip * 10), ha='center', 
+                    fontsize=10, color=color,
+                    bbox=dict(facecolor='white', edgecolor=edge_color, boxstyle='round,pad=0.3'),
+                    arrowprops=dict(arrowstyle='-', color=color, linewidth=0.8))
+        
+        ax.plot([x.iloc[i], x.iloc[i]],  # X-coordinates (staying at the same x-value)
+                [y.iloc[i], y.iloc[i] + y_offset],  # Y-coordinates (from point to annotation)
+                linestyle="--", color="gray")
+
 def load_and_preprocess_data(file_path):
     """Load and filter simulation data from CSV.""" 
     data = pd.read_csv(file_path)
@@ -55,20 +83,55 @@ def predict_gpr_response(gpr_model, input_data_dict_list):
 
 def plot_results(results, compute_mass_func, title, xlabel):
     """Plot GPR predictions with uncertainty."""
-    plt.figure(figsize=(12, 8))
     
+    fig, ax1 = plt.subplots(figsize=(12, 8))
     for stoich, (currents, mean_values, std_values) in results.items():
+        
         mass_flow_g_s = np.array([compute_mass_func(stoich, i) for i in currents]) * 1000
         
-        plt.plot(mass_flow_g_s, mean_values, label=f"Stoich = {stoich}", marker='o')
-        plt.fill_between(mass_flow_g_s, mean_values - 1.96 * std_values, mean_values + 1.96 * std_values, alpha=0.2)
-
+        ax1.plot(mass_flow_g_s, mean_values, label=f"Stoich = {stoich}", marker='o')
+        ax1.fill_between(mass_flow_g_s, mean_values - 1.96 * std_values, mean_values + 1.96 * std_values, alpha=0.2)
+        
+        mass_flow_g_s_series = pd.Series(mass_flow_g_s)
+        mean_values_series = pd.Series(mean_values)
+            # Loop through and annotate
+        #for mass_flow, mean_val, current in zip(mass_flow_g_s_series, mean_values_series, currents):
+        #    annotate_data(ax1, pd.Series([mass_flow]), pd.Series([mean_val]), pd.Series([current]), "k", "k", flip=1)
     
     # Enable minor ticks & grids
     plt.minorticks_on()
     plt.grid(visible=True, which='major', linestyle='-', linewidth=1)
     plt.grid(visible=True, which='minor', linestyle='--', linewidth=0.5)
     plt.xlabel(xlabel)
+    plt.ylabel("Pressure Drop (bar)")
+    plt.ylim([0.0, 0.40])
+    plt.title(title)
+    plt.legend(loc= "upper left")
+    plt.grid(True, which='both', linestyle='--', linewidth=0.5)
+    plt.show()
+    
+def plot_results_I(results, title, xlabel):
+    """Plot GPR predictions with uncertainty."""
+    
+    fig, ax1 = plt.subplots(figsize=(12, 8))
+    for stoich, (currents, mean_values, std_values) in results.items():
+        
+        #mass_flow_g_s = np.array([compute_mass_func(stoich, i) for i in currents]) * 1000
+        
+        ax1.plot(currents, mean_values, label=f"Stoich = {stoich}", marker='o')
+        ax1.fill_between(currents, mean_values - 1.96 * std_values, mean_values + 1.96 * std_values, alpha=0.2)
+        
+        #mass_flow_g_s_series = pd.Series(mass_flow_g_s)
+        #mean_values_series = pd.Series(mean_values)
+            # Loop through and annotate
+        #for mass_flow, mean_val, current in zip(mass_flow_g_s_series, mean_values_series, currents):
+        #    annotate_data(ax1, pd.Series([mass_flow]), pd.Series([mean_val]), pd.Series([current]), "k", "k", flip=1)
+    
+    # Enable minor ticks & grids
+    plt.minorticks_on()
+    plt.grid(visible=True, which='major', linestyle='-', linewidth=1)
+    plt.grid(visible=True, which='minor', linestyle='--', linewidth=0.5)
+    plt.xlabel("current [A]")
     plt.ylabel("Pressure Drop (bar)")
     plt.ylim([0.0, 0.40])
     plt.title(title)
@@ -82,9 +145,9 @@ def process_gpr_analysis(gpr_model_path, compute_mass_func, title, xlabel, is_an
     feature_names = gpr_model.feature_names
     currents = [100, 200, 300, 400, 500, 600]
     stoich_values = [1.5, 1.6, 1.7, 1.8, 1.9, 2.0]
-    temp_coolant_inlet = 60
-    temp_coolant_outlet = 65
-    pressure_anode_inlet = 1.9
+    temp_coolant_inlet = 60 #60
+    temp_coolant_outlet = 68#65
+    pressure_anode_inlet = 1.9#1.9
     pressure_cathode_inlet = 1.9
     
     results = {}
@@ -122,8 +185,9 @@ def process_gpr_analysis(gpr_model_path, compute_mass_func, title, xlabel, is_an
         mean, std_dev = predict_gpr_response(gpr_model, input_data)
         results[stoich] = (currents, mean, std_dev)
     
-    plot_results(results, compute_mass_func, title, xlabel)
-
+    #plot_results(results, compute_mass_func, title, xlabel)
+    plot_results_I(results,title, xlabel)
+    
 # Execute GPR Analysis for Cathode and Anode
 path_cathode = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\cathode_IL_3_experiment_gpr_doe_model_455_cells\gpr_model_cathode_pressure_drop.pth"
 path_cathode_tandp = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\7_experiment_gpr_doe_model_455_cells\gpr_model_cathode_pressure_drop.pth"

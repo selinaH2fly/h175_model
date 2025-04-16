@@ -1,6 +1,7 @@
 import os
 import shutil
-
+from filelock import FileLock
+import re
 import torch
 import gpytorch
 from Trained_Models.gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, GPRModelContainer
@@ -9,31 +10,28 @@ from Trained_Models.gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLen
 def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, type='training'):
     """ Creates new folder to store training and/or optimization results and writes parameters to file. """
 
-    # create folder to store data for the experiment running
-    experimentID = 1
-
-    if type == 'training':
-        dirName = "{}_gpr_doe_model_training_experiment".format(experimentID)
-    elif type == 'optimization':
-        dirName = "{}_gpr_doe_model_optimization_experiment".format(experimentID)
-    else:
+    if type not in ['training', 'optimization']:
         raise ValueError("Invalid experiment type. Choose 'training' or 'optimization'.")
 
-    # TODO: Check only for the ID, not the whole name    
-    while os.path.exists(dirName):
-        experimentID += 1
-        dirName = "{}_".format(experimentID) + dirName.split('_', 1)[1]
-    
-    #try to create a dir with the name above and be save that FileExistsError is covered for parallel batch run
-    try:
-        # Attempt to create the directory
-        os.mkdir(dirName)
+    base_suffix = f"gpr_doe_model_{type}_experiment"
+    base_path = os.getcwd()
+    lock_path = os.path.join(base_path, ".dir_creation.lock")
+    lock = FileLock(lock_path)
 
-    except FileExistsError:
-        # If directory already exists, increment the ID and try again
-        experimentID += 1
-        dirName = "{}_".format(experimentID) + dirName.split('_', 1)[1]
-        os.mkdir(dirName)
+    # Safely determine unique experimentID under a file lock
+    with lock:
+        pattern = re.compile(r"^(\d+)_gpr_doe_model_" + re.escape(type) + r"_experiment$")
+
+        existing_ids = []
+        for d in os.listdir(base_path):
+            if os.path.isdir(os.path.join(base_path, d)):
+                match = pattern.match(d)
+                if match:
+                    existing_ids.append(int(match.group(1)))
+
+        experimentID = max(existing_ids) + 1 if existing_ids else 1
+        dirName = f"{experimentID}_{base_suffix}"
+        os.mkdir(dirName)  # atomic creation
         
     shutil.copytree(os.getcwd(), os.path.join(dirName, "Sources_unzipped"),
                     ignore=shutil.ignore_patterns('*experiment*', '*consolidated*', 'archive', '.git*', 

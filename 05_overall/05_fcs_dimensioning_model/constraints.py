@@ -63,64 +63,74 @@ def nonlinear_constraint_Temperature(x, cell_voltage_model):
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
 def nlc_pressure_delta_anodeIn_cathodeOut(x, evaluate_models, cell_voltage_model):
     result_models, _ = evaluate_models(x)
-    pressure_anode_in_bara = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))
-    # pressure_anode_out_bara = pressure_anode_in_bara - result_models.anode_pressure_drop_bar
-    pressure_cathode_in_bara = (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
+    pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
+    pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
     pressure_cathode_out_bara = pressure_cathode_in_bara - result_models.cathode_pressure_drop_bar
     pressure_delta_anodeIN_cathodeOUT_bara = pressure_anode_in_bara - pressure_cathode_out_bara
-    # pressure_delta_anodeOUT_ = pressure_anode_out_bara - pressure_cathode_in_bara
-
-    # return 1 if _params_assumptions.max_stack_pressure_delta_bar >= pressure_delta_anodeIN_cathodeOUT_bara >= _params_assumptions.min_stack_pressure_delta_bar and\
-    #             _params_assumptions.max_stack_pressure_delta_bar >= pressure_delta_anodeOUT_cathodeIN_bara >= _params_assumptions.min_stack_pressure_delta_bar else -1
 
     return pressure_delta_anodeIN_cathodeOUT_bara
 
 def nlc_pressure_delta_anodeOut_cathodeIn(x, evaluate_models, cell_voltage_model):
     result_models, _ = evaluate_models(x)
-    pressure_anode_in_bara = (x[7]*np.array(cell_voltage_model.input_data_std[7]) + np.array(cell_voltage_model.input_data_mean[7]))
+    pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
     pressure_anode_out_bara = pressure_anode_in_bara - result_models.anode_pressure_drop_bar
-    pressure_cathode_in_bara = (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
-    # pressure_cathode_out_bara = pressure_cathode_in_bara - result_models.cathode_pressure_drop_bar
+    pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
     pressure_delta_anodeOUT_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_in_bara
-    # pressure_delta_anodeOUT_ = pressure_anode_out_bara - pressure_cathode_in_bara
-
-    # return 1 if _params_assumptions.max_stack_pressure_delta_bar >= pressure_delta_anodeIN_cathodeOUT_bara >= _params_assumptions.min_stack_pressure_delta_bar and\
-    #             _params_assumptions.max_stack_pressure_delta_bar >= pressure_delta_anodeOUT_cathodeIN_bara >= _params_assumptions.min_stack_pressure_delta_bar else -1
-
+    
     return pressure_delta_anodeOUT_cathodeIN_bara
 
-
+def nlc_pressure_delta_anodeIn_cathodeIn(x, evaluate_models, cell_voltage_model):
+    result_models, _ = evaluate_models(x)
+    pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
+    pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
+    pressure_delta_anodeIn_cathodeIN_bara = pressure_anode_in_bara - pressure_cathode_in_bara
+    
+    return pressure_delta_anodeIn_cathodeIN_bara
+    
+def nlc_pressure_delta_anodeOut_cathodeOut(x, evaluate_models, cell_voltage_model):
+    result_models, _ = evaluate_models(x)
+    #Anode:
+    pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
+    pressure_anode_out_bara = pressure_anode_in_bara - result_models.anode_pressure_drop_bar
+    #Cathode:
+    pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
+    pressure_cathode_out_bara = pressure_cathode_in_bara - result_models.cathode_pressure_drop_bar
+    
+    pressure_delta_anodeIn_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_out_bara
+    
+    return pressure_delta_anodeIn_cathodeIN_bara    
+    
 # %% DOE Constraints
 
-def nlc_DoE_cathode_rh(x, cell_voltage_model, alphashape_cathode_rh):
-    x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    is_inside = alphashape_cathode_rh.contains(Point(x_scaled[[0,1]]))
+#def nlc_DoE_cathode_rh(x, cell_voltage_model, alphashape_cathode_rh):
+#    x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+#    is_inside = alphashape_cathode_rh.contains(Point(x_scaled[[0,1]]))
 
-    return 1 if is_inside else -1
+#    return 1 if is_inside else -1
 
 def nlc_DoE_cathode_stoich(x, cell_voltage_model, alphashape_stoich_cathode):
     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    is_inside = alphashape_stoich_cathode.contains(Point(x_scaled[[0,2]]))
+    is_inside = alphashape_stoich_cathode.contains(Point(x_scaled[[0,1]]))
 
     return 1 if is_inside else -1
 
 def nlc_DoE_pressure_stack(x, cell_voltage_model, alphashape_pressure_cathode, alphashape_pressure_anode):
     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    is_inside_cathode = alphashape_pressure_cathode.contains(Point(x_scaled[[0,3]]))
-    is_inside_anode = alphashape_pressure_anode.contains(Point(x_scaled[[0,7]]))
+    is_inside_cathode = alphashape_pressure_cathode.contains(Point(x_scaled[[0,2]]))
+    is_inside_anode = alphashape_pressure_anode.contains(Point(x_scaled[[0,6]]))
     
     return 1 if is_inside_cathode and is_inside_anode else -1
 
 def nlc_DoE_coolant(x, cell_voltage_model, alphashape_temp_coolant_in, alphashape_temp_coolant_out):
     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    is_inside_coolant_in = alphashape_temp_coolant_in.contains(Point(x_scaled[[0,4]]))
-    is_inside_coolant_out = alphashape_temp_coolant_out.contains(Point(x_scaled[[0,5]]))
+    is_inside_coolant_in = alphashape_temp_coolant_in.contains(Point(x_scaled[[0,3]]))
+    is_inside_coolant_out = alphashape_temp_coolant_out.contains(Point(x_scaled[[0,4]]))
     
     return 1 if is_inside_coolant_in and is_inside_coolant_out else -1
 
 def nlc_DoE_anode_stoich(x, cell_voltage_model, alphashape_stoich_anode):
     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    is_inside = alphashape_stoich_anode.contains(Point(x_scaled[[0,6]]))
+    is_inside = alphashape_stoich_anode.contains(Point(x_scaled[[0,5]]))
 
     return 1 if is_inside else -1
 

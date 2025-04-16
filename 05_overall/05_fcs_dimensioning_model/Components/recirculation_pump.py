@@ -50,12 +50,12 @@ class Recirculation_Pump:
         self.power_W = None
         self.mass_kg = None
 
-        # Ensure the component is available in masses_FCM_depended; raise error if missing
-        if 'Recirculation_Pump' not in mass_estimator.masses_FCM_power_depended:
-            raise ValueError("Component 'Recirculation_Pump' not found in mass estimator's dependent masses.")
+        # # Ensure the component is available in masses_FCM_depended; raise error if missing
+        # if 'Recirculation_Pump' not in mass_estimator.masses_FCM_power_depended:
+        #     raise ValueError("Component 'Recirculation_Pump' not found in mass estimator's dependent masses.")
 
-        # Retrieve mass data from the mass_estimator instance
-        self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Recirculation_Pump']
+        # # Retrieve mass data from the mass_estimator instance
+        # self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Recirculation_Pump']
 
     def calculate_power(self)->float:
         """
@@ -166,24 +166,24 @@ class Recirculation_Pump:
 
         return pressure_drop_Pa
     
-    def calculate_mass(self)->dict:
-        """
-        Calculate predicted mass of the pump utilizing the mass_by_power_kg_kW dict of the class.
+    # def calculate_mass(self)->dict:
+    #     """
+    #     Calculate predicted mass of the pump utilizing the mass_by_power_kg_kW dict of the class.
         
-        Returns:
-        - result: A dictionary containing:
-            - "mean": Pump mass in kg based on the mean value of mass_by_power_kg_kW.
-            - "sd": Pump mass in kg based on the standard deviation of mass_by_power_kg_kW.
+    #     Returns:
+    #     - result: A dictionary containing:
+    #         - "mean": Pump mass in kg based on the mean value of mass_by_power_kg_kW.
+    #         - "sd": Pump mass in kg based on the standard deviation of mass_by_power_kg_kW.
 
 
-        """
-        pump_el_power_W = self.calculate_power()
-        pump_mass_mean_kg = self.mass_by_power_kg_kW["mean"] * pump_el_power_W / 1000
-        pump_mass_sd_kg = self.mass_by_power_kg_kW["sd"] * pump_el_power_W / 1000
-        return {
-        "mean": pump_mass_mean_kg,
-        "sd": pump_mass_sd_kg
-        }
+    #     """
+    #     pump_el_power_W = self.calculate_power()
+    #     pump_mass_mean_kg = self.mass_by_power_kg_kW["mean"] * pump_el_power_W / 1000
+    #     pump_mass_sd_kg = self.mass_by_power_kg_kW["sd"] * pump_el_power_W / 1000
+    #     return {
+    #     "mean": pump_mass_mean_kg,
+    #     "sd": pump_mass_sd_kg
+    #     }
  
 # %% Example Usage:
 # mass_estimator = Mass_Parameters()

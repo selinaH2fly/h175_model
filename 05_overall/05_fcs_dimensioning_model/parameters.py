@@ -56,7 +56,8 @@ class VariableContainer:
         "module_mass_kg",
         "ambient_pressure_Pa",
         "ambient_temperature_K",
-        "runtime_s"
+        "runtime_s",
+        "iteration"
     ])
 
     def __init__(self):
@@ -73,7 +74,7 @@ class Optimization_Parameters:
 
         # Bounds for the optimization problem TODO: make these a dictionary
         self.bounds = [ (20,  2e3),     # current_A
-                        (30,  120),     # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
+                        #(30,  120),     # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
                         (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
                         (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
                         (60,  90),      # temp_coolant_inlet_degC
@@ -82,10 +83,10 @@ class Optimization_Parameters:
                         (0.0, 2.3)]     # pressure_anode_in_barg
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
-        self.tol = 1e-4                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 2000             # maximum number of iterations
+        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
+        self.maxiter = 750             # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
-        self.recombination = 0.7        # recombination rate \in [0, 1];
+        self.recombination = 0.8        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
         self.seed = None                # set random seed for reproducibility
         self.init_cell_voltage = 0.7    # cell voltage for init population
@@ -95,6 +96,9 @@ class Optimization_Parameters:
         maxiter_env = os.getenv("PIPELINE_MAXITER")
         if maxiter_env is not None:
             self.maxiter = int(maxiter_env)
+        
+        # Switch between cross-flow and co-flow constraints:
+        self.crossflow = True 
         
 class Physical_Parameters:
      
@@ -136,8 +140,8 @@ class Assumptions:
         # Accepted: -0.55 to 0.55 bar (g)
         # Soft:     -1    to 1    bar (g)
         # Hard:     -1    to 1    bar (g)
-        self.min_stack_pressure_delta_bar = 0.05
-        self.max_stack_pressure_delta_bar = 0.450
+        self.min_stack_pressure_delta_bar = -0.550
+        self.max_stack_pressure_delta_bar = 0.550
 
 # TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:
@@ -327,42 +331,52 @@ class Tank_Parameters:
         self.fixed_mass_kg = 10 #TODO: move this to the massestimator later, Number provided by Chris B.
         self.pressure_bar = 3.5*1e5
         
+        
 class Mass_Parameters:
     def __init__(self):
         # Mass estimates for fixed mass components
         # Components with 0 will be scaled masses, resembled by the first line of each component.
-        self.masses_FCM_constants = {
+        self.masses_FCM_constants = {       # C.T.: assumption stack weight optimization = 10%
             'Stack': {'Stack': 0, 
                       'CVM': 0.5, 'SMI': 1.5, 'Hose clamps': 0.18, 'Screws': 0.09, 'HV+LV Cable': 1.20},
-            
-            'Cathode': {'Compressor': 0, 'Turbine': 0.0,
+       
+            'Cathode': {'Compressor': 10.0, 'Compressor Inverter': 4.4, 'Turbine': 0.0,
                         'Filter': 0.2, 'HFM': 0.1,  'Compressor inverter': 4.4, 'Intercooler': 1.0,'Humidifier': 1.0,
                         'Valves': 1.5, 'Drain valve': 0.05, 'Water separator': 0.2,'Cathode pressure control valve': 0.0,
                         'Sensors': 0.3, 'Silicon hoses': 0.5, 'Hose clamps': 0.12, 'Connectors': 0.8,
-                        'Screws': 0.18, 'HV+LV Cable': 0.67},
+                        'Screws': 0.18, 'HV+LV Cable': 0.67}, 
+      
+      # C.T.: Each IRIS compressor weighs 3.5 kg w/o coolant manifold and burst containment --> assumption: 5 kg each
+      # Each compressor inverter weighs 2.2 kg w/o enclosure (ok, because integrated in the HPDU 3.0)
+      # Recuperator and Intercooler incl. housing approx 1 kg according to calc from Christina V1.0 (24.03.2025)
             
-            'Anode': {'Recirculation pump': 0.0, 
+            'Anode': {'Recirculation pump': 2.0, 'Recirculation pump inverter': 1.0,
                       'Shut-Off valve': 0.2, 'Pressure control valve': 0.2, 'Water separator': 0,
                       'Particle filter': 0.2, 'Drain valve': 0.2, 'Purge valve': 0.1, 'Sensors': 0.2,
                       'Anode piping': 0.5, 'Swagelok connector': 0.28, 'Screws': 0.09, 'HV+LV Cable': 0.34},
             
-            'Thermal': {'Coolant pump': 0, 'Stack coolant': 0, 
+            'Thermal': {'Coolant pump': 2, 'Coolant pump inverter': 1, 'Stack coolant': 0, 
                         'TCV': 0.5, 'Particle filter': 0.1, 'Ionic exchanger': 1.0,'Sensors': 0.2 + 0.20,
                         'Silicone hoses': 0.5 + 0.5, 'Hose clamps': 0.12 + 0.12, 'Connectors': 0.80 + 0.80,
                         'Screws': 0.09 + 0.09, 'HV+LV Cable': 0.34 + 0, 'Expansion tank': 0.20, 'Volume flow control valve': 0.5,
                         'Other coolant': 5.0},#other coolant = Coolantother than in stack
             
-            'Other': {'FCCU': 0.5, 'Electrical connectors': 0.4, 'HDPU': 5.0, 'Frame': 2.0, 'Connectors': 1.0,
+            'Other': {'FCCU': 0.3, 'Electrical connectors': 0.4, 'HDPU': 5.0, 'Frame': 2.0, 'Connectors': 1.0,
                       'Screws': 0.27,
                       'HV+LV Cable': 0.0,
-                      'HV DCDC': 12.5,
+                      #'HV DCDC': 12.5,
                       "LV DCDC": 0.6}
+        
         }
         # Mass estimates for dependent mass components, change the values as needed
         self.masses_FCM_power_depended = {
-            'Compressor': {"mean": 0.63, "sd": 0.0},
-            'Turbine': {"mean": 0.63, "sd": 0.0}, #TODO: Turbine weight is already captured by the compressor, still massestimator needs this to initiate the class in optimisation_function.py...  
-            'Recirculation_Pump': {"mean": 4.0, "sd": 0}, # Chris Burger suggested 28.10.24
-            'Coolant pump': {"mean": 1.66, "sd": 0}#,
+            # 'Turbine': {"mean": 0.63, "sd": 0.0}, #TODO: Turbine weight is already captured by the compressor, still massestimator needs this to initiate the class in optimisation_function.py...  
+            # 'Recirculation_Pump': {"mean": 4.0, "sd": 0}, # Chris Burger suggested 28.10.24
+            # 'Coolant pump': {"mean": 1.66, "sd": 0}#,
             #'Turbine': {"mean": 0.0, "sd": 0.0},
+   #TODO: think about that when doing Herves task. 
+   #'Tank mass fraction': 40%,  
+   #'Flight radiator': ???
+   # Assumption: Mass fraction lh2 = lh2_mass/(lh2_mass+tank_empty) = 40%
+   # Anode System Inlet Pressure = 5 bara
         }
