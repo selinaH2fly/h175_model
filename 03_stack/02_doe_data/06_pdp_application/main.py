@@ -10,7 +10,7 @@ from gui.gui import App
 
 def main():
     print("Start Main..")
-    title = 'localized partial dependence analysis'
+    title = 'Interactive Partial Dependence Analysis'
     grid_resolution = 100
 
     print("Start GUI..")
