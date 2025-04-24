@@ -238,8 +238,9 @@ class MenuFrame(ctk.CTkFrame):
             for ax, model in zip(self.axes, self.model_container):
                 ax.legend([model.path], loc="upper right")  # Use the model's file path as the legend entry
         else:
-            model_name =self.model_container.path.split("/")[-1].split(".")[0]  # Extract the file name without extension
-            self.axes[0].legend([model_name], loc="upper right")  # Use the model's file path as the legend entry
+            model_name = self.model_container.path.split("/")[-1].split(".")[0]  # Extract the file name without extension
+            for ax in self.axes:  # Iterate over all subplots
+                ax.legend([model_name], loc="upper right")  # Add the legend to each subplot
 
         return grids, pdps
     
