@@ -1,4 +1,3 @@
-
 import tkinter as tk
 import customtkinter as ctk
 
@@ -224,12 +223,24 @@ class MenuFrame(ctk.CTkFrame):
            plot_frame.menu = self
            plot_frame._create_canvas_and_toolbar(self.fig, inner_frame)
 
-    def _calc_and_plot_pdp(self, model = None):
+    def _calc_and_plot_pdp(self, model=None):
         if model is None:
             grids, pdps = self.pdp_plotter.calc_pdp(self.model_container)
-            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
+            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)
         else:
             grids, pdps = self.pdp_plotter.calc_pdp(model)
+
+        # Add legend entries for each model
+        # Extract the name of the model from the file path
+        # and use it as the legend entry
+        
+        if self.second_model == 1:
+            for ax, model in zip(self.axes, self.model_container):
+                ax.legend([model.path], loc="upper right")  # Use the model's file path as the legend entry
+        else:
+            model_name =self.model_container.path.split("/")[-1].split(".")[0]  # Extract the file name without extension
+            self.axes[0].legend([model_name], loc="upper right")  # Use the model's file path as the legend entry
+
         return grids, pdps
     
     def _ensure_list(self, obj, get_first=False):
@@ -283,6 +294,7 @@ class MenuFrame(ctk.CTkFrame):
             self._calc_and_plot_pdp()
             self._create_feature_scroll_menu(scroll_frame)
             self._create_pdp_plot(self.plot_frame)
+
         if self.second_model == 1:
             input_normalized, input_denormalized = self._initialize_model_container(path)
             if self._check_models_for_diff_features(): 
@@ -295,8 +307,8 @@ class MenuFrame(ctk.CTkFrame):
             if len(self.model_container) == 3:
                 self.model_container.pop()  
             
-            print("Uploaded File 1. Model: ", self.model_container[0].path)
-            print("Uploaded File 2. Model: ", self.model_container[1].path)
+            print("Uploaded File, 1. Model: ", self.model_container[0].path)
+            print("Uploaded File, 2. Model: ", self.model_container[1].path)
        
             grids, pdps=[], []
             for model in self.model_container:
@@ -382,7 +394,7 @@ class App(ctk.CTk):
             menu_frame = MenuFrame(self,self.plot_title, self.grid_resolution, plot_frame )
             menu_frame.grid(column=0, row=0, rowspan=2, sticky="nsew", padx=10, pady=10)
 
-            
+
 
 
 
