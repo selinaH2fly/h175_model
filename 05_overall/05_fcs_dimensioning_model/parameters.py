@@ -84,7 +84,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 750             # maximum number of iterations
+        self.maxiter = 500             # maximum number of iterations
         self.popsize = 30               # population size for the evolutionary algorithm
         self.recombination = 0.8        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
@@ -140,8 +140,8 @@ class Assumptions:
         # Accepted: -0.55 to 0.55 bar (g)
         # Soft:     -1    to 1    bar (g)
         # Hard:     -1    to 1    bar (g)
-        self.min_stack_pressure_delta_bar = -0.550
-        self.max_stack_pressure_delta_bar = 0.550
+        self.min_stack_pressure_delta_bar = 0.05
+        self.max_stack_pressure_delta_bar = 0.450
 
 # TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:

@@ -5,7 +5,13 @@ import numpy as np
 
 #%% define functions:
 def filter_data(df,FL,recup):
-    filtered_df = df[(df['converged (t/f)'] == True)& (df["recuperator_(t/f)"] == recup) & (df["Flight Level (100x ft)"] == FL)]
+    filtered_df = df[(df['converged (t/f)'] == True)& 
+                     (df["recuperator_(t/f)"] == recup) & 
+                     (df["Flight Level (100x ft)"] == FL)]
+    # Remove columns with boolean data type
+    filtered_df = filtered_df.loc[:, ~filtered_df.dtypes.eq(bool)]
+    # filter for power consttrain above 10 kW:
+    filtered_df = filtered_df[filtered_df["Power Constraint (kW)"] >= 20]
     return filtered_df.sort_values(by="Power Constraint (kW)")
 
 def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
@@ -22,7 +28,7 @@ def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
         flip (int): 1 for annotation above points, -1 for below.
     """
     for i in range(len(x)):
-        power_val = f"{system_power.iloc[i]:.1f}"  # Format to 1 decimal place
+        power_val = f"{system_power.iloc[i]:.0f}"  # Format to 1 decimal place
         y_offset = flip * 0.08 * (y.max() - y.min())  # Dynamic vertical offset
 
         ax.annotate(power_val, 
@@ -58,6 +64,33 @@ def condense_data(df, use=True):
 
     return condensed_mean_df, condensed_std_df
 
+def condense_data_median_IQR(df, use=True):
+    if not use:
+        return df, pd.DataFrame()
+
+    grouped = df.groupby("Power Constraint (kW)")
+    mean_df_list = []
+    iqr_df_list = []
+
+    for group_val, group in grouped:
+        mean_row = group.median(numeric_only=True)
+        mean_row["Power Constraint (kW)"] = group_val  # re-attach group label
+        mean_df_list.append(mean_row)
+
+        # Calculate the IQR for the group
+        if len(group) > 1:
+            q75 = group.quantile(0.75, numeric_only=True)
+            q25 = group.quantile(0.25, numeric_only=True)
+            iqr_row = q75 - q25
+        else:
+            iqr_row = pd.Series(0.0, index=group.select_dtypes(include='number').columns)
+        iqr_row["Power Constraint (kW)"] = group_val
+        iqr_df_list.append(iqr_row)
+
+    condensed_mean_df = pd.DataFrame(mean_df_list).set_index("Power Constraint (kW)")
+    condensed_iqr_df = pd.DataFrame(iqr_df_list).set_index("Power Constraint (kW)")
+
+    return condensed_mean_df, condensed_iqr_df
 
 
 def add_errorbars(ax, df_mean, df_std, x_col, y_col, orientation="vertical", **kwargs):
@@ -126,23 +159,29 @@ def add_errorbars(ax, df_mean, df_std, x_col, y_col, orientation="vertical", **k
 #csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-160kW_455-455_120-120ft__7\optimized_parameters_20-160kW_455-455_120-120ft.csv"
  
 # big run over weekend: IRIS, regular, FL120 
-#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__4\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+#csv_file_path1 = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__4\optimized_parameters_40-160kW_455-455_120-120ft.csv"
 
 #Big run: IRIS, accepted, FL120
-#csv_file_path =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__8\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+csv_file_path1 =r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__8\optimized_parameters_40-160kW_455-455_120-120ft.csv"
 
 #Big run: IRIS, accepted, FL120, Co-flow:
-csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__9\optimized_parameters_40-160kW_455-455_120-120ft.csv"
+#csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__9\optimized_parameters_40-160kW_455-455_120-120ft.csv"
 
 #Big run_ IRIS, regular, FL12 Co-flow:   
 #csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_120-120ft__10\optimized_parameters_40-160kW_455-455_120-120ft.csv"
 
+#%%
 #Big run with FL changes:
-csv_file_path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-60kW_455-455_80-100ft__1\optimized_parameters_40-60kW_455-455_80-100ft.csv"    
-
+#csv_file_path1 = r"S:\01_Python\01_TOS\14_ Refined_Stack_Operating_Limits_Crossflow\optimized_parameters_10-160kW_455-455_0-120ft.csv"
+#big run with further fl0 and 40:
+#csv_file_path2 = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_0-40ft__1\optimized_parameters_40-160kW_455-455_0-40ft.csv"
+#run low powers different FL
+#csv_file_path2 = r"S:\01_Python\01_TOS\14_ Refined_Stack_Operating_Limits_Crossflow\optimized_parameters_10-160kW_455-455_0-120ft.csv"
 # Process the data:
-df = pd.read_csv(csv_file_path)    
-
+df = pd.read_csv(csv_file_path1)    
+#load second csv and append to first:
+#df2 = pd.read_csv(csv_file_path2)
+#df = pd.concat([df1, df2], ignore_index=True)
 # add columns to df which can be generated:
 df["pressure_cathode_out_bara"] = df["pressure_cathode_in_bara (Value)"] - df["cathode_pressure_drop_bar"]
 df["pressure_anode_out_bara"] = df["pressure_anode_in_bara (Value)"] - df["anode_pressure_drop_bar"]    
@@ -150,8 +189,10 @@ df["pressure_anode_out_bara"] = df["pressure_anode_in_bara (Value)"] - df["anode
 df["pressure_Ain_Cout"] = df["pressure_anode_in_bara (Value)"] - df["pressure_cathode_out_bara"]
 df["pressure_Aout_Cin"] = df["pressure_anode_out_bara"] - df["pressure_cathode_in_bara (Value)"]
 
-filtered_df = filter_data(df,80, True)
-filtered_dg = filter_data(df,100, True)
+#filtered_di = filter_data(df,0, True)
+#filtered_dj = filter_data(df,40, True)
+#filtered_df = filter_data(df,80, True)
+#filtered_dg = filter_data(df,100, True)
 filtered_dh = filter_data(df,120, True)
 
 #correct compressor_massflow if compressor map was None:
@@ -159,14 +200,35 @@ filtered_dh = filter_data(df,120, True)
 
 #filtered_df = filtered_df[filtered_df["current_A (Value)"] <= 600]
 
-df_mean, df_std = condense_data(filtered_df)
-dg_mean, dg_std = condense_data(filtered_dg)
-dh_mean, dh_std = condense_data(filtered_dh)
+#If you want to use the mean and std of the data, use this:
+#df_mean, df_std = condense_data(filtered_df)
+#dg_mean, dg_std = condense_data(filtered_dg)
+#dh_mean, dh_std = condense_data(filtered_dh)
 
-dataset = [[df_mean, df_std],[dg_mean, dg_std],[dh_mean, dh_std]]
+#If you want to use the median and IQR of the data, use this:
+#di_mean, di_std = condense_data_median_IQR(filtered_di)
+#dj_mean, dj_std = condense_data_median_IQR(filtered_dj)
+#df_mean, df_std = condense_data_median_IQR(filtered_df)
+#dg_mean, dg_std = condense_data_median_IQR(filtered_dg)
+dh_mean, dh_std = condense_data_median_IQR(filtered_dh)
+
+#dataset = [[di_mean, di_std],[dh_mean, dh_std]]#,[dj_mean, dj_std]
+dataset = [#[di_mean, di_std],
+           #[dj_mean, dj_std],
+           #[df_mean, df_std],
+           #[dg_mean, dg_std],
+           [dh_mean, dh_std],
+           ]#
 
 use_error_bars = True
 xmax = 660
+
+#save the created dataframes to csv:
+#round to 2 digits:
+#df_mean = df_mean.round(2)
+#df_mean.to_csv(r"S:\01_Python\01_TOS\14_ Refined_Stack_Operating_Limits_Crossflow\median_data_plotted.csv", index=False)
+#dg_mean.to_csv(r"S:\01_Python\01_TOS\14_ Refined_Stack_Operating_Limits_Crossflow\median_data_plotted.csv", index=False)
+#dh_mean.round(2).to_csv(r"S:\01_Python\01_TOS\14_ Refined_Stack_Operating_Limits_Crossflow\median_data_plotted.csv", index=False)
 
 # %% Plot the anode pressure in and outs
 
@@ -211,8 +273,8 @@ for data, std in dataset:
     plt.locator_params(axis='x', nbins=16)
     plt.locator_params(axis='y', nbins=24)
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"Anode in and out pressure at FL {flight_level}, {recup}")
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Anode in and out pressure at FL {flight_level}, ")#{recup}")
     #ax1.set_xlim([0,650])
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.set_xlabel("Current [A]")
@@ -271,8 +333,8 @@ for data, std in dataset:
     plt.locator_params(axis='x', nbins=16)
     plt.locator_params(axis='y', nbins=24)
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"Cathode in and out pressure at FL {flight_level}, {recup}")
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Cathode in and out pressure at FL {flight_level}")
     ax1.set_xlim([0,xmax])
     ax1.grid(True, linestyle='--', alpha=0.6)
     ax1.set_xlabel("Current [A]")
@@ -340,8 +402,8 @@ for data, std in dataset:
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"Anode & Cathode Pressure Drop at FL {flight_level}, {recup}", fontsize=14)
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Anode & Cathode Pressure Drop at FL {flight_level}", fontsize=14)
     ax1.set_xlabel("Current [A]", fontsize=12)
     ax1.set_ylabel("Pressure Drop [bar]", fontsize=12)
 
@@ -399,8 +461,8 @@ for data, std in dataset:
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"Cathode corrected massflow FL {flight_level}, {recup}", fontsize=14)
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Cathode corrected massflow FL {flight_level}", fontsize=14)
     ax1.set_xlabel("Current [A]", fontsize=12)
     ax1.set_ylabel("Corrected Massflog [g/s]", fontsize=12)
 
@@ -470,7 +532,7 @@ for data, std in dataset:
                      arrowprops=dict(arrowstyle='-', color='blue', linewidth=0.8))
         
         
-    ax1.hlines(0, 0, 600, 'k')
+    #ax1.hlines(0, 0, 600, 'k')
     ax1.hlines(0.550, 0, 600, 'tab:red', "--")
     ax1.hlines(-0.550, 0, 600, 'tab:red', "--")
     
@@ -480,8 +542,8 @@ for data, std in dataset:
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"Pressure difference between Anode and Cathode in and outputs FL {flight_level}, {recup}", fontsize=14)
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Pressure difference between Anode and Cathode in and outputs FL {flight_level}", fontsize=14)
     ax1.set_xlabel("Current [A]", fontsize=12)
     ax1.set_ylabel("Pressure [bar]", fontsize=12)
 
@@ -610,8 +672,8 @@ for df, std in dataset:
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"FL {flight_level}, {recup}", fontsize=14)
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"FL {flight_level}", fontsize=14)
     ax1.set_xlabel("Current [A]", fontsize=12)
     ax1.set_ylabel("Massflow [g/s]", fontsize=12)
 
@@ -760,9 +822,9 @@ class Compressor_Parameters:
         ax1.grid(True, linestyle='--', alpha=0.6)
         ax1.set_xlim([0,140])
         ax1.set_ylim([0,7])
-        recup = "w/o recuperator" if operating_points["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+        #recup = "w/o recuperator" if operating_points["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
         flight_level = operating_points["Flight Level (100x ft)"].iloc[0]
-        plt.title(f"Compressor Map at FL {flight_level}, {recup}")
+        plt.title(f"Compressor Map at FL {flight_level}")
         plt.tight_layout()
 
         # Display the plot
@@ -844,8 +906,8 @@ for data, std in dataset:
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"Cathode Stoichiometry at FL {flight_level}, {recup}", fontsize=14)
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Cathode Stoichiometry at FL {flight_level}", fontsize=14)
     ax1.set_xlabel("Current [A]", fontsize=12)
     ax1.set_ylabel("Stoichiometry", fontsize=12)
 
@@ -912,9 +974,9 @@ for df, std in dataset:
     ax1.yaxis.set_major_locator(plt.MaxNLocator(21))
 
     # Titles and labels
-    flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"Anode Stoichiometry at FL {flight_level}, {recup}", fontsize=14)
+    flight_level = df["Flight Level (100x ft)"].iloc[0]
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Anode Stoichiometry at FL {flight_level}", fontsize=14)
     ax1.set_xlabel("Current [A]", fontsize=12)
     ax1.set_ylabel("Stoichiometry", fontsize=12)
 
@@ -989,8 +1051,8 @@ for df, std in dataset:
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"Compressor and Turbine Shaft Powers at FL {flight_level}, {recup}", fontsize=14)
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"Compressor and Turbine Shaft Powers at FL {flight_level}", fontsize=14)
     ax1.set_xlabel("Current [A]", fontsize=12)
     ax1.set_ylabel("Power [kw]", fontsize=12)
 
@@ -1050,8 +1112,8 @@ for data, std in dataset:
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"at FL {flight_level}, {recup}", fontsize=14)
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"at FL {flight_level}", fontsize=14)
     ax1.set_xlabel("Current [A]", fontsize=12)
     ax1.set_ylabel("system_efficiency", fontsize=12)
 
@@ -1111,8 +1173,8 @@ for data, std in dataset:
 
     # Titles and labels
     flight_level = data["Flight Level (100x ft)"].iloc[0]
-    recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
-    plt.title(f"at FL {flight_level}, {recup}", fontsize=14)
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"at FL {flight_level}", fontsize=14)#, {recup}
     ax1.set_xlabel("System Net Power [kW]", fontsize=12)
     ax1.set_ylabel("Hydrogen Supply Rate [g/s]", fontsize=12)
 
@@ -1676,4 +1738,74 @@ print(f"\nResults saved to {output_file}")
 #save the data to a csv file
 #df.to_csv(f"h2_mass_calculation_{power}.csv", index=False)
 
+
+
+# %% Plot whatever vs current:
+# pressure_anode_in_bara (Value)	
+# pressure_cathode_in_bara (Value)
+# temp_coolant_inlet_degC (Value)	
+# temp_coolant_outlet_degC (Value)	
+# stoich_cathode (Value)
+# stoich_anode (Value)
+#anode_pressure_drop_bar
+#cathode_pressure_drop_bar
+column_name= "temp_coolant_outlet_degC (Value)"
+
+for data, std in dataset:
+    flight_level = data["Flight Level (100x ft)"].iloc[0]
+    # Extract relevant columns from the filtered data
+    #export columns current_A and pressure_cathode_in_bara (Value) as excel file for each FL:
+    data[["System Power (kW)","current_A (Value)",column_name]].round(2).to_excel(rf"S:\01_Python\01_TOS\14_ Refined_Stack_Operating_Limits_Crossflow\median_data_plotted_FL{flight_level:.0f}_{column_name}.xlsx", index=False)
+
+    x = data['current_A (Value)']
+    y = data[column_name]
+
+    # Create the figure and axes
+    fig, ax1 = plt.subplots(figsize=(12, 8))
+
+    # Plot
+    ax1.plot(x, y, label='Anode in', color='k', linewidth=2, zorder=0)
+    sc1 = ax1.scatter(x, y, 
+                linewidth=1, zorder=1,
+                c=data['System Power (kW)'],
+                cmap='jet', s=120, edgecolor='black')
+    
+    annotate_data(ax1, x, y, 
+                  data['System Power (kW)'], "k", "k", 1)
+    
+    #annotate_data(ax1, x, y, 
+    #              data['System Power (kW)'],"tab:blue", "tab:blue", -1)
+    
+    if use_error_bars:
+        add_errorbars(ax1, data, std, "current_A (Value)", column_name)
+        
+    # Add colorbar
+    cbar = plt.colorbar(sc1, ax=ax1, label="System Power (kW)", pad=0.02)
+    cbar.ax.tick_params(labelsize=12)
+    #sc1.set_clim(20, 140)
+    
+    plt.locator_params(axis='x', nbins=16)
+    plt.locator_params(axis='y', nbins=24)
+    
+    #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+    plt.title(f"{column_name} at FL {flight_level}")#{recup}")
+    #ax1.set_xlim([0,650])
+    ax1.grid(True, linestyle='--', alpha=0.6)
+    ax1.set_xlabel("Current [A]")
+    ax1.set_ylabel("Temperature [°C]")
+
+    # Add legends for both axes
+    #ax1.legend(loc='upper left', fontsize=12)
+    ax1.set_ylim([55,75])
+    ax1.set_xlim([0,xmax])
+    #vertical line at 600 A
+    ax1.axvline(x=600, color='tab:red', linestyle='--', linewidth=2, label='600 A')
+    #red shaded area starting at 600 A
+    ax1.fill_betweenx(ax1.get_ylim(), 600, xmax, color='tab:red', alpha=0.2, label='600 A limit')
+    # Title and layout adjustments
+    #fig.suptitle('Compressor Metrics vs System Power (Filtered)', fontsize=16, weight='bold')
+    #fig.tight_layout(rect=[0, 0, 1, 0.95])  # Leave space for the title
+    #fig.subplots_adjust(right=1.2)
+    plt.show()
+    plt.close(fig)
 # %%

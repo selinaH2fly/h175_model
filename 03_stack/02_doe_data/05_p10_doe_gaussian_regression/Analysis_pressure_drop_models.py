@@ -13,23 +13,23 @@ from file_handling import load_gpr_model
 # Instantiate parameters
 params_physics = parameters.Physical_Parameters()
 
-def compute_mass_flow_cathode(stoichiometry, current_A, cellcount=455):
-    """Compute mass flow rate in kg/s."""
-    molar_mass = CP.PropsSI('M', 'Air')
-    air_flow_mol_s = (current_A * cellcount * stoichiometry) / (4 * physical_constants['Faraday constant'][0] * params_physics.oxygen_mol_fraction)
-    return air_flow_mol_s * molar_mass
+# def compute_mass_flow_cathode(stoichiometry, current_A, cellcount=455):
+#     """Compute mass flow rate in kg/s."""
+#     molar_mass = CP.PropsSI('M', 'Air')
+#     air_flow_mol_s = (current_A * cellcount * stoichiometry) / (4 * physical_constants['Faraday constant'][0] * params_physics.oxygen_mol_fraction)
+#     return air_flow_mol_s * molar_mass
 
-def compute_mass_flow_anode(stoichiometry, current_A, H2_concentration=0.7, cellcount=455):
-    """Compute mass flow rate in g/s."""
-    molar_mass_H2_kg_mol = CP.PropsSI('M', 'H2')
-    molar_mass_N2_kg_mol = CP.PropsSI('M', 'N2')
+# def compute_mass_flow_anode(stoichiometry, current_A, H2_concentration=0.7, cellcount=455):
+#     """Compute mass flow rate in g/s."""
+#     molar_mass_H2_kg_mol = CP.PropsSI('M', 'H2')
+#     molar_mass_N2_kg_mol = CP.PropsSI('M', 'N2')
     
-    anode_H2_flow_mol_s = (current_A * cellcount * stoichiometry) / (2 * physical_constants['Faraday constant'][0] * H2_concentration)
+#     anode_H2_flow_mol_s = (current_A * cellcount * stoichiometry) / (2 * physical_constants['Faraday constant'][0] * H2_concentration)
     
-    anode_N2_flow_mol_s = anode_H2_flow_mol_s * (1 / H2_concentration - 1)
+#     anode_N2_flow_mol_s = anode_H2_flow_mol_s * (1 / H2_concentration - 1)
     
-    anode_flow_kg_s = anode_H2_flow_mol_s * molar_mass_H2_kg_mol + anode_N2_flow_mol_s * molar_mass_N2_kg_mol
-    return anode_flow_kg_s
+#     anode_flow_kg_s = anode_H2_flow_mol_s * molar_mass_H2_kg_mol + anode_N2_flow_mol_s * molar_mass_N2_kg_mol
+#     return anode_flow_kg_s
 
 def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
     """
@@ -139,11 +139,11 @@ def plot_results_I(results, title, xlabel):
     plt.grid(True, which='both', linestyle='--', linewidth=0.5)
     plt.show()
 
-def process_gpr_analysis(gpr_model_path, compute_mass_func, title, xlabel, is_anode=False):
+def process_gpr_analysis(gpr_model_path, title, xlabel, is_anode=False):
     """Load model, prepare data, predict, and plot results."""
     gpr_model = load_gpr_model(gpr_model_path)
     feature_names = gpr_model.feature_names
-    currents = [100, 200, 300, 400, 500, 600]
+    currents = [0, 100, 200, 300, 400, 500, 600]
     stoich_values = [1.5, 1.6, 1.7, 1.8, 1.9, 2.0]
     temp_coolant_inlet = 60 #60
     temp_coolant_outlet = 68#65
@@ -198,16 +198,16 @@ path_anode_tandp = r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regres
 # process_gpr_analysis(path_cathode, lambda s, c: compute_mass_flow_cathode(s, c), 
 #                       "Cathode Pressure Drop vs. Cathode Flow, without t and p", "Air Mass Flow (g/s)")
 
-process_gpr_analysis(path_cathode_tandp, lambda s, c: compute_mass_flow_cathode(s, c), 
-                      "Cathode Pressure Drop vs. Cathode Flow with p and t", "Air Mass Flow (g/s)")
+process_gpr_analysis(path_cathode_tandp, 
+                      "Cathode Pressure Drop vs. Current", "Air Mass Flow (g/s)")
 
 
 # process_gpr_analysis(path_anode, lambda s, c: compute_mass_flow_anode(s, c), 
 #                     "Anode Pressure Drop vs. Anode Flow, fixed ratio 70/30", "Anode Flow (g/s)", 
 #                     is_anode=True)
 
-process_gpr_analysis(path_anode_tandp, lambda s, c: compute_mass_flow_anode(s, c), 
-                      "Anode Pressure Drop vs. Anode Flow, fixed H2 ratio 70/30", "Anode Flow (g/s)", 
+process_gpr_analysis(path_anode_tandp,
+                      "Anode Pressure Drop vs. Current, fixed H2 ratio 70/30", "Anode Flow (g/s)", 
                       is_anode=True)
 
 

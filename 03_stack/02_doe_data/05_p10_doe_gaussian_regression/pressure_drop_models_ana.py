@@ -1,3 +1,4 @@
+#%%
 import os
 import torch
 import gpytorch
@@ -175,16 +176,17 @@ else:
     # Load the saved model
     #gpr_model = load_gpr_model("gpr_model_anode_pressure_drop.pth")
         #newly trained anode model:
-    gpr_model = load_gpr_model(r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\4_experiment_gpr_doe_model_455_cells\gpr_model_anode_pressure_drop.pth")
+    gpr_model = load_gpr_model(r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\Trained_Models\gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
+    #"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\4_experiment_gpr_doe_model_455_cells\gpr_model_anode_pressure_drop.pth")
         #traint with more features
     #gpr_model = load_gpr_model(r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\6_experiment_gpr_doe_model_455_cells\gpr_model_anode_pressure_drop.pth")
     
     # Specify the input data
     feature_names = gpr_model.feature_names
     
-    path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_0-0ft__4\optimized_parameters_40-160kW_455-455_0-0ft.csv"
-    simulated_data = pd.read_csv(path)
-    simulated_data = simulated_data[simulated_data["converged (t/f)"] == True]
+    #path = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-160kW_455-455_0-0ft__4\optimized_parameters_40-160kW_455-455_0-0ft.csv"
+    #simulated_data = pd.read_csv(path)
+    #simulated_data = simulated_data[simulated_data["converged (t/f)"] == True]
     
     # Define test values for feature 1 (current) and steady values for feature 2 (stoich)
     currents = [100, 200, 300, 400, 500, 600]
@@ -270,7 +272,8 @@ else:
         #newly trained anode model:
     #gpr_model = load_gpr_model(r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\4_experiment_gpr_doe_model_455_cells\gpr_model_anode_pressure_drop.pth")
         #traint with more features
-    gpr_model = load_gpr_model(r"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\6_experiment_gpr_doe_model_455_cells\gpr_model_anode_pressure_drop.pth")
+    gpr_model = load_gpr_model(r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\Trained_Models\gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
+                               #"C:\dev\H175\03_stack\02_doe_data\05_p10_doe_gaussian_regression\6_experiment_gpr_doe_model_455_cells\gpr_model_anode_pressure_drop.pth")
     
     # Specify the input data
     feature_names = gpr_model.feature_names
