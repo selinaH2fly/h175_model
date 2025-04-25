@@ -77,8 +77,8 @@ class Optimization_Parameters:
                         #(30,  120),     # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
                         (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
                         (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (60,  90),      # temp_coolant_inlet_degC
-                        (60,  90),      # temp_coolant_outlet_degC
+                        (60,  95),      # temp_coolant_inlet_degC
+                        (60,  105),      # temp_coolant_outlet_degC
                         (1.5, 10),      # stoich_anode
                         (0.0, 2.3)]     # pressure_anode_in_barg
         
@@ -98,7 +98,8 @@ class Optimization_Parameters:
             self.maxiter = int(maxiter_env)
         
         # Switch between cross-flow and co-flow constraints:
-        self.crossflow = True 
+        self.crossflow = True
+        self.stack_model = "LT" 
         
 class Physical_Parameters:
      
