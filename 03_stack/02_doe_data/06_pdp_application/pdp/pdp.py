@@ -20,10 +20,8 @@ class PartialDependencePlotter(Modelcontainer):
         self.first_plot_done = False
 
 
-
     def set_default_values(self, data: dict) -> dict:
         return ({key: round((value[0] + value[1]) / 2, 2) for key, value in data.items()})
-
 
 
     def normalize_tensor(self, array, normalization): 
@@ -41,7 +39,7 @@ class PartialDependencePlotter(Modelcontainer):
         axes = axes.flatten()
 
         fig.subplots_adjust(hspace=0.2)
-        fig.suptitle(title)
+        # fig.suptitle(title)
         for ax, name in zip(axes, model.model.feature_names):  
             ax.set_xlabel(f"{name}")
             ax.set_ylabel(f'{self.target}')
@@ -81,9 +79,9 @@ class PartialDependencePlotter(Modelcontainer):
   
 
                 
-    def _update_plot(self, ax, grid, pred, curr_value, col, count):
-            extra_y = np.interp(curr_value, grid, pred)  
-            ax.scatter(curr_value, extra_y, color=col, label=f'{count}. Modell ({curr_value:.2f}, {extra_y:.4f})', zorder=3)
+    def _update_plot(self, ax, grid, pred, curr_value, col, model_name):
+            extra_y = np.interp(curr_value, grid, pred)
+            ax.scatter(curr_value, extra_y, color=col, label=model_name, zorder=3)
 
             ax.plot(grid, pred, color=col)
             #ax.plot(curr_value, extra_y, marker='o', color=COLORS['highlight'])
@@ -97,24 +95,22 @@ class PartialDependencePlotter(Modelcontainer):
                 for item in items:
                     item.remove()
 
-    def plot_pdps(self, grids, pdps, axes, figure):
-        color=[COLORS['plot1'], COLORS['plot2']]
-        count=1
+    def plot_pdps(self, grids, pdps, model_names, axes, figure):
+        colors=[COLORS['plot1'], COLORS['plot2']]
         # prüfung schlecht, weil wenn model mit nur 2 features geht da da rein 
         if len(grids) == 2:
-            for grid1, pdp1, col in zip(grids, pdps, color):
+            for grid1, pdp1, model_name, color in zip(reversed(grids), reversed(pdps), reversed(model_names), colors):
                 for ax, grid, pred, curr_value in zip(axes, grid1, pdp1, self.input.values()): 
                     if self.first_plot_done: 
                         self._remove_plots(ax, second_model=True)     
-                    self._update_plot(ax, grid, pred, curr_value, col, count)
+                    self._update_plot(ax, grid, pred, curr_value, color, model_name=model_name)
                     ax.legend()
-                count+=1
                 self.first_plot_done = True
 
         else:
             for ax, grid, pred, curr_value in zip(axes, grids, pdps, self.input.values()): 
                     self._remove_plots(ax, second_model=False)
-                    self._update_plot(ax, grid, pred, curr_value, color[0], count)
+                    self._update_plot(ax, grid, pred, curr_value, colors[0], model_names[0])
                     ax.legend()
 
             self.first_plot_done = False

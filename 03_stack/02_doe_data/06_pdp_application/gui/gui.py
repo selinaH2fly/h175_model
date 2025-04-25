@@ -1,4 +1,3 @@
-
 import tkinter as tk
 import customtkinter as ctk
 
@@ -130,18 +129,18 @@ class MenuFrame(ctk.CTkFrame):
         slider.set(current_value) 
         self._update_label_slider_value(current_value, name)
         self._update_plot()
-
-
     
     def _update_plot(self):
         self.pdp_plotter.input = self.slider_dict
         if self.second_model == 1:
-            grids, pdps = [], []
+            grids, pdps, model_names = [], [], []
             for model in self.model_container:
                 grid, pdp = self._calc_and_plot_pdp(model)
+                model_name = model.path.split("/")[-1].split(".")[0]
                 grids.append(grid)
                 pdps.append(pdp)
-            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
+                model_names.append(model_name)
+            self.pdp_plotter.plot_pdps(grids=grids, pdps=pdps, model_names=model_names, axes=self.axes, figure=self.fig)
 
         else:
             self._calc_and_plot_pdp()
@@ -211,11 +210,13 @@ class MenuFrame(ctk.CTkFrame):
         self.pdp_plotter = self._ensure_list(self.pdp_plotter)
 
         if self.second_model == 0:
-            self.pdp_plotter.insert(0,PartialDependencePlotter('voltage', grid_resolution, feature_ranges, input))
+            self.pdp_plotter.insert(0,PartialDependencePlotter(target='voltage', grid_resolution=grid_resolution,
+                                                               feature_ranges=feature_ranges, input=input))
         else:
             if len(self.pdp_plotter) == 2:
                 self.pdp_plotter.pop() 
-            self.pdp_plotter.insert(0, PartialDependencePlotter('voltage', grid_resolution, feature_ranges, input))
+            self.pdp_plotter.insert(0,PartialDependencePlotter(target='voltage', grid_resolution=grid_resolution,
+                                                               feature_ranges=feature_ranges, input=input))
 
 
     def _create_pdp_plot(self, plot_frame):
@@ -224,12 +225,16 @@ class MenuFrame(ctk.CTkFrame):
            plot_frame.menu = self
            plot_frame._create_canvas_and_toolbar(self.fig, inner_frame)
 
-    def _calc_and_plot_pdp(self, model = None):
+    def _calc_and_plot_pdp(self, model=None):
         if model is None:
+            model_names = []
+            model_name = self.model_container.path.split("/")[-1].split(".")[0]
+            model_names.append(model_name)
             grids, pdps = self.pdp_plotter.calc_pdp(self.model_container)
-            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
+            self.pdp_plotter.plot_pdps(grids=grids, pdps=pdps, model_names=model_names, axes=self.axes, figure=self.fig)
         else:
             grids, pdps = self.pdp_plotter.calc_pdp(model)
+
         return grids, pdps
     
     def _ensure_list(self, obj, get_first=False):
@@ -265,11 +270,12 @@ class MenuFrame(ctk.CTkFrame):
             return
         
         print(f"uploaded File: {path}")
+
         if self.second_model == 0: 
             #self._clear_lists()
 
             input_normalized, input_denormalized = self._initialize_model_container(path)
-            self._initialize_pdp_plotter(self.grid_resolution)
+            self._initialize_pdp_plotter(grid_resolution=self.grid_resolution)
             self.pdp_plotter = self._ensure_list(self.pdp_plotter, True)
             self.model_container = self._ensure_list(self.model_container, True)
             
@@ -283,6 +289,7 @@ class MenuFrame(ctk.CTkFrame):
             self._calc_and_plot_pdp()
             self._create_feature_scroll_menu(scroll_frame)
             self._create_pdp_plot(self.plot_frame)
+
         if self.second_model == 1:
             input_normalized, input_denormalized = self._initialize_model_container(path)
             if self._check_models_for_diff_features(): 
@@ -290,30 +297,29 @@ class MenuFrame(ctk.CTkFrame):
                     self.model_container = self._ensure_list(self.model_container, True)
                     self.second_model =0
                     self.checkbox.deselect()
-                    print("Models had different features, the previous one is still displayed")
+                    print("Models have different features. Comparison not possible.")
                     return
             if len(self.model_container) == 3:
                 self.model_container.pop()  
             
-            print("Uploaded File 1. Model: ", self.model_container[0].path)
-            print("Uploaded File 2. Model: ", self.model_container[1].path)
+            print("Uploaded File, 1. Model: ", self.model_container[0].path)
+            print("Uploaded File, 2. Model: ", self.model_container[1].path)
        
-            grids, pdps=[], []
-            for model in self.model_container:
+            grids, pdps, model_names =[], [], []
 
+            for model in self.model_container:
                 grid, pdp = self._calc_and_plot_pdp(model)
+                model_name = model.path.split("/")[-1].split(".")[0]
                 grids.append(grid)
                 pdps.append(pdp)
-            self.pdp_plotter.plot_pdps(grids, pdps, self.axes, self.fig)    
+                model_names.append(model_name)
+
+            self.pdp_plotter.plot_pdps(grids=grids, pdps=pdps, model_names=model_names, axes=self.axes, figure=self.fig)
 
             self._create_pdp_plot(self.plot_frame)
+
         self.checkbox.configure(state="normal")
         self.changed_checkbox = False
-
-
-
-         
-
 
 
 class PlotFrame(ctk.CTkFrame):
@@ -382,7 +388,7 @@ class App(ctk.CTk):
             menu_frame = MenuFrame(self,self.plot_title, self.grid_resolution, plot_frame )
             menu_frame.grid(column=0, row=0, rowspan=2, sticky="nsew", padx=10, pady=10)
 
-            
+
 
 
 
