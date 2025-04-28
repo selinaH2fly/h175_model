@@ -96,7 +96,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Calculate dry air mass flow based on stoich_cathode and stack current
     dry_air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=stoich_cathode, current_A=current_A,
                                                    cellcount=cellcount)
-    stack_dry_air_mass_flow_kg_s = dry_air_mass_flow_kg_s + dry_air_mass_flow_kg_s * 0.1
+    stack_dry_air_mass_flow_kg_s = dry_air_mass_flow_kg_s #+ dry_air_mass_flow_kg_s * 0.1
 
     # Calculate the oxygen mass flow rate consumed in the stack
     depleted_o2 = compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
@@ -332,6 +332,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         intercooler_air_air.primary_pressure_drop = 0
     intercooler_air_air.primary_pressure_out_Pa = intercooler_air_air.primary_pressure_in_Pa - intercooler_air_air.primary_pressure_drop
 
+    intercooler_air_air.primary_Qdot_W = intercooler_air_air.calculate_heat_flux_NTU()
+
+
     intercooler_air_air.mechanical_power = intercooler_air_air.calculate_mechanical_power(temperature_K=intercooler_air_air.primary_Temperature_in_K, pressure_Pa=intercooler_air_air.primary_pressure_in_Pa, side="hot")
 
     intercooler_air_air.RH = calculate_relative_humidity(intercooler_air_air.primary_Temperature_out_K,
@@ -407,15 +410,15 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # print(f"humidifier.m_dot_vap_dry_in : {humidifier.m_dot_vap_dry_in *1000:.6f}")
     # print(f"humidifier.m_dot_total_dry_in: {humidifier.m_dot_total_dry_in*1000:.6f}")
 
-
     # Calculate wet inlet flows
     wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
     humidifier.m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
     humidifier.m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
     humidifier.m_dot_total_wet_in = wet_inlet_flows["total_mass_flow_wet_in"]
-    # print(f"humidifier.m_dot_air_wet_in: {humidifier.m_dot_air_wet_in *1000:.6f}")
-    # print(f"humidifier.m_dot_vap_wet_in: {humidifier.m_dot_vap_wet_in*1000:.6f}")
-    # print(f"humidifier.m_dot_total_wet_in: {humidifier.m_dot_total_wet_in*1000:.6f}")
+
+    # Ensure wet pressure drop is not negative
+    humidifier.wet_pressure_drop = max(0, humidifier.interpolate_wet_pressure_drop())
+    humidifier.wet_air_pressure_out_Pa = humidifier.wet_air_pressure_in_Pa - humidifier.wet_pressure_drop
 
 
     humidifier.target_RH = inputs.humidity_rh[current_idx]["RH8"] / 100
@@ -444,15 +447,34 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     humidifier.condensed_water = humidifier.calculate_condensed_water_wet_out(humidifier.efficiency)
 
-    # Calculate the Intercooler air-air with the humidifier's wet outlet conditions
-    intercooler_air_air.coolant_mdot_in_kg_s = humidifier.m_dot_total_wet_out
 
-    intercooler_air_air.coolant_p_in_Pa = humidifier.wet_air_pressure_out_Pa
+    # Instantiate the valve VC520
+    valve_VC520 = Valve(
+        total_air_mass_flow_kg_s=humidifier.m_dot_total_wet_out - 0.1*humidifier.m_dot_total_wet_out ,  #10% for the bearing cooling
+        pressure_input_pa=humidifier.wet_air_pressure_out_Pa ,  # Humidifier wet air outlet pressure
+        pressure_output_pa=inputs.pressures_Pa[current_idx]["PTC8"]  # Valve outlet pressure for the current stack level
+    )
+
+    valve_VC520.pressure_drop_pa =valve_VC520.get_pressure_drop()
+    valve_VC520.pressure_output_pa = valve_VC520.pressure_input_pa -valve_VC520.pressure_drop_pa
+
+    # Instantiate the water separator
+    water_separator = WaterSeparator(
+        air_mass_flow_kg_s=valve_VC520.total_air_mass_flow_kg_s,
+        temperature_in_K=humidifier.wet_air_temperature_out_K,
+        pressure_in_Pa=valve_VC520.pressure_output_pa,
+        relative_humidity=humidifier.calculate_relative_humidity_outlet_wet(humidifier.efficiency)
+    )
+    water_separator.pressure_drop = water_separator.get_pressure_drop()
+    water_separator.pressure_out = water_separator.pressure_in_Pa - water_separator.pressure_drop
+
+    # Calculate the Intercooler air-air with the humidifier's wet outlet conditions, 10% for the bearing cooling
+    intercooler_air_air.coolant_mdot_in_kg_s = valve_VC520.total_air_mass_flow_kg_s
+    intercooler_air_air.coolant_p_in_Pa = water_separator.pressure_out
     intercooler_air_air.coolant_T_out_K = intercooler_air_air.calculate_coolant_T_out()
     intercooler_air_air.coolant_mean_T_K = (intercooler_air_air.coolant_T_out_K + intercooler_air_air.coolant_T_in_K) / 2
     # Calculate mass flow of water vapor given temperature, pressure, RH_out, and total mass flow.
     intercooler_air_air.RH_in = inputs.humidity_rh[current_idx]["RH11"]
-    intercooler_air_air.primary_Qdot_W = intercooler_air_air.calculate_heat_flux_new()
 
 
     intercooler_air_air.coolant_pressure_drop = intercooler_air_air.get_interpolated_pressure_drop(
@@ -545,6 +567,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
         "Humidifier Total Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_in * 1000:.2f}",
 
+        "Valve VC520 Pressure Drop (bara)": f"{valve_VC520.pressure_drop_pa / 1e5:.4f}",
+        "Valve VC520  Outlet Pressure (bara)": f"{valve_VC520.pressure_output_pa / 1e5:.4f}",
 
         "Water Separator Pressure Drop (bara)": f"{water_separator.pressure_drop / 1e5:.4f}",
         "Water Separator Outlet Pressure (bara)": f"{water_separator.pressure_out / 1e5:.4f}",
@@ -594,7 +618,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "WC_FL120_Simulation_results_twoIC_FL120_19March.xlsx"
+    output_file = "FL120_Simulation_results_twoIC_FL120_28April.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
