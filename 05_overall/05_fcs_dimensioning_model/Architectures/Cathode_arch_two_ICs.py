@@ -8,6 +8,7 @@ and turbines, calculating key outputs such as temperature, pressure, humidity, a
 
 # Import custom classes and functions
 import cathode_model_run
+import numpy as np
 import pandas as pd
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
@@ -57,6 +58,7 @@ def calculate_relative_humidity(T_K, P_Pa, m_vapor_kg_s, m_total_kg_s):
     # Calculate relative humidity (RH_out)
     RH = (P_vapor_Pa / P_sat_Pa) * 100 if P_sat_Pa > 0 else 0
     return RH
+
 
 
 
@@ -265,6 +267,154 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             wet_air_temperature_out_K=inputs.temperatures_K[current_idx]["TTC10"]  # Wet air outlet temperature
         )
 
+        humidifier.target_RH = inputs.humidity_rh[current_idx]["RH8"] / 100
+
+        # Instantiate the valve VC520
+        valve_VC420 = Valve(
+            total_air_mass_flow_kg_s=dry_air_mass_flow_kg_s,
+            pressure_input_pa=inputs.pressures_Pa[current_idx]["PTC7"],  # Humidifier wet air outlet pressure
+            pressure_output_pa=inputs.pressures_Pa[current_idx]["PTC8"]
+            # Valve outlet pressure for the current stack level
+        )
+        #
+        # def simulate_flow_split(target_RH, tolerance=0.01, max_iterations=50):
+        #     result = {
+        #         'converged': False,
+        #         'iterations': 0,
+        #         'split_ratio': 0.5,
+        #         'humidifier_flow_kg_s': 0.0,
+        #         'bypass_flow_kg_s': 0.0,
+        #         'valve_opening_percent': 0.0,
+        #         'achieved_RH': 0.0,
+        #         'efficiency_used': 0.0
+        #     }
+        #
+        #     try:
+        #         # Safely get total flow with validation
+        #         total_flow = max(1e-10, dry_air_mass_flow_kg_s)  # Prevent any near-zero values
+        #         print(f"total_flow (validated): {total_flow:.6f}")
+        #
+        #         # Calculate dry inlet properties
+        #         dry_inlet = humidifier.calculate_dry_inlet_mass_flows()
+        #         total_dry_inlet = dry_inlet['m_dot_air_dry_in'] + dry_inlet['m_dot_vap_dry_in']
+        #         humidifier.dry_inlet_air_mass_fraction = dry_inlet['m_dot_air_dry_in'] / max(1e-10, total_dry_inlet)
+        #         print(f"Mass fraction: {humidifier.dry_inlet_air_mass_fraction:.6f}")
+        #
+        #         # Initialize with numerical safeguards
+        #         MIN_FLOW = 1e-6  # More conservative minimum
+        #         split_ratio = 0.5
+        #         low_split = max(0.01, MIN_FLOW / total_flow)  # Minimum 1% to humidifier
+        #         high_split = min(0.99, 1 - (MIN_FLOW / total_flow))  # Maximum 99% to humidifier
+        #
+        #         for iteration in range(max_iterations):
+        #             # Numerically stable split ratio
+        #             split_ratio = np.clip(split_ratio, low_split, high_split)
+        #
+        #             # Calculate flows with numerical safeguards
+        #             m_dot_humidifier = max(MIN_FLOW, split_ratio * total_flow)
+        #             m_dot_bypass = max(MIN_FLOW, total_flow - m_dot_humidifier)
+        #
+        #             # Enforce conservation of mass
+        #             total_check = m_dot_humidifier + m_dot_bypass
+        #             if abs(total_check - total_flow) > 1e-6:
+        #                 m_dot_bypass = total_flow - m_dot_humidifier
+        #
+        #             print(f"Iter {iteration}: Humid={m_dot_humidifier:.6f}, Bypass={m_dot_bypass:.6f}")
+        #
+        #             # Set flow with validation
+        #             humidifier.dry_air_mass_flow_kg_s = m_dot_humidifier
+        #             if humidifier.dry_air_mass_flow_kg_s <= 1e-10:
+        #                 raise ValueError(f"Invalid humidifier flow: {humidifier.dry_air_mass_flow_kg_s}")
+        #
+        #             # Get efficiency with safeguard
+        #             try:
+        #                 eta = max(0.0, min(1.0, humidifier.get_efficiency() / 100.0))
+        #             except Exception as e:
+        #                 print(f"Efficiency calc warning: {str(e)}")
+        #                 eta = 0.5  # Fallback value
+        #
+        #             # Calculate outlets with validation
+        #             dry_out = humidifier.calculate_dry_outlet_mass_flows()
+        #             if dry_out['m_dot_air_dry_out'] <= 0 or dry_out['m_dot_vap_dry_out'] < 0:
+        #                 raise ValueError("Invalid dry outlet flows")
+        #
+        #             wet_out = humidifier.calculate_wet_outlet_mass_flows(eta)
+        #
+        #             # Bypass path with validation
+        #             bypass_air = m_dot_bypass * humidifier.dry_inlet_air_mass_fraction
+        #             bypass_vap = m_dot_bypass * (1 - humidifier.dry_inlet_air_mass_fraction)
+        #             if bypass_air <= 0 or bypass_vap < 0:
+        #                 raise ValueError("Invalid bypass flow split")
+        #
+        #             # Bypass path calculations
+        #             bypass_out = {
+        #                 'm_dot_air': m_dot_bypass * humidifier.dry_inlet_air_mass_fraction,
+        #                 'm_dot_vap': m_dot_bypass * (1 - humidifier.dry_inlet_air_mass_fraction),
+        #                 'temperature': humidifier.dry_air_temperature_in_K,
+        #                 'pressure': inputs.pressures_Pa[current_idx]["PTC7"]
+        #             }
+        #
+        #             # Mix streams and calculate RH
+        #             mixed = humidifier.mix_streams(dry_out, wet_out, bypass_out, m_dot_humidifier, m_dot_bypass)
+        #             current_RH = calculate_relative_humidity(
+        #                 mixed['m_dot_vap'],
+        #                 mixed['m_dot_air'],
+        #                 mixed['pressure'],
+        #                 mixed['temperature']
+        #             )
+        #
+        #             # Update result dictionary
+        #             result.update({
+        #                 'iterations': iteration + 1,
+        #                 'split_ratio': split_ratio,
+        #                 'humidifier_flow_kg_s': m_dot_humidifier,
+        #                 'bypass_flow_kg_s': m_dot_bypass,
+        #                 'achieved_RH': current_RH,
+        #                 'efficiency_used': eta * 100
+        #             })
+        #
+        #             # Check convergence
+        #             if abs(current_RH - target_RH) < tolerance:
+        #                 result.update({
+        #                     'converged': True,
+        #                     'valve_opening_percent':valve_VC420.get_valve_opening_from_map
+        #                 })
+        #                 return result
+        #
+        #             # Update search bounds
+        #             if current_RH > target_RH:  # RH too high, need more bypass
+        #                 high_split = split_ratio
+        #             else:  # RH too low, need less bypass
+        #                 low_split = split_ratio
+        #             split_ratio = (low_split + high_split) / 2
+        #
+        #
+        #         # Max iterations reached
+        #         result['valve_opening_percent'] = valve_VC420.get_valve_opening_from_map
+        #         return result
+        #
+        #     except Exception as e:
+        #         print(f"Error in simulation: {str(e)}")
+        #         return result
+
+        # Call the iterate_for_mixed_RH function to get the updated humidifier parameters and RH_out
+        result = humidifier.simulate_flow_split(target_RH=humidifier.target_RH)
+        # Extract the results
+        humidifier_flow = result['humidifier_flow_kg_s']
+        bypass_flow = result['bypass_flow_kg_s']
+        valve_opening = result['valve_opening_percent']
+        achieved_rh = result['achieved_RH']
+        efficiency = result['efficiency_used']
+
+        # Print or use the results
+        print(f"Humidifier Flow: {humidifier_flow:.4f} kg/s")
+        print(f"Bypass Flow: {bypass_flow:.4f} kg/s")
+        print(f"Valve Opening: {valve_opening:.1f}%")
+        print(f"Target RH: {inputs.humidity_rh[current_idx]['RH8'] / 100:.3f}")
+        # Changed inner double quotes to single quotes
+
+        print(f"Achieved RH: {achieved_rh:.3f}")
+        print(f"Humidifier Efficiency: {efficiency:.1f}%")
 
         # Update wet and dry air pressures based on pressure drops
         # Ensure wet pressure drop is not negative
@@ -395,11 +545,14 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         air_filter.pressure_drop = 0
 
 
-    # print(f"intercooler_air_liquid.RH: {intercooler_air_liquid.RH :.6f}")
-    # print(f"intercooler_air_liquid.primary_Temperature_out_K: {intercooler_air_liquid.primary_Temperature_out_K:.6f}")
-
     humidifier.dry_air_pressure_in_Pa = humidifier.dry_air_pressure_out_Pa + humidifier.dry_pressure_drop
-    # print(f"humidifier.dry_air_pressure_in_Pa : {humidifier.dry_air_pressure_in_Pa :.6f}")
+
+    # Ensure wet pressure drop is not negative
+    humidifier.wet_pressure_drop = max(0, humidifier.interpolate_wet_pressure_drop())
+    humidifier.wet_air_pressure_out_Pa = humidifier.wet_air_pressure_in_Pa - humidifier.wet_pressure_drop
+    humidifier.target_RH = inputs.humidity_rh[current_idx]["RH8"] / 100
+
+
 
     # Calculate the humidifier's dry and wet inlet mass flows
     humidifier.drymassin = humidifier.calculate_dry_inlet_mass_flows()
@@ -452,7 +605,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     valve_VC520 = Valve(
         total_air_mass_flow_kg_s=humidifier.m_dot_total_wet_out - 0.1*humidifier.m_dot_total_wet_out ,  #10% for the bearing cooling
         pressure_input_pa=humidifier.wet_air_pressure_out_Pa ,  # Humidifier wet air outlet pressure
-        pressure_output_pa=inputs.pressures_Pa[current_idx]["PTC8"]  # Valve outlet pressure for the current stack level
     )
 
     valve_VC520.pressure_drop_pa =valve_VC520.get_pressure_drop()
@@ -618,7 +770,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "FL120_Simulation_results_twoIC_FL120_28April.xlsx"
+    output_file = "test_28April.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
