@@ -352,8 +352,8 @@ class AirFilterParameters:
     def __init__(self):
 
         # Pressure loss to mass flow map, thousand lpm
-        self.pressure_loss_map_pa = [135.85,175.4,220.76,273.58,315.09,358,409,454,501,526.4]
-        self.mass_flow_map_lpm = [4.16,5,6,7,8,9,10,11,12,12.6]
+        self.pressure_loss_map_pa = [84.5,99.46,115.57,128.34,148.66,169,176.47,191.44]
+        self.mass_flow_map_lpm = [0.54,0.71,0.89,1,1.22,1.39,1.5,1.64]
         self.dry_air_rh_in = 0.3
 
 
@@ -373,18 +373,19 @@ class HumidifierParameters:
         self.wet_air_rh_in = 0.99
         self.wet_air_pressure_out_Pa = 196000
 
-        # Updated flow rate to efficiency map in standard liters per minute (sLPM)
+        # Updated folded membrane voirtech flow rate to efficiency map in standard liters per minute (sLPM)
         self.humidifier_efficiency_map = {
-            2000: 61.0,
-            3000: 50.0,
-            4000: 45.0,
-            5000: 42.0
+            1750: 45.69,
+            3177: 43.35,
+            5185: 41.64,
+            6865: 39,
+            8292: 34.35
         }
 
-        # folded membrane: Pressure drop map (in kPa) for dry and wet sides based on dry air flow rate (sLPM)
+        # folded membrane voirtech: Pressure drop map (in kPa) for dry and wet sides based on dry air flow rate (sLPM)
 
         self.pressure_drop_map = {
-            1715: {"dry_side": 3.647, "wet_side": 3.16},
+            1715: {"dry_side": 3.79, "wet_side": 3.16},
             3185: {"dry_side": 4.255, "wet_side": 3.951},
             5172: {"dry_side": 4.924, "wet_side": 5.653},
             6907: {"dry_side": 6.444, "wet_side": 8.207},
@@ -417,6 +418,19 @@ class ValveParameters:
         self.pwm = [6, 20, 30, 40, 50, 60, 70, 80, 90, 94]
         self.mechanical_angle = [0.8, 14, 23.4, 32.8, 42.2, 51.5, 60.9, 70.3, 79.7, 83.5]
         self.can_control = [10, 166, 278, 389, 501, 611, 722, 834, 945, 990]
+
+        # flow g/s vs pressure kPa for T50 mapping
+        self. flow_to_t50 = {
+            314: 2.6, 310: 2.58, 307: 2.58, 300: 2.55,
+            290: 2.54, 280: 2.54, 270: 2.54, 260: 2.54,
+            250: 2.52, 240: 2.51, 230: 2.49, 220: 2.48,
+            210: 2.48, 200: 2.48, 190: 2.48, 180: 2.44,
+            170: 2.44, 160: 2.35, 150: 2.35, 140: 2.3,
+            130: 2.24, 120: 2.24, 110: 1.89, 100: 1.68,
+            90: 1.44, 80: 0.99, 70: 0.76, 60: 0.55,
+            50: 0.38, 40: 0.22, 30: 0.11, 20: 0.09,
+            10: 0.01
+        }
 
         # Pressure drop data (kPa) for different conditions
         self.pressure_1kpa = [0.00, 8.70, 16.21, 23.40, 32.90, 43.60, 56.80, 70.70, 78.60, 78.70]
