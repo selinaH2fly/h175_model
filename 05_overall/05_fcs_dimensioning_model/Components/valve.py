@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.interpolate import interp1d
 from cathode_model_run import ValveParameters
 
 
@@ -26,7 +27,35 @@ class Valve:
 
     def set_valve_position(self, new_valve_position):
         """Update the valve position."""
+        if not 0 <= new_valve_position <= 100:
+            raise ValueError("Valve position must be between 0-100%")
         self.valve_position_percent = new_valve_position
+
+    def get_pressure_drop(self):
+        """
+        Calculate pressure drop (Pa) given mass flow (kg/s).
+        Returns:
+            float: Pressure drop in Pascals
+        Raises:
+            ValueError: If flow rate is outside measurable range
+        """
+        mass_flow_g_s  = self.total_air_mass_flow_kg_s * 1000
+
+        flows = np.array(list(self.valve_parameters.flow_to_t50.keys()))
+        pressure_drops = np.array(list(self.valve_parameters.flow_to_t50.values()))
+
+        # Check if the mass flow is within the bounds of the data
+        if mass_flow_g_s < min(flows) or mass_flow_g_s > max(flows):
+            raise ValueError(
+                f"Mass flow of {mass_flow_g_s} g/s is outside the valid range of {min(flows)} to {max(flows)} g/s.")
+
+        # Create an interpolation function inside the method
+        interpolate_pressure_drop = interp1d(flows, pressure_drops, kind='linear', fill_value="extrapolate")
+
+        # Get the pressure drop using the interpolation function
+        pressure_drop = interpolate_pressure_drop(mass_flow_g_s)
+
+        return pressure_drop*1000
 
     def get_valve_opening_from_map(self):
         """
@@ -69,18 +98,25 @@ class Valve:
 
         return opening_percentage_rounded
 
-# if __name__ == "__main__":
-#     # Define parameters
-#     total_air_mass_flow_kg_s = 0.0178
-#     pressure_input_pa = 314878
-#     pressure_output_pa = 300000
-#
-#     # Create a Valve instance
-#     valve = Valve(total_air_mass_flow_kg_s, pressure_input_pa=pressure_input_pa, pressure_output_pa=pressure_output_pa)
-#
-#     # Call the method to get the valve opening percentage and mechanical angle
-#     valve_opening_percentage, mechanical_angle = valve.get_valve_opening_from_map()
-#
-#     print(f"Calculated valve opening percentage: {valve_opening_percentage}%")
-#     print(f"Corresponding mechanical angle: {mechanical_angle:.2f} degrees")
 
+if __name__ == "__main__":
+    # Test cases
+    test_cases = [
+        (0.160, 314878, 300000),  # Your original case
+        (0.001, 101325, 100000),  # Very small flow
+        (0.3, 500000, 400000),  # High flow
+        (0.2, 200000, 150000)  # Medium flow
+    ]
+
+    for flow, p_in, p_out in test_cases:
+        print(f"\nTesting with flow={flow}kg/s, ΔP={(p_in - p_out) / 1000:.1f}kPa")
+        valve = Valve(flow, pressure_input_pa=p_in, pressure_output_pa=p_out)
+
+        try:
+            dp = valve.get_pressure_drop()
+            pos = valve.get_valve_opening_from_map()
+            print(f"Pressure drop: {dp / 1000:.2f} kPa")
+            print(f"Recommended position: {pos}%")
+
+        except ValueError as e:
+            print(f"Error: {e}")
