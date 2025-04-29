@@ -18,7 +18,7 @@ from scipy.interpolate import interp1d
 class Input:
     def __init__(self):
         # Stack current levels
-        self.stack_current_levels = [40.3,140.1,300.2,419.4,487,552.5,610.8]
+        self.stack_current_levels = [38.68,66.75,99.37,131.24,200.25,269.83,342.76,460.06,504.86,558.84,629.32]
         # Initialize data series
         self.pressures_bara = []
         self.temperatures_degC = []
@@ -26,9 +26,9 @@ class Input:
         self.humidity_rh = []
 
         # Predefined values for PTC8 and PTC9 pressures
-        ptc8_values = [1.11,1.16,2.33,2.83,2.96,2.96,2.96] # Pressure before stack
-        ptc9_values = [1.04,1.05,2.17,2.67,2.78,2.77,2.75]# Pressure after stack
-        ptc10_values = [1.059,1.061,1.9097, 2.78, 2.9, 2.8907,2.88]
+        ptc8_values = [1.11,1.1,1.16,1.16,1.28,1.78,2.02,2.73,2.73,2.72,2.7] # Pressure before stack
+        ptc9_values = [1.1,1.08,1.13,1.1,1.18,2.02,2.73,2.73,2.72,2.7]# Pressure after stack
+        ptc10_values = ptc9_values
 
         # Populate data dynamically for each stack current level
         for idx, current in enumerate(self.stack_current_levels):
@@ -41,7 +41,7 @@ class Input:
             ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
             self.pressures_bara.append({
-                "PTC1": 0.63,  # Ambient pressure for FL120
+                "PTC1": 0.634,  # Ambient pressure for FL120
                 # "PTC1": 0.833,  # Ambient pressure for FL50
                 # "PTC1": 1.003,  # Ambient pressure for sea level
                 "PTC2": ptc2,  # Pressure after compressor
@@ -71,12 +71,12 @@ class Input:
 
             # ttc8_values = [60 if current != 40.3 else 53 for current in self.stack_current_levels]
 
-            ttc8_values = [53, 60, 60, 60, 60, 60, 60]
+            ttc8_values = [60.84,60.32,60.21,60.08,60.05,60.03,60.03,60.06,60.05,60.04]
             ttc7_values = ttc8_values
             ttc4_values = ttc8_values
             ttc5_values = ttc4_values
-            ttc9_values = [55,63,64.1,67.8,69.1,69.8,70.7]
-            ttc10_values = [53, 60, 60, 60, 60, 60, 60]
+            ttc9_values = [64.38,63.41,64,64.89,65.98,69.35,72.81,74.02,74.07,73.88,73.9]
+            ttc10_values = [60, 60, 60,61,61,62,61,61,60,60,60]
 
             # Initialize data series for temperatures
             self.temperatures_degC = []
@@ -84,7 +84,7 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    "TTC1": 16.30,  # Ambient temperature for FL120
+                    "TTC1": 16.23,  # Ambient temperature for FL120
                     # "TTC1": 30.3,  # Ambient temperature for FL50
                     # "TTC1": 40,  # Ambient temperature for sea level
                     "TTC4": ttc4_values[idx],  # Derived value
@@ -95,7 +95,7 @@ class Input:
                     "TTC10": ttc10_values[idx]  # Derived from the table
                 })
             # Predefined stoichiometry values based on stack current levels
-            stoich_values = [2.88,1.62,1.89,1.65,1.6,1.6,1.6]  # Corresponds to the provided stack current levels
+            stoich_values = [3.42,1.97,1.66,1.93,1.89,2.04,1.85,1.66,1.6,1.6,1.6]  # Corresponds to the provided stack current levels
 
             # Initialize data series for stoichiometry
             self.stoich_actual = []
@@ -107,7 +107,7 @@ class Input:
                 })
 
             # Predefined values for RH_out based on the relationships in the image
-            rh8_values = [65,65,65,65,65,65,55]
+            rh8_values = [65,65,65,65,65,65,65,0,55,55,55]
 
             # Initialize data series for humidity
             self.humidity_rh = []
@@ -432,7 +432,7 @@ class ValveParameters:
             10: 0.01
         }
 
-        # Pressure drop data (kPa) for different conditions
+        # Massflow g/s for Pressure drop data (kPa) for different conditions
         self.pressure_1kpa = [0.00, 8.70, 16.21, 23.40, 32.90, 43.60, 56.80, 70.70, 78.60, 78.70]
         self.pressure_2kpa = [0.00, 11.80, 22.30, 33.18, 46.00, 61.50, 79.60, 98.18, 110.00, 112.00]
         self.pressure_5kpa = fill_nan_with_interpolation([0.00, 19.06, 36.70, 51.50, 73.20, 124.80, np.nan, np.nan, np.nan, np.nan])
