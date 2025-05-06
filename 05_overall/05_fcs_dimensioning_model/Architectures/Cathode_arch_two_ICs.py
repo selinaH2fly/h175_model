@@ -103,9 +103,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Get the index of the current level
     current_idx = inputs.stack_current_levels.index(current_A)
 
-    # Retrieve the dynamic isentropic efficiency for the current level
-    isentropic_efficiency = inputs.compressor_efficiency[current_idx][
-                                "Compressor Efficiency (%)"] / 100  # Convert to decimal
     compressor_map = "Iris"
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
@@ -264,14 +261,16 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
             wet_air_temperature_out_K=inputs.temperatures_K[current_idx]["TTC10"]  # Wet air outlet temperature
         )
 
+
         # Ensure dry pressure drop is not negative
         humidifier.dry_pressure_drop = max(0, humidifier.interpolate_dry_pressure_drop())
         humidifier.dry_air_pressure_in_Pa = humidifier.dry_air_pressure_out_Pa + humidifier.dry_pressure_drop
 
+
         # Calculate new compressor outlet pressure based on humidifier’s dry air inlet pressure
         new_compressor_pressure_out_Pa = (
                 humidifier.dry_air_pressure_out_Pa
-                + humidifier.interpolate_dry_pressure_drop()
+                + humidifier.dry_pressure_drop
                 + air_filter.pressure_drop
                 + intercooler_air_liquid.pressure_drop
                 + intercooler_air_air.primary_pressure_drop
@@ -292,6 +291,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         print("Warning: Solution did not converge within the maximum number of iterations")
 
     # Proceed with calculations using final conditions
+    compressor.stack_current =  current_A # Make current available to the efficiency calculation
+    compressor.isentropic_efficiency, _ = compressor._interpolate_efficiency()  # Unpack only efficiency
+    compressor.temperature_out_K = compressor.calculate_T_out()
     compressor.power_W = factor_parallel_compressor * compressor.calculate_power()
     compressor.RH_out = calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
     compressor.cm = compressor.calculate_corrected_mass_flow()
@@ -494,7 +496,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # print(result)
     humidifier.dry_air_mass_flow_kg_s= result["m_dot_2"]
     humidifier.total_mass_flow_dry_out =  result["m_dot_3"]
-
+    humidifier.RH_achieved =result["RH5_achieved"]
 
     valve_VC310.total_air_mass_flow_kg_s= result["m_dot_2"]
     valve_VC320.total_air_mass_flow_kg_s= result["m_dot_4"]
@@ -575,16 +577,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     intercooler_air_air.coolant_deltaT =  intercooler_air_air.coolant_T_out_K- intercooler_air_air.coolant_T_in_K
 
 
-    # Instantiate the water separator
-    water_separator = WaterSeparator(
-        air_mass_flow_kg_s=humidifier.m_dot_total_wet_out,
-        temperature_in_K=intercooler_air_air.coolant_T_out_K,
-        pressure_in_Pa=intercooler_air_air.coolant_p_out_Pa,
-        relative_humidity=humidifier.calculate_relative_humidity_outlet_wet(humidifier.efficiency)
-    )
-    water_separator.pressure_drop = water_separator.get_pressure_drop()
-    water_separator.pressure_out = water_separator.pressure_in_Pa - water_separator.pressure_drop
-
     # Instantiate the turbine
     turbine = Turbine(
         mass_estimator=_mass_estimator,
@@ -592,7 +584,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         temperature_in_K=intercooler_air_air.coolant_T_out_K,
         pressure_in_Pa=water_separator.pressure_out,  # Pressure from water separator outlet
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC14"],  # Turbine outlet pressure for current_A
-        air_mass_flow_kg_s=humidifier.m_dot_total_wet_out  # Wet outlet mass flow from humidifier
+        air_mass_flow_kg_s=valve_VC520.total_air_mass_flow_kg_s
     )
 
     turbine.temperature_in_K = intercooler_air_air.coolant_T_out_K
@@ -647,17 +639,28 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "Humidifier Dry Air Inlet Pressure (bara)": f"{humidifier.dry_air_pressure_in_Pa / 1e5:.4f}",
         "Humidifier Wet Air Outlet Pressure (bara)": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.4f}",
-        "Humidifier Total Dry Inlet Mass Flow (g/s)": f"{humidifier.dry_air_mass_flow_kg_s * 1000:.2f}",
-        # "Humidifier  Dry Air Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_dry_out * 1000:.2f}",
+        "Humidifier Total Dry Inlet Mass Flow (g/s)": f"{ humidifier.dry_air_mass_flow_kg_s* 1000:.2f}",
+        "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.total_mass_flow_dry_out * 1000:.2f}",
         # "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
         "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
-        "Humidifier Total Inlet Wet Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_in * 1000:.2f}",
+        "Humidifier Total Wet Inlet Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_in * 1000:.2f}",
+        "Humidifier Total Wet Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_out * 1000:.2f}",
+
+        "Bypass Valve VC320 Mass Flow (g/s)": f"{valve_VC320.total_air_mass_flow_kg_s* 1000:.2f}",
+        "Bypass Valve VC320 Pressure Drop (bara)": f"{valve_VC520.pressure_drop_pa / 1e5:.4f}",
+        "Bypass Valve VC320  %Opening": f"{valve_VC320.opening:.2f}",
+        "Block Valve VC310  %Opening": f"{valve_VC310.opening:.2f}",
+
+        "Stack Inlet Desired Relative Humidity (%)": f"{humidifier.target_RH:.2f}",
+        "Stack Inlet Actual Relative Humidity (%)": f"{humidifier.RH_achieved:.2f}",
 
         "Valve VC520 Pressure Drop (bara)": f"{valve_VC520.pressure_drop_pa / 1e5:.4f}",
         "Valve VC520  Outlet Pressure (bara)": f"{valve_VC520.pressure_output_pa / 1e5:.4f}",
 
         "Water Separator Pressure Drop (bara)": f"{water_separator.pressure_drop / 1e5:.4f}",
         "Water Separator Outlet Pressure (bara)": f"{water_separator.pressure_out / 1e5:.4f}",
+
+        "Turbine Mass Flow Rate (g/s)": f"{turbine.air_mass_flow_kg_s* 1000:.2f}",
 
         "Turbine Inlet Temperature (°C)": f"{turbine.temperature_in_K - 273.15:.2f}",
         "Turbine Outlet Temperature (°C)": f"{turbine.temperature_out_K - 273.15:.2f}",
@@ -704,7 +707,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "test_28April.xlsx"
+    output_file = "Normal_FL0_6May.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
@@ -728,3 +731,25 @@ if __name__ == "__main__":
     wb.save(output_file)
 
     print(f"Simulation results have been saved to '{output_file}'")
+
+# if __name__ == "__main__":
+#     # Load inputs from cathode_model_run
+#     inputs = cathode_model_run.Input()
+#
+#     # Specify the current level for the simulation (e.g., 50 A)
+#     current_A = 503.70 # Change this value to simulate for a specific current
+#
+#     # Run the simulation for the specified current level
+#     results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+#
+#     # Add current_A to the results dictionary
+#     results = {"Current (A)": f"{current_A} A", **results}
+#
+#     # Display results in column format
+#     print("\nSimulation Results :")
+#     print("-" * 50)
+#     for key, value in results.items():
+#         print(f"{key:<40}: {value}")
+#     print("-" * 50)
+
+
