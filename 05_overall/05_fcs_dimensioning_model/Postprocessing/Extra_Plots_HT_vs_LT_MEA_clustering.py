@@ -74,7 +74,7 @@ filtered_di = filter_data(df,0, True)
 #filtered_dj = filter_data(df,40, True)
 #filtered_df = filter_data(df,80, True)
 #filtered_dg = filter_data(df,100, True)
-filtered_dh = filter_data(df,120, True)
+#filtered_dh = filter_data(df,120, True)
     
 dLT = pd.read_csv(csv_file_path_LT)
 dLT["pressure_cathode_out_bara"] = dLT["pressure_cathode_in_bara (Value)"] - dLT["cathode_pressure_drop_bar"]
@@ -100,38 +100,38 @@ X_col = "stoich_cathode (Value)"
 Y_col = "pressure_cathode_in_bara (Value)"
 
 # List of (Z_value, n_clusters)
-# cluster_specs = [#FL0
-#     (20, 1),
-#     (40, 1),
-#     (60, 1),
-#     (80, 2),
-#     (100, 2),
-#     (110, 2),
-#     (120, 1),
-#     (130, 2),
-#     (140, 2),
-#     (150, 1),
-#     (160, 1),
-#     (170, 1)
-# ]
-cluster_specs = [#FL120
+cluster_specs = [#FL0
     (20, 1),
     (40, 1),
-    (60, 2),
+    (60, 1),
     (80, 2),
     (100, 2),
     (110, 2),
     (120, 1),
-    (130, 1),
-    (140, 1),
+    (130, 2),
+    (140, 2),
     (150, 1),
     (160, 1),
     (170, 1)
 ]
+# cluster_specs = [#FL120
+#     (20, 1),
+#     (40, 1),
+#     (60, 2),
+#     (80, 2),
+#     (100, 2),
+#     (110, 2),
+#     (120, 1),
+#     (130, 1),
+#     (140, 1),
+#     (150, 1),
+#     (160, 1),
+#     (170, 1)
+# ]
 
 # Use your actual DataFrame
 #df = filtered_di.copy()
-df = filtered_dh.copy()
+df = filtered_di.copy()
 
 # === Results container ===
 all_results = []
@@ -266,22 +266,22 @@ dataset = [
 # stoich_anode (Value)
 #anode_pressure_drop_bar
 #cathode_pressure_drop_bar
-column_name_y="Hydrogen Supply Rate (g/s)"
+#column_name_y="Hydrogen Supply Rate (g/s)"
 #column_name_y ="system_efficiency"
-column_name_x ='System Power (kW)'
+#column_name_x ='System Power (kW)'
 #column_name_y= "Cell Voltage (V)"
 #column_name_y= "pressure_cathode_in_bara (Value)"
 #column_name_y= "pressure_anode_in_bara (Value)"
 #column_name_y = "stoich_cathode (Value)"
-#column_name_y = "stoich_anode (Value)"
+column_name_y = "stoich_anode (Value)"
 #column_name_y = "temp_coolant_inlet_degC (Value)"
 #column_name_y = "temp_coolant_outlet_degC (Value)"
-#column_name_x = "current_A (Value)"
+column_name_x = "current_A (Value)"
 
 dataset = condense_data_median(dataset)
-LT_data = filtered_dLT120
+LT_data = filtered_dLT0
 for data in dataset:
-    flight_level = 120
+    flight_level = 0
 
     x = data[column_name_x]
     y = data[column_name_y]
@@ -327,7 +327,7 @@ for data in dataset:
     ax1.set_ylabel(column_name_y)
 
     # Add legends for both axes
-    ax1.legend(loc='upper left', fontsize=12)
+    ax1.legend(loc='upper right', fontsize=12)
     #ax1.set_ylim([0,105])
     #ax1.set_xlim([0,xmax])
     #vertical line at 600 A
@@ -348,9 +348,9 @@ column_name_y2 = "temp_coolant_outlet_degC (Value)"
 column_name_x = "current_A (Value)"
 
 dataset = condense_data_median(dataset)
-LT_data = filtered_dLT120
+LT_data = filtered_dLT0
 for data in dataset:
-    flight_level = 120
+    flight_level = 0
 
     x = data[column_name_x]
     y = data[column_name_y]
@@ -424,4 +424,92 @@ for data in dataset:
     #fig.subplots_adjust(right=1.2)
     plt.show()
     plt.close(fig)
+# %%  this can be deleted later, just for testing
+# plot vor herve in slack of old data
+# filtered_dLT80 = filter_data(dLT,80, True)
+# filtered_dLT100 = filter_data(dLT,100, True)
+# filtered_dLT120 = filter_data(dLT,120, True)
+# dataset = [
+#             filtered_dLT80,
+#             filtered_dLT100,
+#             filtered_dLT120,
+#             ]
+# colors = ['tab:blue', 'tab:orange', 'tab:red']
+# names = ['FL80', 'FL100', 'FL120']
+
+# # Create the figure and axes
+# fig, ax1 = plt.subplots(figsize=(12, 8))
+# for data, color, name in zip(dataset,colors,names):
+#         # pressure_anode_in_bara (Value)	
+#     # pressure_cathode_in_bara (Value)
+#     # temp_coolant_inlet_degC (Value)	
+#     # temp_coolant_outlet_degC (Value)	
+#     # stoich_cathode (Value)
+#     # stoich_anode (Value)
+#     #anode_pressure_drop_bar
+#     #cathode_pressure_drop_bar
+#     column_name_y="Hydrogen Supply Rate (g/s)"
+#     #column_name_y ="system_efficiency"
+#     column_name_x ='System Power (kW)'
+#     #column_name_y= "Cell Voltage (V)"
+#     #column_name_y= "pressure_cathode_in_bara (Value)"
+#     #column_name_y= "pressure_anode_in_bara (Value)"
+#     #column_name_y = "stoich_cathode (Value)"
+#     #column_name_y = "stoich_anode (Value)"
+#     #column_name_y = "temp_coolant_inlet_degC (Value)"
+#     #column_name_y = "temp_coolant_outlet_degC (Value)"
+#     #column_name_x = "current_A (Value)"
+
+
+        
+#     #dataset = condense_data_median(dataset)
+#     #LT_data = filtered_dLT0
+
+#     flight_level = name
+
+#     x = data[column_name_x]
+#     y = data[column_name_y]
+    
+#     # Plot
+#     ax1.plot(x, y, color=color, label = name , linewidth=2, zorder=0)
+#     sc1 = ax1.scatter(x, y, 
+#                 linewidth=1, zorder=1,
+#                 c=data['System Power (kW)'],
+#                 cmap='jet', s=120, edgecolor='black')
+    
+#     annotate_data(ax1, x, y, 
+#                 data['System Power (kW)'], "k", "k", 1)
+    
+
+    
+#     #recup = "w/o recuperator" if data["recuperator_(t/f)"].iloc[0] == False  else "w/ recuperator"
+#     #plt.title(f"at FL {flight_level}")
+#     #ax1.set_xlim([0,650])
+#     ax1.grid(True, linestyle='--', alpha=0.6)
+#     ax1.set_xlabel(column_name_x)
+#     ax1.set_ylabel(column_name_y)
+
+#     # Add legends for both axes
+#     ax1.legend(loc='upper left', fontsize=12)
+#     ax1.set_ylim([2.5,3.3])
+#     ax1.set_xlim([139,161])
+#     #vertical line at 600 A
+#     #ax1.axvline(x=600, color='tab:red', linestyle='--', linewidth=2, label='600 A')
+#     #red shaded area starting at 600 A
+#     #ax1.fill_betweenx(ax1.get_ylim(), 600, xmax, color='tab:red', alpha=0.2, label='600 A limit')
+#     # Title and layout adjustments
+#     #fig.suptitle('Compressor Metrics vs System Power (Filtered)', fontsize=16, weight='bold')
+#     #fig.tight_layout(rect=[0, 0, 1, 0.95])  # Leave space for the title
+#     #fig.subplots_adjust(right=1.2)
+#     # Add colorbar
+# cbar = plt.colorbar(sc1, ax=ax1, label="System Power (kW)", pad=0.02)
+# cbar.ax.tick_params(labelsize=12)
+# #sc1.set_clim(20, 170)
+
+# plt.locator_params(axis='x', nbins=16)
+# plt.locator_params(axis='y', nbins=24)
+# plt.show()
+# plt.close(fig)
+
+
 # %%
