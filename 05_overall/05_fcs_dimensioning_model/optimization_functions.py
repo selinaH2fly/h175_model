@@ -629,21 +629,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_DoE_coolantPump = NonlinearConstraint(wrapper_nlc_DoE_coolant,0, np.inf)
     nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
     
+    # Basic constraints
+    nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
+    
     # Assign the constraints
     if constraint:
-        if _params_optimization.crossflow:           
-            print("\n System operation under cross-flow\n")
-            nlc = [nlc_power,  nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]#nlc_temp,
-        else:
-            print("\n System operation under co-flow\n")
-            nlc = [nlc_power, nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeIn, nlc_anodeOut_cathodeOut] #nlc_temp, 
+        nlc_DOE = [nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich]
+        nlc = nlc + nlc_DOE
+        #nlc = [nlc_power, nlc_temp,  nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]#nlc_temp,
+         
     else:
-        if _params_optimization.crossflow:
-            print("\n System operation under cross-flow\n")
-            nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn] # cross flow withot DOE
-        else: 
-            print("\n System operation under co-flow\n")
-            nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeIn, nlc_anodeOut_cathodeOut] # co flow without DOE
+        nlc = nlc
+        #nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn] # cross flow withot DOE
 
     # Normalize the bounds
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
@@ -682,7 +679,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        #print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
         
         current_iteration += 1
     
