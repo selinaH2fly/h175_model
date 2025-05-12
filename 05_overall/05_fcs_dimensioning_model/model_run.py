@@ -6,6 +6,9 @@ import argparse
 import random
 import time
 
+import cProfile
+import pstats
+
 # Import custom classes and functions
 import parameters
 from parameters import Physical_Parameters
@@ -38,10 +41,12 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     #gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage.pth"))
     if _params_optimization.stack_model == 'LT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
+        print("----------Using LT Stack Model----------")
     elif _params_optimization.stack_model == 'HT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
+        print("----------Using HT Stack Model----------")
     else:
-        raise ValueError('Invalid stack model selection!')
+        raise ValueError('Invalid stack model selection! Check parameters.py!')
     
     # Load the trained cathode pressure drop model from the "Trained_Models" folder
     gpr_model_cathode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
@@ -156,6 +161,14 @@ if __name__ == '__main__':
     compressor_map = args.map if args.map != "None" else None
     constraint = args.constraint == "True"
 
+    profiler = cProfile.Profile()
+    profiler.enable()
+    
     # Call the optimize_with_trained_model function
     optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, consider_turbine=consider_turbine, consider_recup=consider_recup,
                              compressor_map=compressor_map, end_of_life=end_of_life, constraint=constraint, multiobjective_weighting=args.weighting)
+    
+    profiler.disable()
+    stats = pstats.Stats(profiler).sort_stats("cumulative")
+    #stats.print_stats(20)  # Show top 20 by cumulative time
+    stats.dump_stats("profile_output.prof")
