@@ -101,13 +101,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Load DoE-Data
     if _params_optimization.stack_model == "LT":
-        path = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/02_TV500106_750A/FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx")
-        DoE_data, _ = data_processing.load_high_amp_doe_data(path)
+        path_LT = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/02_TV500106_750A/FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx")
+        DoE_data, _ = data_processing.load_high_amp_doe_data(path_LT)
         
         # Reduce DoE-Data to optimized parameters
         Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
         Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
-
+        print("generating alpha shapes for LT DoE data...")
         #alphashape_cathode_rh = alphashape_function(Optimized_DoE_data_variables[["current_A","cathode_rh_in_perc"]], 0.01, plot_alphashapes)
         alphashape_stoich_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_cathode"]], 0.001, plot_alphashapes)
         alphashape_pressure_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_cathode_in_bara"]], 0.001, plot_alphashapes)
@@ -122,12 +122,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         DoE_envelope_Delaunay = Delaunay(Optimized_DoE_data_variables_cut.values[DoE_envelope.vertices])
     
     elif _params_optimization.stack_model == "HT":
-        path = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/03_TV501006_2_HT/1_Averaged test point data/H2FLY HT DOE - Averaged test points - 20240912_CC.xlsx")
+        path_HT = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/03_TV501006_2_HT/1_Averaged test point data/H2FLY HT DOE - Averaged test points - 20240912_CC.xlsx")
+        DoE_data, _ = data_processing.load_high_temp_doe_data(path_HT)
         
-        DoE_data, _ = data_processing.load_high_temp_doe_data(path)
         # Reduce DoE-Data to optimized parameters
         Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
         Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
+        print("generating alpha shapes for HT DoE data...")
         alphashape_stoich_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_cathode"]], 0.001, plot_alphashapes)
         alphashape_pressure_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_cathode_in_bara"]], 0.001, plot_alphashapes)
         alphashape_temp_coolant_in = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_inlet_degC"]], 0.005, plot_alphashapes)
