@@ -20,7 +20,7 @@ from Components.turbine import Turbine
 from Components.recirculation_pump import Recirculation_Pump
 from Components.coolant_pump import Coolant_Pump
 from Components.radiator import Radiator
-from Components.stack import Stack
+from Components.stack import Stack, calculate_pressure_drop_cathode, calculate_pressure_drop_anode
 from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator
 from Components.heat_exchanger_ntu import Recuperator
@@ -171,7 +171,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                         coolant_nominal_pressure_drop_Pa = _params_recuperator.coolant_nominal_pressure_drop_Pa, coolant_nominal_flow_rate_kg_s = _params_recuperator.coolant_nominal_flow_rate_kg_s)
     
     # Model evaluation: This is the core of the TOS
-    @profile
+   
     def evaluate_models(x, final_bool=False):
         """
         Helper function to evaluate models and compute necessary values.
@@ -261,10 +261,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Compute the stack cathode pressure drop
         cathode_pressure_drop_features = [stack.current_A, stack.stoich_cathode, stack.temp_coolant_inlet_degC, stack.temp_coolant_outlet_degC,  convert(stack.pressure_cathode_in_bara, "bara", "barg")]
-        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
+        stack.cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
         
         # Compute the cathode stack outlet pressure        
-        stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
+        stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - stack.cathode_pressure_drop_bar
         
         # %% Compressor and Turbine
 
@@ -402,12 +402,20 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Calculate total anode stack flow: H2 reci + N2 reci + H2 feed
         stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s + hydrogen_supply_rate_g_s
         
-        # Compute the anode pressure drop        
-        stack.anode_pressure_drop_Pa = stack.calculate_pressure_drop_anode(anode_pressure_drop_model) # TODO: compute based on bop surrogate method
-        anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")  
+        # Compute the anode pressure drop 
+        # Assign input features, sequence is important:
+        anode_pressure_drop_features = [stack.current_A, 
+                                        _params_stack.H2_concentration_fix*1e-2, #H2_concentration_fix
+                                        stack.temp_coolant_inlet_degC, 
+                                        stack.temp_coolant_outlet_degC, 
+                                        convert(stack.pressure_anode_in_bara, "bara", "barg"),
+                                        stack.stoich_anode]
+             
+        stack.anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
+        #anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")  
         
         # Compute the anode pressure out
-        stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - anode_pressure_drop_bar
+        stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - stack.anode_pressure_drop_bar
         
         # Estimate the BoP pressure drop in the recirculation loop
 
@@ -546,8 +554,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 cellcount_dependent_mass=cellcount_dependent_mass, 
                                 H2_dependend_mass=H2_dependend_mass,
                                 # pressure drops
-                                cathode_pressure_drop_bar = cathode_pressure_drop_bar,
-                                anode_pressure_drop_bar = anode_pressure_drop_bar,
+                                cathode_pressure_drop_bar = stack.cathode_pressure_drop_bar,
+                                anode_pressure_drop_bar = stack.anode_pressure_drop_bar,
                                 thermal_pressure_drop_bar = thermal_pressure_drop_bar,
                                 # compressor
                                 compressor_cor_mass_flow_g_s = 1e3*compressor.calculate_corrected_mass_flow(),
@@ -571,8 +579,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 reci_pump_power_W=reci_pump_power_W,
                                 coolant_pump_power_W=coolant_pump_power_W,
                                 # pressure drops
-                                cathode_pressure_drop_bar = cathode_pressure_drop_bar,
-                                anode_pressure_drop_bar = anode_pressure_drop_bar,
+                                cathode_pressure_drop_bar = stack.cathode_pressure_drop_bar,
+                                anode_pressure_drop_bar = stack.anode_pressure_drop_bar,
                                 thermal_pressure_drop_bar = thermal_pressure_drop_bar,
                                 )
         
@@ -599,8 +607,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
     wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
     #Cross-flow
-    wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
-    wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
+    wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
+    wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     
     #wrapper_nlc_DoE_cathode_rh                      = partial(nlc_DoE_cathode_rh, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh= alphashape_cathode_rh)
     wrapper_nlc_DoE_cathode_stoich                  = partial(nlc_DoE_cathode_stoich, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode= alphashape_stoich_cathode)

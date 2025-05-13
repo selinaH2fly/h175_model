@@ -41,67 +41,13 @@ class Stack:
         # further variables:
         self.pressure_cathode_out_bara  = None #pressure in - pressuredrop
         self.pressure_anode_out_bara    = None #pressure in - pressuredrop
-        self.anode_pressure_drop_Pa     = None
+        self.anode_pressure_drop_bar    = None
+        self.cathode_pressure_drop_bar  = None
         self.anode_flow_NLPM            = None
         self.anode_flow_g_s             = None
         self.cathode_flow_NLPM          = None
         self.cathode_flow_g_s           = None
-
-    def calculate_pressure_drop_anode(self, anode_pressure_drop_model)->float:
-        """
-        Calculate the pressure drop across the anode for a given:
-        current (A), stoich (-), H2 concentration (-), 
-        pressure_anode_in (barg), Tcoolant_in (°C), Tcoolant_out (°C)
-        """
-
-        params_physics = Stack_Parameters()
-        # Assign input features, sequence is important:
-        anode_pressure_drop_features = [self.current_A, 
-                                        params_physics.H2_concentration_fix*1e-2,#70 -> 0.7 
-                                        self.temp_coolant_inlet_degC, 
-                                        self.temp_coolant_outlet_degC, 
-                                        convert(self.pressure_anode_in_bara, "bara", "barg"), # TODO Conversion is done with FL0 pressure... adjust?  
-                                        self.stoich_anode]
-        
-        #Normalize input variables and generate tensor:
-        anode_pressure_drop_model_input = normalize_GRM_features(anode_pressure_drop_model, anode_pressure_drop_features)
-        
-        # Evaluate the anode pressure drop model
-        anode_pressure_drop_model.model.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            anode_pressure_drop = anode_pressure_drop_model.model(anode_pressure_drop_model_input).mean.item()
-        
-        # Denormalize
-        anode_pressure_drop_bar = anode_pressure_drop * anode_pressure_drop_model.target_data_std + anode_pressure_drop_model.target_data_mean
-            
-        # Limit the anode pressure drop to be non-negative
-        anode_pressure_drop_bar = max(anode_pressure_drop_bar.item(), 1e-9)
-        pressure_drop_Pa = convert(anode_pressure_drop_bar, "bar", "Pa")
-
-        return pressure_drop_Pa
     
-    def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
-        """
-        Calculate the pressure drop across the cathode for a given:
-        current (A), stoich (-), Tcoolant_in (°C), Tcoolant_out (°C),
-        pressure_anode_in (barg) 
-        """
-        
-        pressure_drop_model_input = normalize_GRM_features(cathode_pressure_drop_model, cathode_pressure_drop_features)
-    
-        # Evaluate the cathode pressure drop model
-        cathode_pressure_drop_model.model.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
-
-        # Denormalize
-        cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
-            + cathode_pressure_drop_model.target_data_mean
-        
-        # Limit the cathode pressure drop to be non-negative
-        cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
-        
-        return cathode_pressure_drop_bar
     
     def calculate_pressure_drop_cooling(self)->float:
         """
@@ -184,7 +130,50 @@ class Stack:
         
         return stack_power_W
         
+def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
+        """
+        Calculate the pressure drop across the cathode for a given:
+        current (A), stoich (-), Tcoolant_in (°C), Tcoolant_out (°C),
+        pressure_anode_in (barg) 
+        """
         
+        pressure_drop_model_input = normalize_GRM_features(cathode_pressure_drop_model, cathode_pressure_drop_features)
+    
+        # Evaluate the cathode pressure drop model
+        cathode_pressure_drop_model.model.eval()
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
+
+        # Denormalize
+        cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
+            + cathode_pressure_drop_model.target_data_mean
         
+        # Limit the cathode pressure drop to be non-negative
+        cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
         
+        return cathode_pressure_drop_bar    
+        
+def calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)->float:
+        """
+        Calculate the pressure drop across the anode for a given:
+        current (A), stoich (-), H2 concentration (-), 
+        pressure_anode_in (barg), Tcoolant_in (°C), Tcoolant_out (°C)
+        """
+        
+        #Normalize input variables and generate tensor:
+        anode_pressure_drop_model_input = normalize_GRM_features(anode_pressure_drop_model, anode_pressure_drop_features)
+        
+        # Evaluate the anode pressure drop model
+        anode_pressure_drop_model.model.eval()
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            anode_pressure_drop = anode_pressure_drop_model.model(anode_pressure_drop_model_input).mean.item()
+        
+        # Denormalize
+        anode_pressure_drop_bar = anode_pressure_drop * anode_pressure_drop_model.target_data_std + anode_pressure_drop_model.target_data_mean
+            
+        # Limit the anode pressure drop to be non-negative
+        anode_pressure_drop_bar = max(anode_pressure_drop_bar.item(), 1e-9)
+        #pressure_drop_Pa = convert(anode_pressure_drop_bar, "bar", "Pa")
+
+        return anode_pressure_drop_bar        
         
