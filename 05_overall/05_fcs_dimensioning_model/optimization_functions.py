@@ -10,7 +10,7 @@ from scipy.constants import physical_constants
 from pathlib import Path
 from functools import partial
 import time
-
+import line_profiler
 # Import custom classes and functions
 import parameters
 from parameters import VariableContainer
@@ -31,9 +31,6 @@ from constraints import (nonlinear_constraint_Power,
                          nonlinear_constraint_Temperature,
                          nlc_pressure_delta_anodeIn_cathodeOut,
                          nlc_pressure_delta_anodeOut_cathodeIn,
-                         nlc_pressure_delta_anodeIn_cathodeIn,
-                         nlc_pressure_delta_anodeOut_cathodeOut,
-                         #nlc_DoE_cathode_rh,
                          nlc_DoE_cathode_stoich,
                          nlc_DoE_pressure_stack,
                          nlc_DoE_coolant,
@@ -124,7 +121,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     elif _params_optimization.stack_model == "HT":
         path_HT = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/03_TV501006_2_HT/1_Averaged test point data/H2FLY HT DOE - Averaged test points - 20240912_CC.xlsx")
         DoE_data, _ = data_processing.load_high_temp_doe_data(path_HT)
-        
+        #Optimized_DoE_data_variables = pd.read_excel(path_HT)
         # Reduce DoE-Data to optimized parameters
         Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
         Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
@@ -174,6 +171,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                         coolant_nominal_pressure_drop_Pa = _params_recuperator.coolant_nominal_pressure_drop_Pa, coolant_nominal_flow_rate_kg_s = _params_recuperator.coolant_nominal_flow_rate_kg_s)
     
     # Model evaluation: This is the core of the TOS
+    @profile
     def evaluate_models(x, final_bool=False):
         """
         Helper function to evaluate models and compute necessary values.
@@ -262,7 +260,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         stack.cathode_flow_NLPM = convert2NLPM(cathode_stack_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_cathode_in_bara)
         
         # Compute the stack cathode pressure drop
-        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_model)
+        cathode_pressure_drop_features = [stack.current_A, stack.stoich_cathode, stack.temp_coolant_inlet_degC, stack.temp_coolant_outlet_degC,  convert(stack.pressure_cathode_in_bara, "bara", "barg")]
+        cathode_pressure_drop_bar = stack.calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
         
         # Compute the cathode stack outlet pressure        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - cathode_pressure_drop_bar
@@ -602,9 +601,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     #Cross-flow
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
-    #Co-flow
-    wrapper_nlc_pressure_delta_anodeIn_cathodeIn   = partial(nlc_pressure_delta_anodeIn_cathodeIn, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
-    wrapper_nlc_pressure_delta_anodeOut_cathodeOut   = partial(nlc_pressure_delta_anodeOut_cathodeOut, evaluate_models = evaluate_models, cell_voltage_model = cell_voltage_model)
     
     #wrapper_nlc_DoE_cathode_rh                      = partial(nlc_DoE_cathode_rh, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh= alphashape_cathode_rh)
     wrapper_nlc_DoE_cathode_stoich                  = partial(nlc_DoE_cathode_stoich, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode= alphashape_stoich_cathode)
@@ -616,12 +612,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
     nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
     
-    if _params_optimization.crossflow:# Crossflow constraints:
-        nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-        nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-    else:# Co-flow constraints:
-        nlc_anodeIn_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-        nlc_anodeOut_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+
+    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+
     
     #nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
     nlc_DoE_cath_stoich = NonlinearConstraint(wrapper_nlc_DoE_cathode_stoich,0, np.inf)
@@ -679,7 +673,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        #print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
         
         current_iteration += 1
     

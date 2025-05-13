@@ -80,19 +80,12 @@ class Stack:
 
         return pressure_drop_Pa
     
-    def calculate_pressure_drop_cathode(self, cathode_pressure_drop_model)->float:
+    def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
         """
         Calculate the pressure drop across the cathode for a given:
         current (A), stoich (-), Tcoolant_in (°C), Tcoolant_out (°C),
         pressure_anode_in (barg) 
         """
-        
-        # Assign input features, sequence is important:
-        cathode_pressure_drop_features = [self.current_A,
-                                          self.stoich_cathode,
-                                          self.temp_coolant_inlet_degC, 
-                                          self.temp_coolant_outlet_degC, 
-                                          convert(self.pressure_cathode_in_bara, "bara", "barg")] # TODO Conversion is done with FL0 pressure... adjust?  ]
         
         pressure_drop_model_input = normalize_GRM_features(cathode_pressure_drop_model, cathode_pressure_drop_features)
     
