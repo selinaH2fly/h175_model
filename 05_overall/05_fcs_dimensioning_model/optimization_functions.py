@@ -119,7 +119,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         DoE_envelope_Delaunay = Delaunay(Optimized_DoE_data_variables_cut.values[DoE_envelope.vertices])
     
     elif _params_optimization.stack_model == "HT":
-        path_HT = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/03_TV501006_2_HT/1_Averaged test point data/H2FLY HT DOE - Averaged test points - 20240912_CC.xlsx")
+        path_HT = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/03_TV501006_2_HT/1_Averaged test point data/H2FLY HT DOE - Averaged test points - 20240912_CC_cleaned.xlsx")
         DoE_data, _ = data_processing.load_high_temp_doe_data(path_HT)
         #Optimized_DoE_data_variables = pd.read_excel(path_HT)
         # Reduce DoE-Data to optimized parameters
