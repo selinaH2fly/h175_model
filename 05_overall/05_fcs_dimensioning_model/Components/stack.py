@@ -29,7 +29,6 @@ class Stack:
         self.heat_flux_W                = None
         self.power_W                    = None
         # optimized stack parameters: 
-        self.cathode_rh_in_perc         = None
         self.stoich_cathode             = None
         self.stoich_anode               = None 
         self.pressure_cathode_in_bara   = None  
