@@ -30,8 +30,8 @@ def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
 # %% Constraint to ensure that the coolant outlet temperature is higher than the inlet temperature
 def nonlinear_constraint_Temperature(x, cell_voltage_model):
 
-    return (x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
-        - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
+    return (x[5]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])) \
+        - (x[4]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
         
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
 def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, cell_voltage_model):
