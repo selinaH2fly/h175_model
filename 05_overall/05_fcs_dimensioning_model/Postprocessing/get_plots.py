@@ -110,6 +110,10 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     path = r"C:\dev\H175\03_stack\02_doe_data\01_p10_doe_basic_files\02_TV500106_750A\FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
     DoE_data, _ = data_processing.load_high_amp_doe_data(path)
     
+    # load high temp doe:
+    #path_HT = r"C:\dev\H175\03_stack\02_doe_data\01_p10_doe_basic_files\03_TV501006_2_HT\1_Averaged test point data\H2FLY HT DOE - Averaged test points - 20240912_CC_cleaned.xlsx"
+    #DoE_data, _ = data_processing.load_high_temp_doe_data(path_HT)
+    
     # Change the working directory to the directory containing the .csv file
     file_dir = os.path.dirname(_file_path1)
     os.chdir(file_dir)
@@ -153,6 +157,8 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     titles = [f'{cells} Cells' for cells in cellcounts]
     fl_max = max(df1["Flight Level (100x ft)"])
     
+    vmax = 175
+    
     ########Plot general:   
     params_general = {
     'data': data,
@@ -181,7 +187,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     'y_lim': get_min_max_values_axes(['Hydrogen Supply Rate (g/s)'], df1), 
     'label' : ["H2 supply", "system mass"], 
     'vmin' : 100, 
-    'vmax' : 150
+    'vmax' : vmax
     }
     plot_h2_vs_mass(plot_params_h2_vs_mass, params_general, show_plot=params_general['show_plot'], saving=saving)
     
@@ -195,7 +201,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     'y_lim': get_min_max_values_axes(['Cell Voltage (V)'], df1, scale_min=0.5),  
     'label' : [ 'BoL', 'EoL'], 
     'vmin' : 120, 
-    'vmax' : 150
+    'vmax' : vmax
     }
     plot_polarization_curves(plot_params_polarization_curves, params_general, show_plot=params_general['show_plot'], saving=saving)
     
@@ -217,7 +223,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [40,60,80,100,120,140,150,160],#[40,40,60,60,80,80,100,100,120,120,140,140,160,160],#[40,60,80,100,120,140,160], 
+    'power_range' : [130 +5*i for i in range(0,10)],#[40,60,80,100,120,140,150,160],#[40,40,60,60,80,80,100,100,120,120,140,140,160,160],#[40,60,80,100,120,140,160], 
     # Adjust labels for the secondary x-axis
     'names': ["C & T el. (+)", "Turbine (-)", "Reci. Pump (+)", "Coolant Pump (+)", "Stack (-)"],   
     # List of pd column names of data for components which will be considered.
@@ -237,7 +243,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [40,60,80,100,120,140,150,160],#[90,100,120,130,140] 
+    'power_range' : [130 +5*i for i in range(0,10)],#[40,60,80,100,120,140,150,160],#[90,100,120,130,140] 
     'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (*)", "Radiator (+)"],   
     'components' :  ["Power Constraint (kW)",
                   "current_A (Value)",
@@ -314,7 +320,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
         'y_label': 'Hydrogen Supply Rate [g/s]',
         'y_lim': get_min_max_values_axes(['Hydrogen Supply Rate (g/s)'], df1), 
         'vmin' : 125, 
-        'vmax' : 175, 
+        'vmax' : vmax, 
     }
     plot_h2_supply_vs_FL(plot_params_supply_vs_FL, params_general, show_plot=params_general['show_plot'], saving=saving, mode="bol")
     plot_h2_supply_vs_FL(plot_params_supply_vs_FL, params_general, show_plot=params_general['show_plot'], saving=saving, mode="eol")
@@ -346,7 +352,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
         'y_label': 'Compressor Pressure Ratio [-]',
         'y_lim': get_min_max_values_axes(['Compressor Pressure Ratio (-)'], df1),  
         'vmin' : 20, 
-        'vmax' : 175, 
+        'vmax' : vmax, 
 
     }
     plot_compressor_map(plot_params_compressor_map, params_general, show_plot=params_general['show_plot'], saving=saving, mode="bol")
@@ -361,7 +367,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
         'y_lim': [1,7],
         'y_label': 'Compressor Pressure Ratio [-]',
         'vmin' : 20, 
-        'vmax' : 150, 
+        'vmax' : vmax, 
         "compressor_type" : "None"
     }    
     plot_compressor_map_of_all_operating_points(plot_params_compressor_map_of_all_operating_points, 
@@ -398,7 +404,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
                       'pressure_anode_in_bara (Value)'], 
         'yranges' : None, 
         'vmin' : 20, 
-        'vmax' : 150, 
+        'vmax' : vmax, 
     }
 
     yranges = get_min_max_values_axes([
@@ -425,7 +431,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_40-60kW_455-455_80-100ft__1\optimized_parameters_40-60kW_455-455_80-100ft.csv"
+    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\HTconsolidated_130-175kW_455-455_0-120ft__4\optimized_parameters_HT.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 
