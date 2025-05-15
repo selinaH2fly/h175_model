@@ -154,7 +154,10 @@ def add_errorbars(ax, df_median, df_iqr25, df_iqr75, x_col, y_col, orientation="
 # %% ETL
 
 csv_file_path_LT = r""
-csv_file_path_HT = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-170kW_455-455_0-120ft__1\optimized_parameters_20-170kW_455-455_0-120ft.csv"
+#csv_file_path_HT = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-170kW_455-455_0-120ft__1\optimized_parameters_20-170kW_455-455_0-120ft.csv"
+#csv_file_path_HT = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_120-200kW_455-455_0-120ft__1\optimized_parameters_120-200kW_455-455_0-120ft.csv"
+#HT mea daten after constraint fix 15.05:
+csv_file_path_HT = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\HTconsolidated_130-175kW_455-455_0-120ft__4\optimized_parameters_HT.csv"
 
 # Process the data:
 df = pd.read_csv(csv_file_path_HT)    
@@ -200,7 +203,7 @@ dataset = [[di_mean, di_std25, di_std75],
            ]#
 
 use_error_bars = True
-xmax = 670
+xmax = 700
 
 #save the created dataframes to csv:
 #round to 2 digits:
@@ -231,11 +234,11 @@ for data, IQR25, IQR75 in dataset:
                   data['System Power (kW)'], "k", "k", 1)
     
     
-    # ax1.plot(x, y["pressure_anode_out_bara"], label='Anode out', color='tab:blue', linewidth=2, zorder=0, linestyle = "--")
-    # ax1.scatter(x, y["pressure_anode_out_bara"], 
-    #             linewidth=1, zorder=1,
-    #             c=data['System Power (kW)'],
-    #             cmap='jet', s=120, edgecolor='black')
+    ax1.plot(x, y["pressure_anode_out_bara"], label='Anode out', color='tab:blue', linewidth=2, zorder=0, linestyle = "--")
+    ax1.scatter(x, y["pressure_anode_out_bara"], 
+                linewidth=1, zorder=1,
+                c=data['System Power (kW)'],
+                cmap='jet', s=120, edgecolor='black')
     
     annotate_data(ax1, x, y["pressure_anode_in_bara (Value)"], 
                   data['System Power (kW)'],"tab:blue", "tab:blue", -1)
@@ -1162,7 +1165,7 @@ for data, IQR25, IQR75 in dataset:
     
 # %% Histogram of data in a power sweep
 # Define the flight levels and recuperator condition
-flight_levels = [80, 100, 120]
+flight_levels = [0, 120]
 recup = True  # Example recuperator condition
 
 # Iterate over each flight level
@@ -1248,8 +1251,8 @@ import matplotlib.pyplot as plt
 # Function to create violin plots for anode or cathode pressure
 def plot_violin_pressure(df, y_col, title, ylabel):
     # Filter the data for 80 kW and 100 kW points
-    filtered_80kW = df[df["Power Constraint (kW)"] == 80]
-    filtered_100kW = df[df["Power Constraint (kW)"] == 100]
+    filtered_80kW = df[df["Power Constraint (kW)"] == 160]
+    filtered_100kW = df[df["Power Constraint (kW)"] == 170]
 
     # Combine the filtered data for plotting
     filtered_data = pd.concat([filtered_80kW, filtered_100kW])
@@ -1418,7 +1421,7 @@ print(f"\nResults saved to {output_file}")
 # stoich_anode (Value)
 #anode_pressure_drop_bar
 #cathode_pressure_drop_bar
-column_name= "stoich_cathode (Value)"
+column_name= "temp_coolant_outlet_degC (Value)"
 
 for data, IQR25, IQR75 in dataset:
     flight_level = data["Flight Level (100x ft)"].iloc[0]

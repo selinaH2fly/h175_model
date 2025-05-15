@@ -169,7 +169,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
                 zorder = 2
             )
             
-            fig.colorbar(scatter, label="System Net Power (kW)", ticks=np.linspace(10, 150, 15), pad=0.02)
+            fig.colorbar(scatter, label="System Net Power (kW)", ticks=np.linspace(10, plot_params['vmax'], 15), pad=0.02)
             
             # add system power values as text 
             for x, y, value in zip(operating_points['Compressor Corrected Air Flow (g/s)'], 

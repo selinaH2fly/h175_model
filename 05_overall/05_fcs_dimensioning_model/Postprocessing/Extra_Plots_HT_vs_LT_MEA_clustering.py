@@ -61,7 +61,12 @@ def condense_data_median(dataset):
     return dataset_condensed 
         
 #%% ETL
-csv_file_path_HT = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-170kW_455-455_0-120ft__1\optimized_parameters_20-170kW_455-455_0-120ft.csv"
+#old csv file with wrong doe constraint:
+#csv_file_path_HT = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_20-170kW_455-455_0-120ft__1\optimized_parameters_20-170kW_455-455_0-120ft.csv"
+#New csv file with correct doe constraint:
+csv_file_path_HT = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_120-200kW_455-455_0-120ft__1\optimized_parameters_120-200kW_455-455_0-120ft.csv"
+#Adjusted run over weekend 12.05
+csv_file_path_HT = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\consolidated_130-175kW_455-455_0-120ft__1\optimized_parameters_130-175kW_455-455_0-120ft.csv"
 csv_file_path_LT = r"S:\01_Python\01_TOS\14_ Refined_Stack_Operating_Limits_Crossflow\optimized_parameters_10-60kW_455-455_0-120ft_median_4.csv"
 # Process the data:
 df = pd.read_csv(csv_file_path_HT)
@@ -70,11 +75,11 @@ df["pressure_anode_out_bara"] = df["pressure_anode_in_bara (Value)"] - df["anode
 df["pressure_Ain_Cout"] = df["pressure_anode_in_bara (Value)"] - df["pressure_cathode_out_bara"]
 df["pressure_Aout_Cin"] = df["pressure_anode_out_bara"] - df["pressure_cathode_in_bara (Value)"]
 
-filtered_di = filter_data(df,0, True)
+#filtered_di = filter_data(df,0, True)
 #filtered_dj = filter_data(df,40, True)
 #filtered_df = filter_data(df,80, True)
 #filtered_dg = filter_data(df,100, True)
-#filtered_dh = filter_data(df,120, True)
+filtered_dh = filter_data(df,120, True)
     
 dLT = pd.read_csv(csv_file_path_LT)
 dLT["pressure_cathode_out_bara"] = dLT["pressure_cathode_in_bara (Value)"] - dLT["cathode_pressure_drop_bar"]
@@ -82,7 +87,7 @@ dLT["pressure_anode_out_bara"] = dLT["pressure_anode_in_bara (Value)"] - dLT["an
 dLT["pressure_Ain_Cout"] = dLT["pressure_anode_in_bara (Value)"] - dLT["pressure_cathode_out_bara"]
 dLT["pressure_Aout_Cin"] = dLT["pressure_anode_out_bara"] - dLT["pressure_cathode_in_bara (Value)"]
 
-filtered_dLT0 = filter_data(dLT,0, True)
+#filtered_dLT0 = filter_data(dLT,0, True)
 filtered_dLT120 = filter_data(dLT,120, True)
 
 xmax = 680
@@ -96,23 +101,28 @@ from statsmodels import robust  # For MAD calculation
 
 # === Configurable variables ===
 Z_col = "Power Constraint (kW)"
-X_col = "stoich_cathode (Value)"
-Y_col = "pressure_cathode_in_bara (Value)"
+X_col = "temp_coolant_inlet_degC (Value)"
+Y_col = "temp_coolant_outlet_degC (Value)"#"pressure_cathode_in_bara (Value)"
 
 # List of (Z_value, n_clusters)
 cluster_specs = [#FL0
-    (20, 1),
-    (40, 1),
-    (60, 1),
-    (80, 2),
-    (100, 2),
-    (110, 2),
-    (120, 1),
-    (130, 2),
-    (140, 2),
+    #(20, 1),
+    #(40, 1),
+    #(60, 1),
+    #(80, 2),
+    #(100, 2),
+    #(110, 2),
+    #(120, 1),
+    (130, 1),
+    (135, 1),
+    (140, 1),
+    (145, 1),
     (150, 1),
+    (155, 1),
     (160, 1),
-    (170, 1)
+    (165, 1),
+    (170, 1),
+    (175, 1)
 ]
 # cluster_specs = [#FL120
 #     (20, 1),
@@ -130,8 +140,8 @@ cluster_specs = [#FL0
 # ]
 
 # Use your actual DataFrame
-#df = filtered_di.copy()
-df = filtered_di.copy()
+#df = filtered_di.copy() # FL0
+df = filtered_dh.copy() # FL120
 
 # === Results container ===
 all_results = []
@@ -189,8 +199,8 @@ for z_val, n_clusters in cluster_specs:
 ax.set_title("Cluster-Analysis on HT MEA TOS Data at FL120")
 ax.set_xlabel(X_col)
 ax.set_ylabel(Y_col)
-ax.set_xlim([1.6, 3.0])
-ax.set_ylim([1.0, 3.0])
+#ax.set_ylim([2.0, 3.0])
+#ax.set_xlim([1.6, 2.0])
 
 ax.grid(True)
 ax.legend(loc='right', fontsize='small', bbox_to_anchor=(1.15, 0.5))
@@ -273,15 +283,15 @@ dataset = [
 #column_name_y= "pressure_cathode_in_bara (Value)"
 #column_name_y= "pressure_anode_in_bara (Value)"
 #column_name_y = "stoich_cathode (Value)"
-column_name_y = "stoich_anode (Value)"
-#column_name_y = "temp_coolant_inlet_degC (Value)"
-#column_name_y = "temp_coolant_outlet_degC (Value)"
+#column_name_y = "stoich_anode (Value)"
+column_name_y = "temp_coolant_inlet_degC (Value)"
+#column_name_x = "temp_coolant_outlet_degC (Value)"
 column_name_x = "current_A (Value)"
 
 dataset = condense_data_median(dataset)
-LT_data = filtered_dLT0
+LT_data = filtered_dLT120
 for data in dataset:
-    flight_level = 0
+    flight_level = 120
 
     x = data[column_name_x]
     y = data[column_name_y]
@@ -327,7 +337,7 @@ for data in dataset:
     ax1.set_ylabel(column_name_y)
 
     # Add legends for both axes
-    ax1.legend(loc='upper right', fontsize=12)
+    ax1.legend(loc='upper left', fontsize=12)
     #ax1.set_ylim([0,105])
     #ax1.set_xlim([0,xmax])
     #vertical line at 600 A
@@ -348,9 +358,9 @@ column_name_y2 = "temp_coolant_outlet_degC (Value)"
 column_name_x = "current_A (Value)"
 
 dataset = condense_data_median(dataset)
-LT_data = filtered_dLT0
+LT_data = filtered_dLT120
 for data in dataset:
-    flight_level = 0
+    flight_level = 120
 
     x = data[column_name_x]
     y = data[column_name_y]
