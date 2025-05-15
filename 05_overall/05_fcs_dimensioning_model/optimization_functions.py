@@ -356,8 +356,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor_single_assembly_shaft_power_W = (compressor.compressor_shaft_power_W - turbine_shaft_power_W)
         
         # Calculate compressor torque and RPM for one assembly
+        compressor._interpolate_rpm()
         compressor.torque_Nm = compressor.calculate_torque(compressor_single_assembly_shaft_power_W)
-        compressor.RPM = compressor.get_compressor_rpm()
+        #compressor.RPM = compressor.get_compressor_rpm()
         
         # Calculate electrical powers
         compressor_single_assembly_electrical_power_W = compressor_single_assembly_shaft_power_W/_params_compressor.electric_efficiency
