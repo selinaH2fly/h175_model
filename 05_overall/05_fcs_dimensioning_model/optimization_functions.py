@@ -10,7 +10,6 @@ from scipy.constants import physical_constants
 from pathlib import Path
 from functools import partial
 import time
-import line_profiler
 # Import custom classes and functions
 import parameters
 from parameters import VariableContainer
