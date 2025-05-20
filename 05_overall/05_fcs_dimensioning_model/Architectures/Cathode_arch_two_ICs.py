@@ -9,6 +9,7 @@ and turbines, calculating key outputs such as temperature, pressure, humidity, a
 # Import custom classes and functions
 import cathode_model_run
 import numpy as np
+import basic_physics
 import pandas as pd
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
@@ -163,6 +164,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         # Calculate compressor outlet temperature based on current outlet pressure
         compressor.isentropic_efficiency, _ = compressor._interpolate_efficiency()  # Unpack only efficiency
+        print(compressor.isentropic_efficiency)
 
         # Calculate compressor outlet temperature based on current outlet pressure
         compressor.temperature_out_K = compressor.calculate_T_out()
@@ -293,12 +295,14 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Proceed with calculations using final conditions
     compressor.stack_current =  current_A # Make current available to the efficiency calculation
     compressor.isentropic_efficiency, _ = compressor._interpolate_efficiency()  # Unpack only efficiency
+
     compressor.temperature_out_K = compressor.calculate_T_out()
     compressor.power_W = factor_parallel_compressor * compressor.calculate_power()
     compressor.RH_out = calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
     compressor.cm = compressor.calculate_corrected_mass_flow()
+    print(compressor.cm )
     compressor.PR = compressor.pressure_out_Pa/compressor.pressure_in_Pa
-
+    print(compressor.PR )
     # Re-instantiate the intercooler, air filter and humidifier with final compressor outlet conditions after convergence
     # Instantiate and update the air-air intercooler with the compressor's outlet conditions
     intercooler_air_air = Intercooler(
@@ -546,6 +550,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     valve_VC520.pressure_drop_pa =valve_VC520.get_pressure_drop()
     valve_VC520.pressure_output_pa = valve_VC520.pressure_input_pa -valve_VC520.pressure_drop_pa
 
+
+
     # Instantiate the water separator
     water_separator = WaterSeparator(
         air_mass_flow_kg_s=valve_VC520.total_air_mass_flow_kg_s,
@@ -555,6 +561,28 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     )
     water_separator.pressure_drop = water_separator.get_pressure_drop()
     water_separator.pressure_out = water_separator.pressure_in_Pa - water_separator.pressure_drop
+
+
+    #Calculate mass flow of water vapor given temperature, pressure, RH_out, and total mass flow.
+    water_separator.rh = inputs.humidity_rh[current_idx]["RH12"]/100
+
+    # Calculate humidity ratio (Y)
+    water_separator.humidity_ratio = basic_physics.calculate_humidity_ratio(water_separator.pressure_in_Pa,water_separator.rh, water_separator.temperature_in_K)
+
+    # Calculate vapor mass flow (m_vapor)
+    water_separator.m_vapor_kg_s = (water_separator.humidity_ratio * water_separator.air_mass_flow_kg_s) / (1 + water_separator.humidity_ratio )
+
+    # Mass flow of liquid water from stack
+    water_mass_flow_kg_s  = basic_physics.calculate_stack_water_mass_flow(current_A, cellcount=455)
+
+    water_separator.water_mass_flow_kg_s = compressor.m_vapor_kg_s + water_mass_flow_kg_s - (
+                0.2 * water_mass_flow_kg_s +0.1 * water_mass_flow_kg_s) - water_separator.m_vapor_kg_s
+
+    if water_separator.water_mass_flow_kg_s < 0:
+        water_separator.water_mass_flow_kg_s = 0
+
+    # print(water_separator.water_mass_flow_kg_s)
+
 
     # Calculate the Intercooler air-air with the humidifier's wet outlet conditions, 10% for the bearing cooling
     intercooler_air_air.coolant_mdot_in_kg_s = valve_VC520.total_air_mass_flow_kg_s
@@ -657,6 +685,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Valve VC520 Pressure Drop (bara)": f"{valve_VC520.pressure_drop_pa / 1e5:.4f}",
         "Valve VC520  Outlet Pressure (bara)": f"{valve_VC520.pressure_output_pa / 1e5:.4f}",
 
+        "Water Separator Inlet Liquid Water Mass Flow (g/s)": f"{water_separator.water_mass_flow_kg_s* 1000:.2f}",
+
         "Water Separator Pressure Drop (bara)": f"{water_separator.pressure_drop / 1e5:.4f}",
         "Water Separator Outlet Pressure (bara)": f"{water_separator.pressure_out / 1e5:.4f}",
 
@@ -667,7 +697,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Turbine Inlet Pressure (bara)": f"{turbine.pressure_in_Pa / 1e5:.4f}",
         "Turbine Outlet Pressure (bara)": f"{turbine.pressure_out_Pa / 1e5:.4f}",
         "Turbine Efficiency (%)": f"{turbine.isentropic_efficiency * 100:.2f}",
-        "Turbine Power (kW)": f"{turbine.power_W / 1000:.2f}",
+        "Turbine Power (kW)": f"{turbine.power_W / 1000:.6f}",
         "Net Power (kW)": f"{(compressor.power_W - turbine.power_W) / 1000:.2f}",
     }
 
@@ -707,7 +737,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "Normal_FL0_6May.xlsx"
+    output_file = "Gen4_FL120_12May.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
@@ -737,7 +767,7 @@ if __name__ == "__main__":
 #     inputs = cathode_model_run.Input()
 #
 #     # Specify the current level for the simulation (e.g., 50 A)
-#     current_A = 503.70 # Change this value to simulate for a specific current
+#     current_A = 629.32# Change this value to simulate for a specific current
 #
 #     # Run the simulation for the specified current level
 #     results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
@@ -751,5 +781,5 @@ if __name__ == "__main__":
 #     for key, value in results.items():
 #         print(f"{key:<40}: {value}")
 #     print("-" * 50)
-
+#
 
