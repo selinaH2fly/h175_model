@@ -5,35 +5,14 @@ import matplotlib.pyplot as plt
 import alphashape
 import parameters
 import time
-_params_assumptions = parameters.Assumptions()
-
-# It didn't work to refactor the opt function so this will be an open TODO for later
-    # was using this in obj_func.py, got:
-    # TypeError: optimize_inputs_evolutionary.<locals>.objective_function() got an unexpected keyword argument 'evaluate_models' 
-    # # Set up objective function
-    # wrapper_objective_function = partial(objective_function, 
-    #                                             evaluate_models=evaluate_models,
-    #                                             multiobjective_weighting=multiobjective_weighting)
-
-# Define the objective function for optimization
-# def objective_function(x, evaluate_models, multiobjective_weighting):
-#     print(f"Received x: {x}, extra args: {args}")  # Debugging print
-#     # Evaluate the models with the normalized input
-#     result_models, _ = evaluate_models(x)
-#     hydrogen_supply_rate_g_s = result_models.hydrogen_supply_rate_g_s  
-#     system_mass_kg = result_models.system_mass_kg
-
-#     # Scale the system mass such that 2 g/s hydrogen supply rate is equivalent to 100 kg system mass
-#     system_mass_equivalent = system_mass_kg / 100 * 2
-
-#     # Compute the objective function
-#     objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
-
-#     return objective
+from basic_physics import convert
+from Components.stack import calculate_pressure_drop_cathode, calculate_pressure_drop_anode
+from parameters import Stack_Parameters
+params_physics = Stack_Parameters()
 
 ########################## Constraints ####################################### 
   
-# %% Constraint to ensure that the specified system net power is met
+# %% Net Power Constraint:
 def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
     result_models, components = evaluate_models(x)
     stack = components["stack"]
@@ -51,62 +30,48 @@ def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
 # %% Constraint to ensure that the coolant outlet temperature is higher than the inlet temperature
 def nonlinear_constraint_Temperature(x, cell_voltage_model):
 
-    return (x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
-        - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4]))
+    return (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])) \
+        - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
         
-# %% Constraint to ensure that the coolant delta T over the stack is below 15 K
-# def nonlinear_constraint_Temperature_delta(x,cell_voltage_model):
-
-#     return 15 - ((x[5]*np.array(cell_voltage_model.input_data_std[5]) + np.array(cell_voltage_model.input_data_mean[5])) \
-#         - (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])))
-
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
-def nlc_pressure_delta_anodeIn_cathodeOut(x, evaluate_models, cell_voltage_model):
-    result_models, _ = evaluate_models(x)
+def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, cell_voltage_model):
+    x_denormalized = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+    cathode_pressure_drop_features = [x_denormalized[0],                            # current_A,
+                                      x_denormalized[1],                            # stoich_cathode
+                                      x_denormalized[3],                            # temp_coolant_inlet_degC
+                                      x_denormalized[4],                            # temp_coolant_outlet_degC
+                                      convert(x_denormalized[2], "bara", "barg")]   # pressure_cathode_in_bara
+    
+    cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
+    
     pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
     pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
-    pressure_cathode_out_bara = pressure_cathode_in_bara - result_models.cathode_pressure_drop_bar
+    pressure_cathode_out_bara = pressure_cathode_in_bara - cathode_pressure_drop_bar
+    
     pressure_delta_anodeIN_cathodeOUT_bara = pressure_anode_in_bara - pressure_cathode_out_bara
 
     return pressure_delta_anodeIN_cathodeOUT_bara
 
-def nlc_pressure_delta_anodeOut_cathodeIn(x, evaluate_models, cell_voltage_model):
-    result_models, _ = evaluate_models(x)
+def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model, cell_voltage_model):
+    x_denormalized = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
+    anode_pressure_drop_features = [x_denormalized[0],                              # current_A
+                                    params_physics.H2_concentration_fix*1e-2,       # H2_concentration
+                                    x_denormalized[3],                              # temp_coolant_inlet_degC           
+                                    x_denormalized[4],                              # temp_coolant_outlet_degC
+                                    convert(x_denormalized[6], "bara", "barg"),     # pressure_anode_in_bara
+                                    x_denormalized[5]]                              # stoich_anode        
+    
+    anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
+    
     pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
-    pressure_anode_out_bara = pressure_anode_in_bara - result_models.anode_pressure_drop_bar
+    pressure_anode_out_bara = pressure_anode_in_bara - anode_pressure_drop_bar
     pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
+    
     pressure_delta_anodeOUT_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_in_bara
     
-    return pressure_delta_anodeOUT_cathodeIN_bara
-
-def nlc_pressure_delta_anodeIn_cathodeIn(x, evaluate_models, cell_voltage_model):
-    result_models, _ = evaluate_models(x)
-    pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
-    pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
-    pressure_delta_anodeIn_cathodeIN_bara = pressure_anode_in_bara - pressure_cathode_in_bara
-    
-    return pressure_delta_anodeIn_cathodeIN_bara
-    
-def nlc_pressure_delta_anodeOut_cathodeOut(x, evaluate_models, cell_voltage_model):
-    result_models, _ = evaluate_models(x)
-    #Anode:
-    pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
-    pressure_anode_out_bara = pressure_anode_in_bara - result_models.anode_pressure_drop_bar
-    #Cathode:
-    pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
-    pressure_cathode_out_bara = pressure_cathode_in_bara - result_models.cathode_pressure_drop_bar
-    
-    pressure_delta_anodeIn_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_out_bara
-    
-    return pressure_delta_anodeIn_cathodeIN_bara    
+    return pressure_delta_anodeOUT_cathodeIN_bara  
     
 # %% DOE Constraints
-
-#def nlc_DoE_cathode_rh(x, cell_voltage_model, alphashape_cathode_rh):
-#    x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-#    is_inside = alphashape_cathode_rh.contains(Point(x_scaled[[0,1]]))
-
-#    return 1 if is_inside else -1
 
 def nlc_DoE_cathode_stoich(x, cell_voltage_model, alphashape_stoich_cathode):
     x_scaled = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])

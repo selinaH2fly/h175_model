@@ -6,7 +6,7 @@ import torch
 # Load the high amp DoE data
 def load_high_amp_doe_data(path):
     # Get path to data file
-    my_dir = os.getcwd()
+    #my_dir = os.getcwd()
     #filename = "FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
     #path = os.path.join(Path(my_dir).parents[2],'03_Stack','02_doe_data', '01_p10_doe_basic_files', '02_TV500106_750A', filename)
     # Load data file
@@ -25,6 +25,38 @@ def load_high_amp_doe_data(path):
     df = df.drop(0)
     df = df[df['Point successfully run'] == 1]
     df = df.loc[:, ~df.columns.duplicated()]
+
+    return df, units
+
+# load HT DOE data
+# Load the high temperature DoE data
+def load_high_temp_doe_data(path):
+    # Get path to data file
+    #my_dir = os.getcwd()
+    #filename = "H2FLY HT DOE - Averaged test points - 20240912_CC.xlsx"
+    #path = os.path.join(Path(my_dir).parents[1], '01_p10_doe_basic_files', '03_TV501006_2_HT', '1_Averaged test point data', filename)
+
+    # Load data file
+    xls = pd.ExcelFile(path)
+
+    # Get the name of the first sheet
+    first_sheet_name = xls.sheet_names[0]
+
+    # Load the second sheet into a DataFrame, skipping the first row
+    df = pd.read_excel(path, sheet_name=first_sheet_name)
+
+    # Extract the units from the scnd row and set the identifiers in the thrd row as the DataFrame column names
+    units = df.iloc[0]
+    df.columns = df.iloc[1]
+    df = df.drop([0, 1]).reset_index(drop=True)
+    df = df.drop(0)
+
+    # Clear failed runs and duplicates from the DataFrame
+    df = df[df['Point successfully run'] == 1]
+    df = df.loc[:, ~df.columns.duplicated()]
+
+    # Drop columns missing values
+    df = df.dropna(axis=1, how='all')
 
     return df, units
 

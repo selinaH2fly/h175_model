@@ -6,6 +6,9 @@ import argparse
 import random
 import time
 
+import cProfile
+import pstats
+
 # Import custom classes and functions
 import parameters
 from parameters import Physical_Parameters
@@ -36,7 +39,14 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     # Load the trained cell voltage model from the "Trained_Models" folder
     #gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage.pth"))
-    gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
+    if _params_optimization.stack_model == 'LT':
+        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
+        print("----------Using LT Stack Model----------")
+    elif _params_optimization.stack_model == 'HT':
+        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
+        print("----------Using HT Stack Model----------")
+    else:
+        raise ValueError('Invalid stack model selection! Check parameters.py!')
     
     # Load the trained cathode pressure drop model from the "Trained_Models" folder
     gpr_model_cathode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
@@ -135,10 +145,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
     parser.add_argument("-p", "--power", type=float, default=140, help="Power constraint for input variable optimization")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="Stack cell number for optimizing subject to power constraint")
-    parser.add_argument("-f", "--flightlevel", type=int, default=120, help="Flight level in 100x feets")
+    parser.add_argument("-f", "--flightlevel", type=int, default=0, help="Flight level in 100x feets")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via Air-Air IC shall be taken into account (default: True).")
-    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="None", help="Specifies the compressor map to be used (default: None).")
+    parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
     parser.add_argument("-w", "--weighting", type=float, default=0.0, help="Weighting factor for multiobjective-optimization; 0 -> optimization for efficiency (default), 1 -> optimization for (power-specific) mass.")
@@ -151,6 +161,14 @@ if __name__ == '__main__':
     compressor_map = args.map if args.map != "None" else None
     constraint = args.constraint == "True"
 
+    profiler = cProfile.Profile()
+    profiler.enable()
+    
     # Call the optimize_with_trained_model function
     optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, consider_turbine=consider_turbine, consider_recup=consider_recup,
                              compressor_map=compressor_map, end_of_life=end_of_life, constraint=constraint, multiobjective_weighting=args.weighting)
+    
+    profiler.disable()
+    stats = pstats.Stats(profiler).sort_stats("cumulative")
+    #stats.print_stats(20)  # Show top 20 by cumulative time
+    stats.dump_stats("profile_output.prof") # snakeviz .\profile_output.prof to get analysis in browser

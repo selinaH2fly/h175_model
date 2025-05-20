@@ -106,18 +106,13 @@ class Compressor:
     
     def calculate_torque(self,compressor_assambly_shaft_power_W) -> float:
         
-        if self.compressor_map is not None:
-            rpm = self._interpolate_rpm()
-        else:
-            rpm = 0
-        self.compressor_RPM = rpm
-            
         # some colmpressor maps have no rpm data, we added a 0 column as rpms: check for 0 to avoid div by 0 error.
-        if rpm and rpm != 0: 
-            compressor_torque_Nm = compressor_assambly_shaft_power_W / (rpm*(2*np.pi/60))
+        if self.RPM and self.RPM != 0: 
+            compressor_torque_Nm = compressor_assambly_shaft_power_W / (self.RPM*(2*np.pi/60))
         else:
             compressor_torque_Nm = 0
         self.torque_Nm = compressor_torque_Nm
+        
         return compressor_torque_Nm
     
     def get_compressor_rpm(self) -> float:
@@ -171,25 +166,28 @@ class Compressor:
         - RPM in thousand at the given operating point, or None if 'rpm' data is unavailable.
         """
         
-        pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
-        corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
-    
-        # Assign the compressor map arrays and flatten to 1D
-        map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
-        map_mass_flow_g_s = self.compressor_map['corrected_massflow_g_s'].flatten()
-        map_rpm = self.compressor_map['rpm'].flatten()
+        if self.compressor_map is not None:            
+            pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+            corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
         
-        # Interpolate RPM at the target pressure ratio and mass flow
-        rpm = griddata(
-            np.array([map_mass_flow_g_s, map_pressure_ratio]).T,
-            map_rpm,
-            (corrected_mass_flow_g_s, pressure_ratio),
-            method='linear',
-            rescale=True,
-            fill_value=1e-3
-        )
-    
-        return rpm.item() 
+            # Assign the compressor map arrays and flatten to 1D
+            map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
+            map_mass_flow_g_s = self.compressor_map['corrected_massflow_g_s'].flatten()
+            map_rpm = self.compressor_map['rpm'].flatten()
+            
+            # Interpolate RPM at the target pressure ratio and mass flow
+            rpm = griddata(
+                np.array([map_mass_flow_g_s, map_pressure_ratio]).T,
+                map_rpm,
+                (corrected_mass_flow_g_s, pressure_ratio),
+                method='linear',
+                rescale=True,
+                fill_value=1e-3
+            )
+        
+            return self.RPM#.item()
+        else:
+            return self.RPM
 
     
     def plot_compressor_map(self):

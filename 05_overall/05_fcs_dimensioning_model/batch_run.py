@@ -82,9 +82,9 @@ if __name__ == '__main__':
         _step_fl = 30
         #range_power is ugly deined atm. due to not starting at 0 and want to have inclusive bounds.... maybe there is a better way?
         #range_power = np.arange(args.power[0], args.power[1] + 1, _step_p) if (args.power[1] - args.power[0]) % _step_p == 0 else np.append(np.arange(args.power[0], args.power[1], _step_p), args.power[1])
-        range_power = [40,60,80,100,120,140,160]*40                                                                                                                                                                     #np.arange(20,160,10)# np.array([20, 50, 80, 125, 150, 175])
+        range_power = [130,135,140,145,150,155,160,165,170,175]*7                                                                                                                                                                    #np.arange(20,160,10)# np.array([20, 50, 80, 125, 150, 175])
         range_cellcount = [455]#np.arange(args.cellcount[0],args.cellcount[1]+_step_c,_step_c)
-        range_fl = [120]#[0,30,60,90,120,150]#np.arange(args.flightlevel[0],args.flightlevel[1]+_step_fl,_step_fl)
+        range_fl = [0,120]#[0,30,60,90,120,150]#np.arange(args.flightlevel[0],args.flightlevel[1]+_step_fl,_step_fl)
         
         # Convert turbine and eol to boolean lists
         range_turbine =[True]
@@ -96,7 +96,7 @@ if __name__ == '__main__':
         #Handle downstream data and plots
         saving = True
         dir_prefix =""
-        cores = 26
+        cores = 25
         
     else:
         print("User Error: wrong input for --testing, sould be True/False")
