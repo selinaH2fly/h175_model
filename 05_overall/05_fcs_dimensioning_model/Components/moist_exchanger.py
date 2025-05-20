@@ -51,6 +51,26 @@ class MoistExchanger:
         density = HAP.HAPropsSI('D', 'T', t, 'P', p, 'R', rh)
         return density
 
+    def calculate_relative_humidity(self, m_dot_vap, m_dot_air, pressure, temperature):
+        """
+        Calculates RH from mass flows, pressure and temperature
+        """
+        # Calculate mole fractions
+        M_air = 28.97e-3  # kg/mol
+        M_vapor = 18.015e-3  # kg/mol
+
+        n_air = m_dot_air / M_air
+        n_vapor = m_dot_vap / M_vapor
+        n_total = n_air + n_vapor
+
+        # Partial pressures
+        P_vapor = pressure * (n_vapor / n_total)
+
+        # Saturation pressure
+        P_sat = self.calculate_saturation_pressure(temperature)
+
+        return P_vapor / P_sat
+
     def calculate_dewpoint(self, t, p, rh):
         dew_point_temp = HAP.HAPropsSI('DewPoint', 'T', t, 'P', p, 'R', rh)
         return dew_point_temp
@@ -297,8 +317,8 @@ class MoistExchanger:
         """
         # Convert dry mass flow rate from kg/s to SLPM
         mass_flow_slpm = self.convert_kg_s_to_slpm(self.dry_air_mass_flow_kg_s)
-        print(f"Dry Mass Flow Rate: {self.dry_air_mass_flow_kg_s*1000:.2f} g/s")
-        print(f"Dry Mass Flow Rate: {mass_flow_slpm:.2f} sLPM")
+        # print(f"Dry Mass Flow Rate: {self.dry_air_mass_flow_kg_s*1000:.2f} g/s")
+        # print(f"Dry Mass Flow Rate: {mass_flow_slpm:.2f} sLPM")
 
         # Extract the flow rates and efficiencies for interpolation
         flow_rates = list(self.humidifier_efficiency_map.keys())
@@ -321,8 +341,7 @@ class MoistExchanger:
         - water_transfer_rate: Water transfer rate from wet side to dry side (kg/s)
         """
         # Set efficiency
-        efficiency = eta
-
+        efficiency = self.get_efficiency() / 100
         # Calculate dry inlet flows
         dry_inlet_flows = self.calculate_dry_inlet_mass_flows()
         m_dot_air_dry_in = dry_inlet_flows["m_dot_air_dry_in"]
@@ -551,6 +570,168 @@ class MoistExchanger:
 
         return condensed_water_kg_s
 
+    def mix_streams(self, dry_out, wet_out, bypass_out, m_dot_humid, m_dot_bypass):
+        """
+        Mixes all three streams at point 8:
+        - dry_out: Humidifier dry outlet (point 7)
+        - wet_out: Humidifier wet outlet (point 10)
+        - bypass_out: Bypass path outlet
+        """
+        total_flow = m_dot_humid + m_dot_bypass
+
+        # Mix air components
+        mixed_air = (
+                dry_out['m_dot_air_dry_out'] +
+                wet_out['m_dot_air_wet_out'] +
+                bypass_out['m_dot_air']
+        )
+
+        # Mix vapor components
+        mixed_vapor = (
+                dry_out['m_dot_vap_dry_out'] +
+                wet_out['m_dot_vap_wet_out'] +
+                bypass_out['m_dot_vap']
+        )
+
+        # Mix temperatures (energy balance)
+        mixed_temp = self.dry_air_temperature_out_K
+
+        wet_pressure_drop = max(0, self.interpolate_wet_pressure_drop())
+        self.wet_air_pressure_out_Pa = self.wet_air_pressure_in_Pa - wet_pressure_drop
+
+
+        # Mix pressures (momentum balance)
+        mixed_pressure = self.dry_air_pressure_out_Pa
+
+        return {
+            'm_dot_air': mixed_air,
+            'm_dot_vap': mixed_vapor,
+            'temperature': mixed_temp,
+            'pressure': mixed_pressure
+        }
+
+
+
+    def simulate_flow_split(self,target_RH, tolerance=0.01, max_iterations=1000):
+        result = {
+            'converged': False,
+            'iterations': 0,
+            'split_ratio': 0.5,
+            'humidifier_flow_kg_s': 0.0,
+            'bypass_flow_kg_s': 0.0,
+            'valve_opening_percent': 0.0,
+            'achieved_RH': 0.0,
+            'efficiency_used': 0.0
+        }
+
+        try:
+            # Safely get total flow with validation
+            total_flow = max(0.01, self.dry_air_mass_flow_kg_s)  # Prevent any near-zero values
+            # print(f"total_flow (validated): {total_flow:.6f}")
+            min_humid_flow = max(0.005, total_flow * 0.2)  # At least 20% to humidifier
+            max_humid_flow = min(total_flow * 0.9, 0.05)  # Max 90% or 50g/s
+
+            # Calculate dry inlet properties
+            dry_inlet = self.calculate_dry_inlet_mass_flows()
+            total_dry_inlet = dry_inlet['m_dot_air_dry_in'] + dry_inlet['m_dot_vap_dry_in']
+            dry_inlet_air_mass_fraction = dry_inlet['m_dot_air_dry_in'] / max(1e-10, total_dry_inlet)
+            # print(f"Mass fraction: {dry_inlet_air_mass_fraction:.6f}")
+
+            # Initialize with numerical safeguards
+            # 2. More aggressive bisection parameters
+            split_ratio = 0.7  # Start with more flow to humidifier
+            low_split = min_humid_flow / total_flow
+            high_split = max_humid_flow / total_flow
+
+            for iteration in range(max_iterations):
+                # Numerically stable split ratio
+                m_dot_humidifier  = np.clip(split_ratio * total_flow, min_humid_flow, max_humid_flow)
+                m_dot_bypass  = total_flow - m_dot_humidifier
+
+
+                # Enforce conservation of mass
+                total_check = m_dot_humidifier + m_dot_bypass
+                if abs(total_check - total_flow) > 1e-6:
+                    m_dot_bypass = total_flow - m_dot_humidifier
+
+                # print(f"Iter {iteration}: Humid={m_dot_humidifier:.6f}, Bypass={m_dot_bypass:.6f}")
+
+                # Set flow with validation
+                self.dry_air_mass_flow_kg_s = m_dot_humidifier
+                if self.dry_air_mass_flow_kg_s <= 1e-10:
+                    raise ValueError(f"Invalid humidifier flow: {self.dry_air_mass_flow_kg_s}")
+
+                # Get efficiency with safeguard
+                try:
+                    eta = max(0.0, min(1.0, self.get_efficiency() / 100.0))
+                except Exception as e:
+                    print(f"Efficiency calc warning: {str(e)}")
+                    eta = 0.5  # Fallback value
+
+                # Calculate outlets with validation
+                dry_out = self.calculate_dry_outlet_mass_flows()
+                if dry_out['m_dot_air_dry_out'] <= 0 or dry_out['m_dot_vap_dry_out'] < 0:
+                    raise ValueError("Invalid dry outlet flows")
+
+                wet_out = self.calculate_wet_outlet_mass_flows(eta)
+
+                # Bypass path with validation
+                bypass_air = m_dot_bypass * dry_inlet_air_mass_fraction
+                bypass_vap = m_dot_bypass * (1 -dry_inlet_air_mass_fraction)
+                if bypass_air <= 0 or bypass_vap < 0:
+                    raise ValueError("Invalid bypass flow split")
+
+                # Bypass path calculations
+                bypass_out = {
+                    'm_dot_air': m_dot_bypass * dry_inlet_air_mass_fraction,
+                    'm_dot_vap': m_dot_bypass * (1 - dry_inlet_air_mass_fraction),
+                    'temperature': self.dry_air_temperature_in_K,
+                    'pressure': self.dry_air_pressure_out_Pa
+                }
+
+                # Mix streams and calculate RH
+                mixed = self.mix_streams(dry_out, wet_out, bypass_out, m_dot_humidifier, m_dot_bypass)
+                current_RH = self.calculate_relative_humidity(
+                    mixed['m_dot_vap'],
+                    mixed['m_dot_air'],
+                    mixed['pressure'],
+                    mixed['temperature']
+                )
+
+                # Update result dictionary
+                result.update({
+                    'iterations': iteration + 1,
+                    'split_ratio': split_ratio,
+                    'humidifier_flow_kg_s': m_dot_humidifier,
+                    'bypass_flow_kg_s': m_dot_bypass,
+                    'achieved_RH': current_RH,
+                    'efficiency_used': eta * 100
+                })
+
+                # Check convergence
+                if abs(current_RH - target_RH) < tolerance:
+                    result.update({
+                        'converged': True,
+                        # 'valve_opening_percent':valve_VC420.get_valve_opening_from_map
+                    })
+                    return result
+
+                # Update search bounds
+                if current_RH > target_RH:  # RH too high, need more bypass
+                    high_split = split_ratio
+                else:  # RH too low, need less bypass
+                    low_split = split_ratio
+                split_ratio = (low_split + high_split) / 2
+
+
+            # Max iterations reached
+            # result['valve_opening_percent'] = valve_VC420.get_valve_opening_from_map
+            return result
+
+        except Exception as e:
+            print(f"Error in simulation: {str(e)}")
+            return result
+
 
 class Humidifier(MoistExchanger):
     def __init__(self, **kwargs):
@@ -559,11 +740,11 @@ class Humidifier(MoistExchanger):
         """
         super().__init__(**kwargs)
 
-# #TODO check the numerical value of heat transfer again!
+# # #TODO check the numerical value of heat transfer again!
 #
 # #Initialize a Humidifier instance with specific parameters
 # humidifier = Humidifier(
-#     dry_air_mass_flow_kg_s= 144.09/1000,  # Dry air mass flow rate in kg/s
+#     dry_air_mass_flow_kg_s= 12.21/1000,  # Dry air mass flow rate in kg/s
 #     o2_mass_flow_rate=0.022636,       # Oxygen mass flow rate in kg/s
 #     dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
 #     dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
@@ -577,7 +758,7 @@ class Humidifier(MoistExchanger):
 # )
 #
 # # # Calculate the humidifier efficiency
-# efficiency = humidifier.get_efficiency()/100
+# humidifier.dry_pressure_drop = max(0, humidifier.interpolate_dry_pressure_drop())
+# humidifier.dry_air_pressure_in_Pa = humidifier.dry_air_pressure_out_Pa + humidifier.dry_pressure_drop
 #
-# print(f"efficiency: {efficiency*100:.2f} %")
-3
+# print(f"efficiency: {humidifier.dry_pressure_drop:.2f} %")
