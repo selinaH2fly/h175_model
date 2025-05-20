@@ -75,7 +75,7 @@ df["pressure_anode_out_bara"] = df["pressure_anode_in_bara (Value)"] - df["anode
 df["pressure_Ain_Cout"] = df["pressure_anode_in_bara (Value)"] - df["pressure_cathode_out_bara"]
 df["pressure_Aout_Cin"] = df["pressure_anode_out_bara"] - df["pressure_cathode_in_bara (Value)"]
 
-#filtered_di = filter_data(df,0, True)
+filtered_di = filter_data(df,0, True)
 #filtered_dj = filter_data(df,40, True)
 #filtered_df = filter_data(df,80, True)
 #filtered_dg = filter_data(df,100, True)
@@ -101,8 +101,8 @@ from statsmodels import robust  # For MAD calculation
 
 # === Configurable variables ===
 Z_col = "Power Constraint (kW)"
-X_col = "temp_coolant_inlet_degC (Value)"
-Y_col = "temp_coolant_outlet_degC (Value)"#"pressure_cathode_in_bara (Value)"
+X_col = "stoich_cathode (Value)"#"temp_coolant_inlet_degC (Value)"
+Y_col = "pressure_cathode_in_bara (Value)"#"temp_coolant_outlet_degC (Value)"#"pressure_cathode_in_bara (Value)"
 
 # List of (Z_value, n_clusters)
 cluster_specs = [#FL0
@@ -140,8 +140,8 @@ cluster_specs = [#FL0
 # ]
 
 # Use your actual DataFrame
-#df = filtered_di.copy() # FL0
-df = filtered_dh.copy() # FL120
+df = filtered_di.copy() # FL0
+#df = filtered_dh.copy() # FL120
 
 # === Results container ===
 all_results = []
