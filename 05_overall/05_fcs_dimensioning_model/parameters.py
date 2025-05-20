@@ -73,7 +73,7 @@ class Optimization_Parameters:
     def __init__(self):
 
         # Bounds for the optimization problem TODO: make these a dictionary
-        self.bounds = [ (400,  2e3),     # current_A
+        self.bounds = [ (400,  1e3),     # current_A
                         #(30,  120),     # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
                         (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
                         (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
@@ -99,7 +99,8 @@ class Optimization_Parameters:
         
         # Switch between cross-flow and co-flow constraints:
         self.crossflow = True
-        self.stack_model = "HT" 
+        self.stack_model = "HT"
+        self.confidence = 0.95 # Confidence for GPR Model evaluation, atm only cellvoltage model in Power constraint.
         
 class Physical_Parameters:
      
@@ -135,6 +136,7 @@ class Assumptions:
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
+        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage.
         
         # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
         # Regular:   0.05 to 0.45 bar (g)

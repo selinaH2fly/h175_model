@@ -201,20 +201,16 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cell_voltage_model.model.eval()
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
             cell_voltage = cell_voltage_model.model(x_tensor).mean.item()
+            cell_voltage_std = cell_voltage_model.model(x_tensor).stddev.item()
+
+  
 
         # Denormalize
         optimized_input = x * np.array(cell_voltage_model.input_data_std) + np.array(cell_voltage_model.input_data_mean)
         optimized_cell_voltage_V = (cell_voltage * cell_voltage_model.target_data_std + cell_voltage_model.target_data_mean).numpy()
+        optimized_cell_voltage_std_V = (cell_voltage_std * cell_voltage_model.target_data_std).numpy()
         
         # %% Stack
-        #stack.current_A = optimized_input[0]
-        #stack.cathode_rh_in_perc = optimized_input[1]
-        #stack.stoich_cathode = optimized_input[2]
-        #stack.pressure_cathode_in_bara = optimized_input[3]
-        #stack.temp_coolant_inlet_degC = optimized_input[4]
-        #stack.temp_coolant_outlet_degC = optimized_input[5]
-        #stack.stoich_anode = optimized_input[6]
-        #stack.pressure_anode_in_bara = optimized_input[7]
         
         stack.current_A = optimized_input[0]
         stack.stoich_cathode = optimized_input[1]
@@ -232,6 +228,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Set stack attributes:
         stack.cell_voltage_V = optimized_cell_voltage_V
+        stack.cell_voltage_V_std = optimized_cell_voltage_std_V
         stack.power_W = stack.calculate_power()
         stack.temp_coolant_in_K = convert(stack.temp_coolant_inlet_degC, "degC", "K")
         stack.temp_coolant_out_K = convert(stack.temp_coolant_outlet_degC, "degC", "K")
@@ -637,12 +634,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Assign the constraints
     if constraint:
         nlc_DOE = [nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich]
-        nlc = nlc + nlc_DOE
-        #nlc = [nlc_power, nlc_temp,  nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]#nlc_temp,
-         
+        nlc = nlc + nlc_DOE   
     else:
         nlc = nlc
-        #nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn] # cross flow withot DOE
+        
 
     # Normalize the bounds
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
@@ -681,7 +676,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        #print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
         
         current_iteration += 1
     

@@ -7,7 +7,8 @@ import parameters
 import time
 from basic_physics import convert
 from Components.stack import calculate_pressure_drop_cathode, calculate_pressure_drop_anode
-from parameters import Stack_Parameters
+from parameters import Stack_Parameters, Assumptions
+params_Assumptions = Assumptions()
 params_physics = Stack_Parameters()
 
 ########################## Constraints ####################################### 
@@ -16,14 +17,20 @@ params_physics = Stack_Parameters()
 def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
     result_models, components = evaluate_models(x)
     stack = components["stack"]
+    
+    # Check if the cell_voltage_V_std is below a specified value
+    if stack.cell_voltage_V_std <= params_Assumptions.stack_voltage_deviation_V:
+        P_stack_W = stack.cell_voltage_V * stack.cellcount * stack.current_A
+    else:
+        #print(f"Stack Gross Power set to 1e-3 V, due to high STD in GRM with {int(stack.cell_voltage_V_std*1e3)} mV")
+        P_stack_W = 1e-3
+    
     compressor_total_assemblies_electrical_power_W = result_models.compressor_total_assemblies_electrical_power_W
-    #turbine_shaft_power_W = result_models.turbine_shaft_power_W
     reci_pump_power_W = result_models.reci_pump_power_W
     coolant_pump_power_W = result_models.coolant_pump_power_W
-    #+ turbine_shaft_power_W 
-    power_balance_offset_W = stack.cell_voltage_V * stack.cellcount * stack.current_A \
-        - compressor_total_assemblies_electrical_power_W - reci_pump_power_W  - coolant_pump_power_W \
-            - power_constraint_kW * 1000
+    P_auxiliaries_W = compressor_total_assemblies_electrical_power_W + reci_pump_power_W + coolant_pump_power_W
+
+    power_balance_offset_W = P_stack_W - P_auxiliaries_W - power_constraint_kW * 1000        
 
     return power_balance_offset_W        
 
@@ -146,8 +153,6 @@ def alphashape_function(DoE_data, alpha, plot):
     
     return alpha_shape
 
-
-
 def pop_init(Optimized_DoE_data_variables, 
              DoE_envelope_Delaunay,
              cell_voltage_model, 
@@ -228,9 +233,6 @@ def callback_fn(xk, convergence):
     #print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
     
     current_iteration += 1
-
-
-
 
 
 # class ConvergenceTracker:
