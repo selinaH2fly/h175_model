@@ -37,7 +37,7 @@ class Radiator:
             ext=0  # Set external values to 0 for extrapolated values
             )
         
-    def calculate_pressure_drop(self)->float:
+    def calculate_coolant_pressure_drop(self)->float:
         """
         Calculate the pressure drop across the radiator for a given coolant flow rate.
         The "model" is a simple quadratic relationship between pressure drop and coolant flow rate.

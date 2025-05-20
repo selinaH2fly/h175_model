@@ -432,7 +432,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Compute the pressure drop across the radiator        
         radiator.coolant_flow_m3_s = stack.coolant_flow_m3_s # TODO: This ignores the TCV split between radiator and stack. Improve.
-        radiator_pressure_drop_Pa = radiator.calculate_pressure_drop()
+        radiator_pressure_drop_Pa = radiator.calculate_coolant_pressure_drop()
         radiator.radiator_pressure_drop_Pa = radiator_pressure_drop_Pa
 
         # Compute the coolant pump power for the HT circuit
