@@ -72,6 +72,38 @@ class Radiator:
         radiator_mass_kg = self.mass_by_power_kg_kW * (self.thermal_power_W / 1000)
         return radiator_mass_kg
     
+    def calculate_drag(self, params_aricraft, params_mission)->float:
+        """
+        Calculate the drag power of the flight radiator.
+        Equations adapted from Herve's model: https://docs.google.com/spreadsheets/d/17LJNZH__YQKzQ3_33APjawxiFPR8DJ__S5yiMaK66-Q/edit?usp=sharing, retrived May 2025
+
+        :param params_aricraft: Aircraft parameters
+        :param params_mission: Mission parameters
+        :return: Drag power in [W]
+        """
+
+        inlet_velocity_m_s = cooling_air_velocity_m_s / np.cos(radiator_inclination_angle_rad) / inlet_area_duct_ratio_
+        duct_velocity_m_s = cooling_air_velocity_m_s / np.cos(radiator_inclination_angle_rad)
+
+        radiator_duct_area_m2 = cooling_air_face_area_m2 * np.cos(radiator_inclination_angle_rad)
+        radiator_inlet_area_m2 = radiator_duct_area_m2 * inlet_area_duct_ratio_
+        cooling_air_massflow_rate_kg_s = delta_T_K / self.thermal_power_W 
+        
+        cooling_air_velocity_m_s = cooling_air_massflow_rate_kg_s / (cooling_air_face_area_m2 * cooling_air_density_kg_m3)
+        cooling_air_face_area_m2 = cooling_air_massflow_rate_kg_s / radiator_cooling_air_massflow_rate_per_area_kg_m2_s
+
+        cooling_air_pressure_air_Pa = radiator_cooling_air_pressure_drop_coefficient_ * radiation_inclination_pressure_loss_factor_ * cooling_air_density_kg_m3/2 * cooling_air_velocity_m_s**2
+        cooling_air_volume_flow_rate_m3_s = cooling_air_velocity_m_s * cooling_air_face_area_m2
+
+        cooling_air_pressure_drop_power_W = cooling_air_pressure_air_Pa * cooling_air_volume_flow_rate_m3_s
+
+        radiator_drag_force_N = (cooling_air_pressure_drop_power_W + 0.5*(inlet_losses_/2*params_mission.air_density_kg_m3*params_mission.true_airspeed_m_s^2)
+                                 *(radiator_inlet_area_m2*inlet_velocity_m_s + radiator_duct_area_m2*duct_velocity_m_s))/params_mission.true_airspeed_m_s 
+
+        radiator_drag_power_W = radiator_drag_force_N * params_mission.true_air_speed_m_s
+
+        return radiator_drag_power_W
+    
 
 # %% Example Usage:
 
