@@ -1,6 +1,7 @@
 #import numpy as np
 from scipy.interpolate import UnivariateSpline
 from parameters import Radiator_Parameters
+import numpy as np
 
 class Radiator:
     """
@@ -20,6 +21,7 @@ class Radiator:
         self.nominal_pressure_drop_Pa = nominal_pressure_drop_Pa
         self.nominal_coolant_flow_m3_s = nominal_coolant_flow_m3_s
         self.mass_kg = None
+        self.drag_power_W = None
 
         # Set default for mass_by_power_kg_kW using Herve_Radiator_Model
         if mass_by_power_kg_kW == "Herve_Radiator_Model":
@@ -72,27 +74,39 @@ class Radiator:
         radiator_mass_kg = self.mass_by_power_kg_kW * (self.thermal_power_W / 1000)
         return radiator_mass_kg
     
-    def calculate_drag(self, params_aricraft, params_mission)->float:
+    def calculate_drag(self, params_mission=None)->float:
         """
         Calculate the drag power of the flight radiator.
         Equations adapted from Herve's model: https://docs.google.com/spreadsheets/d/17LJNZH__YQKzQ3_33APjawxiFPR8DJ__S5yiMaK66-Q/edit?usp=sharing, retrived May 2025
 
-        :param params_aricraft: Aircraft parameters
         :param params_mission: Mission parameters
         :return: Drag power in [W]
         """
+
+        # Constants and Params (for testing, only)
+        params_mission.air_density_kg_m3 = 1.145
+        params_mission.true_airspeed_m_s = 42.6
+        cooling_air_density_kg_m3 = params_mission.air_density_kg_m3
+        radiator_cooling_air_massflow_rate_per_area_kg_m2_s = 0.0025
+        radiator_cooling_air_pressure_drop_coefficient_ = 5.950 # "Low dP - Large Size" Radiator Option
+        radiator_inclination_pressure_loss_factor_ = 1.02
+        radiator_inclination_angle_rad = 60*np.pi/180
+        inlet_area_duct_ratio_ = 0.6
+        inlet_losses_ = 0.05
+        temperature_coolant_in_K = 105 + 273.15
+        temperature_air_in_K = 35 + 273.15
 
         inlet_velocity_m_s = cooling_air_velocity_m_s / np.cos(radiator_inclination_angle_rad) / inlet_area_duct_ratio_
         duct_velocity_m_s = cooling_air_velocity_m_s / np.cos(radiator_inclination_angle_rad)
 
         radiator_duct_area_m2 = cooling_air_face_area_m2 * np.cos(radiator_inclination_angle_rad)
         radiator_inlet_area_m2 = radiator_duct_area_m2 * inlet_area_duct_ratio_
-        cooling_air_massflow_rate_kg_s = delta_T_K / self.thermal_power_W 
+        cooling_air_massflow_rate_kg_s = (temperature_coolant_in_K - temperature_air_in_K) / self.thermal_power_W 
         
         cooling_air_velocity_m_s = cooling_air_massflow_rate_kg_s / (cooling_air_face_area_m2 * cooling_air_density_kg_m3)
         cooling_air_face_area_m2 = cooling_air_massflow_rate_kg_s / radiator_cooling_air_massflow_rate_per_area_kg_m2_s
 
-        cooling_air_pressure_air_Pa = radiator_cooling_air_pressure_drop_coefficient_ * radiation_inclination_pressure_loss_factor_ * cooling_air_density_kg_m3/2 * cooling_air_velocity_m_s**2
+        cooling_air_pressure_air_Pa = radiator_cooling_air_pressure_drop_coefficient_ * radiator_inclination_pressure_loss_factor_ * cooling_air_density_kg_m3/2 * cooling_air_velocity_m_s**2
         cooling_air_volume_flow_rate_m3_s = cooling_air_velocity_m_s * cooling_air_face_area_m2
 
         cooling_air_pressure_drop_power_W = cooling_air_pressure_air_Pa * cooling_air_volume_flow_rate_m3_s
@@ -102,13 +116,14 @@ class Radiator:
 
         radiator_drag_power_W = radiator_drag_force_N * params_mission.true_air_speed_m_s
 
+        self.drag_power_W = radiator_drag_power_W
+
         return radiator_drag_power_W
     
 
 # %% Example Usage:
 
-# radiator = Radiator(nominal_pressure_drop_Pa=0.3*1e5, nominal_coolant_flow_m3_s=300/(1000*60))
+radiator = Radiator(nominal_pressure_drop_Pa=0.3*1e5, nominal_coolant_flow_m3_s=300/(1000*60), thermal_power_W=394.8e3)
 
-# radiator.coolant_flow_m3_s = 100/(1000*60)  # 100 l/min in m3/s
-# pressure_drop_Pa = radiator.calculate_pressure_drop()
-# radiator_mass_kg = radiator.calculate_mass()
+radiator_drag_power_W = radiator.calculate_drag()
+print(f"Radiator drag power: {radiator_drag_power_W} W")
