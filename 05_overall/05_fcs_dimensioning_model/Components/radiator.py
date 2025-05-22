@@ -72,7 +72,7 @@ class Radiator:
         radiator_mass_kg = self.mass_by_power_kg_kW * (self.thermal_power_W / 1000)
         return radiator_mass_kg
     
-    def calculate_drag(self, params_mission=None)->float:
+    def calculate_drag(self)->float:
         """
         Calculate the drag power of the flight radiator.
         Equations adapted from Herve's model: https://docs.google.com/spreadsheets/d/17LJNZH__YQKzQ3_33APjawxiFPR8DJ__S5yiMaK66-Q/edit?usp=sharing, retrived May 2025
@@ -82,6 +82,10 @@ class Radiator:
         """
 
         # Constants and Params (for testing, only)
+        # Define a simple params_mission struct with required attributes
+        class ParamsMission:
+            pass
+        params_mission = ParamsMission()
         params_mission.air_density_kg_m3 = 1.145
         params_mission.true_airspeed_m_s = 42.6
         cooling_air_density_kg_m3 = params_mission.air_density_kg_m3
@@ -94,25 +98,26 @@ class Radiator:
         temperature_coolant_in_K = 105 + 273.15
         temperature_air_in_K = 35 + 273.15
 
+        cooling_air_massflow_rate_kg_s = (temperature_coolant_in_K - temperature_air_in_K) / self.thermal_power_W
+        cooling_air_face_area_m2 = cooling_air_massflow_rate_kg_s / radiator_cooling_air_massflow_rate_per_area_kg_m2_s
+        cooling_air_velocity_m_s = cooling_air_massflow_rate_kg_s / (cooling_air_face_area_m2 * cooling_air_density_kg_m3)
+
         inlet_velocity_m_s = cooling_air_velocity_m_s / np.cos(radiator_inclination_angle_rad) / inlet_area_duct_ratio_
         duct_velocity_m_s = cooling_air_velocity_m_s / np.cos(radiator_inclination_angle_rad)
 
         radiator_duct_area_m2 = cooling_air_face_area_m2 * np.cos(radiator_inclination_angle_rad)
         radiator_inlet_area_m2 = radiator_duct_area_m2 * inlet_area_duct_ratio_
-        cooling_air_massflow_rate_kg_s = (temperature_coolant_in_K - temperature_air_in_K) / self.thermal_power_W 
         
-        cooling_air_velocity_m_s = cooling_air_massflow_rate_kg_s / (cooling_air_face_area_m2 * cooling_air_density_kg_m3)
-        cooling_air_face_area_m2 = cooling_air_massflow_rate_kg_s / radiator_cooling_air_massflow_rate_per_area_kg_m2_s
 
         cooling_air_pressure_air_Pa = radiator_cooling_air_pressure_drop_coefficient_ * radiator_inclination_pressure_loss_factor_ * cooling_air_density_kg_m3/2 * cooling_air_velocity_m_s**2
         cooling_air_volume_flow_rate_m3_s = cooling_air_velocity_m_s * cooling_air_face_area_m2
 
         cooling_air_pressure_drop_power_W = cooling_air_pressure_air_Pa * cooling_air_volume_flow_rate_m3_s
 
-        radiator_drag_force_N = (cooling_air_pressure_drop_power_W + 0.5*(inlet_losses_/2*params_mission.air_density_kg_m3*params_mission.true_airspeed_m_s^2)
+        radiator_drag_force_N = (cooling_air_pressure_drop_power_W + 0.5*(inlet_losses_/2*params_mission.air_density_kg_m3*params_mission.true_airspeed_m_s**2)
                                  *(radiator_inlet_area_m2*inlet_velocity_m_s + radiator_duct_area_m2*duct_velocity_m_s))/params_mission.true_airspeed_m_s 
 
-        radiator_drag_power_W = radiator_drag_force_N * params_mission.true_air_speed_m_s
+        radiator_drag_power_W = radiator_drag_force_N * params_mission.true_airspeed_m_s
 
         self.drag_power_W = radiator_drag_power_W
 
@@ -120,8 +125,14 @@ class Radiator:
     
 
 # %% Example Usage:
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.abspath(__file__)) + "/..")
+import parameters
 
-radiator = Radiator(nominal_pressure_drop_Pa=0.3*1e5, nominal_coolant_flow_m3_s=300/(1000*60), thermal_power_W=394.8e3)
+_params_radiator = parameters.Radiator_Parameters()
+
+radiator = Radiator(params=_params_radiator, thermal_power_W=394.8e3)
 
 radiator_drag_power_W = radiator.calculate_drag()
 print(f"Radiator drag power: {radiator_drag_power_W} W")
