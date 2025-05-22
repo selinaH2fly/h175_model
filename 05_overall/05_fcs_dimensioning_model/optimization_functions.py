@@ -142,7 +142,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
 
     # Instantiate components
-    compressor      =   Compressor(mass_estimator=_params_mass, isentropic_efficiency=_params_compressor.isentropic_efficiency,
+    # TODO: Instantiate like: compressor      =   Compressor(params=_params_compressor, ...)
+    compressor      =   Compressor(isentropic_efficiency=_params_compressor.isentropic_efficiency,
                                    electric_efficiency=_params_compressor.electric_efficiency, temperature_in_K=ambient_temperature_K, pressure_in_Pa=ambient_pressure_Pa,
                                    compressor_map=compressor_map, reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K))
     turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency, pressure_out_Pa=ambient_pressure_Pa)
