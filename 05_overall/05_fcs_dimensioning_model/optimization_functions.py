@@ -156,8 +156,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                      electric_efficiency=_params_coolant_pump.electric_efficiency)
     coolant_pump_lt =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency) # virtual LT coolant pump for straight-forward power computation
-    radiator        =   Radiator(nominal_pressure_drop_Pa=_params_radiator.nominal_pressure_drop_Pa,
-                                 nominal_coolant_flow_m3_s=_params_radiator.nominal_coolant_flow_m3_s)
+    radiator        =   Radiator(params=_params_radiator)
     stack           =   Stack(cellcount=cellcount, cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients)
     intercooler     =   Intercooler(effectiveness=_params_intercooler.effectiveness, primary_fluid = _params_intercooler.primary_fluid,
                                     coolant_fluid=_params_intercooler.primary_fluid , ALLOWED_FLUIDS=_params_intercooler.ALLOWED_FLUIDS)

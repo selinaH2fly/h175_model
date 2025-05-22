@@ -1,6 +1,5 @@
 #import numpy as np
 from scipy.interpolate import UnivariateSpline
-from parameters import Radiator_Parameters
 import numpy as np
 
 class Radiator:
@@ -8,7 +7,7 @@ class Radiator:
     A class to model a liquid/air radiator
     """
 
-    def __init__(self, coolant_flow_m3_s=0.0, nominal_pressure_drop_Pa=500*100, nominal_coolant_flow_m3_s=0.0, mass_by_power_kg_kW="Herve_Radiator_Model", thermal_power_W=1e-3):
+    def __init__(self, params, coolant_flow_m3_s=0.0, mass_by_power_kg_kW="Herve_Radiator_Model", thermal_power_W=1e-3):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
@@ -18,15 +17,14 @@ class Radiator:
         """
 
         self.coolant_flow_m3_s = coolant_flow_m3_s
-        self.nominal_pressure_drop_Pa = nominal_pressure_drop_Pa
-        self.nominal_coolant_flow_m3_s = nominal_coolant_flow_m3_s
+        self.nominal_pressure_drop_Pa = params.nominal_pressure_drop_Pa
+        self.nominal_coolant_flow_m3_s = params.nominal_coolant_flow_m3_s
         self.mass_kg = None
         self.drag_power_W = None
 
         # Set default for mass_by_power_kg_kW using Herve_Radiator_Model
         if mass_by_power_kg_kW == "Herve_Radiator_Model":
-            radiator_params = Radiator_Parameters()  # Create an instance of Radiator_Parameters
-            mass_by_power_kg_kW = radiator_params.mass_by_power_kg_kW#["Herve_Radiator_Model"]
+            mass_by_power_kg_kW = params.mass_by_power_kg_kW#["Herve_Radiator_Model"]
             self.mass_by_power_kg_kW = mass_by_power_kg_kW
             
         self.thermal_power_W = thermal_power_W
