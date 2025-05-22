@@ -1,7 +1,7 @@
 import CoolProp.CoolProp as CP
 import torch
 import gpytorch
-from parameters import Physical_Parameters, Stack_Parameters
+from parameters import Physical_Parameters
 from basic_physics import convert
 from data_processing import normalize_GRM_features
 
@@ -94,7 +94,7 @@ class Stack:
 
 
         """
-        # Load the physical parameters
+        # Load the physical parameters TODO: params rather as a class property?!
         params_physics = Physical_Parameters()
         
         # Calculate the heat generated in the stack TODO: account for stack radiation
