@@ -467,7 +467,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
               
         # Compute heat flux of intercooler
         intercooler_heat_flux_W = intercooler.calculate_heat_flux("primary")
-        intercooler.heat_flux_W = intercooler_heat_flux_W        
+        intercooler.heat_flux_W = intercooler_heat_flux_W
+
         # %% Evaporator:
         evaporator.primary_T_in_K = _params_evaporator.primary_T_in_K
         evaporator.primary_T_out_K = _params_evaporator.primary_T_out_K
@@ -475,11 +476,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         _evaporator_cp = evaporator.calculate_specific_heat(evaporator.primary_fluid, evaporator.primary_T_in_K, evaporator.primary_T_out_K, evaporator.primary_p_in_Pa, 10)
         evaporator_heat_flux_W = evaporator.calculate_heat_flux("primary", _evaporator_cp, _params_physics.evaporation_enthalpy_J_kg)
         evaporator.heat_flux_W = evaporator_heat_flux_W
+
         # %% Radiator
         radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W)
         radiator_heat_flux_W = radiator.thermal_power_W
-        radiator_mass_kg = radiator.calculate_mass(stack.temp_coolant_out_K - 273.15) * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asap
+        radiator.coolant_temperature_in_K = stack.temp_coolant_out_K
+        radiator_mass_kg = radiator.calculate_mass() * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asap
         radiator.mass_kg = radiator_mass_kg
+
         # %% Tank:
         flightduration_h = _params_assumptions.flightduration_h #X h Flight time, e.g. 4 h
         tank.H2_mass_kg = tank.calculate_H2_mass(flightduration_h, hydrogen_supply_rate_g_s) 

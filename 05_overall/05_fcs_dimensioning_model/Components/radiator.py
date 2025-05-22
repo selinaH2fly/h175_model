@@ -1,6 +1,5 @@
-#import numpy as np
-from scipy.interpolate import UnivariateSpline
 import numpy as np
+from scipy.interpolate import UnivariateSpline
 
 class Radiator:
     """
@@ -28,7 +27,7 @@ class Radiator:
 
         # Set default for mass_by_power_kg_kW using Herve_Radiator_Model
         if mass_by_power_kg_kW == "Herve_Radiator_Model":
-            mass_by_power_kg_kW = params.mass_by_power_kg_kW#["Herve_Radiator_Model"]
+            mass_by_power_kg_kW = params.mass_by_power_kg_kW #["Herve_Radiator_Model"]
             self.mass_by_power_kg_kW = mass_by_power_kg_kW
         
         # Create an interpolation function using scipy's interp1d
@@ -52,14 +51,15 @@ class Radiator:
 
         return pressure_drop_Pa
     
-    def get_mass_by_power(self, T_stack_out_degC):
+    def get_mass_by_power(self):
+            
             # Use the interpolation function to return the corresponding mass_by_power value
-            mass_by_power_kg_kW = self.interpolation_function(T_stack_out_degC)
+            mass_by_power_kg_kW = self.interpolation_function(self.coolant_temperature_in_K - 273.15)
             self.mass_by_power_kg_kW = mass_by_power_kg_kW
             
             return mass_by_power_kg_kW
         
-    def calculate_mass(self,T_stack_out_degC)->dict:
+    def calculate_mass(self)->dict:
         """
         Calculate predicted mass of the radiator by utilizing the mass_by_power_kg_kW dict of the class and the thermal_power_W attribute.
         
@@ -69,9 +69,10 @@ class Radiator:
             
 
         """
-        self.mass_by_power_kg_kW = self.get_mass_by_power(T_stack_out_degC)
-        #print(self.thermal_power_W)
+
+        self.mass_by_power_kg_kW = self.get_mass_by_power()
         radiator_mass_kg = self.mass_by_power_kg_kW * (self.thermal_power_W / 1000)
+
         return radiator_mass_kg
     
     def calculate_drag(self)->float:
@@ -90,8 +91,8 @@ class Radiator:
             pass
         params_mission = ParamsMission()
         params_mission.ambient_temperature_K = 20 + 273.15 # B3
-        params_mission.true_airspeed_m_s = 42.6 #B5
-        params_mission.air_density_kg_m3 = 1.145 #B7
+        params_mission.true_airspeed_m_s = 42.6 # B5
+        params_mission.air_density_kg_m3 = 1.145 # B7
         
         # Radiator parameters
         radiator_cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK = 0.637e3 # B35, "Low dP - Large Size" Radiator Option
@@ -135,12 +136,14 @@ import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)) + "/..")
 import parameters
+from basic_physics import convert
+
 
 _params_radiator = parameters.Radiator_Parameters()
 
 radiator = Radiator(params=_params_radiator)
 radiator.thermal_power_W = 394.8e3
-radiator.coolant_temperature_in_K = 100 + 273.15
+radiator.coolant_temperature_in_K = convert(100, "degC", "K")
 
 radiator_drag_power_W = radiator.calculate_drag()
 print(f"Radiator drag power: {radiator_drag_power_W:.2f} W")
