@@ -18,10 +18,10 @@ from scipy.interpolate import interp1d
 class Input:
     def __init__(self):
         # Stack current levels
-        # self.stack_current_levels = [38.68,66.75,99.37,131.24,200.25,269.83,342.76,460.06,504.86,558.84,629.32] #FL120
+        self.stack_current_levels = [38.68,66.75,99.37,131.24,200.25,269.83,342.76,460.06,504.86,558.84,629.32] #FL120
         # self.stack_current_levels = [46.86, 65.36, 97.83, 129.49, 199.01, 270.33, 343.56, 419.99, 460.52, 503.70, 554.38, 619.02] #FL100
         # self.stack_current_levels = [35.02, 64.05, 95.48, 127.57, 197.24, 270.61, 344.5, 421.28, 461.79, 504.61, 522.43, 613.43]#FL80
-        self.stack_current_levels = [31.01, 60.64, 91.63, 123.5, 193.34, 268.98, 345.39, 424.23, 464.93, 507.75, 553.83, 609.88]#FL40
+        # self.stack_current_levels = [31.01, 60.64, 91.63, 123.5, 193.34, 268.98, 345.39, 424.23, 464.93, 507.75, 553.83, 609.88]#FL40
         # self.stack_current_levels = [28.99, 57.82, 88.15, 120.08, 189.59, 264.82, 343.84, 426.86, 467.74, 510.67, 556.87, 610.51]#FL0
 
         # Initialize data series
@@ -31,16 +31,16 @@ class Input:
         self.humidity_rh = []
 
         # Predefined values for Pressure before stack PTC8 and Pressure after stack PTC9 pressures
-        # ptc8_values = [1.11, 1.1, 1.16, 1.16, 1.28, 1.78, 2.02, 2.73, 2.73, 2.72, 2.7]  # FL120
+        ptc8_values = [1.11, 1.1, 1.16, 1.16, 1.28, 1.78, 2.02, 2.73, 2.73, 2.72, 2.7]  # FL120
         # ptc8_values = [2.87, 1.11, 1.16, 1.16, 1.27, 1.76, 2.03, 2.69, 2.73, 2.78, 2.77, 2.76]  # FL100
         # ptc8_values = [1.1, 1.11, 1.15, 1.16, 1.25, 1.68, 1.95, 2.69, 2.8, 2.79, 2.79, 2.78]  # FL80
-        ptc8_values = [1.08, 1.12, 1.15, 1.16, 1.23, 1.59, 1.9, 2.69, 2.72, 2.79, 2.79, 2.78]  # FL40
+        # ptc8_values = [1.08, 1.12, 1.15, 1.16, 1.23, 1.59, 1.9, 2.69, 2.72, 2.79, 2.79, 2.78]  # FL40
         # ptc8_values = [1.12, 1.12, 1.15, 1.16, 1.31, 1.53, 1.81, 2.69, 2.71, 2.8, 2.79, 2.78]  # FL0
 
-        # ptc9_values = [1.1, 1.08, 1.13, 1.1, 1.18, 1.66, 1.9, 2.61, 2.6, 2.57, 2.53]  # FL120
+        ptc9_values = [1.1, 1.08, 1.13, 1.1, 1.18, 1.66, 1.9, 2.61, 2.6, 2.57, 2.53]  # FL120
         # ptc9_values = [2.84, 1.09, 1.12, 1.1, 1.18, 1.64, 1.9, 2.56, 2.61, 2.66, 2.62, 2.59]  # FL100
         # ptc9_values = [1.08, 1.1, 1.12, 1.11, 1.17, 1.57, 1.83, 2.56, 2.67, 2.66, 2.64, 2.61]  # FL80
-        ptc9_values = [1.08, 1.1, 1.12, 1.12, 1.16, 1.49, 1.78, 2.56, 2.58, 2.65, 2.64, 2.61]  # FL40
+        # ptc9_values = [1.08, 1.1, 1.12, 1.12, 1.16, 1.49, 1.78, 2.56, 2.58, 2.65, 2.64, 2.61]  # FL40
         # ptc9_values = [1.12, 1.1, 1.12, 1.12, 1.25, 1.44, 1.7, 2.56, 2.57, 2.65, 2.64, 2.61]  # FL0
 
         ptc10_values = ptc9_values
@@ -56,10 +56,10 @@ class Input:
             ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
             self.pressures_bara.append({
-                # "PTC1": 0.634,  # Ambient pressure for FL120
+                "PTC1": 0.634,  # Ambient pressure for FL120
                 # "PTC1": 0.687,  # Ambient pressure for FL100
                 # "PTC1": 0.743,  # Ambient pressure for FL80
-                "PTC1": 0.865,  # Ambient pressure for FL40
+                # "PTC1": 0.865,  # Ambient pressure for FL40
                 # "PTC1": 1.003,  # Ambient pressure for sea level
                 "PTC2": ptc2,  # Pressure after compressor
                 "PTC3": ptc3,  # Pressure after intercooler, air-air
@@ -70,40 +70,40 @@ class Input:
                 "PTC9": ptc9_values[idx],  # Pressure after stack
                 "PTC10": ptc10_values[idx],  # Pressure after stack
 
-                # "PTC14": 0.644, # Pressure after turbine exhaust FL120
+                "PTC14": 0.644, # Pressure after turbine exhaust FL120
                 # "PTC14": 0.697,  # Pressure after turbine exhaust,FL100
                 # "PTC14": 0.753,  # Pressure after turbine exhaust,FL80
-                "PTC14": 0.875,  # Pressure after turbine exhaust,FL40
+                # "PTC14": 0.875,  # Pressure after turbine exhaust,FL40
                 # "PTC14": 1.013 # Pressure after turbine exhaust,sea level
             })
 
 
-            # ttc8_values = [60.84,60.32,60.21,60.2,60.08,60.05,60.03,60.03,60.06,60.05,60.04]# FL120
+            ttc8_values = [60.84,60.32,60.21,60.2,60.08,60.05,60.03,60.03,60.06,60.05,60.04]# FL120
             # ttc8_values = [61.01, 60.67, 60.25, 60.18, 60.04, 60.06, 60.07, 60.04, 60.02, 60.08, 60.04, 60.04]# FL100
             # ttc8_values = [61.21, 60.77, 60.26, 60.17, 60.08, 60.08, 60.03, 60.04, 60.03, 60.05, 60.04, 60.06]# FL80
-            ttc8_values = [62.3, 60.62, 60.2, 60.13, 60.1, 60.07, 60.07, 60.04, 60.04, 60.06, 60.06, 60.04] # FL40
+            # ttc8_values = [62.3, 60.62, 60.2, 60.13, 60.1, 60.07, 60.07, 60.04, 60.04, 60.06, 60.06, 60.04] # FL40
             # ttc8_values = [61.1, 60.96, 60.41, 60.13, 60.08, 60.04, 60.04, 60.03, 60.03, 60.06, 60.05, 60.06]# FL0
 
             ttc7_values = ttc8_values
-
-            # ttc4_values = [57, 58, 57, 57, 56, 53, 50, 48, 48, 48, 48]# FL120
+            #
+            ttc4_values = [57, 58, 57, 57, 56, 53, 50, 48, 48, 48, 48]# FL120
             # ttc4_values = [59, 59, 58, 57, 56, 52, 50, 49, 49, 48, 48, 48]  # FL100
             # ttc4_values = [59, 57, 57, 57, 56, 53, 50, 50, 49, 49, 49, 49]  # FL80
-            ttc4_values = [60, 58, 57, 57, 56, 52, 50, 50, 49, 49, 49, 49]  # FL40
+            # ttc4_values = [60, 58, 57, 57, 56, 52, 50, 50, 49, 49, 49, 49]  # FL40
             # ttc4_values = [59, 59, 57, 57, 55, 53, 50, 50, 49, 48, 48, 48]  # FL0
 
             ttc5_values = ttc4_values
 
-            # ttc9_values = [64.38,63.41,64,64.89,65.98,69.35,72.81,74.02,74.07,73.88,73.9]# FL120
+            ttc9_values = [64.38,63.41,64,64.89,65.98,69.35,72.81,74.02,74.07,73.88,73.9]# FL120
             # ttc9_values = [63.8, 63.73, 63.83, 64.43, 65.73, 69.25, 72.99, 73.36, 73.6, 74.11, 73.9, 73.94]  # FL100
             # ttc9_values = [64.26, 64.07, 64.04, 64.35, 65.78, 69.41, 72.51, 72.2, 73.81, 74.22, 73.99, 73.93]  # FL80
-            ttc9_values = [65.02, 63.79, 63.79, 64.56, 65.71, 69.03, 72.71, 73.38, 73.62, 74.09, 73.96, 73.96]  # FL40
+            # ttc9_values = [65.02, 63.79, 63.79, 64.56, 65.71, 69.03, 72.71, 73.38, 73.62, 74.09, 73.96, 73.96]  # FL40
             # ttc9_values =  [63.97, 64.39, 64.49, 64.85, 66.11, 68.84, 72.56, 72.52, 73.74, 74.2, 73.9, 74.16]  # FL0
 
-            # ttc10_values = [60, 60, 60, 61, 61, 62, 61, 61, 60, 60, 60]  # FL120
+            ttc10_values = [60, 60, 60, 61, 61, 62, 61, 61, 60, 60, 60]  # FL120
             # ttc10_values = [61, 61, 61, 60, 60, 60, 61, 61, 60, 61, 60, 61]  # FL100
             # ttc10_values = [61, 60, 60, 60, 60, 61, 61, 60, 61, 61, 61, 61]  # FL80
-            ttc10_values = [62, 60, 60, 60, 60, 60, 61, 61, 61, 62, 61, 61]  # FL40
+            # ttc10_values = [62, 60, 60, 60, 60, 60, 61, 61, 61, 62, 61, 61]  # FL40
             # ttc10_values = [62, 62, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61]  # FL0
 
 
@@ -113,11 +113,11 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    # "TTC1": 16.23,  # Ambient temperature for FL120
-                    # "TTC1": 20.19,  # Ambient temperature for FL100
-                    # "TTC1": 24.15,  # Ambient temperature for FL80
-                    "TTC1":32.08,  # Ambient temperature for FL40
-                    # "TTC1": 40,  # Ambient temperature for sea level
+                    "TTC1": -8.77+35,  # Ambient temperature for FL120
+                    # "TTC1": -4.81+35,  # Ambient temperature for FL100
+                    # "TTC1": -0.85+35,  # Ambient temperature for FL80
+                    # "TTC1":7.08+35,  # Ambient temperature for FL40
+                    # "TTC1": 15+35,  # Ambient temperature for sea level
 
                     "TTC4": ttc4_values[idx],  # Derived value
                     "TTC5": ttc5_values[idx],  # Fixed value
@@ -127,10 +127,10 @@ class Input:
                     "TTC10": ttc10_values[idx]  # Derived from the table
                 })
             # Predefined stoichiometry values based on stack current levels
-            # stoich_values = [3.42,1.97,1.66,1.93,1.89,2.04,1.85,1.66,1.6,1.6,1.6]  # FL120
+            stoich_values = [3.42,1.97,1.66,1.93,1.89,2.04,1.85,1.66,1.6,1.6,1.6]  # FL120
             # stoich_values = [1.6, 1.85, 1.94, 1.99, 1.7, 2.08, 1.86, 1.87, 1.72, 1.6, 1.6, 1.6]  # FL100
             # stoich_values = [3.06, 1.75, 1.8, 1.8, 1.64, 1.94, 1.79, 1.9, 1.76, 1.64, 1.6, 1.6]  # FL80
-            stoich_values = [2.64, 1.96, 1.89, 1.68, 1.63, 1.67, 1.79, 1.91, 1.83, 1.73, 1.6, 1.6]  # FL40
+            # stoich_values = [2.64, 1.96, 1.89, 1.68, 1.63, 1.67, 1.79, 1.91, 1.83, 1.73, 1.6, 1.6]  # FL40
             # stoich_values = [2.5, 2.12, 1.89, 1.7, 1.62, 1.61, 1.61, 1.94, 1.78, 1.74, 1.6, 1.6]  # FL0
 
             # Initialize data series for stoichiometry
@@ -143,10 +143,10 @@ class Input:
                 })
 
             # Predefined values for RH_out based on the relationships in the image
-            # rh8_values = [65, 65, 65, 65, 65, 65, 65, 60, 55, 55, 55]  # FL120
+            rh8_values = [65, 65, 65, 65, 65, 65, 65, 60, 55, 55, 55]  # FL120
             # rh8_values = [65, 65, 65, 65, 65, 65, 65, 60, 60, 55, 55, 55]  # FL100
             # rh8_values = [65, 65, 65, 65, 65, 65, 65, 60, 60, 55, 55, 55]  # FL80
-            rh8_values = [65, 65, 65, 65, 65, 65, 65, 60, 60, 55, 55, 55]  # FL40
+            # rh8_values = [65, 65, 65, 65, 65, 65, 65, 60, 60, 55, 55, 55]  # FL40
             # rh8_values = [65, 65, 65, 65, 65, 65, 65, 60, 60, 55, 55, 55]  # FL0
 
             # Initialize data series for humidity
@@ -159,7 +159,8 @@ class Input:
                     "RH8": rh8_values[idx],  # Adjusted based on current
                     "RH9": 99, # RH_out after stack
                     "RH10": 99,
-                    "RH11": 99
+                    "RH11": 99,
+                    "RH12": 99
 
                 })
 
@@ -299,44 +300,25 @@ class Compressor_Parameters:
         }
 
 
-class TurbineParameters:
+class Turbine_Parameters:
 
     def __init__(self):
-
         self.isentropic_efficiency = 0.75
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.15 bar BoP pressure drop upstream the turbine at 130 g/s air flow rate
-        self.nominal_BoP_pressure_drop_Pa = 0.15*1e5
-        self.nominal_air_flow_kg_s = 0.155
-        # Turbine map parameters
-        self.turbine_map = {
-            "expansion_ratio": np.array([
-                [1.20, 1.40, 1.60, 1.80, 1.99, 2.19],
-                [1.20, 1.40, 1.60, 1.80, 2.00, 2.20],
-                [1.20, 1.40, 1.59, 1.79, 2.00, 2.20],
-                [1.20, 1.40, 1.61, 1.81, 1.99, 2.21],
-                [1.20, 1.40, 1.60, 1.79, 1.99, 2.20],
-                [1.20, 1.41, 1.60, 1.80, 2.00, 2.20]
-            ]),
-            "corrected_mass_flow_g_s": np.array([
-                [69.10, 84.72, 93.78, 98.53, 101.84, 103.53],
-                [69.94, 86.42, 95.59, 99.76, 103.04, 104.77],
-                [67.46, 87.19, 95.91, 101.28, 103.68, 104.69],
-                [46.80, 85.88, 95.63, 100.63, 103.81, 104.74],
-                [34.80, 82.49, 94.61, 100.56, 104.01, 105.32],
-                [32.09, 80.90, 95.48, 100.56, 103.50, 105.07]
-            ]),
-            "isentropic_efficiency": np.array([
-                [0.50, 0.47, 0.38, 0.34, 0.31, 0.29],
-                [0.56, 0.55, 0.51, 0.48, 0.43, 0.41],
-                [0.33, 0.60, 0.63, 0.63, 0.61, 0.59],
-                [-0.19, 0.53, 0.62, 0.63, 0.64, 0.64],
-                [-0.70, 0.30, 0.60, 0.66, 0.67, 0.68],
-                [-0.74, 0.29, 0.58, 0.64, 0.65, 0.66]
-            ]),
-            "reference_pressure_Pa": 1.01325 * 1e5,
-            "reference_temperature_K": 25 + 273.15
+        self.nominal_BoP_pressure_drop_Pa = 0.15 * 1e5
+        self.nominal_air_flow_kg_s = 0.130
+        self.turbine_max_corrected_air_mass_flow_kg_s = 0.02810  # almost highest point in turbine map atm
+        path = os.getcwd()
+        turbine_map_Iris = pd.read_csv('../Components/20211113_Turbine_Iris.csv')
+        self.turbine_map_Iris = {
+            "corrected_massflow_g_s": np.array(turbine_map_Iris["corrected_massflow_g_s"]),
+            "pressure_ratio": np.array(turbine_map_Iris["pressure_ratio"]),
+            "efficiency": np.array(turbine_map_Iris["efficiency"]),
+            "rpm": np.array(turbine_map_Iris["rpm"]),
+            "reference_pressure_Pa": 101325,
+            "reference_temperature_K": 15 + 273.15
         }
 class IntercoolerParameters:
     def __init__(self):
