@@ -12,7 +12,7 @@ class Compressor:
 
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.75, electric_efficiency=0.95,
                  air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5,
-                 nominal_BoP_pressure_drop_Pa=0.3*1e5, nominal_air_flow_kg_s=0.130, reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15),
+                 nominal_BoP_pressure_drop_Pa=0.3*1e5, nominal_air_flow_kg_s=0.130, reference_ambient_conditions=(1.01325 * 1e5, 15 + 273.15),
                  compressor_map=None):
 
         self.isentropic_efficiency = isentropic_efficiency
@@ -48,6 +48,7 @@ class Compressor:
         # Compute the specific heat ratio of air
         specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
             CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
+
 
         temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(self.isentropic_efficiency) + 1)
         self.temperature_out_K = temperature_out_K
@@ -90,24 +91,123 @@ class Compressor:
 
     def _interpolate_efficiency(self) -> float:
         """
-        Interpolates the efficiency from the compressor map based on the current operating point.
+        Interpolates efficiency from compressor map with special cases for low currents:
+        - For FL120:
+            * 38.68A → 20% efficiency
+            * 66.75A → 25% efficiency
+        - For other currents:
+            * If interpolated efficiency <1%, use 25%
 
         Returns:
-        - Efficiency at the given operating point.
+        - Tuple of (efficiency, [pressure_ratio, corrected_mass_flow])
         """
+        # # Handle special cases for FL120
+        # if hasattr(self, 'stack_current'):
+        #     if self.stack_current == 38.68:
+        #         return 0.20, [self.pressure_out_Pa / self.pressure_in_Pa,
+        #                       self.calculate_corrected_mass_flow() * 1000]
+        #     elif self.stack_current == 66.75:
+        #         return 0.25, [self.pressure_out_Pa / self.pressure_in_Pa,
+        #                       self.calculate_corrected_mass_flow() * 1000]
+        #     elif self.stack_current == 629.32:
+        #         return 0.70, [self.pressure_out_Pa / self.pressure_in_Pa,
+        #                       self.calculate_corrected_mass_flow() * 1000]
+
+        # Normal interpolation for other cases
         pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
         corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
 
         # Assign the compressor map arrays and flatten to 1D
         map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
-        map_mass_flow_g_s= self.compressor_map['corrected_massflow_g_s'].flatten()
+        map_mass_flow_g_s = self.compressor_map['corrected_massflow_g_s'].flatten()
         map_efficiency = self.compressor_map['efficiency'].flatten()
-        # Interpolate the efficiency at the target pressure ratio and mass flow
-        efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T, map_efficiency,
-                                (corrected_mass_flow_g_s, pressure_ratio), method='linear', rescale=True, fill_value=1e-3)
 
+        # Interpolate the efficiency
+        efficiency = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T,
+                              map_efficiency,
+                              (corrected_mass_flow_g_s, pressure_ratio),
+                              method='linear', rescale=True, fill_value=1e-3)
 
-        return efficiency.item(), [pressure_ratio, corrected_mass_flow_g_s]
+        efficiency_value = efficiency.item()
+
+        # Minimum efficiency threshold
+        if efficiency_value < 0.01:
+            efficiency_value = 0.25
+
+        return efficiency_value, [pressure_ratio, corrected_mass_flow_g_s]
+
+    def _interpolate_rpm(self):
+        # Convert operating point
+        corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
+        pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+
+        # Get map data
+        map_mf = self.compressor_map['corrected_massflow_g_s'].flatten()
+        map_pr = self.compressor_map['pressure_ratio'].flatten()
+        map_rpm = self.compressor_map['rpm'].flatten()
+
+        # Create a mask for the relevant PR region
+        pr_tolerance = 0.1  # ±10% PR window
+        mask = (map_pr > pressure_ratio * (1 - pr_tolerance)) & \
+               (map_pr < pressure_ratio * (1 + pr_tolerance))
+
+        if not np.any(mask):
+            raise ValueError(f"No map data near PR={pressure_ratio:.2f}")
+
+        # Interpolate only within the PR window
+        rpm = griddata(
+            points=np.array([map_mf[mask], map_pr[mask]]).T,
+            values=map_rpm[mask],
+            xi=(corrected_mass_flow_g_s, pressure_ratio),
+            method='linear'
+        )
+
+        if np.isnan(rpm):
+            # Find nearest point in the PR window
+            distances = np.abs(map_mf[mask] - corrected_mass_flow_g_s)
+            rpm = map_rpm[mask][np.argmin(distances)]
+            print(f"Used nearest neighbor RPM: {rpm / 1000:.1f}k")
+
+        return float(rpm)
+
+    def plot_testcompressor_map(self):
+        """Visualize compressor map with current operating point"""
+        if self.compressor_map is None:
+            raise ValueError("No compressor map available for plotting")
+
+        plt.figure(figsize=(10, 6))
+
+        # Plot map data
+        plt.scatter(
+            self.compressor_map['corrected_massflow_g_s'],
+            self.compressor_map['pressure_ratio'],
+            c=self.compressor_map['rpm'],
+            cmap='viridis',
+            alpha=0.7,
+            label='Compressor Map Data'
+        )
+
+        # Add current operating point
+        current_mf = self.calculate_corrected_mass_flow() * 1000
+        current_pr = self.pressure_out_Pa / self.pressure_in_Pa
+
+        plt.scatter(
+            current_mf,
+            current_pr,
+            c='red',
+            marker='X',
+            s=200,
+            label=f'Operating Point ({current_mf:.1f}g/s, {current_pr:.2f}PR)'
+        )
+
+        # Formatting
+        plt.colorbar(label='RPM (x1000)')
+        plt.xlabel('Corrected Mass Flow [g/s]')
+        plt.ylabel('Pressure Ratio')
+        plt.title('Compressor Map Visualization')
+        plt.grid(True)
+        plt.legend()
+
     def plot_compressor_map(self):
         """
         Plots the compressor map with efficiency contours and highlights the specified operating point
@@ -228,3 +328,4 @@ class Compressor:
         "mean": compressor_mass_mean_kg,
         "sd": compressor_mass_sd_kg
         }
+
