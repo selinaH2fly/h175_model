@@ -67,6 +67,20 @@ class Turbine:
             * (self.temperature_in_K / self.reference_temperature_K)**0.5
         return corrected_mass_flow_kg_s
 
+    def calculate_physical_mass_flow(self, corrected_mass_flow_kg_s: float) -> float:
+        """
+        Convert corrected mass flow to actual (physical) mass flow based on current operating conditions.
+
+        Parameters:
+        - corrected_mass_flow_kg_s: The corrected mass flow rate (in kg/s)
+
+        Returns:
+        - actual_mass_flow_kg_s: The physical (actual) mass flow rate in kg/s
+        """
+        actual_mass_flow_kg_s = corrected_mass_flow_kg_s * (self.pressure_in_Pa / self.reference_pressure_Pa) \
+                                * (self.reference_temperature_K / self.temperature_in_K) ** 0.5
+        return actual_mass_flow_kg_s
+
     def _interpolate_efficiency(self) -> float:
         """
         Interpolate turbine efficiency from map using:
