@@ -55,6 +55,7 @@ class Turbine:
 
         return corrected_rpm
 
+##TODO: all mass flow calculation shift to basic physics??
 
     def calculate_corrected_mass_flow(self)->float:
         """
@@ -227,58 +228,3 @@ class Turbine:
 
         return temperature_out_K
 #
-# #
-# Example instantiation
-import cathode_model_run
-
-_params_turbine = cathode_model_run.Turbine_Parameters()
-_mass_estimator = cathode_model_run.Mass_Parameters()
-turbine_map = "Iris"
-# Consider the compressor map if provided
-turbine_map = getattr(_params_turbine, "turbine_map_" + turbine_map) if turbine_map else None
-factor_parallel_compressor = 2
-
-# Instantiate Mass_Parameters to provide mass data
-mass_estimator = Mass_Parameters()
-# Create turbine instance with real RPM (179,810 RPM)
-turbine_instance = Turbine(
-    mass_estimator=mass_estimator,
-    isentropic_efficiency=0.75,
-    air_mass_flow_kg_s=59.06/1000,
-    temperature_in_K=273.15 + 214.43,
-    pressure_in_Pa=2.44e5,
-    pressure_out_Pa=0.644e5,
-    real_rpm=179.81 * 1000 ,
-    turbine_map=turbine_map,
-    reference_ambient_conditions=(_params_turbine.reference_pressure_Pa, _params_turbine.reference_temperature_K)
-)
-
-
-# This will now work
-corrected_rpm = turbine_instance.calculate_corrected_rpm()
-print(f"Corrected RPM: {corrected_rpm:,.0f}")
-corrected_mass_flow = turbine_instance.calculate_corrected_mass_flow()*1000
-print(f"Corrected mass_flow: {corrected_mass_flow:,.0f}")
-
-isentropic_efficiency = turbine_instance._interpolate_efficiency()  # Unpack only efficiency
-print(f"efficiency: {isentropic_efficiency:.2f} ")
-
-# Other calculations remain the same
-temperature_out = turbine_instance.calculate_T_out()
-print(f"Outlet Temperature: {temperature_out-273:.2f} °C")
-
-power = turbine_instance.calculate_power()
-print(f"Power Output: {power/1000:.2f} kW")
-
-max_massflow = turbine_instance.turbine_map["corrected_massflow_g_s"].max()
-print(f"Maximum turbine map mass flow: {max_massflow:.2f} g/s")
-
-
-if not turbine_instance.is_operating_in_map():
-    print("Warning: Mass flow exceeds turbine map. Bypassing excess flow.")
-    bypass_mass_flow = corrected_mass_flow - turbine_instance.turbine_map['corrected_massflow_g_s'].max()
-else:
-    bypass_mass_flow = 0
-
-
-print(bypass_mass_flow )
