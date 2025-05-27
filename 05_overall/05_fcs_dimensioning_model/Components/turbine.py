@@ -1,11 +1,17 @@
 import CoolProp.CoolProp as CP
-from parameters import Mass_Parameters
+from scipy.interpolate import griddata
+import matplotlib.pyplot as plt
+from scipy.spatial import ConvexHull
+from scipy.interpolate import griddata
+import numpy as np
 
+from parameters import Mass_Parameters
 class Turbine:
 
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.85,
-                 air_mass_flow_kg_s=1, temperature_in_K=343, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
-                 nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130):
+                 air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
+                 nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130, reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15),
+                 turbine_map = None, turbine_max_corrected_air_mass_flow_kg_s=0.028):
 
         self.isentropic_efficiency = isentropic_efficiency
         self.air_mass_flow_kg_s = air_mass_flow_kg_s
@@ -15,13 +21,19 @@ class Turbine:
         self.temperature_out_K = temperature_out_K
         self.nominal_pressure_drop_Pa = nominal_BoP_pressure_drop_Pa
         self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
+        self.turbine_map = turbine_map
+        # Assign the reference ambient conditions
+        self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
+            if turbine_map is None else (self.turbine_map['reference_pressure_Pa'], self.turbine_map['reference_temperature_K'])
+
+        self.turbine_max_corrected_air_mass_flow_kg_s = turbine_max_corrected_air_mass_flow_kg_s
+        self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Turbine'] # Retrieve mass data from the mass_estimator instance
 
         # Ensure the component is available in masses_FCM_depended; raise error if missing
         if 'Turbine' not in mass_estimator.masses_FCM_power_depended:
             raise ValueError("Component 'Turbine' not found in mass estimator's dependent masses.")
 
-        # Retrieve mass data from the mass_estimator instance
-        self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Turbine']
+
 
     def calculate_power(self)->float:
         """
@@ -42,6 +54,27 @@ class Turbine:
         turbine_shaft_power_W = turbine_isentopic_power_W * self.isentropic_efficiency
 
         return turbine_shaft_power_W
+
+    def calculate_corrected_rpm(self, real_rpm: float) -> float:
+        """
+        Convert real turbine RPM to corrected RPM using turbine inlet temperature.
+        """
+        corrected_rpm = real_rpm / (self.temperature_in_K / self.reference_temperature_K) ** 0.5
+
+        return corrected_rpm
+
+    def calculate_corrected_mass_flow(self)->float:
+        """
+        Calculate the corrected mass flow rate of the compressor based on the reference ambient conditions.
+
+        Returns:
+        - corrected_mass_flow_g_s: The corrected mass flow rate in kg/s.
+        """
+        corrected_mass_flow_kg_s = self.air_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
+            * (self.temperature_in_K / self.reference_temperature_K)**0.5
+        return corrected_mass_flow_kg_s
+
+ 
 
     def calculate_BoP_pressure_drop(self)->float:
         """
