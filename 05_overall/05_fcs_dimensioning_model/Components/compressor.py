@@ -13,7 +13,7 @@ class Compressor:
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.75, electric_efficiency=0.95,
                  air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5,
                  nominal_BoP_pressure_drop_Pa=0.3*1e5, nominal_air_flow_kg_s=0.130, reference_ambient_conditions=(1.01325 * 1e5, 15 + 273.15),
-                 compressor_map=None):
+                 compressor_map=None,real_rpm=None):
 
         self.isentropic_efficiency = isentropic_efficiency
         self.electric_efficiency = electric_efficiency
@@ -26,8 +26,7 @@ class Compressor:
         self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
         self.compressor_map = compressor_map
         # New RPM attributes
-        self.real_rpm = None            # Actual shaft speed (measured/calculated)
-        self.corrected_rpm = None        # RPM corrected to reference conditions
+        self.real_rpm = real_rpm            # Actual shaft speed (measured/calculated)
 
         # Assign the reference ambient conditions
         self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
