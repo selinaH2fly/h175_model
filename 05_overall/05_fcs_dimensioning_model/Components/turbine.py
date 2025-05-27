@@ -11,7 +11,7 @@ class Turbine:
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.85,
                  air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5, temperature_out_K=293.15,
                  nominal_BoP_pressure_drop_Pa=0.15*1e5, nominal_air_flow_kg_s=0.130, reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15),
-                 turbine_map = None, turbine_max_corrected_air_mass_flow_kg_s=0.028):
+                 turbine_map = None, real_rpm=None,turbine_max_corrected_air_mass_flow_kg_s=0.028):
 
         self.isentropic_efficiency = isentropic_efficiency
         self.air_mass_flow_kg_s = air_mass_flow_kg_s
@@ -22,6 +22,9 @@ class Turbine:
         self.nominal_pressure_drop_Pa = nominal_BoP_pressure_drop_Pa
         self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
         self.turbine_map = turbine_map
+        # New RPM attributes
+        self.real_rpm = real_rpm          # Shared with compressor (coupled shaft)
+
         # Assign the reference ambient conditions
         self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
             if turbine_map is None else (self.turbine_map['reference_pressure_Pa'], self.turbine_map['reference_temperature_K'])
@@ -55,13 +58,23 @@ class Turbine:
 
         return turbine_shaft_power_W
 
-    def calculate_corrected_rpm(self, real_rpm: float) -> float:
+    def calculate_corrected_rpm(self) -> float:
         """
-        Convert real turbine RPM to corrected RPM using turbine inlet temperature.
+        Calculate corrected RPM using the turbine's current real RPM (self.rpm) and inlet temperature.
+
+        Returns:
+            Corrected RPM (float)
+
+          Raises:
+            ValueError: If self.real_rpm is not set
         """
-        corrected_rpm = real_rpm / (self.temperature_in_K / self.reference_temperature_K) ** 0.5
+        if self.real_rpm is None:  # Changed from self.rpm to self.real_rpm
+            raise ValueError("Real RPM (self.real_rpm) must be set before calculating corrected RPM")
+
+        corrected_rpm = self.real_rpm / (self.temperature_in_K / self.reference_temperature_K)**0.5
 
         return corrected_rpm
+
 
     def calculate_corrected_mass_flow(self)->float:
         """
@@ -74,7 +87,37 @@ class Turbine:
             * (self.temperature_in_K / self.reference_temperature_K)**0.5
         return corrected_mass_flow_kg_s
 
- 
+    def interpolate_turbine_efficiency(self) -> float:
+        """
+        Interpolate turbine efficiency from map using:
+        - Pressure ratio
+        - Corrected mass flow
+        - Corrected RPM
+        """
+        pressure_ratio = self.pressure_in_Pa / self.pressure_out_Pa
+
+        # Get corrected parameters
+        corrected_mass_flow = self.calculate_corrected_mass_flow()
+        corrected_rpm = self.calculate_corrected_rpm(self.real_rpm_from_compressor)
+
+        # Interpolation (similar to your compressor method)
+        points = np.array([
+            self.turbine_map['corrected_massflow_g_s'],
+            self.turbine_map['pressure_ratio'],
+            self.turbine_map['corrected_rpm']
+        ]).T
+
+        values = self.turbine_map['efficiency']
+
+        efficiency = griddata(
+            points,
+            values,
+            (corrected_mass_flow, pressure_ratio, corrected_rpm),
+            method='linear',
+            fill_value=self.turbine_map['efficiency'].min()  # Fallback to min efficiency
+        )
+
+        return float(efficiency)
 
     def calculate_BoP_pressure_drop(self)->float:
         """
@@ -206,26 +249,29 @@ class Turbine:
 
 #
 # #
-# # Example instantiation
-# from cathode_model_run import Mass_Parameters, TurbineParameters
-#
-# # Instantiate Mass_Parameters to provide mass data
-# mass_estimator = Mass_Parameters()
-#
-# # Create an instance of the Turbine class with a fixed efficiency
-# turbine_instance = Turbine(
-#     mass_estimator=mass_estimator,
-#     isentropic_efficiency=0.75,       # Define a fixed efficiency
-#     air_mass_flow_kg_s= 0.018,         # Example input mass flow rate in kg/s
-#     temperature_in_K=273.15+74.18,        # Example inlet temperature in Kelvin
-#     pressure_in_Pa=0.938* 1e5 ,            # Example inlet pressure in Pa
-#     pressure_out_Pa=1.013 * 1e5 ,           # Example outlet pressure in Pa
-# )
-# #
-#
-#
-# # Calculate and print the turbine outlet temperature
-# temperature_out_existing = turbine_instance.calculate_T_out()
-# print(f"Turbine Outlet Temperature_Existing: {temperature_out_existing-273:.2f} C")
-# power_W = turbine_instance.calculate_power()
-# print(power_W/1000)
+# Example instantiation
+from cathode_model_run import Mass_Parameters, Turbine_Parameters
+
+# Instantiate Mass_Parameters to provide mass data
+mass_estimator = Mass_Parameters()
+# Create turbine instance with real RPM (179,810 RPM)
+turbine_instance = Turbine(
+    mass_estimator=mass_estimator,
+    isentropic_efficiency=0.75,
+    air_mass_flow_kg_s=119/2/1000,
+    temperature_in_K=273.15 + 231,
+    pressure_in_Pa=2.44e5,
+    pressure_out_Pa=0.644e5,
+    real_rpm=179.81 * 1000  # Correctly stored in self.real_rpm
+)
+
+# This will now work
+corrected_rpm = turbine_instance.calculate_corrected_rpm()
+print(f"Corrected RPM: {corrected_rpm:,.0f}")
+
+# Other calculations remain the same
+temperature_out = turbine_instance.calculate_T_out()
+print(f"Outlet Temperature: {temperature_out-273:.2f} °C")
+
+power = turbine_instance.calculate_power()
+print(f"Power Output: {power/1000:.2f} kW")
