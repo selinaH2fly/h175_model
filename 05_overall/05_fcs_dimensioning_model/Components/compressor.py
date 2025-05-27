@@ -25,6 +25,9 @@ class Compressor:
         self.nominal_pressure_drop_Pa = nominal_BoP_pressure_drop_Pa
         self.nominal_air_flow_kg_s = nominal_air_flow_kg_s
         self.compressor_map = compressor_map
+        # New RPM attributes
+        self.real_rpm = None            # Actual shaft speed (measured/calculated)
+        self.corrected_rpm = None        # RPM corrected to reference conditions
 
         # Assign the reference ambient conditions
         self.reference_pressure_Pa, self.reference_temperature_K = reference_ambient_conditions \
@@ -152,14 +155,14 @@ class Compressor:
         map_rpm = self.compressor_map['rpm'].flatten()
 
         # Interpolate the RPM
-        rpm = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T,
+        self.rpm = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T,
                        map_rpm,
                        (corrected_mass_flow_g_s, pressure_ratio),
                        method='linear', rescale=True, fill_value=0)
 
-        return rpm.item()
+        return self.rpm.item()
 
-    def calculate_real_rpm(self, corrected_rpm: float) -> float:
+    def calculate_real_rpm(self) -> float:
         """
         Convert corrected RPM (from compressor map) to real RPM using the same reference conditions
         as in calculate_corrected_mass_flow().
@@ -171,7 +174,7 @@ class Compressor:
             Real RPM adjusted for inlet temperature
         """
 
-        real_rpm = corrected_rpm * (self.temperature_in_K / self.reference_temperature_K) ** 0.5
+        real_rpm = self.corrected_rpm * (self.temperature_in_K / self.reference_temperature_K) ** 0.5
 
         return real_rpm
 
