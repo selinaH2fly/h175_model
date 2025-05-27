@@ -142,7 +142,73 @@ class Turbine:
 
         return mass_ok
 
+    def plot_turbine_map(self):
+        """Visualize turbine map with current operating point (mass flow on Y-axis)"""
+        if self.turbine_map is None:
+            raise ValueError("No turbine map available for plotting")
 
+        plt.figure(figsize=(10, 6))
+
+        # Plot map data - note swapped X/Y vs compressor
+        scatter = plt.scatter(
+            self.turbine_map['pressure_ratio'],  # X-axis
+            self.turbine_map['corrected_massflow_g_s'],  # Y-axis
+            c=self.turbine_map['corrected_rpm'],
+            cmap='viridis',
+            alpha=0.7,
+            label='Turbine Map Data'
+        )
+
+        # Add current operating point (convert kg/s to g/s)
+        current_pr = self.pressure_in_Pa / self.pressure_out_Pa  # Turbine PR is inverse of compressor
+        current_mf = self.calculate_corrected_mass_flow() * 1000  # kg/s → g/s
+
+        plt.scatter(
+            current_pr,
+            current_mf,
+            c='red',
+            marker='X',
+            s=200,
+            label=f'Operating Point ({current_mf:.1f}g/s, {current_pr:.2f}PR)'
+        )
+
+        # Formatting
+        cbar = plt.colorbar(scatter)
+        cbar.set_label('Corrected RPM (x1000)')
+        plt.xlabel('Pressure Ratio (P_in/P_out)')
+        plt.ylabel('Corrected Mass Flow [g/s]')  # Mass flow on Y-axis
+        plt.title('Turbine Map Visualization')
+        plt.grid(True)
+        plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left')
+        plt.tight_layout()
+        plt.show()
+
+    def plot_map_with_efficiency(self):
+        """2D density plot of efficiency"""
+        from scipy import stats
+
+        x = self.turbine_map['pressure_ratio']
+        y = self.turbine_map['corrected_massflow_g_s']
+        z = self.turbine_map['efficiency']
+
+        # Grid the data
+        xi = np.linspace(x.min(), x.max(), 100)
+        yi = np.linspace(y.min(), y.max(), 100)
+        zi = stats.binned_statistic_2d(x, y, z, bins=50)[0]
+
+        plt.figure(figsize=(10, 6))
+        plt.contourf(xi, yi, zi.T, 15, cmap=plt.cm.viridis)
+        plt.colorbar(label='Efficiency')
+
+        # Current OP
+        plt.plot(self.pressure_in_Pa / self.pressure_out_Pa,
+                 self.calculate_corrected_mass_flow() * 1000,
+                 'ro', markersize=10)
+
+        plt.xlabel('Pressure Ratio')
+        plt.ylabel('Corrected Mass Flow (g/s)')
+        plt.title('Turbine Efficiency Map')
+        plt.grid(True)
 
     def calculate_power(self) -> float:
         """
