@@ -159,6 +159,21 @@ class Compressor:
 
         return rpm.item()
 
+    def calculate_real_rpm(self, corrected_rpm: float) -> float:
+        """
+        Convert corrected RPM (from compressor map) to real RPM using the same reference conditions
+        as in calculate_corrected_mass_flow().
+
+        Args:
+            corrected_rpm: RPM value interpolated from the compressor map (corrected)
+
+        Returns:
+            Real RPM adjusted for inlet temperature
+        """
+
+        real_rpm = corrected_rpm * (self.temperature_in_K / self.reference_temperature_K) ** 0.5
+
+        return real_rpm
 
     def plot_testcompressor_map(self):
         """Visualize compressor map with current operating point"""
