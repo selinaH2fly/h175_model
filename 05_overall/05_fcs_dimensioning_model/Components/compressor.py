@@ -89,7 +89,7 @@ class Compressor:
 
         return compressor_shaft_power_W
 
-    def _interpolate_efficiency(self) -> float:
+    def _interpolate_efficiency(self) -> tuple[float, list]:
         """
         Interpolates efficiency from compressor map with special cases for low currents:
         - For FL120:
@@ -101,7 +101,7 @@ class Compressor:
         Returns:
         - Tuple of (efficiency, [pressure_ratio, corrected_mass_flow])
         """
-        # # Handle special cases for FL120
+        # Handle special cases for FL120 (commented out as per original)
         # if hasattr(self, 'stack_current'):
         #     if self.stack_current == 38.68:
         #         return 0.20, [self.pressure_out_Pa / self.pressure_in_Pa,
@@ -136,39 +136,29 @@ class Compressor:
 
         return efficiency_value, [pressure_ratio, corrected_mass_flow_g_s]
 
-    def _interpolate_rpm(self):
-        # Convert operating point
-        corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
-        pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+    def _interpolate_rpm(self) -> float:
+        """
+        Interpolates RPM from compressor map based on current operating conditions
 
-        # Get map data
-        map_mf = self.compressor_map['corrected_massflow_g_s'].flatten()
-        map_pr = self.compressor_map['pressure_ratio'].flatten()
+        Returns:
+        - Interpolated RPM value
+        """
+        pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
+        corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
+
+        # Assign the compressor map arrays and flatten to 1D
+        map_pressure_ratio = self.compressor_map['pressure_ratio'].flatten()
+        map_mass_flow_g_s = self.compressor_map['corrected_massflow_g_s'].flatten()
         map_rpm = self.compressor_map['rpm'].flatten()
 
-        # Create a mask for the relevant PR region
-        pr_tolerance = 0.1  # ±10% PR window
-        mask = (map_pr > pressure_ratio * (1 - pr_tolerance)) & \
-               (map_pr < pressure_ratio * (1 + pr_tolerance))
+        # Interpolate the RPM
+        rpm = griddata(np.array([map_mass_flow_g_s, map_pressure_ratio]).T,
+                       map_rpm,
+                       (corrected_mass_flow_g_s, pressure_ratio),
+                       method='linear', rescale=True, fill_value=0)
 
-        if not np.any(mask):
-            raise ValueError(f"No map data near PR={pressure_ratio:.2f}")
+        return rpm.item()
 
-        # Interpolate only within the PR window
-        rpm = griddata(
-            points=np.array([map_mf[mask], map_pr[mask]]).T,
-            values=map_rpm[mask],
-            xi=(corrected_mass_flow_g_s, pressure_ratio),
-            method='linear'
-        )
-
-        if np.isnan(rpm):
-            # Find nearest point in the PR window
-            distances = np.abs(map_mf[mask] - corrected_mass_flow_g_s)
-            rpm = map_rpm[mask][np.argmin(distances)]
-            print(f"Used nearest neighbor RPM: {rpm / 1000:.1f}k")
-
-        return float(rpm)
 
     def plot_testcompressor_map(self):
         """Visualize compressor map with current operating point"""
