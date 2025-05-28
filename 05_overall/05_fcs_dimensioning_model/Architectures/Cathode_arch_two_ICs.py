@@ -3,7 +3,9 @@ Simulates the behavior of a cathode air supply system for a fuel cell at a given
 The function models the performance of components like compressors, intercoolers, humidifiers,
 and turbines, calculating key outputs such as temperature, pressure, humidity, and power.
 """
-
+# This is the most up-to-date version of the model of Gen3 Cathode Subsystem
+# Last updated: {28/05/2025}
+#
 # System Architecture
 
 # Import custom classes and functions
@@ -609,7 +611,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Consider the turbine map if provided
     turbine_map = getattr(_params_turbine, "turbine_map_" + turbine_map) if turbine_map else None
     # print(f"[DEBUG] Type: {type(intercooler_air_air.coolant_mdot_in_kg_s)}")
-    # print(f"[DEBUG] Value: {intercooler_air_air.coolant_mdot_in_kg_s}")
 
     # Instantiate the turbine
     turbine = Turbine(
@@ -634,7 +635,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # check if any bypass flow
     # turbine.inlet_corrected_mass_flow = mass flow after water separator
 
+
     turbine.inlet_corrected_mass_flow_g_s  = turbine.calculate_corrected_mass_flow() * 1000
+
+    max_flow_g_s = turbine.get_max_corrected_mass_flow()
+
 
     if not turbine.is_operating_in_map():
         print("Warning: Mass flow exceeds turbine map. Bypassing excess flow.")
@@ -648,6 +653,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
     turbine.air_mass_flow_kg_s= turbine.calculate_physical_mass_flow(turbine.corrected_air_mass_flow_kg_s)
 
+    turbine.rpm= turbine.calculate_corrected_rpm()
 
     turbine.bypass_mass_flow_kg_s= turbine.calculate_physical_mass_flow(turbine.bypass_corrected_mass_flow_g_s/1000)
 
@@ -656,7 +662,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     turbine.isentropic_efficiency = turbine._interpolate_efficiency()
     turbine.temperature_out_K = turbine.calculate_T_out()
     turbine.power_W = factor_parallel_compressor * turbine.calculate_power()
-
+    # turbine.plot_turbine_map()
+    # compressor.plot_testcompressor_map()
     compressor.DC_power_W = (compressor.power_W - turbine.power_W)/ compressor.electric_efficiency
 
     # Dictionary to store the results with converted units
@@ -722,6 +729,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
 
         "Water Separator Pressure Drop (bara)": f"{water_separator.pressure_drop / 1e5:.4f}",
         "Water Separator Outlet Pressure (bara)": f"{water_separator.pressure_out / 1e5:.4f}",
+        "Water Separator Mass Flow Rate (g/s)": f"{intercooler_air_air.coolant_mdot_in_kg_s * 1000:.2f}",
 
         "Turbine Mass Flow Rate (g/s)": f"{factor_parallel_compressor *turbine.air_mass_flow_kg_s* 1000:.2f}",
         "Turbine Bypass Valve Mass Flow Rate (g/s)": f"{factor_parallel_compressor *turbine.bypass_mass_flow_kg_s* 1000:.2f}",
@@ -731,6 +739,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
         "Turbine Inlet Pressure (bara)": f"{turbine.pressure_in_Pa / 1e5:.4f}",
         "Turbine Outlet Pressure (bara)": f"{turbine.pressure_out_Pa / 1e5:.4f}",
         "Turbine Efficiency (%)": f"{turbine.isentropic_efficiency * 100:.2f}",
+        "Turbine Corrected Speed (kRPM)": f"{compressor.real_rpm/1000:.2f}",
         "Turbine Power (kW)": f"{turbine.power_W / 1000:.6f}",
         "Net Power (kW)": f"{(compressor.power_W - turbine.power_W) / 1000:.2f}",
     }
@@ -741,79 +750,80 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=455
     # Code to run the simulation and save results to Excel in column format
 
 
-# #
-# if __name__ == "__main__":
-#     # Load inputs from cathode_model_run
-#     inputs = cathode_model_run.Input()
 #
-#     # Initialize a dictionary to store results for all current levels
-#     all_results = {}
-#
-#     # Loop over each stack current level
-#     for idx, current_A in enumerate(inputs.stack_current_levels):
-#         # Run the simulation for the current level
-#         results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
-#         for key, value in results.items():
-#             # Convert numerical part of the value to a float
-#             numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
-#             if key not in all_results:
-#                 all_results[key] = []
-#             all_results[key].append(numerical_value)
-#
-#     # Convert results to a DataFrame with variables as rows
-#     df = pd.DataFrame.from_dict(all_results, orient="index")
-#
-#     # Set the column headers to the current values
-#     df.columns = inputs.stack_current_levels
-#
-#     # Drop the "Current (A)" row if it exists (just in case it was added previously)
-#     if "Current (A)" in df.index:
-#         df = df.drop("Current (A)")
-#
-#     # Save results to Excel
-#     output_file = "Gen4_FL120_27May.xlsx"
-#     df.to_excel(output_file, index=True, header=True)
-#
-#     # Adjust column widths using openpyxl
-#     wb = load_workbook(output_file)
-#     ws = wb.active
-#
-#     # Set column widths based on the maximum length of data in each column
-#     for col in ws.columns:
-#         max_length = 0
-#         col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
-#         for cell in col:
-#             try:
-#                 if cell.value:
-#                     max_length = max(max_length, len(str(cell.value)))
-#             except Exception:
-#                 pass
-#         adjusted_width = max_length + 2  # Add some padding
-#         ws.column_dimensions[col_letter].width = adjusted_width
-#
-#     # Save the adjusted Excel file
-#     wb.save(output_file)
-#
-#     print(f"Simulation results have been saved to '{output_file}'")
-
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
 
-    # Specify the current level for the simulation (e.g., 50 A)
-    current_A = 460.06# Change this value to simulate for a specific current
+    # Initialize a dictionary to store results for all current levels
+    all_results = {}
 
-    # Run the simulation for the specified current level
-    results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+    # Loop over each stack current level
+    for idx, current_A in enumerate(inputs.stack_current_levels):
+        # Run the simulation for the current level
+        results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+        for key, value in results.items():
+            # Convert numerical part of the value to a float
+            numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
+            if key not in all_results:
+                all_results[key] = []
+            all_results[key].append(numerical_value)
 
-    # Add current_A to the results dictionary
-    results = {"Current (A)": f"{current_A} A", **results}
+    # Convert results to a DataFrame with variables as rows
+    df = pd.DataFrame.from_dict(all_results, orient="index")
 
-    # Display results in column format
-    print("\nSimulation Results :")
-    print("-" * 50)
-    for key, value in results.items():
-        print(f"{key:<40}: {value}")
-    print("-" * 50)
+    # Set the column headers to the current values
+    df.columns = inputs.stack_current_levels
+
+    # Drop the "Current (A)" row if it exists (just in case it was added previously)
+    if "Current (A)" in df.index:
+        df = df.drop("Current (A)")
+
+    # Save results to Excel
+    output_file = "_FL120_28May.xlsx"
+    df.to_excel(output_file, index=True, header=True)
+
+    # Adjust column widths using openpyxl
+    wb = load_workbook(output_file)
+    ws = wb.active
+
+    # Set column widths based on the maximum length of data in each column
+    for col in ws.columns:
+        max_length = 0
+        col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
+        for cell in col:
+            try:
+                if cell.value:
+                    max_length = max(max_length, len(str(cell.value)))
+            except Exception:
+                pass
+        adjusted_width = max_length + 2  # Add some padding
+        ws.column_dimensions[col_letter].width = adjusted_width
+
+    # Save the adjusted Excel file
+    wb.save(output_file)
+
+    print(f"Simulation results have been saved to '{output_file}'")
+#
+# if __name__ == "__main__":
+#     # Load inputs from cathode_model_run
+#     inputs = cathode_model_run.Input()
+#
+#     # Specify the current level for the simulation (e.g., 50 A)
+#     current_A =558.84
+# # Change this value to simulate for a specific current
+#
+#     # Run the simulation for the specified current level
+#     results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+#
+#     # Add current_A to the results dictionary
+#     results = {"Current (A)": f"{current_A} A", **results}
+#
+#     # # Display results in column format
+#     # print("\nSimulation Results :")
+#     # print("-" * 50)
+#     # for key, value in results.items():
+#     #     print(f"{key:<40}: {value}")
+#     # print("-" * 50)
 
 
