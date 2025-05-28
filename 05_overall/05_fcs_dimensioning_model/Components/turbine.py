@@ -2,6 +2,8 @@ import CoolProp.CoolProp as CP
 from scipy.interpolate import griddata
 import matplotlib.pyplot as plt
 from scipy.spatial import ConvexHull
+from scipy.interpolate import RegularGridInterpolator
+
 from scipy.interpolate import griddata
 import numpy as np
 
@@ -64,8 +66,9 @@ class Turbine:
         Returns:
         - corrected_mass_flow_g_s: The corrected mass flow rate in kg/s.
         """
-        corrected_mass_flow_kg_s = self.air_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
-            * (self.temperature_in_K / self.reference_temperature_K)**0.5
+
+        corrected_mass_flow_kg_s =(self.air_mass_flow_kg_s * (self.temperature_in_K / self.reference_temperature_K) ** 0.5) / ( self.pressure_in_Pa / self.reference_pressure_Pa)
+
         return corrected_mass_flow_kg_s
 
     def calculate_physical_mass_flow(self, corrected_mass_flow_kg_s: float) -> float:
@@ -82,35 +85,32 @@ class Turbine:
                                 * (self.reference_temperature_K / self.temperature_in_K) ** 0.5
         return actual_mass_flow_kg_s
 
-    def _interpolate_efficiency(self) -> float:
-        """
-        Interpolate turbine efficiency from map using:
-        - Pressure ratio
-        - Corrected mass flow
-        - Corrected RPM
-        """
-        pressure_ratio = self.pressure_out_Pa / self.pressure_in_Pa
-        corrected_mass_flow_g_s = self.calculate_corrected_mass_flow() * 1000
-        corrected_rpm = self.calculate_corrected_rpm()
-
-        # Prepare interpolation points
-        points = np.column_stack([
+    def _interpolate_efficiency(self):
+        # Stack all available (RPM, mass flow, PR) points
+        points = np.column_stack((
+            self.turbine_map["corrected_rpm"],
             self.turbine_map["corrected_massflow_g_s"],
-            self.turbine_map["pressure_ratio"],
-            self.turbine_map["corrected_rpm"]
-        ])
-
+            self.turbine_map["pressure_ratio"]
+        ))
         values = self.turbine_map["efficiency"]
 
-        efficiency = griddata(
-            points,
-            values,
-            (corrected_mass_flow_g_s, pressure_ratio, corrected_rpm),
-            method='linear',
-            fill_value=self.turbine_map['efficiency'].min()  # Fallback to min efficiency
-        )
+        # Current operating point
+        xi = np.array([[
+            self.calculate_corrected_rpm(),
+            self.calculate_corrected_mass_flow() * 1000,
+            self.pressure_out_Pa / self.pressure_in_Pa
+        ]])
 
-        return float(efficiency)
+        # Interpolate (use 'linear' or 'nearest')
+        eff = griddata(points, values, xi, method='linear')[0]
+
+        # Fallback to nearest neighbor if outside the convex hull
+        if np.isnan(eff):
+            distances = np.sum((points - xi) ** 2, axis=1)
+            eff = values[np.argmin(distances)]
+
+        return eff
+
 
     def is_operating_in_map(self) -> bool:
         """
@@ -141,6 +141,23 @@ class Turbine:
         rpm_ok = min_rpm <= corrected_rpm <= max_rpm
 
         return mass_ok
+
+    def get_max_corrected_mass_flow(self) -> float:
+        """
+        Returns the maximum corrected mass flow value in the turbine map (in g/s).
+
+        Returns:
+            float: Max corrected mass flow in g/s.
+        Raises:
+            ValueError: If turbine map is not loaded or missing data.
+        """
+        if self.turbine_map is None:
+            raise ValueError("Turbine map not loaded.")
+
+        if "corrected_massflow_g_s" not in self.turbine_map:
+            raise ValueError("Turbine map missing 'corrected_massflow_g_s' data.")
+
+        return np.max(self.turbine_map["corrected_massflow_g_s"])
 
     def plot_turbine_map(self):
         """Visualize turbine map with current operating point (mass flow on Y-axis)"""
@@ -174,41 +191,17 @@ class Turbine:
 
         # Formatting
         cbar = plt.colorbar(scatter)
-        cbar.set_label('Corrected RPM (x1000)')
-        plt.xlabel('Pressure Ratio (P_in/P_out)')
-        plt.ylabel('Corrected Mass Flow [g/s]')  # Mass flow on Y-axis
-        plt.title('Turbine Map Visualization')
-        plt.grid(True)
-        plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left')
-        plt.tight_layout()
-        plt.show()
-
-    def plot_map_with_efficiency(self):
-        """2D density plot of efficiency"""
-        from scipy import stats
-
-        x = self.turbine_map['pressure_ratio']
-        y = self.turbine_map['corrected_massflow_g_s']
-        z = self.turbine_map['efficiency']
-
-        # Grid the data
-        xi = np.linspace(x.min(), x.max(), 100)
-        yi = np.linspace(y.min(), y.max(), 100)
-        zi = stats.binned_statistic_2d(x, y, z, bins=50)[0]
-
-        plt.figure(figsize=(10, 6))
-        plt.contourf(xi, yi, zi.T, 15, cmap=plt.cm.viridis)
-        plt.colorbar(label='Efficiency')
-
-        # Current OP
-        plt.plot(self.pressure_in_Pa / self.pressure_out_Pa,
-                 self.calculate_corrected_mass_flow() * 1000,
-                 'ro', markersize=10)
+        cbar.set_label('Corrected RPM (x1000)', labelpad=10)  # Add padding to avoid overlap
 
         plt.xlabel('Pressure Ratio')
-        plt.ylabel('Corrected Mass Flow (g/s)')
-        plt.title('Turbine Efficiency Map')
-        plt.grid(True)
+        plt.ylabel('Corrected Mass Flow [g/s]')
+        plt.title('Turbine Map with Operating Point')
+        plt.legend(loc='best')
+
+        plt.tight_layout()  # Auto-adjust layout to avoid overlaps
+        plt.show()
+
+
 
     def calculate_power(self) -> float:
         """
