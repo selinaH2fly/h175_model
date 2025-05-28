@@ -113,11 +113,11 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    "TTC1": -8.77+35,  # Ambient temperature for FL120
-                    # "TTC1": -4.81+35,  # Ambient temperature for FL100
-                    # "TTC1": -0.85+35,  # Ambient temperature for FL80
-                    # "TTC1":7.08+35,  # Ambient temperature for FL40
-                    # "TTC1": 15+35,  # Ambient temperature for sea level
+                    "TTC1": 16.23,  # Ambient temperature for FL120
+                    # "TTC1": -4.81+25,  # Ambient temperature for FL100
+                    # "TTC1": -0.85+25,  # Ambient temperature for FL80
+                    # "TTC1":7.08+25,  # Ambient temperature for FL40
+                    # "TTC1": 15+25,  # Ambient temperature for sea level
 
                     "TTC4": ttc4_values[idx],  # Derived value
                     "TTC5": ttc5_values[idx],  # Fixed value
@@ -310,13 +310,17 @@ class Turbine_Parameters:
         self.nominal_BoP_pressure_drop_Pa = 0.15 * 1e5
         self.nominal_air_flow_kg_s = 0.130
         self.turbine_max_corrected_air_mass_flow_kg_s = 0.02810  # almost highest point in turbine map atm
+
         path = os.getcwd()
         turbine_map_Iris = pd.read_csv('../Components/20211113_Turbine_Iris.csv')
+        # Reference variables for airflow correction
+        self.reference_pressure_Pa = 1.01325 * 1e5
+        self.reference_temperature_K = 15 + 273.15
         self.turbine_map_Iris = {
+            "corrected_rpm": np.array(turbine_map_Iris["corrected_rpm"]),
             "corrected_massflow_g_s": np.array(turbine_map_Iris["corrected_massflow_g_s"]),
             "pressure_ratio": np.array(turbine_map_Iris["pressure_ratio"]),
             "efficiency": np.array(turbine_map_Iris["efficiency"]),
-            "rpm": np.array(turbine_map_Iris["rpm"]),
             "reference_pressure_Pa": 101325,
             "reference_temperature_K": 15 + 273.15
         }
