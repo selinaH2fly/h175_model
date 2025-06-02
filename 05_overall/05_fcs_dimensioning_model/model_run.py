@@ -5,20 +5,16 @@ import torch
 import argparse
 import random
 import time
-
 import cProfile
 import pstats
-
-# Import custom classes and functions
 import parameters
-from parameters import Physical_Parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import  convert
 
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
-                             compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
+                             compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Start the clock
     runtime_start = time.time()
@@ -26,7 +22,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
     _params_stack        = parameters.Stack_Parameters()
-    _params_physics      = Physical_Parameters()  
+    _params_physics      = parameters.Physical_Parameters()  
     
     # Set the random seed for reproducibility
     if _params_optimization.seed is not None:
@@ -65,7 +61,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                                             consider_turbine=consider_turbine, consider_recup=consider_recup,
                                             compressor_map=compressor_map,
                                             end_of_life=end_of_life, multiobjective_weighting=multiobjective_weighting,
-                                            constraint=constraint)
+                                            )
     
     # Stop the clock
     runtime_stop = time.time()
@@ -99,7 +95,6 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     print(f"\nOptimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
     print(f"  Hydrogen Supply Rate: {results.hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {multiobjective_weighting})")
     print(f"  Specific Module Power: {specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
-
     print(f"\nCell Voltage (s.t. Optimized Input Variables, System Power Constraint, Flightlevel & Cell Count):\n  {results.cell_voltage_V:.4f} V\n")
 
     # Print the resultant power numbers
@@ -140,7 +135,6 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     
 # Entry point of the script
 if __name__ == '__main__':
-    # Create an ArgumentParser object
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
     parser.add_argument("-p", "--power", type=float, default=140, help="Power constraint for input variable optimization")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="Stack cell number for optimizing subject to power constraint")
@@ -158,16 +152,14 @@ if __name__ == '__main__':
     consider_recup = args.recup == "True"
     end_of_life = args.eol == "True"
     compressor_map = args.map if args.map != "None" else None
-    constraint = args.constraint == "True"
 
     profiler = cProfile.Profile()
     profiler.enable()
     
     # Call the optimize_with_trained_model function
     optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, consider_turbine=consider_turbine, consider_recup=consider_recup,
-                             compressor_map=compressor_map, end_of_life=end_of_life, constraint=constraint, multiobjective_weighting=args.weighting)
+                             compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     
     profiler.disable()
     stats = pstats.Stats(profiler).sort_stats("cumulative")
-    #stats.print_stats(20)  # Show top 20 by cumulative time
     stats.dump_stats("profile_output.prof") # snakeviz .\profile_output.prof to get analysis in browser

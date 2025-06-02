@@ -1,9 +1,34 @@
 ''' This file contains the parameter definitions for the input variable optimization.'''
-
 import numpy as np
 import pandas as pd
 import os
 from collections import namedtuple # Used to create a datacontainer for evaluate_models(x) return
+
+class Optimization_Parameters:
+    def __init__(self):
+        # Bounds for the optimization problem TODO: make these a dictionary
+        self.bounds = [ (400,  1e3),     # current_A
+                        (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
+                        (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (60,  95),      # temp_coolant_inlet_degC
+                        (60,  105),     # temp_coolant_outlet_degC
+                        (1.5, 10),      # stoich_anode
+                        (0.0, 2.3)]     # pressure_anode_in_barg
+        
+        # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
+        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
+        self.maxiter = 700              # maximum number of iterations
+        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
+        self.recombination = 0.8        # recombination rate \in [0, 1];
+        self.strategy = 'best1bin'      # default:'best1bin'
+        self.seed = None                # set random seed for reproducibility
+        self.init_cell_voltage = 0.7    # cell voltage for init population
+        self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
+
+        # set maxiter to one for pipeline
+        maxiter_env = os.getenv("PIPELINE_MAXITER")
+        if maxiter_env is not None:
+            self.maxiter = int(maxiter_env)
 
 class VariableContainer:
     # Define the named tuple as a class attribute
@@ -67,35 +92,7 @@ class VariableContainer:
     def update(self, **kwargs):
         "Update the result named tuple with provided keyword arguments."
         self.result = self.result._replace(**kwargs)
-
-class Optimization_Parameters:
-    
-    def __init__(self):
-
-        # Bounds for the optimization problem TODO: make these a dictionary
-        self.bounds = [ (400,  1e3),     # current_A
-                        (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
-                        (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (60,  95),      # temp_coolant_inlet_degC
-                        (60,  105),     # temp_coolant_outlet_degC
-                        (1.5, 10),      # stoich_anode
-                        (0.0, 2.3)]     # pressure_anode_in_barg
-        
-        # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
-        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 700              # maximum number of iterations
-        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
-        self.recombination = 0.8        # recombination rate \in [0, 1];
-        self.strategy = 'best1bin'      # default:'best1bin'
-        self.seed = None                # set random seed for reproducibility
-        self.init_cell_voltage = 0.7    # cell voltage for init population
-        self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
-
-        # set maxiter to one for pipeline
-        maxiter_env = os.getenv("PIPELINE_MAXITER")
-        if maxiter_env is not None:
-            self.maxiter = int(maxiter_env)
-        
+                
 class Physical_Parameters:
      
     def __init__(self):
