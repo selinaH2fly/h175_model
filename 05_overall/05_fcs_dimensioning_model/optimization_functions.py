@@ -24,18 +24,12 @@ from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator
 from Components.heat_exchanger_ntu import Recuperator
 from Components.bop_surrogate import calculate_quadratic_pressure_drop
-from basic_physics import compute_air_mass_flow, icao_atmosphere, convert, convert2NLPM, convert_NLPM_2_g_s
-from mass_estimation import sum_fixed_mass, sum_power_dependent_mass, sum_cellcount_dependent_mass
+from basic_physics import compute_air_mass_flow, icao_atmosphere, convert, convert2NLPM
+from mass_estimation import sum_fixed_mass
 from constraints import (nonlinear_constraint_Power, 
                          nonlinear_constraint_Temperature,
                          nlc_pressure_delta_anodeIn_cathodeOut,
                          nlc_pressure_delta_anodeOut_cathodeIn,
-                         nlc_DoE_cathode_stoich,
-                         nlc_DoE_pressure_stack,
-                         nlc_DoE_coolant,
-                         nlc_DoE_anode_stoich,
-                         alphashape_function,
-                         pop_init
                          )
 
 # Define a global variable to track iterations
@@ -92,52 +86,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Cathode pressure bound
     _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Anode pressure bound
     
-    # Define alpha shape function
-    plot_alphashapes = False # Set True if alpha shapes of DOE data should be plotted.
-    
-    # Load DoE-Data
-    if _params_optimization.stack_model == "LT":
-        path_LT = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/02_TV500106_750A/FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx")
-        DoE_data, _ = data_processing.load_high_amp_doe_data(path_LT)
-        
-        # Reduce DoE-Data to optimized parameters
-        Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
-        Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
-        print("generating alpha shapes for LT DoE data...")
-        #alphashape_cathode_rh = alphashape_function(Optimized_DoE_data_variables[["current_A","cathode_rh_in_perc"]], 0.01, plot_alphashapes)
-        alphashape_stoich_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_cathode"]], 0.001, plot_alphashapes)
-        alphashape_pressure_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_cathode_in_bara"]], 0.001, plot_alphashapes)
-        alphashape_temp_coolant_in = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_inlet_degC"]], 0.005, plot_alphashapes)
-        alphashape_temp_coolant_out = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_outlet_degC"]], 0.005, plot_alphashapes)
-        alphashape_stoich_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_anode"]], 0.001, plot_alphashapes)
-        alphashape_pressure_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_anode_in_bara"]],0, plot_alphashapes)
-
-        # Cut data and build convex hull of DoE parameters for init population
-        Optimized_DoE_data_variables_cut = Optimized_DoE_data_variables[::5]
-        DoE_envelope = ConvexHull(Optimized_DoE_data_variables_cut.values)
-        DoE_envelope_Delaunay = Delaunay(Optimized_DoE_data_variables_cut.values[DoE_envelope.vertices])
-    
-    elif _params_optimization.stack_model == "HT":
-        path_HT = Path("../../../03_stack/02_doe_data/01_p10_doe_basic_files/03_TV501006_2_HT/1_Averaged test point data/H2FLY HT DOE - Averaged test points - 20240912_CC_cleaned.xlsx")
-        DoE_data, _ = data_processing.load_high_temp_doe_data(path_HT)
-        #Optimized_DoE_data_variables = pd.read_excel(path_HT)
-        # Reduce DoE-Data to optimized parameters
-        Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,_params_physics)
-        Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
-        print("generating alpha shapes for HT DoE data...")
-        alphashape_stoich_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_cathode"]], 0.001, plot_alphashapes)
-        alphashape_pressure_cathode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_cathode_in_bara"]], 0.001, plot_alphashapes)
-        alphashape_temp_coolant_in = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_inlet_degC"]], 0.005, plot_alphashapes)
-        alphashape_temp_coolant_out = alphashape_function(Optimized_DoE_data_variables[["current_A","temp_coolant_outlet_degC"]], 0.005, plot_alphashapes)
-        alphashape_stoich_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","stoich_anode"]], 0.001, plot_alphashapes)
-        alphashape_pressure_anode = alphashape_function(Optimized_DoE_data_variables[["current_A","pressure_anode_in_bara"]],0, plot_alphashapes)
-        # Cut data and build convex hull of DoE parameters for init population
-        Optimized_DoE_data_variables_cut = Optimized_DoE_data_variables[::5]
-        DoE_envelope = ConvexHull(Optimized_DoE_data_variables_cut.values)
-        DoE_envelope_Delaunay = Delaunay(Optimized_DoE_data_variables_cut.values[DoE_envelope.vertices])
-    else:
-        raise ValueError("Invalid stack model. Choose either 'LT' or 'HT'.")
-
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
 
@@ -603,54 +551,22 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Define constraint wrapper functions
     wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
     wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
-    #Cross-flow
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     
-    #wrapper_nlc_DoE_cathode_rh                      = partial(nlc_DoE_cathode_rh, cell_voltage_model = cell_voltage_model, alphashape_cathode_rh= alphashape_cathode_rh)
-    wrapper_nlc_DoE_cathode_stoich                  = partial(nlc_DoE_cathode_stoich, cell_voltage_model = cell_voltage_model, alphashape_stoich_cathode= alphashape_stoich_cathode)
-    wrapper_nlc_DoE_pressure_stack                  = partial(nlc_DoE_pressure_stack, cell_voltage_model = cell_voltage_model, alphashape_pressure_cathode = alphashape_pressure_cathode, alphashape_pressure_anode = alphashape_pressure_anode)
-    wrapper_nlc_DoE_coolant                         = partial(nlc_DoE_coolant, cell_voltage_model = cell_voltage_model, alphashape_temp_coolant_in = alphashape_temp_coolant_in, alphashape_temp_coolant_out = alphashape_temp_coolant_out)
-    wrapper_nlc_DoE_anode_stoich                    = partial(nlc_DoE_anode_stoich, cell_voltage_model = cell_voltage_model, alphashape_stoich_anode = alphashape_stoich_anode)
-    
-    # Check for DoE constraint setting and define the nonlinear constraints
+    # Define the nonlinear constraints via wrapper functions
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
     nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
-    
-
     nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-
-    
-    #nlc_DoE_rh = NonlinearConstraint(wrapper_nlc_DoE_cathode_rh,0, np.inf)
-    nlc_DoE_cath_stoich = NonlinearConstraint(wrapper_nlc_DoE_cathode_stoich,0, np.inf)
-    nlc_DoE_stack_pressure = NonlinearConstraint(wrapper_nlc_DoE_pressure_stack,0, np.inf)
-    nlc_DoE_coolantPump = NonlinearConstraint(wrapper_nlc_DoE_coolant,0, np.inf)
-    nlc_DoE_an_stoich = NonlinearConstraint(wrapper_nlc_DoE_anode_stoich,0, np.inf)
     
     # Basic constraints
     nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
     
-    # Assign the constraints
-    if constraint:
-        nlc_DOE = [nlc_DoE_cath_stoich, nlc_DoE_stack_pressure, nlc_DoE_coolantPump, nlc_DoE_an_stoich]
-        nlc = nlc + nlc_DOE   
-    else:
-        nlc = nlc
-        
-
     # Normalize the bounds
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
                          zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]    
 
-    # Set up initial population to speed up differential evolution 
-    initial_population = pop_init(Optimized_DoE_data_variables, 
-                                    DoE_envelope_Delaunay,
-                                    cell_voltage_model, 
-                                    _params_optimization, 
-                                    power_constraint_kW,
-                                    cellcount)
-    
     # Define the objective function for optimization
     def objective_function(x):
 
@@ -684,7 +600,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=callback_fn,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
-                                    tol=_params_optimization.tol, polish=False, init=initial_population, disp=False)#, , workers=-1
+                                    tol=_params_optimization.tol, polish=False, init="sobol", disp=False)
     optimization_converged = result.success
     print(f'\n{result.message} Within {current_iteration} Iterations.\n')
    

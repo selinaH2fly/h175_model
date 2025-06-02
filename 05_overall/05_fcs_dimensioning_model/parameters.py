@@ -74,7 +74,6 @@ class Optimization_Parameters:
 
         # Bounds for the optimization problem TODO: make these a dictionary
         self.bounds = [ (400,  1e3),     # current_A
-                        #(30,  120),     # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
                         (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
                         (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
                         (60,  95),      # temp_coolant_inlet_degC
@@ -85,7 +84,7 @@ class Optimization_Parameters:
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
         self.maxiter = 700              # maximum number of iterations
-        self.popsize = 30               # population size for the evolutionary algorithm
+        self.popsize = ?               # population size for the evolutionary algorithm
         self.recombination = 0.8        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
         self.seed = None                # set random seed for reproducibility
@@ -96,11 +95,6 @@ class Optimization_Parameters:
         maxiter_env = os.getenv("PIPELINE_MAXITER")
         if maxiter_env is not None:
             self.maxiter = int(maxiter_env)
-        
-        # Switch between cross-flow and co-flow constraints:
-        self.crossflow = True
-        self.stack_model = "HT"
-        self.confidence = 0.95 # Confidence for GPR Model evaluation, atm only cellvoltage model in Power constraint.
         
 class Physical_Parameters:
      
