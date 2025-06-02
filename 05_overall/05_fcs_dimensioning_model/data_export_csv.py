@@ -111,7 +111,7 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             'recuperator_(bool)',
             'eol_(bool)',
 
-            'weighting_([0_1])',
+            'weighting_(-)',
             'runtime_(s)',
             ])
     

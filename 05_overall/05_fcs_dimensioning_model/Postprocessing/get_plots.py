@@ -32,54 +32,18 @@ from plot_specific_power_weighting import plot_spec_power_vs_weighting
 from plot_eff_weighting import plot_eff_vs_weighting
 from get_compressor_map_of_all_operating_points import plot_compressor_map_of_all_operating_points
 #%%  
-def filter_converged_points(df, tolerance=4):
-    """
-    Filters the DataFrame for rows where the 'System Power (kW)' and 'Power Constraint (kW)'
-    columns are within a given tolerance.
 
-    Parameters:
-    - df: DataFrame to filter
-    - tolerance: Maximum allowable difference between 'System Power (kW)' and 'Power Constraint (kW)'
-
-    Returns:
-    - Filtered DataFrame
-    """
-    # Compute the absolute difference between the two columns
-    df['Difference'] = abs(df['System Power (kW)'] - df['Power Constraint (kW)'])
-    
-    # Filter the DataFrame based on the tolerance
-    filtered_df = df[df['Difference'] <= tolerance]
-    
-    # Drop the helper column used for filtering
-    filtered_df = filtered_df.drop(columns=['Difference'])
-    
-    return filtered_df
-
-# Sort and prefilter data by index and current
-def sort_prefilter_df(df, current_upper_bound):
-    df = filter_converged_points(df, tolerance=7)
-    df = df.sort_values(by="Power Constraint (kW)",ascending=True)
-    #df = df.reset_index(drop=True)
-    df = df[(df["current_A (Value)"] < current_upper_bound)]
-    return df
-
-def calculate_median_by_power_constraint(df):
-    """
-    Groups the DataFrame by 'Power Constraint (kW)' and calculates the median for each group.
-
-    Parameters:
-    - df: DataFrame to process
-
-    Returns:
-    - DataFrame with median values for each 'Power Constraint (kW)'
-    """
-    group_columns = ["Power Constraint (kW)", "Specified Cell Count", "Flight Level (100x ft)"]
+# Sort and prefilter and calc median of data
+def sort_prefilter_df(df):
+    #df = df[df["converged_(bool)"] == True]
+    df = df.sort_values(by="power_constraint_(kW)",ascending=True)
+    #df = df[(df["current_(A)"] < current_upper_bound)]
+    group_columns = ["power_constraint_(kW)", "cell_count_(-)", "flight_level_(100ft)"]
     return df.groupby(group_columns).median().reset_index()
 
-# Split the data based on 'Specified Cell Count'
+# Split the data based on 'cell_count_(-)'
 def split_data_based_on_cell_count(df): 
-    return  [group for _, group in df.groupby('Specified Cell Count')]
-
+    return  [group for _, group in df.groupby('cell_count_(-)')]
 
 def get_unique_values(df, column_name): 
     return sorted(df[column_name].unique())
@@ -91,7 +55,6 @@ def get_min_max_values_axes(axes, df, scale_min=0.9, scale_max=1.1):
     ]
     return min_max_list[0] if len(axes) == 1 else min_max_list
 
-
 def check_empty_df(df): 
     return df.empty
 
@@ -100,15 +63,15 @@ def change_show_plot_pipeline(dict):
     if show_plot_env is not None:
           dict.update({'show_plot': False})
 
-def analyze_data(_file_path1, saving=True, statistic_mode=False):
+def analyze_data(_file_path1, saving=True):
     
     # Load the CSV file into a DataFrame
     df1 = pd.read_csv(_file_path1)
-    #df1 = df1.loc[df1['Specified Cell Count'] != 455]
+    #df1 = df1.loc[df1['cell_count_(-)'] != 455]
 
     # Load the DoE High AMP Data
-    path = r"C:\dev\H175\03_stack\02_doe_data\01_p10_doe_basic_files\02_TV500106_750A\FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
-    DoE_data, _ = data_processing.load_high_amp_doe_data(path)
+    #path = r"C:\dev\H175\03_stack\02_doe_data\01_p10_doe_basic_files\02_TV500106_750A\FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
+    #DoE_data, _ = data_processing.load_high_amp_doe_data(path)
     
     # load high temp doe:
     #path_HT = r"C:\dev\H175\03_stack\02_doe_data\01_p10_doe_basic_files\03_TV501006_2_HT\1_Averaged test point data\H2FLY HT DOE - Averaged test points - 20240912_CC_cleaned.xlsx"
@@ -119,9 +82,9 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     os.chdir(file_dir)
 
     # reduce DoE-Data to optimized parameters
-    Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,parameters.Physical_Parameters())
-    Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
-    current_upper_bound = Optimized_DoE_data_variables["current_A"].max()
+    #Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,parameters.Physical_Parameters())
+    #Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
+    #current_upper_bound = Optimized_DoE_data_variables["current_A"].max()
     
     # Create a new directory for plots
     os.makedirs("00_Plots", exist_ok=True)
@@ -133,29 +96,23 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     #     df1[col] = df1[col].str.strip().map({'True': True, 'False': False})
     
     # Sort and prefilter data
-    df1 = df1[df1["converged (t/f)"] == True]
-    #df1 = df1[(df1['recuperator_(t/f)'] == False)]
-    df1 = sort_prefilter_df(df1, current_upper_bound)
+    df1 = sort_prefilter_df(df1)
 
-    if statistic_mode:  # Check if statistic_mode is True
-        print("Calculating median over data points grouped by 'Power Constraint (kW)'...")
-        df1 = calculate_median_by_power_constraint(df1)
-    
     if check_empty_df(df1): 
         print("df is empty after prefilter, skip plotting")
         return
 
     # get flight level, weighting, cellcounts from csv
-    fl_set = get_unique_values(df1, 'Flight Level (100x ft)')
-    weighting = get_unique_values(df1, 'weighting ([0,1])')
-    cellcounts = get_unique_values(df1, 'Specified Cell Count')
-    power_constraint = get_unique_values(df1, 'Power Constraint (kW)')
+    fl_set =           get_unique_values(df1, 'flight_level_(100ft)')
+    weighting =        get_unique_values(df1, 'weighting_(-)')
+    cellcounts =       get_unique_values(df1, 'cell_count_(-)')
+    power_constraint = get_unique_values(df1, 'power_constraint_(kW)')
 
     # Split the data
     data = split_data_based_on_cell_count(df1)
 
     titles = [f'{cells} Cells' for cells in cellcounts]
-    fl_max = max(df1["Flight Level (100x ft)"])
+    fl_max = max(df1["flight_level_(100ft)"])
     
     vmax = 175
     
@@ -178,27 +135,27 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
 
 
     ########Plot test:
-    print("###     h2_vs_mass    ###")
-    plot_params_h2_vs_mass = {
-    'title': '', 
-    'x_label': 'System Mass [kg]', 
-    'x_lim': get_min_max_values_axes(['System Mass (kg)'], df1), 
-    'y_label': 'Hydrogen Supply Rate [g/s]',
-    'y_lim': get_min_max_values_axes(['Hydrogen Supply Rate (g/s)'], df1), 
-    'label' : ["H2 supply", "system mass"], 
-    'vmin' : 100, 
-    'vmax' : vmax
-    }
-    plot_h2_vs_mass(plot_params_h2_vs_mass, params_general, show_plot=params_general['show_plot'], saving=saving)
+    # print("###     h2_vs_mass    ###")
+    # plot_params_h2_vs_mass = {
+    # 'title': '', 
+    # 'x_label': 'System Mass [kg]', 
+    # 'x_lim': get_min_max_values_axes(['System Mass (kg)'], df1), 
+    # 'y_label': 'Hydrogen Supply Rate [g/s]',
+    # 'y_lim': get_min_max_values_axes(['Hydrogen Supply Rate (g/s)'], df1), 
+    # 'label' : ["H2 supply", "system mass"], 
+    # 'vmin' : 100, 
+    # 'vmax' : vmax
+    # }
+    # plot_h2_vs_mass(plot_params_h2_vs_mass, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: Polcurves
     print("###     Polcurves    ###")
     plot_params_polarization_curves = {
     'title': '', 
-    'x_label': 'Current [A]', 
-    'x_lim': get_min_max_values_axes(['current_A (Value)'], df1),
-    'y_label': 'Cell Voltage [V]',
-    'y_lim': get_min_max_values_axes(['Cell Voltage (V)'], df1, scale_min=0.5),  
+    'x_label': 'Current (A)', 
+    'x_lim': get_min_max_values_axes(['current_(A)'], df1),
+    'y_label': 'Cell Voltage (V)',
+    'y_lim': get_min_max_values_axes(['cell_voltage_(V)'], df1, scale_min=0.5),  
     'label' : [ 'BoL', 'EoL'], 
     'vmin' : 120, 
     'vmax' : vmax
@@ -209,10 +166,10 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     print("###    Polcurves eol vs bol connected    ###")
     plot_params_polarization_curves_bol_eol = {
     'title': '', 
-    'x_label': 'Current [A]', 
-    'x_lim': get_min_max_values_axes(['current_A (Value)'], df1), 
-    'y_label': 'Cell Voltage [V]',
-    'y_lim': get_min_max_values_axes(['Cell Voltage (V)'], df1, scale_min=0.5),  
+    'x_label': 'Current (A)', 
+    'x_lim': get_min_max_values_axes(['current_(A)'], df1), 
+    'y_label': 'Cell Voltage (V)',
+    'y_lim': get_min_max_values_axes(['cell_voltage_(V)'], df1, scale_min=0.5),  
     'label' : [ 'BoL', 'EoL'], 
     }
     plot_polarization_curves_bol_eol(plot_params_polarization_curves_bol_eol, params_general, show_plot=params_general['show_plot'], saving=saving)
@@ -227,13 +184,13 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     # Adjust labels for the secondary x-axis
     'names': ["C & T el. (+)", "Turbine (-)", "Reci. Pump (+)", "Coolant Pump (+)", "Stack (-)"],   
     # List of pd column names of data for components which will be considered.
-    'components' :  ["Power Constraint (kW)",
-                  "current_A (Value)",
-                  "compressor_single_assembly_electrical_power_kW",	
-                  "turbine_shaft_power_kW",	
-                  "Recirculation Pump Power (kW)",	
-                  "Coolant Pump Power (kW)",	
-                  "Stack Power (kW)"]
+    'components' :  ["power_constraint_(kW)",
+                  "current_(A)",
+                  "compressor_single_assembly_electrical_power_(kW)",	
+                  "turbine_shaft_power_(kW)",	
+                  "recirculation_pump_power_(kW)",	
+                  "coolant_pump_power_(kW)",	
+                  "stack_power_(kW)"]
     }      
     plot_power_needs(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
@@ -245,13 +202,13 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     'vmax' : 225, 
     'power_range' : [130 +5*i for i in range(0,10)],#[40,60,80,100,120,140,150,160],#[90,100,120,130,140] 
     'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (*)", "Radiator (+)"],   
-    'components' :  ["Power Constraint (kW)",
-                  "current_A (Value)",
-                  "Stack Heat Flux (kW)",	
-                  "Intercooler Heat Flux (kW)",	
-                  "Evaporator Heat Flux (kW)",
-                  "recuperator_heat_flux_kW",	
-                  "Radiator Heat Flux (kW)"]
+    'components' :  ["power_constraint_(kW)",
+                    "current_(A)",
+                    'stack_heat_flux_(kW)',
+                    'intercooler_heat_flux_(kW)',
+                    'recuperator_heat_flux_(kW)',
+                    'evaporator_heat_flux_(kW)',
+                    'radiator_heat_flux_(kW)',]
     }
     plot_power_needs_heatflux(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
    
@@ -316,7 +273,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     plot_params_supply_vs_FL = {
         'title': '', 
         'x_label': 'Flight Level [100x ft]', 
-        'x_lim': get_min_max_values_axes(['Flight Level (100x ft)'], df1), 
+        'x_lim': get_min_max_values_axes(['flight_level_(100ft)'], df1), 
         'y_label': 'Hydrogen Supply Rate [g/s]',
         'y_lim': get_min_max_values_axes(['Hydrogen Supply Rate (g/s)'], df1), 
         'vmin' : 125, 
@@ -391,7 +348,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
     # sequence is important here!
     plot_optimized_params = {
         'title': '', 
-        'x_label': 'Current [A]', 
+        'x_label': 'Current (A)', 
         'x_lim': [0, 700],
         'y_label': '',
         'y_lim': None,  
@@ -431,7 +388,7 @@ def analyze_data(_file_path1, saving=True, statistic_mode=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\H175\05_overall\05_fcs_dimensioning_model\HTconsolidated_130-175kW_455-455_0-120ft__4\optimized_parameters_HT.csv"
+    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_name_consolidated_1\batch_run_name_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 
@@ -441,7 +398,5 @@ if __name__ == "__main__":
     # Convert 'True'/'False' string to boolean
     saving = args.saving == "True"#"True"
     
-    statistic_mode = True
-    
     # Run analyze_data as an example if the script is called directly
-    analyze_data(args.filepath, saving, statistic_mode)
+    analyze_data(args.filepath, saving)

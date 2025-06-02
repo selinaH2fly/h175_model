@@ -28,7 +28,7 @@ def plot_power_needs(plot_params, params_general, show_plot, saving=True ):
     for weighting, fl in itertools.product(weightings, fl_set): 
         for df1, title in zip(data, titles):
             #Formate the data to the needed formate:
-            df = format_data_for_plot(df1, plot_params['components'], fl, plot_params['power_range'], weighting, eol_col='eol (t/f)')
+            df = format_data_for_plot(df1, plot_params['components'], fl, plot_params['power_range'], weighting, eol_col='eol_(bool)')
             
             if df.empty:
                 print(f"No data available for Component Powers {title} at FL {fl} or for weighting {weighting}. Skipping plot.")
