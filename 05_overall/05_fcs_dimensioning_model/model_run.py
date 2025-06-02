@@ -116,7 +116,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Save results to a .csv file 
     export_to_csv(
         results=results,  # Pass the fully populated named tuple
-        feature_names=gpr_model_cell_voltage.feature_names, 
+        feature_names=['current_(A)','stoich_cathode_(-)','pressure_cathode_in_(bara)','temp_coolant_inlet_(C)','temp_coolant_outlet_(C)','stoich_anode_(-)','pressure_anode_in_(bara)',], 
         power_constraint_kW=power_constraint_kW, 
         specified_cell_count=specified_cell_count, 
         flight_level_100ft=flight_level_100ft, 
@@ -143,7 +143,7 @@ if __name__ == '__main__':
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via Air-Air IC shall be taken into account (default: True).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
-    parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
+    #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
     parser.add_argument("-w", "--weighting", type=float, default=0.0, help="Weighting factor for multiobjective-optimization; 0 -> optimization for efficiency (default), 1 -> optimization for (power-specific) mass.")
     args = parser.parse_args()
 
