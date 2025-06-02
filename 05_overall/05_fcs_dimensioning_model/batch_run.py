@@ -8,21 +8,24 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 class SimulationSetup:
     def __init__(self):
+        #Enter a good name for the simulation:
+        self.dir_prefix = "batch_run_name"
+        #Simulation parameters:
         self.param_grid = {
-            "power": [140]*5,
-            "cellcount": [455],
-            "flightlevel": [120],
-            "turbine": [True],
-            "recup": [True],
-            "map": ["Iris"],
-            "eol": [False],
-            "weighting": [0]
+            "power":        [140]*20,
+            "cellcount":    [455],
+            "flightlevel":  [120],
+            "turbine":      [True],
+            "recup":        [True],
+            "map":          ["Iris"],
+            "eol":          [False],
+            "weighting":    [0]
         }
         self.saving = True
-        self.dir_prefix = "testing_batch_run"
         self.cores = 25
 
     def get_parameter_combinations(self):
+        """ Generates all combinations of parameters from the parameter grid dict."""
         keys, values = zip(*self.param_grid.items())
         for combination in itertools.product(*values):
             yield dict(zip(keys, combination))
