@@ -84,7 +84,7 @@ class Optimization_Parameters:
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
         self.maxiter = 700              # maximum number of iterations
-        self.popsize = ?               # population size for the evolutionary algorithm
+        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
         self.recombination = 0.8        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
         self.seed = None                # set random seed for reproducibility
@@ -259,7 +259,8 @@ class Radiator_Parameters:
 class Stack_Parameters:
 
      def __init__(self):
-             
+        
+        self.stack_model = "HT"    
         self.cell_area_m2 = 300 / (100 * 100)
 
         #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation

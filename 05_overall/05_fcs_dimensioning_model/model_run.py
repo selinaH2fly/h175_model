@@ -25,6 +25,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
+    _params_stack        = parameters.Stack_Parameters()
+    _params_physics      = Physical_Parameters()  
     
     # Set the random seed for reproducibility
     if _params_optimization.seed is not None:
@@ -38,11 +40,10 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     print(f"Specified Cell Count: {specified_cell_count}")
 
     # Load the trained cell voltage model from the "Trained_Models" folder
-    #gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage.pth"))
-    if _params_optimization.stack_model == 'LT':
+    if _params_stack.stack_model == 'LT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
         print("----------Using LT Stack Model----------")
-    elif _params_optimization.stack_model == 'HT':
+    elif _params_stack.stack_model == 'HT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
         print("----------Using HT Stack Model----------")
     else:
@@ -80,10 +81,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                         - results.reci_pump_power_W    \
                         - results.coolant_pump_power_W                        
     specific_power_kW_kg = system_power_W * 1e-3/results.module_mass_kg
-                
-    # Load the physical parameters
-    params_physics = Physical_Parameters()                   
-    system_efficiency = round((system_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
+                                 
+    system_efficiency = round((system_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * _params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
 
     results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency, specific_power_kW_kg=specific_power_kW_kg, runtime_s=elapsed_time)
 
