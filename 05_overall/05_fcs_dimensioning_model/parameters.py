@@ -1,9 +1,34 @@
 ''' This file contains the parameter definitions for the input variable optimization.'''
-
 import numpy as np
 import pandas as pd
 import os
 from collections import namedtuple # Used to create a datacontainer for evaluate_models(x) return
+
+class Optimization_Parameters:
+    def __init__(self):
+        # Bounds for the optimization problem TODO: make these a dictionary
+        self.bounds = [ (400,  1e3),     # current_A
+                        (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
+                        (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (60,  95),      # temp_coolant_inlet_degC
+                        (60,  105),     # temp_coolant_outlet_degC
+                        (1.5, 10),      # stoich_anode
+                        (0.0, 2.3)]     # pressure_anode_in_barg
+        
+        # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
+        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
+        self.maxiter = 700              # maximum number of iterations
+        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
+        self.recombination = 0.8        # recombination rate \in [0, 1];
+        self.strategy = 'best1bin'      # default:'best1bin'
+        self.seed = None                # set random seed for reproducibility
+        self.init_cell_voltage = 0.7    # cell voltage for init population
+        self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
+
+        # set maxiter to one for pipeline
+        maxiter_env = os.getenv("PIPELINE_MAXITER")
+        if maxiter_env is not None:
+            self.maxiter = int(maxiter_env)
 
 class VariableContainer:
     # Define the named tuple as a class attribute
@@ -67,40 +92,7 @@ class VariableContainer:
     def update(self, **kwargs):
         "Update the result named tuple with provided keyword arguments."
         self.result = self.result._replace(**kwargs)
-
-class Optimization_Parameters:
-    
-    def __init__(self):
-
-        # Bounds for the optimization problem TODO: make these a dictionary
-        self.bounds = [ (400,  2e3),     # current_A
-                        #(30,  120),     # cathode_rh_in_perc (rH_min = 30% according to P10 manual)
-                        (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
-                        (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (60,  95),      # temp_coolant_inlet_degC
-                        (60,  105),     # temp_coolant_outlet_degC
-                        (1.5, 10),      # stoich_anode
-                        (0.0, 2.3)]     # pressure_anode_in_barg
-        
-        # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
-        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 700              # maximum number of iterations
-        self.popsize = 30               # population size for the evolutionary algorithm
-        self.recombination = 0.8        # recombination rate \in [0, 1];
-        self.strategy = 'best1bin'      # default:'best1bin'
-        self.seed = None                # set random seed for reproducibility
-        self.init_cell_voltage = 0.7    # cell voltage for init population
-        self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
-
-        # set maxiter to one for pipeline
-        maxiter_env = os.getenv("PIPELINE_MAXITER")
-        if maxiter_env is not None:
-            self.maxiter = int(maxiter_env)
-        
-        # Switch between cross-flow and co-flow constraints:
-        self.crossflow = True
-        self.stack_model = "HT" 
-        
+                
 class Physical_Parameters:
      
     def __init__(self):
@@ -135,6 +127,7 @@ class Assumptions:
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
+        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage.
         
         # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
         # Regular:   0.05 to 0.45 bar (g)
@@ -263,7 +256,8 @@ class Radiator_Parameters:
 class Stack_Parameters:
 
      def __init__(self):
-             
+        
+        self.stack_model = "HT"    
         self.cell_area_m2 = 300 / (100 * 100)
 
         #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation

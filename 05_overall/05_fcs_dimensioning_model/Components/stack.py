@@ -23,6 +23,7 @@ class Stack:
         self.cellcount = cellcount
         self.current_A = current_A
         self.cell_voltage_V = cell_voltage_V
+        self.cell_voltage_V_std         = None
         self.coolant_flow_m3_s = coolant_flow_m3_s
         #self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
         self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
@@ -46,7 +47,7 @@ class Stack:
         self.anode_flow_g_s             = None
         self.cathode_flow_NLPM          = None
         self.cathode_flow_g_s           = None
-    
+
     
     def calculate_pressure_drop_cooling(self)->float:
         """
