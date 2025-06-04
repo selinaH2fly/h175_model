@@ -116,8 +116,6 @@ def handles_lables_for_legends(handles, labels, scatter, title, label_suffix, li
 
 
 
-
-
 #####Power Grid
 def create_colormap_power_grid(vmin, vmax): 
         cmap = plt.cm.coolwarm
@@ -126,7 +124,7 @@ def create_colormap_power_grid(vmin, vmax):
 
 def add_colorbar_power_grid(fig, norm, cmap, ax): 
         cbar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax)
-        cbar.set_label('Power (kW)')
+        cbar.set_label('Net Power (kW)')
         return cbar
 
 def set_y_axis_power_grid(ax, power_range): 
@@ -216,7 +214,7 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
 
 
 
-def format_data_for_plot(df, components, fl_set, power_range, weighting, eol_col='eol_(bool)', tolerance=0.01):
+def format_data_for_plot(df, components, fl_set, power_range = None, weighting = 0, eol_col='eol_(bool)', tolerance=0.01):
     """
     Formats the DataFrame for plotting by separating components based on the eol_(bool) column.
     Also checks if 'power_constraint_(kW)_bol' matches the stack power values within a tolerance and sets NaN if not.
@@ -232,6 +230,8 @@ def format_data_for_plot(df, components, fl_set, power_range, weighting, eol_col
     """
     # Create an empty DataFrame to store formatted data
     formatted_df = pd.DataFrame()
+    if power_range is None:
+        power_range = sorted(df['power_constraint_(kW)'].unique())
     #current = df["current_A (Value)"]
     df = df[(df['flight_level_(100ft)'] == fl_set) & (df['power_constraint_(kW)'].isin(power_range)) & (df['weighting_(-)'] == weighting)]
     
@@ -254,7 +254,7 @@ def format_data_for_plot(df, components, fl_set, power_range, weighting, eol_col
     formatted_df['current_(A)_bol'] = pd.to_numeric(formatted_df['current_(A)_bol'], errors='coerce')
     formatted_df['current_(A)_eol'] = pd.to_numeric(formatted_df['current_(A)_eol'], errors='coerce')
     
-    current_caint = 700  # Threshold value for current
+    current_caint = 600  # Threshold value for current
 
     # Identify rows where current exceeds threshold for BOL and EOL
     bol_exceeds_threshold = formatted_df['current_(A)_bol'] > current_caint
@@ -273,9 +273,35 @@ def format_data_for_plot(df, components, fl_set, power_range, weighting, eol_col
     
     
     # Drop columns that should not be in the final DataFrame
-    drop_columns = ['power_constraint_(kW)_eol','current_bol_(A)','current_eol_(A)']
+    drop_columns = ['power_constraint_(kW)_eol','current_(A)_bol','current_(A)_eol']
     for drop_column in drop_columns:
         if drop_column in formatted_df.columns:
             formatted_df.drop(drop_column, axis=1, inplace=True)
 
-    return formatted_df.abs()
+    return formatted_df.abs(), power_range
+
+
+
+def annotate_data(ax, x, y, system_power, color, edge_color, flip=1):
+    """
+    Annotates scatter points with 'system_power_(kW)' values.
+
+    Parameters:
+        ax (matplotlib.axes.Axes): The plot axis to annotate.
+        x (pandas.Series): X-values (current in A).
+        y (pandas.Series): Y-values (pressure drop in bar).
+        system_power (pandas.Series): System power values (for annotation).
+        color (str): Text and arrow color.
+        edge_color (str): Box edge color.
+        flip (int): 1 for annotation above points, -1 for below.
+    """
+    for i in range(len(x)):
+        power_val = f"{system_power.iloc[i]:.0f}"  # Format to 1 decimal place
+        y_offset = flip * 0.1 * (y.max() - y.min())  # Dynamic vertical offset
+
+        ax.annotate(power_val, 
+                    (x.iloc[i], y.iloc[i] + y_offset),
+                    textcoords="offset points", xytext=(0, flip * 10), ha='center', 
+                    fontsize=10, color=color,
+                    bbox=dict(facecolor='white', edgecolor=edge_color, boxstyle='round,pad=0.3'),
+                    arrowprops=dict(arrowstyle='-', color=color, linewidth=0.8))

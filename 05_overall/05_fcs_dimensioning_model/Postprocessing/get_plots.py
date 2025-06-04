@@ -18,8 +18,8 @@ import parameters
 from get_plots_operating_parameters import plot_optimized_parameters
 from plot_pol_curves import plot_polarization_curves
 from plot_pol_curves_connected import plot_polarization_curves_bol_eol
-from plot_power_grid import plot_power_needs #annotate_boxes, format_data_for_plot, 
-from plot_power_grid_heatflux import plot_power_needs_heatflux
+from plot_power_grid import plot_grid #annotate_boxes, format_data_for_plot, 
+
 from plot_h2_supply_vs_systempower import plot_h2_supply_vs_systempower
 from plot_system_efficiency import plot_system_efficiency
 from plot_efficiency_power_perc import plot_eff_power_perc
@@ -31,14 +31,20 @@ from plot_h2_vs_mass import plot_h2_vs_mass
 from plot_specific_power_weighting import plot_spec_power_vs_weighting
 from plot_eff_weighting import plot_eff_vs_weighting
 from get_compressor_map_of_all_operating_points import plot_compressor_map_of_all_operating_points
+from plot_flex_xy import plot_flex_xy_graphs
 #%%  
 
 # Sort and prefilter and calc median of data
 def sort_prefilter_df(df):
-    #df = df[df["converged_(bool)"] == True]
+    df = df[df["converged_(bool)"] == True]
     df = df.sort_values(by="power_constraint_(kW)",ascending=True)
-    #df = df[(df["current_(A)"] < current_upper_bound)]
-    group_columns = ["power_constraint_(kW)", "cell_count_(-)", "flight_level_(100ft)"]
+    #generate new columns:
+    df["pressure_cathode_out_(bara)"] = df["pressure_cathode_in_(bara)"] - df["cathode_pressure_drop_(bar)"]
+    df["pressure_anode_out_(bara)"]   = df["pressure_anode_in_(bara)"] - df["anode_pressure_drop_(bar)"]    
+    df["pressure_Ain_Cout_(bara)"]    = df["pressure_anode_in_(bara)"] - df["pressure_cathode_out_(bara)"]
+    df["pressure_Aout_Cin_(bara)"]    = df["pressure_anode_out_(bara)"] - df["pressure_cathode_in_(bara)"]
+    
+    group_columns = ["power_constraint_(kW)", "cell_count_(-)", "flight_level_(100ft)", "eol_(bool)", "weighting_(-)"]
     return df.groupby(group_columns).median().reset_index()
 
 # Split the data based on 'cell_count_(-)'
@@ -62,7 +68,7 @@ def change_show_plot_pipeline(dict):
     show_plot_env = os.getenv("PIPELINE_SHOW_PLOT")
     if show_plot_env is not None:
           dict.update({'show_plot': False})
-
+        
 def analyze_data(_file_path1, saving=True):
     
     # Load the CSV file into a DataFrame
@@ -177,10 +183,11 @@ def analyze_data(_file_path1, saving=True):
     ############PLOT: System Power Grid Plot
     print("###    System Power Grid Plot    ###")
     plot_params_power_needs = {
+    'name': 'System Power Needs',
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [130 +5*i for i in range(0,10)],#[40,60,80,100,120,140,150,160],#[40,40,60,60,80,80,100,100,120,120,140,140,160,160],#[40,60,80,100,120,140,160], 
+    'power_range' : None, 
     # Adjust labels for the secondary x-axis
     'names': ["C & T el. (+)", "Turbine (-)", "Reci. Pump (+)", "Coolant Pump (+)", "Stack (-)"],   
     # List of pd column names of data for components which will be considered.
@@ -192,15 +199,16 @@ def analyze_data(_file_path1, saving=True):
                   "coolant_pump_power_(kW)",	
                   "stack_power_(kW)"]
     }      
-    plot_power_needs(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
+    plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ############PLOT: System Heat Flux Grid Plot 
     print("###    System Heat Flux Grid Plot    ###")
     plot_params_power_needs_heatflux = {
+    'name': 'System Heat Fluxes',
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
-    'power_range' : [130 +5*i for i in range(0,10)],#[40,60,80,100,120,140,150,160],#[90,100,120,130,140] 
+    'power_range' : None,
     'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (*)", "Radiator (+)"],   
     'components' :  ["power_constraint_(kW)",
                     "current_(A)",
@@ -210,17 +218,16 @@ def analyze_data(_file_path1, saving=True):
                     'evaporator_heat_flux_(kW)',
                     'radiator_heat_flux_(kW)',]
     }
-    plot_power_needs_heatflux(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
-   
-
+    plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
+    #plot_power_needs(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
     ###########PLOT: H2 supply
     print("###    H2 supply   ###") 
     plot_params_supply_vs_systempower = {
     'title': '', 
-    'x_label': 'System Power [kW]', 
-    'x_lim': get_min_max_values_axes(['System Power (kW)'], df1),
-    'y_label': 'Hydrogen Supply Rate [g/s]',
-    'y_lim': get_min_max_values_axes(['Hydrogen Supply Rate (g/s)'], df1),  
+    'x_label': 'System Net Power (kW)', 
+    'x_lim': get_min_max_values_axes(['system_power_(kW)'], df1),
+    'y_label': 'Hydrogen Supply Rate (g/s)',
+    'y_lim': get_min_max_values_axes(['hydrogen_supply_rate_(g_s)'], df1),  
     }
     plot_h2_supply_vs_systempower(plot_params_supply_vs_systempower, params_general, show_plot=params_general['show_plot'], saving=saving)
 
@@ -228,8 +235,8 @@ def analyze_data(_file_path1, saving=True):
     print("###   System eff vs Net Power   ###") 
     plot_params_system_efficiency = {
     'title': '', 
-    'x_label': 'System Power [kW]', 
-    'x_lim': get_min_max_values_axes(['System Power (kW)'], df1), 
+    'x_label': 'System Net Power (kW)', 
+    'x_lim': get_min_max_values_axes(['system_power_(kW)'], df1), 
     'y_label': 'System Efficiency [-]',
     'y_lim': None,  
     }
@@ -239,7 +246,7 @@ def analyze_data(_file_path1, saving=True):
     print("###   System eff vs Power in percent   ###")    
     plot_params_efficiency_power_perc = {
     'title': '', 
-    'x_label': 'System Power [%]', 
+    'x_label': 'System Power (%)', 
     'x_lim': (0,100), 
     'y_label': 'System Efficiency [-]',
     'y_lim': (0,1),  
@@ -247,43 +254,43 @@ def analyze_data(_file_path1, saving=True):
     plot_eff_power_perc(plot_params_efficiency_power_perc, params_general, show_plot=params_general['show_plot'], saving=saving)
 
     ###########PLOT: Stack power vs Weighting Factor:
-    print("###   Stack power vs Weighting Factor   ###")
-    plot_params_spec_power_vs_weighting = {
-    'title': '', 
-    'x_label': 'Weighting Factor [-]', 
-    'x_lim': get_min_max_values_axes(['weighting ([0,1])'], df1), 
-    'y_label': 'Specific Power [kW/kg]',
-    'y_lim': (0,1.5),  
-    }
-    plot_spec_power_vs_weighting(plot_params_spec_power_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
+    # print("###   Stack power vs Weighting Factor   ###")
+    # plot_params_spec_power_vs_weighting = {
+    # 'title': '', 
+    # 'x_label': 'Weighting Factor [-]', 
+    # 'x_lim': get_min_max_values_axes(['weighting ([0,1])'], df1), 
+    # 'y_label': 'Specific Power [kW/kg]',
+    # 'y_lim': (0,1.5),  
+    # }
+    # plot_spec_power_vs_weighting(plot_params_spec_power_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: System eff vs Weighting Factor: 
-    print("###   System eff vs Weighting Factor   ###")
-    plot_efficiency_vs_weighting = {
-    'title': '', 
-    'x_label': 'Weighting Factor [-]', 
-    'x_lim': get_min_max_values_axes(['weighting ([0,1])'], df1), 
-    'y_label': 'Efficiency [-]',
-    'y_lim': (0,1),  
-    }
-    plot_eff_vs_weighting(plot_efficiency_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
+    # print("###   System eff vs Weighting Factor   ###")
+    # plot_efficiency_vs_weighting = {
+    # 'title': '', 
+    # 'x_label': 'Weighting Factor [-]', 
+    # 'x_lim': get_min_max_values_axes(['weighting ([0,1])'], df1), 
+    # 'y_label': 'Efficiency [-]',
+    # 'y_lim': (0,1),  
+    # }
+    # plot_eff_vs_weighting(plot_efficiency_vs_weighting, params_general, show_plot=params_general['show_plot'], saving=saving)
 
     #############PLOT: H2 supply vs Flightlevel:
-    print("###   H2 supply vs Flightlevel   ###")
-    plot_params_supply_vs_FL = {
-        'title': '', 
-        'x_label': 'Flight Level [100x ft]', 
-        'x_lim': get_min_max_values_axes(['flight_level_(100ft)'], df1), 
-        'y_label': 'Hydrogen Supply Rate [g/s]',
-        'y_lim': get_min_max_values_axes(['Hydrogen Supply Rate (g/s)'], df1), 
-        'vmin' : 125, 
-        'vmax' : vmax, 
-    }
-    plot_h2_supply_vs_FL(plot_params_supply_vs_FL, params_general, show_plot=params_general['show_plot'], saving=saving, mode="bol")
-    plot_h2_supply_vs_FL(plot_params_supply_vs_FL, params_general, show_plot=params_general['show_plot'], saving=saving, mode="eol")
+    # print("###   H2 supply vs Flightlevel   ###")
+    # plot_params_supply_vs_FL = {
+    #     'title': '', 
+    #     'x_label': 'Flight Level [100x ft]', 
+    #     'x_lim': get_min_max_values_axes(['flight_level_(100ft)'], df1), 
+    #     'y_label': 'Hydrogen Supply Rate [g/s]',
+    #     'y_lim': get_min_max_values_axes(['Hydrogen Supply Rate (g/s)'], df1), 
+    #     'vmin' : 125, 
+    #     'vmax' : vmax, 
+    # }
+    # plot_h2_supply_vs_FL(plot_params_supply_vs_FL, params_general, show_plot=params_general['show_plot'], saving=saving, mode="bol")
+    # plot_h2_supply_vs_FL(plot_params_supply_vs_FL, params_general, show_plot=params_general['show_plot'], saving=saving, mode="eol")
 
     ############Plot Weight estimate
-    print("###   Weight estimate   ###")
+    #print("###   Weight estimate   ###")
     #Weight/Power Factor
     # plot_params_system_mass_estimate = {
     #     'title': '', 
@@ -301,31 +308,31 @@ def analyze_data(_file_path1, saving=True):
     # plot_system_mass_estimate(plot_params_system_mass_estimate, params_general, componentsP_dict, show_plot=params_general['show_plot'], saving=saving, mode="eol")
 
     ###########PLOT: Compressormap
-    print("###   Compressormap   ###")
-    plot_params_compressor_map = {
-        'title': '', 
-        'x_label': 'Corrected Air Flow [g/s]', 
-        'x_lim': get_min_max_values_axes(['Compressor Corrected Air Flow (g/s)'], df1),  
-        'y_label': 'Compressor Pressure Ratio [-]',
-        'y_lim': get_min_max_values_axes(['Compressor Pressure Ratio (-)'], df1),  
-        'vmin' : 20, 
-        'vmax' : vmax, 
+    # print("###   Compressormap   ###")
+    # plot_params_compressor_map = {
+    #     'title': '', 
+    #     'x_label': 'Corrected Air Flow (g/s)', 
+    #     'x_lim': get_min_max_values_axes(['compressor_corrected_airflow_(g_s)'], df1),  
+    #     'y_label': 'Compressor Pressure Ratio (-)',
+    #     'y_lim': get_min_max_values_axes(['compressor_pressure_ratio_(-)'], df1),  
+    #     'vmin' : 20, 
+    #     'vmax' : vmax, 
 
-    }
-    plot_compressor_map(plot_params_compressor_map, params_general, show_plot=params_general['show_plot'], saving=saving, mode="bol")
-    plot_compressor_map(plot_params_compressor_map, params_general, show_plot=params_general['show_plot'], saving=saving, mode="eol")
+    # }
+    # plot_compressor_map(plot_params_compressor_map, params_general, show_plot=params_general['show_plot'], saving=saving, mode="bol")
+    # plot_compressor_map(plot_params_compressor_map, params_general, show_plot=params_general['show_plot'], saving=saving, mode="eol")
     
     ###### PLOT overall Compressor Map:
     print("###   Overall Compressormap   ###")
     plot_params_compressor_map_of_all_operating_points = {
         'title': '', 
-        'x_label': 'Corrected Air Flow [g/s]', 
-        'x_lim': [0, 330], 
+        'x_label': 'Corrected Air Flow (g/s)', 
+        'x_lim': [0, 150], 
         'y_lim': [1,7],
-        'y_label': 'Compressor Pressure Ratio [-]',
+        'y_label': 'Compressor Pressure Ratio (-)',
         'vmin' : 20, 
         'vmax' : vmax, 
-        "compressor_type" : "None"
+        "compressor_type" : "Iris"
     }    
     plot_compressor_map_of_all_operating_points(plot_params_compressor_map_of_all_operating_points, 
                                                 params_general, 
@@ -334,61 +341,110 @@ def analyze_data(_file_path1, saving=True):
                                                 mode="bol")
     
     
+    
+    ###############PLOT: updated plots: ####################
+    print("###   Flex XY Plots   ###")
+    limits_current = [0,700]
+    limits_power = [20,180]
+    
+    graphs = [# [x column name,      y column name,       [min y lim, max y lim]]
+            ["current_(A)", "cell_voltage_(V)", limits_current, [0.4,0.8], "Current (A)","Cell Voltage (V)"],
+            ["current_(A)", "pressure_anode_in_(bara)", limits_current, [1.0,3.2]],
+            ["current_(A)", "pressure_anode_out_(bara)", limits_current, [1.0,3.2]],
+            ["current_(A)", "pressure_cathode_in_(bara)", limits_current, [1.0,3.0], "Current (A)","pressure cathode in (bar)"],
+            ["current_(A)", "pressure_cathode_out_(bara)", limits_current, [1.0,3.2]],
+            
+            ["current_(A)", "temp_coolant_inlet_(C)", limits_current, [50,100], "Current (A)","temperature coolant inlet (°C)"],
+            ["current_(A)", "temp_coolant_outlet_(C)", limits_current, [50,100], "Current (A)","temperature coolant outlet (°C)"],
+            
+            ["current_(A)", "stoich_anode_(-)", limits_current, [1.4,1.6]],
+            ["current_(A)", "stoich_cathode_(-)", limits_current, [1.5,4.0], "current (A)","stoich cathode (-)"],
+            
+            ["current_(A)", "anode_pressure_drop_(bar)", limits_current, [0,0.3]],
+            ["current_(A)", "cathode_pressure_drop_(bar)", limits_current, [0.0,0.3]],
+            
+            ["system_power_(kW)", "compressor_shaft_power_(kW)",limits_power, [10,25]],
+            ["system_power_(kW)", "turbine_shaft_power_(kW)",limits_power, [0,10]],
+
+            ["system_power_(kW)", "stack_heat_flux_(kW)", limits_power, [100,230]],
+            ["current_(A)", "stack_heat_flux_(kW)", limits_current, [100,230]],
+
+            ["system_power_(kW)", 'radiator_heat_flux_(kW)', limits_power, [100,220]],
+            ["current_(A)", 'radiator_heat_flux_(kW)', limits_current, [100,220]],
+            
+            ["system_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_power (kW)","system efficiency (-)"],
+            ["system_power_(kW)", "hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system power (kW)","hydrogen supply rate (g/s)"],                
+            ]
+    
+    plot_params_flex_xy = {
+    'title': '',
+    'graphs': graphs,
+    #'x_label': 'Current (A)', 
+    #'x_lim': get_min_max_values_axes(['current_(A)'], df1),
+    #'y_lim': get_min_max_values_axes(['cell_voltage_(V)'], df1, scale_min=0.5),  
+    'label' : [ 'BoL', 'EoL'], 
+    'vmin' : 120, 
+    'vmax' : vmax
+    }
+    
+    plot_flex_xy_graphs(plot_params_flex_xy, params_general, show_plot=params_general['show_plot'], saving=saving)
+    
+
     ###########PLOT: optimized parameters in DoE envelope
-    os.makedirs("DoE_Envelope_Evaluation", exist_ok=True)
-    os.chdir("DoE_Envelope_Evaluation")
+    #os.makedirs("DoE_Envelope_Evaluation", exist_ok=True)
+    #os.chdir("DoE_Envelope_Evaluation")
     
     #plot_optimized_parameter_DoE_envelope(df1, Optimized_DoE_data_variables, saving=saving)
-    os.chdir("../")
+    #os.chdir("../")
 
     ##########PLOT: Optimized Operating Parameters
 
 
     # define opt parametersfor plotting
     # sequence is important here!
-    plot_optimized_params = {
-        'title': '', 
-        'x_label': 'Current (A)', 
-        'x_lim': [0, 700],
-        'y_label': '',
-        'y_lim': None,  
-        'opt_parameters' : [
-                      'stoich_cathode (Value)',
-                      'pressure_cathode_in_bara (Value)',
-                      'temp_coolant_inlet_degC (Value)',
-                      'temp_coolant_outlet_degC (Value)',
-                      'stoich_anode (Value)', 
-                      'pressure_anode_in_bara (Value)'], 
-        'yranges' : None, 
-        'vmin' : 20, 
-        'vmax' : vmax, 
-    }
+    # plot_optimized_params = {
+    #     'title': '', 
+    #     'x_label': 'Current (A)', 
+    #     'x_lim': [0, 700],
+    #     'y_label': '',
+    #     'y_lim': None,  
+    #     'opt_parameters' : [
+    #                   'stoich_cathode (Value)',
+    #                   'pressure_cathode_in_bara (Value)',
+    #                   'temp_coolant_inlet_degC (Value)',
+    #                   'temp_coolant_outlet_degC (Value)',
+    #                   'stoich_anode (Value)', 
+    #                   'pressure_anode_in_bara (Value)'], 
+    #     'yranges' : None, 
+    #     'vmin' : 20, 
+    #     'vmax' : vmax, 
+    # }
 
-    yranges = get_min_max_values_axes([
-                      'stoich_cathode',
-                      'pressure_cathode_in_bara',
-                      'temp_coolant_inlet_degC',
-                      'temp_coolant_outlet_degC',
-                      'stoich_anode', 
-                      'pressure_anode_in_bara'], Optimized_DoE_data_variables, scale_max=1.5)
-    plot_optimized_params.update({'yranges':  yranges})
+    # yranges = get_min_max_values_axes([
+    #                   'stoich_cathode',
+    #                   'pressure_cathode_in_bara',
+    #                   'temp_coolant_inlet_degC',
+    #                   'temp_coolant_outlet_degC',
+    #                   'stoich_anode', 
+    #                   'pressure_anode_in_bara'], Optimized_DoE_data_variables, scale_max=1.5)
+    # plot_optimized_params.update({'yranges':  yranges})
 
-    for i, (plot_optimized_params['opt_parameters'], plot_optimized_params['yranges']) in enumerate(zip(plot_optimized_params['opt_parameters'],plot_optimized_params['yranges'])):
-        #We will plot current df.iloc[0] with the last column df.iloc[-1], therefore we pass columns 0:n
-        doe_data_column = Optimized_DoE_data_variables.iloc[:,0:i+2] 
-        plot_optimized_parameters(plot_optimized_params, params_general, doe_data_column, show_plot=params_general['show_plot'], saving=saving)
+    # for i, (plot_optimized_params['opt_parameters'], plot_optimized_params['yranges']) in enumerate(zip(plot_optimized_params['opt_parameters'],plot_optimized_params['yranges'])):
+    #     #We will plot current df.iloc[0] with the last column df.iloc[-1], therefore we pass columns 0:n
+    #     doe_data_column = Optimized_DoE_data_variables.iloc[:,0:i+2] 
+    #     plot_optimized_parameters(plot_optimized_params, params_general, doe_data_column, show_plot=params_general['show_plot'], saving=saving)
 
-    # go back to the parent directory
-    os.chdir("../")
+    # # go back to the parent directory
+    # os.chdir("../")
     
-    # Go back to origin dir
-    os.chdir("../../")
+    # # Go back to origin dir
+    # os.chdir("../../")
     
 # %%    
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_name_consolidated_1\batch_run_name_optimized_parameters.csv"
+    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_name_consolidated_2\batch_run_name_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 

@@ -39,17 +39,17 @@ def plot_eff_power_perc(plot_params, params_general, show_plot, saving=True):
                 continue  # Skip plotting if no data exists   
             for filter_eol, linestyle, marker, label_suffix in [(False, '-', markers[0], 'BoL'), (True, '--', markers[1], 'EoL')]:
                 # Apply the filter based on the function argument
-                filtered_df = df[(df["eol (t/f)"] == filter_eol) 
-                                &(df["current_A (Value)"] <= 700)]
+                filtered_df = df[(df["eol_(bool)"] == filter_eol) 
+                                &(df["current_(A)"] <= 700)]
                 
                 # Scatter plot for each dataset TODO: magic 33.3 to plot_params
-                scatter = ax.scatter(filtered_df['System Power (kW)']/max_power*100, 
-                                    filtered_df['system_efficiency'], 
+                scatter = ax.scatter(filtered_df['system_power_(kW)']/max_power*100, 
+                                    filtered_df['system_efficiency_(-)'], 
                                     s=100, edgecolor='k', color=color, marker=marker)
                 
                 # Extract x and y data
-                x = filtered_df['System Power (kW)']/max_power*100
-                y =filtered_df['system_efficiency']
+                x = filtered_df['system_power_(kW)']/max_power*100
+                y =filtered_df['system_efficiency_(-)']
                 
                 # Construct the design matrix [x^2, x, 1]
                 A = np.vstack([x**2, x**1, x**0]).T
@@ -76,6 +76,6 @@ def plot_eff_power_perc(plot_params, params_general, show_plot, saving=True):
         configure_axes(ax, **plot_params)
         
         if saving and ax.collections:
-            file_path = create_plot_save_directory(f'System_Efficiency_vs_perc_Power_FL_{fl}_weighting_{weighting}.png', weighting, fl)
+            file_path = create_plot_save_directory(f'system_efficiency_(-)_vs_perc_Power_FL_{fl}_weighting_{weighting}.png', weighting, fl)
             plt.savefig(file_path, bbox_inches='tight')      
         plt.show() if show_plot and ax.collections else plt.close()
