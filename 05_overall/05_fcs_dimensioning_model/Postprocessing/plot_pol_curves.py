@@ -48,9 +48,9 @@ def plot_polarization_curves(plot_params, params_general, show_plot, saving=True
             scatters = []
             for i, df in enumerate([df_bol, df_eol]):
                 scatter = ax.scatter(
-                    df['current_A (Value)'], 
-                    df['Cell Voltage (V)'], 
-                    c=df['System Power (kW)'], 
+                    df['current_(A)'], 
+                    df['cell_voltage_(V)'], 
+                    c=df['system_power_(kW)'], 
                     cmap='viridis', norm=norm, 
                     edgecolor='k', s=100, 
                     marker=markers[i], label=plot_params['label'][i]

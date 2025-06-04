@@ -68,16 +68,16 @@ def plot_compressor_map(plot_params, params_general, show_plot, saving=True, mod
             configure_axes(ax, **plot_params)   
 
             
-            df = df[(df["eol (t/f)"] == filter_mode) & 
-                    (df['current_A (Value)'] <= 700) &
-                    (df['weighting ([0,1])'] == weighting)] # filter out eol points, FL and points above 700 A 
+            df = df[(df["eol_(bool)"] == filter_mode) & 
+                    (df['current_(A)'] <= 700) &
+                    (df['weighting_(-)'] == weighting)] # filter out eol points, FL and points above 700 A 
             if df.empty:
                 print(f"No data available for ideal Compressor Map {title} for current_A <= 700, {mode_name} or weighting {weighting}. Skipping plot.")
                 continue  # Skip plotting if no data exists
             # Scatter plot with color based on 'System Power (kW)'
-            scatter = ax.scatter(df["Compressor Corrected Air Flow (g/s)"]
-                                , df["Compressor Pressure Ratio (-)"], 
-                                c=df['System Power (kW)'], cmap='viridis', 
+            scatter = ax.scatter(df["compressor_corrected_airflow_(g_s)"]
+                                , df["compressor_pressure_ratio_(-)"], 
+                                c=df['system_power_(kW)'], cmap='viridis', 
                                 norm=norm, edgecolor='k', s=100, marker=marker, label=title)
             
             # Collect legend handles for the current dataset
@@ -87,7 +87,7 @@ def plot_compressor_map(plot_params, params_general, show_plot, saving=True, mod
             
             
             # Prepare data for Convex Hull (x and y coordinates)
-            points = np.column_stack((df["Compressor Corrected Air Flow (g/s)"], df["Compressor Pressure Ratio (-)"]))
+            points = np.column_stack((df["compressor_corrected_airflow_(g_s)"], df["compressor_pressure_ratio_(-)"]))
             if len(points) <3:
                 print(f"Only {len(points)} Points, at least 3 are needed for a Conex Hull, Skip Convex hull") 
                 continue
@@ -95,7 +95,7 @@ def plot_compressor_map(plot_params, params_general, show_plot, saving=True, mod
             hull = ConvexHull(points)
             
             # Find the point to collapse towards, e.g. 100 kW
-            center_point = df[(df["Power Constraint (kW)"] == power_set) & (df['Flight Level (100x ft)'] == fl)][["Compressor Corrected Air Flow (g/s)", "Compressor Pressure Ratio (-)"]]
+            center_point = df[(df["power_constraint_(kW)"] == power_set) & (df['flight_level_(100ft)'] == fl)][["compressor_corrected_airflow_(g_s)", "compressor_pressure_ratio_(-)"]]
             
             # If no point is found, skip scaling and plotting the hulls
             if center_point.empty:

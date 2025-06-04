@@ -11,7 +11,7 @@ from get_plot_settings import *
             
 
 
-def plot_power_needs(plot_params, params_general, show_plot, saving=True ):
+def plot_grid(plot_params, params_general, show_plot, saving=True ):
     """
     Plot a heatmap-like representation of power needs by components, with specific formatting.
 
@@ -27,12 +27,15 @@ def plot_power_needs(plot_params, params_general, show_plot, saving=True ):
 
     for weighting, fl in itertools.product(weightings, fl_set): 
         for df1, title in zip(data, titles):
+            
             #Formate the data to the needed formate:
-            df = format_data_for_plot(df1, plot_params['components'], fl, plot_params['power_range'], weighting, eol_col='eol (t/f)')
+            df, power_range  = format_data_for_plot(df1, plot_params['components'], fl, plot_params['power_range'], weighting, eol_col='eol_(bool)')
+            plot_params['power_range'] = power_range
             
             if df.empty:
                 print(f"No data available for Component Powers {title} at FL {fl} or for weighting {weighting}. Skipping plot.")
-                continue  # Skip plotting if no data exists        
+                continue  # Skip plotting if no data exists  
+                  
             # Set up the figure and axis
             fig, ax = plt.subplots(figsize=(10, 8))
         
@@ -57,7 +60,7 @@ def plot_power_needs(plot_params, params_general, show_plot, saving=True ):
 
         
 
-            #ax2.set_xticklabels([col.replace(' Power (kW)_bol', '').replace(' Power (kW)_eol', '') for col in df.columns[1::2]])
+            ax2.set_xticklabels([col.replace(' Power (kW)_bol', '').replace(' Power (kW)_eol', '') for col in df.columns[1::2]])
             ax2.set_xticklabels(plot_params['names'])
             
             # Add colorbar
@@ -65,12 +68,13 @@ def plot_power_needs(plot_params, params_general, show_plot, saving=True ):
 
         
             # Set the title centered between the colored boxes
-            title = f"Power Consumption of Components [kW], {title}, FL {fl}, Weighting {weighting}"
+            title = f"Power Consumption of Components (kW), {title}, FL {fl}, Weighting {weighting}"
             ax.set_title(title, pad=30, loc='center')
         
             # Save and show the plot
             if saving and ax.texts:
-                file_path = create_plot_save_directory((f'Component_Power_Consumption_fl_{fl}_weighting_{weighting}.png'),  weighting, fl)
+                
+                file_path = create_plot_save_directory((f"{plot_params['name']}_fl_{fl}_weighting_{weighting}.png"),  weighting, fl)
                 plt.savefig(file_path, bbox_inches='tight')
     
             plt.show() if show_plot and ax.texts else plt.close()

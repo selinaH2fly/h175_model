@@ -38,17 +38,17 @@ def plot_system_efficiency(plot_params, params_general, show_plot, saving=True):
                 continue  # Skip plotting if no data exists   
             for filter_eol, linestyle, marker, label_suffix in [(False, '-', markers[0], 'BoL'), (True, '--', markers[1], 'EoL')]:
                 # Apply the filter based on the function argument
-                filtered_df = df[(df["eol (t/f)"] == filter_eol) 
-                                &(df["current_A (Value)"] <= 700)]
+                filtered_df = df[(df["eol_(bool)"] == filter_eol) 
+                                &(df["current_(A)"] <= 700)]
                 
                 # Scatter plot for each dataset TODO: magic 33.3 to plot_params
-                scatter = ax.scatter(filtered_df['System Power (kW)'], 
-                                    (filtered_df['System Power (kW)'] / (filtered_df['Hydrogen Supply Rate (g/s)']* 33.33 * 3600))*1000, 
+                scatter = ax.scatter(filtered_df['system_power_(kW)'], 
+                                    (filtered_df['system_power_(kW)'] / (filtered_df['hydrogen_supply_rate_(g_s)']* 33.33 * 3600))*1000, 
                                     s=100, edgecolor='k', color=color, marker=marker)
                 
                 # Extract x and y data
-                x = filtered_df['System Power (kW)']
-                y = (filtered_df['System Power (kW)'] / (filtered_df['Hydrogen Supply Rate (g/s)']* 33.33 * 3600))*1000
+                x = filtered_df['system_power_(kW)']
+                y = (filtered_df['system_power_(kW)'] / (filtered_df['hydrogen_supply_rate_(g_s)']* 33.33 * 3600))*1000
                 
                 # Construct the design matrix [x^2, x, 1]
                 A = np.vstack([x**2, x**1, x**0]).T
