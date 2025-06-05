@@ -107,7 +107,7 @@ class Radiator:
         radiator_duct_area_m2 = cooling_air_face_area_m2 * np.cos(self.inclination_angle_rad) # H43
         radiator_inlet_area_m2 = radiator_duct_area_m2 * self.inlet_area_duct_ratio_ #M39
 
-        cooling_air_pressure_drop_Pa = self.cooling_air_pressure_drop_coefficient_ * self._inclination_pressure_loss_factor_\
+        cooling_air_pressure_drop_Pa = self.cooling_air_pressure_drop_coefficient_ * self.inclination_pressure_loss_factor_\
             * air_density_kg_m3/2 * cooling_air_velocity_m_s**2 # H33
         cooling_air_volume_flow_rate_m3_s = cooling_air_velocity_m_s * cooling_air_face_area_m2 # H42
 
