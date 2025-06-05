@@ -255,6 +255,16 @@ class Radiator_Parameters:
                                     #"sd": 0.1
                                     }
         
+        # Aero parameters for radiator drag power calculation (cf. Hervé SHY4 radiator model)
+        self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK = 0.637e3 # B35, "Low dP - Large Size" Radiator Option
+        self.cooling_air_massflow_rate_per_area_kg_m2_s = 5.950 # B36, "Low dP - Large Size" Radiator Option 
+        self.cooling_air_pressure_drop_coefficient_ = 18.12 # B37, "Low dP - Large Size" Radiator Option
+        self.inclination_pressure_loss_factor_ = 1.02 # B32
+        self.inclination_angle_rad = 60*np.pi/180 # B31
+        self.inlet_area_duct_ratio_ = 0.6 # B17
+        self.inlet_losses_ = 0.05 # B18
+
+
 class Stack_Parameters:
 
      def __init__(self):

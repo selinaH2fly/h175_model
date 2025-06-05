@@ -15,9 +15,18 @@ class Radiator:
         :param nominal_coolant_flow_m3_s: Coolant flow rate in [m3/s]
         """
 
+        # Parameter assignment
         self.nominal_pressure_drop_Pa = params.nominal_pressure_drop_Pa
         self.nominal_coolant_flow_m3_s = params.nominal_coolant_flow_m3_s
+        self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK = params.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK
+        self.cooling_air_massflow_rate_per_area_kg_m2_s = params.cooling_air_massflow_rate_per_area_kg_m2_s
+        self.cooling_air_pressure_drop_coefficient_ = params.cooling_air_pressure_drop_coefficient_
+        self.inclination_pressure_loss_factor_ = params.inclination_pressure_loss_factor_ 
+        self.inclination_angle_rad = params.inclination_angle_rad
+        self.inlet_area_duct_ratio_ = params.inlet_area_duct_ratio_
+        self.inlet_losses_ = params.inlet_losses_
         
+        # Attribute Initialization
         self.coolant_flow_m3_s = None
         self.coolant_temperature_in_K = None
         self.thermal_power_W = None
@@ -94,35 +103,27 @@ class Radiator:
         params_mission.true_airspeed_m_s = 42.6 # B5
         params_mission.air_density_kg_m3 = 1.145 # B7
         
-        # Radiator parameters
-        radiator_cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK = 0.637e3 # B35, "Low dP - Large Size" Radiator Option
-        radiator_cooling_air_massflow_rate_per_area_kg_m2_s = 5.950 # B36, "Low dP - Large Size" Radiator Option 
-        radiator_cooling_air_pressure_drop_coefficient_ = 18.12 # B37, "Low dP - Large Size" Radiator Option
-        radiator_inclination_pressure_loss_factor_ = 1.02 # B32
-        radiator_inclination_angle_rad = 60*np.pi/180 # B31
-        inlet_area_duct_ratio_ = 0.6 # B17
-        inlet_losses_ = 0.05 # B18
-
         # %% Drag Power Calculation
+        ''' comments refer to cells in the original spreadsheet'''
 
         cooling_air_massflow_rate_kg_s = self.thermal_power_W\
-            /(radiator_cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK * (self.coolant_temperature_in_K - params_mission.ambient_temperature_K)) # H27
-        cooling_air_face_area_m2 = cooling_air_massflow_rate_kg_s / radiator_cooling_air_massflow_rate_per_area_kg_m2_s # H28
+            /(self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK * (self.coolant_temperature_in_K - params_mission.ambient_temperature_K)) # H27
+        cooling_air_face_area_m2 = cooling_air_massflow_rate_kg_s / self.cooling_air_massflow_rate_per_area_kg_m2_s # H28
         cooling_air_velocity_m_s = cooling_air_massflow_rate_kg_s / (cooling_air_face_area_m2 * params_mission.air_density_kg_m3) # H32
 
-        inlet_velocity_m_s = cooling_air_velocity_m_s / np.cos(radiator_inclination_angle_rad) / inlet_area_duct_ratio_ # M44
-        duct_velocity_m_s = cooling_air_velocity_m_s / np.cos(radiator_inclination_angle_rad) # M43
+        inlet_velocity_m_s = cooling_air_velocity_m_s / np.cos(self.inclination_angle_rad) / self.inlet_area_duct_ratio_ # M44
+        duct_velocity_m_s = cooling_air_velocity_m_s / np.cos(self.inclination_angle_rad) # M43
 
-        radiator_duct_area_m2 = cooling_air_face_area_m2 * np.cos(radiator_inclination_angle_rad) # H43
-        radiator_inlet_area_m2 = radiator_duct_area_m2 * inlet_area_duct_ratio_ #M39
+        radiator_duct_area_m2 = cooling_air_face_area_m2 * np.cos(self.inclination_angle_rad) # H43
+        radiator_inlet_area_m2 = radiator_duct_area_m2 * self.inlet_area_duct_ratio_ #M39
 
-        cooling_air_pressure_drop_Pa = radiator_cooling_air_pressure_drop_coefficient_ * radiator_inclination_pressure_loss_factor_\
+        cooling_air_pressure_drop_Pa = self.cooling_air_pressure_drop_coefficient_ * self._inclination_pressure_loss_factor_\
             * params_mission.air_density_kg_m3/2 * cooling_air_velocity_m_s**2 # H33
         cooling_air_volume_flow_rate_m3_s = cooling_air_velocity_m_s * cooling_air_face_area_m2 # H42
 
         cooling_air_pressure_drop_power_W = cooling_air_pressure_drop_Pa * cooling_air_volume_flow_rate_m3_s # H48
 
-        radiator_drag_force_N = (cooling_air_pressure_drop_power_W + 0.5*(inlet_losses_/2*params_mission.air_density_kg_m3*params_mission.true_airspeed_m_s**2)\
+        radiator_drag_force_N = (cooling_air_pressure_drop_power_W + 0.5*(self.inlet_losses_/2*params_mission.air_density_kg_m3*params_mission.true_airspeed_m_s**2)\
                                  *(radiator_inlet_area_m2*inlet_velocity_m_s + radiator_duct_area_m2*duct_velocity_m_s))/params_mission.true_airspeed_m_s # H45
 
         self.drag_power_W = radiator_drag_force_N * params_mission.true_airspeed_m_s
@@ -146,4 +147,4 @@ radiator.thermal_power_W = 394.8e3
 radiator.coolant_temperature_in_K = convert(100, "degC", "K")
 
 radiator_drag_power_W = radiator.calculate_drag()
-print(f"Radiator drag power: {radiator_drag_power_W:.2f} W")
+print(f"\nRadiator drag power: {radiator_drag_power_W:.2f} W")
