@@ -36,9 +36,8 @@ from constraints import (nonlinear_constraint_Power,
 current_iteration = 0
 last_time = time.time()  # Initialize the timer
 
-def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
-                                 power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
-                                 multiobjective_weighting=0, constraint=True):
+def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, true_airspeed_kn, cellcount=275,
+                                 power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False):
     """
     Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
 
@@ -46,6 +45,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     - cell_voltage_model: The trained GPyTorch model (alongside likelihood and input/target data statistics).
     - cathode_pressure_drop_model: The trained GPyTorch model for the cathode pressure drop. (alongside likelihood and input/target data statistics).
     - flight_level_100ft: Flight level in 100 feet units.
+    - true_airspeed_kn: True airspeed in knots.
     - cellcount: Number of cells.
     - power_constraint_kW: Power constraint in kilowatts.
     - consider_turbine: Whether to consider power recuperation in the optimization.

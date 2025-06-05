@@ -13,8 +13,8 @@ from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import  convert
 
-def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
-                             compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
+def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80,
+                             consider_turbine=True, consider_recup=True, compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Start the clock
     runtime_start = time.time()
