@@ -118,7 +118,6 @@ class Physical_Parameters:
         # norm volume in m^3/mol
         self.norm_volume = 22.41396954e-3
         
-
 class Assumptions:
         
     def __init__(self):
@@ -137,7 +136,6 @@ class Assumptions:
         self.min_stack_pressure_delta_bar = 0.05
         self.max_stack_pressure_delta_bar = 0.45
 
-# TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:
 
     def __init__(self):
@@ -206,7 +204,6 @@ class Compressor_Parameters:
         self._compressor_map = value
         self.set_factor_parallel_compressor()
         
-        
 class Turbine_Parameters:
 
     def __init__(self):
@@ -263,7 +260,6 @@ class Radiator_Parameters:
         self.inclination_angle_rad = 60*np.pi/180 # B31
         self.inlet_area_duct_ratio_ = 0.6 # B17
         self.inlet_losses_ = 0.05 # B18
-
 
 class Stack_Parameters:
 
@@ -337,9 +333,9 @@ class Tank_Parameters:
         self.massfraction = 1   #eigentlich 0.5 dry to wet aber 1:1 einfacher
         self.fixed_mass_kg = 10 #TODO: move this to the massestimator later, Number provided by Chris B.
         self.pressure_bar = 3.5*1e5
-        
-        
+             
 class Mass_Parameters:
+    
     def __init__(self):
         # Mass estimates for fixed mass components
         # Components with 0 will be scaled masses, resembled by the first line of each component.
