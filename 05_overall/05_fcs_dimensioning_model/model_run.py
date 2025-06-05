@@ -56,7 +56,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     
     # Optimize the input variables
     results, components = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
-                                            flight_level_100ft, cellcount=specified_cell_count,
+                                            flight_level_100ft, cellcount=specified_cell_count, true_airspeed_kn=true_airspeed_kn,
                                             power_constraint_kW=power_constraint_kW,
                                             consider_turbine=consider_turbine, consider_recup=consider_recup,
                                             compressor_map=compressor_map,
@@ -139,6 +139,7 @@ if __name__ == '__main__':
     parser.add_argument("-p", "--power", type=float, default=140, help="Power constraint for input variable optimization")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="Stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=0, help="Flight level in 100x feets")
+    parser.add_argument("-v", "--ktas", type=float, default=80, help="True Air Speed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via Air-Air IC shall be taken into account (default: True).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
@@ -157,7 +158,8 @@ if __name__ == '__main__':
     profiler.enable()
     
     # Call the optimize_with_trained_model function
-    optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, consider_turbine=consider_turbine, consider_recup=consider_recup,
+    optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
+                             consider_turbine=consider_turbine, consider_recup=consider_recup,
                              compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     
     profiler.disable()
