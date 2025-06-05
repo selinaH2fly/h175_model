@@ -60,7 +60,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                                             power_constraint_kW=power_constraint_kW,
                                             consider_turbine=consider_turbine, consider_recup=consider_recup,
                                             compressor_map=compressor_map,
-                                            end_of_life=end_of_life, multiobjective_weighting=multiobjective_weighting,
+                                            end_of_life=end_of_life
                                             )
     
     # Stop the clock
