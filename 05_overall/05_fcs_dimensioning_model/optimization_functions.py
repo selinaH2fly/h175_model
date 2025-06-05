@@ -80,7 +80,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_assumptions = parameters.Assumptions()
     
     # Evaluate ambient conditions
-    ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
+    ambient_temperature_K, ambient_pressure_Pa, ambient_density_kg_m3 = icao_atmosphere(flight_level_100ft)
     
     # Adjust pressures of bounds to altitude
     _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Cathode pressure bound
@@ -427,6 +427,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         radiator_heat_flux_W = radiator.thermal_power_W
         radiator.coolant_temperature_in_K = stack.temp_coolant_out_K
         radiator_mass_kg = radiator.calculate_mass() * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asapissimo
+        radiator_drag_power_W = radiator.calculate_drag_power(true_airspeed_m_s=convert(true_airspeed_kn, 'kn', 'm_s'), ambient_temperature_K=ambient_temperature_K, air_density_kg_m3=ambient_density_kg_m3)
 
         # %% Tank:
         flightduration_h = _params_assumptions.flightduration_h #X h Flight time, e.g. 4 h
@@ -481,7 +482,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 compressor_single_assembly_shaft_power_W = compressor_single_assembly_shaft_power_W,
                                 compressor_single_assembly_electrical_power_W = compressor_single_assembly_electrical_power_W,
                                 compressor_total_assemblies_electrical_power_W = compressor_total_assemblies_electrical_power_W,
-                                
+                                radiator_drag_power_W = radiator_drag_power_W,
                                 reci_pump_power_W=reci_pump_power_W,
                                 coolant_pump_power_W=coolant_pump_power_W,
                                 # heat fluxes

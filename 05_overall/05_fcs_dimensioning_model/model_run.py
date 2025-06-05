@@ -112,6 +112,9 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     print("-" * (total_width))
     print(f"{runtime_str:^{total_width}}")
     print("=" * total_width)
+
+    # Print the radiator drag power
+    print(f"\nRadiator Drag Power ({str(true_airspeed_kn)} ktas at FL{str(flight_level_100ft)}): {results.radiator_drag_power_W/1000:.2f} kW")
     
     # Save results to a .csv file 
     export_to_csv(

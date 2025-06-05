@@ -84,7 +84,7 @@ class Radiator:
 
         return self.mass_kg
     
-    def calculate_drag(self)->float:
+    def calculate_drag_power(self, true_airspeed_m_s, ambient_temperature_K, air_density_kg_m3)->float:
         """
         Calculate the drag power of the flight radiator.
         Equations adapted from Herve's model: https://docs.google.com/spreadsheets/d/17LJNZH__YQKzQ3_33APjawxiFPR8DJ__S5yiMaK66-Q/edit?usp=sharing, retrived May 2025
@@ -92,24 +92,14 @@ class Radiator:
         :param params_mission: Mission parameters
         :return: Drag power in [W]
         """
-
-        # %% Constants and Params (for testing, only)
-
-        # simple params_mission struct with required attributes
-        class ParamsMission:
-            pass
-        params_mission = ParamsMission()
-        params_mission.ambient_temperature_K = 20 + 273.15 # B3
-        params_mission.true_airspeed_m_s = 42.6 # B5
-        params_mission.air_density_kg_m3 = 1.145 # B7
         
         # %% Drag Power Calculation
         ''' comments refer to cells in the original spreadsheet'''
 
         cooling_air_massflow_rate_kg_s = self.thermal_power_W\
-            /(self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK * (self.coolant_temperature_in_K - params_mission.ambient_temperature_K)) # H27
+            /(self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK * (self.coolant_temperature_in_K - ambient_temperature_K)) # H27
         cooling_air_face_area_m2 = cooling_air_massflow_rate_kg_s / self.cooling_air_massflow_rate_per_area_kg_m2_s # H28
-        cooling_air_velocity_m_s = cooling_air_massflow_rate_kg_s / (cooling_air_face_area_m2 * params_mission.air_density_kg_m3) # H32
+        cooling_air_velocity_m_s = cooling_air_massflow_rate_kg_s / (cooling_air_face_area_m2 * air_density_kg_m3) # H32
 
         inlet_velocity_m_s = cooling_air_velocity_m_s / np.cos(self.inclination_angle_rad) / self.inlet_area_duct_ratio_ # M44
         duct_velocity_m_s = cooling_air_velocity_m_s / np.cos(self.inclination_angle_rad) # M43
@@ -118,15 +108,15 @@ class Radiator:
         radiator_inlet_area_m2 = radiator_duct_area_m2 * self.inlet_area_duct_ratio_ #M39
 
         cooling_air_pressure_drop_Pa = self.cooling_air_pressure_drop_coefficient_ * self._inclination_pressure_loss_factor_\
-            * params_mission.air_density_kg_m3/2 * cooling_air_velocity_m_s**2 # H33
+            * air_density_kg_m3/2 * cooling_air_velocity_m_s**2 # H33
         cooling_air_volume_flow_rate_m3_s = cooling_air_velocity_m_s * cooling_air_face_area_m2 # H42
 
         cooling_air_pressure_drop_power_W = cooling_air_pressure_drop_Pa * cooling_air_volume_flow_rate_m3_s # H48
 
-        radiator_drag_force_N = (cooling_air_pressure_drop_power_W + 0.5*(self.inlet_losses_/2*params_mission.air_density_kg_m3*params_mission.true_airspeed_m_s**2)\
-                                 *(radiator_inlet_area_m2*inlet_velocity_m_s + radiator_duct_area_m2*duct_velocity_m_s))/params_mission.true_airspeed_m_s # H45
+        radiator_drag_force_N = (cooling_air_pressure_drop_power_W + 0.5*(self.inlet_losses_/2*air_density_kg_m3*true_airspeed_m_s**2)\
+                                 *(radiator_inlet_area_m2*inlet_velocity_m_s + radiator_duct_area_m2*duct_velocity_m_s))/true_airspeed_m_s # H45
 
-        self.drag_power_W = radiator_drag_force_N * params_mission.true_airspeed_m_s
+        self.drag_power_W = radiator_drag_force_N * true_airspeed_m_s
         # self.drag_coefficient_delta_ = radiator_drag_force_N /(0.5*params_mission.air_density_kg_m3*params_aircraft.reference_area_m2*params_mission.true_airspeed_m_s**2)
 
         return self.drag_power_W
@@ -137,8 +127,11 @@ import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)) + "/..")
 import parameters
-from basic_physics import convert
+from basic_physics import convert, icao_atmosphere
 
+true_airspeed_kn = 80  # Example true airspeed in knots
+flight_level_100ft = 0  # Example flight level in 100 feet increments
+ambient_temperature_K, ambient_pressure_Pa, ambient_density_kg_m3 = icao_atmosphere(flight_level_100ft=flight_level_100ft)
 
 _params_radiator = parameters.Radiator_Parameters()
 
@@ -146,5 +139,6 @@ radiator = Radiator(params=_params_radiator)
 radiator.thermal_power_W = 394.8e3
 radiator.coolant_temperature_in_K = convert(100, "degC", "K")
 
-radiator_drag_power_W = radiator.calculate_drag()
-print(f"\nRadiator drag power: {radiator_drag_power_W:.2f} W")
+radiator_drag_power_W = radiator.calculate_drag_power(true_airspeed_m_s=convert(80, 'kn', 'm_s'), ambient_temperature_K=ambient_temperature_K, air_density_kg_m3=ambient_density_kg_m3)
+
+print(f"\nRadiator Drag Power ({str(true_airspeed_kn)} ktas at FL{str(flight_level_100ft)}): {radiator_drag_power_W/1000:.2f} kW")
