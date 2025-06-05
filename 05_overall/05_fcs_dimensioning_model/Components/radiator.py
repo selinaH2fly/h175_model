@@ -80,9 +80,9 @@ class Radiator:
         """
 
         self.mass_by_power_kg_kW = self.get_mass_by_power()
-        radiator_mass_kg = self.mass_by_power_kg_kW * (self.thermal_power_W / 1000)
+        self.mass_kg = self.mass_by_power_kg_kW * (self.thermal_power_W / 1000)
 
-        return radiator_mass_kg
+        return self.mass_kg
     
     def calculate_drag(self)->float:
         """

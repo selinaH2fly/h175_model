@@ -426,8 +426,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W)
         radiator_heat_flux_W = radiator.thermal_power_W
         radiator.coolant_temperature_in_K = stack.temp_coolant_out_K
-        radiator_mass_kg = radiator.calculate_mass() * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asap
-        radiator.mass_kg = radiator_mass_kg
+        radiator_mass_kg = radiator.calculate_mass() * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asapissimo
 
         # %% Tank:
         flightduration_h = _params_assumptions.flightduration_h #X h Flight time, e.g. 4 h
