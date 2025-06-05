@@ -33,8 +33,11 @@ CONVERSION_FACTORS = {
         ('kg_s', 'l_min'):  lambda kg: kg / density * 1000 * 60, 
         ('m3_min', 'kg_s'): lambda m3: (m3 * density) / 60 ,
         ('l_min', 'kg_s'):  lambda l: l * density / (1000 *60),
+    },
+    'velocity': {
         ('kn', 'm_s'): lambda kn: kn * 0.514444,  # Knots to m/s
-    }
+        ('m_s', 'kn'): lambda m: m / 0.514444,   # m/s to Knots
+    },
 }
 
 
@@ -136,9 +139,10 @@ def get_variable_type(input_unit):
     temperature_units = list(set([unit for pair in list(CONVERSION_FACTORS['temperature'].keys()) for unit in pair]))
     pressure_units = list(set([unit for pair in list(CONVERSION_FACTORS['pressure'].keys()) for unit in pair]))
     flow_units = list(set([unit for pair in list(CONVERSION_FACTORS['flow'].keys()) for unit in pair]))
+    velocity_units = list(set([unit for pair in list(CONVERSION_FACTORS['velocity'].keys()) for unit in pair]))
 
     # Check Input unit
-    if all(input_unit not in units for units in [temperature_units, pressure_units, flow_units]):
+    if all(input_unit not in units for units in [temperature_units, pressure_units, flow_units, velocity_units]):
         raise ValueError(f"Invalid unit: {input_unit}")
 
     # Determine the variable type based on the unit
@@ -148,6 +152,8 @@ def get_variable_type(input_unit):
         return 'pressure'
     elif input_unit in flow_units:
         return 'flow'
+    elif input_unit in velocity_units:
+        return 'velocity'
     else:
         raise ValueError(f"Unrecognized unit in variable: {input_unit}")
 
