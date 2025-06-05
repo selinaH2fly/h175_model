@@ -44,6 +44,7 @@ class VariableContainer:
         'compressor_total_assemblies_electrical_power_W',
         'reci_pump_power_W', 
         'coolant_pump_power_W',
+        'radiator_drag_power_W',
         'stack_heat_flux_W', 
         'intercooler_heat_flux_W', 
         'recuperator_heat_flux_W',
