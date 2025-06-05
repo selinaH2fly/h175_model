@@ -8,9 +8,9 @@ from get_plot_settings import *
 def filter_data(data, fl_set, weighting, eol, cell_counts,):
     # Filter data for the specified flight level and EOL condition
     return {
-        cells: df[(df['Flight Level (100x ft)'] == fl_set) & 
-                  (df['eol (t/f)'] == eol) & 
-                  (df['weighting ([0,1])'] == weighting)]
+        cells: df[(df['flight_level_(100ft)'] == fl_set) & 
+                  (df['eol_(bool)'] == eol) & 
+                  (df['weighting_(-)'] == weighting)]
         for df, cells in zip(data, cell_counts)
     }
 
@@ -25,8 +25,8 @@ def plot_data(ax, bol_data, eol_data, titles, colors, highlight_powers, markers_
             scatters = []
             for i, df in enumerate([bol_df, eol_df]):
                 scatter = ax.scatter(
-                    df['current_A (Value)'], 
-                    df['Cell Voltage (V)'], 
+                    df['current_(A)'], 
+                    df['cell_voltage_(V)'], 
                     color=color, 
                     label= f'{title} {labels[i]}',
                     marker=markers_oL[i]
@@ -35,22 +35,22 @@ def plot_data(ax, bol_data, eol_data, titles, colors, highlight_powers, markers_
 
             # Connect corresponding BOL and EOL points and annotate
             for power in highlight_powers:
-                bol_highlight = bol_df[bol_df["Power Constraint (kW)"].between(power - 1e-3, power + 1e-3)]
-                eol_highlight = eol_df[eol_df["Power Constraint (kW)"].between(power - 1e-3, power + 1e-3)]
+                bol_highlight = bol_df[bol_df["power_constraint_(kW)"].between(power - 1e-3, power + 1e-3)]
+                eol_highlight = eol_df[eol_df["power_constraint_(kW)"].between(power - 1e-3, power + 1e-3)]
                 
                 # Ensure both BOL is available for annotation:
                 if not bol_highlight.empty:
                     bol_row = bol_highlight.iloc[0]
                     
                     # Determine annotation color (gray if current > 700 A)
-                    if bol_row['current_A (Value)'] > 700:
+                    if bol_row['current_(A)'] > 700:
                         annotation_color = 'gray'
                     else:
                         annotation_color = color
                     
                     # Annotate the points with power levels
-                    ax.annotate(f'{bol_row["Power Constraint (kW)"]:.0f} kW', 
-                                (bol_row['current_A (Value)'], bol_row['Cell Voltage (V)']),
+                    ax.annotate(f'{bol_row["power_constraint_(kW)"]:.0f} kW', 
+                                (bol_row['current_(A)'], bol_row['cell_voltage_(V)']),
                                 textcoords="offset points", xytext=(0, 40), ha='center', color=annotation_color,
                                 arrowprops=dict(facecolor=annotation_color, shrink=0.1))
     
@@ -59,8 +59,8 @@ def plot_data(ax, bol_data, eol_data, titles, colors, highlight_powers, markers_
                     bol_row = bol_highlight.iloc[0]
                     eol_row = eol_highlight.iloc[0]    
                     # Draw connection line
-                    ax.plot([bol_row['current_A (Value)'], eol_row['current_A (Value)']],
-                            [bol_row['Cell Voltage (V)'], eol_row['Cell Voltage (V)']],
+                    ax.plot([bol_row['current_(A)'], eol_row['current_(A)']],
+                            [bol_row['cell_voltage_(V)'], eol_row['cell_voltage_(V)']],
                             color=color, alpha=0.5, linestyle='--')
 
                     

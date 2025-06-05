@@ -112,10 +112,9 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
 
             configure_axes(ax, **plot_params)
             
-            df = df[(df["eol (t/f)"] == filter_mode) & 
-                    (df['current_A (Value)'] <= 700) &
-                    (df['weighting ([0,1])'] == weighting) & 
-                    (df['Flight Level (100x ft)'] == fl)] # filter out eol points, FL and points above 700 A
+            df = df[(df["eol_(bool)"] == filter_mode) & 
+                    (df['current_(A)'] <= 700) &
+                    (df['weighting_(-)'] == weighting)] # filter out eol points, FL and points above 700 A
             
             if df.empty:
                 print(f"No data available for ideal Compressor Map {title} for current_A <= 700, {mode_name} or weighting {weighting}. Skipping plot.")
@@ -143,12 +142,12 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
                 ax.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
             
             # Sort the operating points by 'Compressor Corrected Air Flow (g/s)'
-            operating_points = df.sort_values(by='System Power (kW)')
+            operating_points = df.sort_values(by='system_power_(kW)')
             
             # Add a line plot connecting the operating points
             ax.plot(
-                operating_points['Compressor Corrected Air Flow (g/s)'],
-                operating_points['Compressor Pressure Ratio (-)'],
+                operating_points["compressor_corrected_airflow_(g_s)"],
+                operating_points["compressor_pressure_ratio_(-)"],
                 color='k',
                 linewidth=2,
                 linestyle='-',
@@ -159,9 +158,9 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             
             # Plot the operating points
             scatter = ax.scatter(
-                operating_points['Compressor Corrected Air Flow (g/s)'],
-                operating_points['Compressor Pressure Ratio (-)'],
-                c=operating_points['System Power (kW)'],
+                operating_points["compressor_corrected_airflow_(g_s)"],
+                operating_points["compressor_pressure_ratio_(-)"],
+                c=operating_points['system_power_(kW)'],
                 cmap='jet', vmin=plot_params['vmin'], vmax=plot_params['vmax'],
                 edgecolor='black',
                 s=120,
@@ -172,9 +171,10 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             fig.colorbar(scatter, label="System Net Power (kW)", ticks=np.linspace(10, plot_params['vmax'], 15), pad=0.02)
             
             # add system power values as text 
-            for x, y, value in zip(operating_points['Compressor Corrected Air Flow (g/s)'], 
-                                   operating_points['Compressor Pressure Ratio (-)'],
-                                   operating_points['System Power (kW)']):
+            for x, y, value in zip( operating_points["compressor_corrected_airflow_(g_s)"],
+                                    operating_points["compressor_pressure_ratio_(-)"],
+                                    operating_points['system_power_(kW)']):
+           
                 y_text = y + 0.3
                 
                 # Draw a line from the point to the text
@@ -202,4 +202,4 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             plt.savefig(file_path, bbox_inches='tight')
         
         # Show the plot
-        plt.show() #if show_plot and ax.collections else plt.close()
+        #plt.show() #if show_plot and ax.collections else plt.close()

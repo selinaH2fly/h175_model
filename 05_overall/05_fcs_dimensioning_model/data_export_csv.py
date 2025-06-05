@@ -37,30 +37,89 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
         
         # Write the header if the file does not exist
         if not file_exists:
-            header = ['idx','Power Constraint (kW)', 'Specified Cell Count', 'Flight Level (100x ft)']
-            header.extend([f'{name} (Value)' for name in feature_names])
-            header.extend(['Hydrogen Supply Rate (g/s)', 'hydrogen_supply_by_lambda', 'Cell Voltage (V)', 
-                           'System Power (kW)', 
-                           'compressor_shaft_power_kW',
-                           #'compressor_electrical_power_kW',
-                           'turbine_shaft_power_kW',
-                           #'turbine_electrical_power_kW',
-                           'compressor_single_assembly_shaft_power_kW',
-                           'compressor_single_assembly_electrical_power_kW',
-                           'compressor_total_assemblies_electrical_power_kW',
-                           "Recirculation Pump Power (kW)",
-                           'Coolant Pump Power (kW)', "Stack Power (kW)", "Compressor Corrected Air Flow (g/s)", "Compressor Pressure Ratio (-)",
-                           'Compressor Pressure Out (bara)', 'Cathode Total Airflow (g/s)','anode_flow_g_s','compressor_torque_Nm','compressor_rpm',
-                           'Stack_out_pressure_bara',
-                           "Stack Heat Flux (kW)", "Intercooler Heat Flux (kW)", "recuperator_heat_flux_kW","Evaporator Heat Flux (kW)","Radiator Heat Flux (kW)", "System Mass (kg)",
-                           "module_mass_kg", "fixed Mass (kg)",# "power dependent Mass (kg)",
-                           "Cell dependent Mass (kg)", "H2 dependent Mass (kg)", "system_efficiency",
-                           "cathode_pressure_drop_bar", "anode_pressure_drop_bar", "thermal_pressure_drop_bar", "specific_power_kW_kg", "ambient_pressure_(Pa)", "ambient_temperature_(K)",
-                           "turbine (t/f)","recuperator_(t/f)","eol (t/f)", "weighting ([0,1])","runtime_s","iteration", "converged (t/f)"])
-            writer.writerow(header)
+            header = ['idx','converged_(bool)','iteration_(-)','power_constraint_(kW)','cell_count_(-)','flight_level_(100ft)']
+            header.extend(feature_names)
+            
+            # header.extend(['Hydrogen Supply Rate (g/s)', 'hydrogen_supply_by_lambda', 'Cell Voltage (V)', 
+            #                'System Power (kW)', 
+            #                'compressor_shaft_power_kW',
+            #                #'compressor_electrical_power_kW',
+            #                'turbine_shaft_power_kW',
+            #                #'turbine_electrical_power_kW',
+            #                'compressor_single_assembly_shaft_power_kW',
+            #                'compressor_single_assembly_electrical_power_kW',
+            #                'compressor_total_assemblies_electrical_power_kW',
+            #                "Recirculation Pump Power (kW)",
+            #                'Coolant Pump Power (kW)', "Stack Power (kW)", "Compressor Corrected Air Flow (g/s)", "Compressor Pressure Ratio (-)",
+            #                'Compressor Pressure Out (bara)', 'Cathode Total Airflow (g/s)','anode_flow_g_s','compressor_torque_Nm','compressor_rpm',
+            #                'Stack_out_pressure_bara',
+            #                "Stack Heat Flux (kW)", "Intercooler Heat Flux (kW)", "recuperator_heat_flux_kW","Evaporator Heat Flux (kW)","Radiator Heat Flux (kW)", "System Mass (kg)",
+            #                "module_mass_kg", "fixed Mass (kg)",# "power dependent Mass (kg)",
+            #                "Cell dependent Mass (kg)", "H2 dependent Mass (kg)", "system_efficiency",
+            #                "cathode_pressure_drop_bar", "anode_pressure_drop_bar", "thermal_pressure_drop_bar", "specific_power_kW_kg", "ambient_pressure_(Pa)", "ambient_temperature_(K)",
+            #                "turbine (t/f)","recuperator_(t/f)","eol (t/f)", "weighting ([0,1])","runtime_s","iteration", "converged (t/f)"])
+            
+            header.extend([
+            'hydrogen_supply_rate_(g_s)',
+            'hydrogen_supply_by_lambda_(-)',
+            'cell_voltage_(V)',
+            'system_power_(kW)',
+
+            'compressor_shaft_power_(kW)',
+            'turbine_shaft_power_(kW)',
+            'compressor_single_assembly_shaft_power_(kW)',
+            'compressor_single_assembly_electrical_power_(kW)',
+            'compressor_total_electrical_power_(kW)',
+
+            'recirculation_pump_power_(kW)',
+            'coolant_pump_power_(kW)',
+            'stack_power_(kW)',
+
+            'compressor_corrected_airflow_(g_s)',
+            'compressor_pressure_ratio_(-)',
+            'compressor_pressure_out_(bara)',
+            'cathode_total_airflow_(g_s)',
+
+            'anode_flow_(g_s)',
+            'compressor_torque_(Nm)',
+            'compressor_rotational_speed_(RPM)',
+            'stack_out_pressure_(bara)',
+
+            'stack_heat_flux_(kW)',
+            'intercooler_heat_flux_(kW)',
+            'recuperator_heat_flux_(kW)',
+            'evaporator_heat_flux_(kW)',
+            'radiator_heat_flux_(kW)',
+
+            'system_mass_(kg)',
+            'module_mass_(kg)',
+            'fixed_mass_(kg)',
+            'cell_dependent_mass_(kg)',
+            'h2_dependent_mass_(kg)',
+
+            'system_efficiency_(-)',
+
+            'cathode_pressure_drop_(bar)',
+            'anode_pressure_drop_(bar)',
+            'thermal_pressure_drop_(bar)',
+            'specific_power_(kW_kg)',
+
+            'ambient_pressure_(Pa)',
+            'ambient_temperature_(K)',
+
+            'turbine_(bool)',
+            'recuperator_(bool)',
+            'eol_(bool)',
+
+            'weighting_(-)',
+            'runtime_(s)',
+            ])
+    
+        writer.writerow(header)
+            
             
         # Prepare data for export, converting relevant fields to the desired units
-        data = [idx, power_constraint_kW, specified_cell_count, flight_level_100ft]
+        data = [idx, f'{results.optimization_converged}', f'{results.iteration:.0f}', power_constraint_kW, specified_cell_count, flight_level_100ft]
         data.extend([f'{value:.4f}' for value in results.optimized_input])  # Optimized input values
         data.extend([
             f'{results.hydrogen_supply_rate_g_s:.4f}', f'{results.hydrogen_supply_by_lambda:.4f}', f'{results.cell_voltage_V:.4f}', 
@@ -89,7 +148,7 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             f"{results.cathode_pressure_drop_bar:.4f}",f"{results.anode_pressure_drop_bar:.4f}", f"{results.thermal_pressure_drop_bar:.4f}", f'{results.specific_power_kW_kg:.2f}',
             f'{results.ambient_pressure_Pa:.2f}', f'{results.ambient_temperature_K:.2f}',
             f'{consider_turbine}',f'{consider_recup}', f'{end_of_life}', 
-            f'{multiobjective_weighting}', f'{results.runtime_s:.0f}',f'{results.iteration:.0f}', f'{results.optimization_converged}'  
+            f'{multiobjective_weighting}', f'{results.runtime_s:.0f}'  
         ])
         
         # Write the data row to the CSV

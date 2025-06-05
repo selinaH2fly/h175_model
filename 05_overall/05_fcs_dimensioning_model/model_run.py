@@ -5,26 +5,24 @@ import torch
 import argparse
 import random
 import time
-
 import cProfile
 import pstats
-
-# Import custom classes and functions
 import parameters
-from parameters import Physical_Parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import  convert
 
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
-                             compressor_map=None, end_of_life=True, constraint=True, multiobjective_weighting=0.0):
+                             compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Start the clock
     runtime_start = time.time()
 
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
+    _params_stack        = parameters.Stack_Parameters()
+    _params_physics      = parameters.Physical_Parameters()  
     
     # Set the random seed for reproducibility
     if _params_optimization.seed is not None:
@@ -38,11 +36,10 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     print(f"Specified Cell Count: {specified_cell_count}")
 
     # Load the trained cell voltage model from the "Trained_Models" folder
-    #gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage.pth"))
-    if _params_optimization.stack_model == 'LT':
+    if _params_stack.stack_model == 'LT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
         print("----------Using LT Stack Model----------")
-    elif _params_optimization.stack_model == 'HT':
+    elif _params_stack.stack_model == 'HT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
         print("----------Using HT Stack Model----------")
     else:
@@ -64,7 +61,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                                             consider_turbine=consider_turbine, consider_recup=consider_recup,
                                             compressor_map=compressor_map,
                                             end_of_life=end_of_life, multiobjective_weighting=multiobjective_weighting,
-                                            constraint=constraint)
+                                            )
     
     # Stop the clock
     runtime_stop = time.time()
@@ -80,10 +77,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
                         - results.reci_pump_power_W    \
                         - results.coolant_pump_power_W                        
     specific_power_kW_kg = system_power_W * 1e-3/results.module_mass_kg
-                
-    # Load the physical parameters
-    params_physics = Physical_Parameters()                   
-    system_efficiency = round((system_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
+                                 
+    system_efficiency = round((system_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * _params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
 
     results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency, specific_power_kW_kg=specific_power_kW_kg, runtime_s=elapsed_time)
 
@@ -100,7 +95,6 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     print(f"\nOptimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
     print(f"  Hydrogen Supply Rate: {results.hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {multiobjective_weighting})")
     print(f"  Specific Module Power: {specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
-
     print(f"\nCell Voltage (s.t. Optimized Input Variables, System Power Constraint, Flightlevel & Cell Count):\n  {results.cell_voltage_V:.4f} V\n")
 
     # Print the resultant power numbers
@@ -122,7 +116,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Save results to a .csv file 
     export_to_csv(
         results=results,  # Pass the fully populated named tuple
-        feature_names=gpr_model_cell_voltage.feature_names, 
+        feature_names=['current_(A)','stoich_cathode_(-)','pressure_cathode_in_(bara)','temp_coolant_inlet_(C)','temp_coolant_outlet_(C)','stoich_anode_(-)','pressure_anode_in_(bara)',], 
         power_constraint_kW=power_constraint_kW, 
         specified_cell_count=specified_cell_count, 
         flight_level_100ft=flight_level_100ft, 
@@ -141,7 +135,6 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     
 # Entry point of the script
 if __name__ == '__main__':
-    # Create an ArgumentParser object
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
     parser.add_argument("-p", "--power", type=float, default=140, help="Power constraint for input variable optimization")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="Stack cell number for optimizing subject to power constraint")
@@ -150,7 +143,7 @@ if __name__ == '__main__':
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via Air-Air IC shall be taken into account (default: True).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
-    parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
+    #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
     parser.add_argument("-w", "--weighting", type=float, default=0.0, help="Weighting factor for multiobjective-optimization; 0 -> optimization for efficiency (default), 1 -> optimization for (power-specific) mass.")
     args = parser.parse_args()
 
@@ -159,16 +152,14 @@ if __name__ == '__main__':
     consider_recup = args.recup == "True"
     end_of_life = args.eol == "True"
     compressor_map = args.map if args.map != "None" else None
-    constraint = args.constraint == "True"
 
     profiler = cProfile.Profile()
     profiler.enable()
     
     # Call the optimize_with_trained_model function
     optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, consider_turbine=consider_turbine, consider_recup=consider_recup,
-                             compressor_map=compressor_map, end_of_life=end_of_life, constraint=constraint, multiobjective_weighting=args.weighting)
+                             compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     
     profiler.disable()
     stats = pstats.Stats(profiler).sort_stats("cumulative")
-    #stats.print_stats(20)  # Show top 20 by cumulative time
     stats.dump_stats("profile_output.prof") # snakeviz .\profile_output.prof to get analysis in browser

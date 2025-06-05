@@ -28,7 +28,7 @@ def plot_power_needs_heatflux(plot_params, params_general, show_plot, saving=Tru
     for weighting, fl in itertools.product(weightings, fl_set): 
         for df1, title in zip(data, titles):
             #Formate the data to the needed formate:
-            df = format_data_for_plot(df1, plot_params['components'], fl, plot_params['power_range'], weighting, eol_col='eol (t/f)')
+            df = format_data_for_plot(df1, plot_params['components'], fl, plot_params['power_range'], weighting, eol_col='eol_(bool)')
             
             if df.empty:
                 print(f"No data available for Heat Flux {title} at FL {fl} and weighting {weighting}. Skipping plot.")
@@ -54,7 +54,7 @@ def plot_power_needs_heatflux(plot_params, params_general, show_plot, saving=Tru
             ax2 = create_second_x_axis_power_grid(ax, df)
         
             # Adjust labels for the secondary x-axis
-            ax2.set_xticklabels([col.replace(' Heat Flux (kW)_bol', '').replace(' Power (kW)_eol', '') for col in df.columns[1::2]])
+            #ax2.set_xticklabels([col.replace(' Heat Flux (kW)_bol', '').replace(' Power (kW)_eol', '') for col in df.columns[3::2]])
             ax2.set_xticklabels(plot_params['names'])
             #ax2.set_xlabel('Components', labelpad=10)
         
