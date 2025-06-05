@@ -33,6 +33,7 @@ CONVERSION_FACTORS = {
         ('kg_s', 'l_min'):  lambda kg: kg / density * 1000 * 60, 
         ('m3_min', 'kg_s'): lambda m3: (m3 * density) / 60 ,
         ('l_min', 'kg_s'):  lambda l: l * density / (1000 *60),
+        ('kn', 'm_s'): lambda kn: kn * 0.514444,  # Knots to m/s
     }
 }
 
@@ -56,13 +57,15 @@ def icao_atmosphere(flight_level_100ft):
     # Calculate the altitude in meters
     altitude_m = flight_level_100ft * 100 * 0.3048
 
-    # Calculate the temperature and pressure at the given altitude
+    # Calculate the temperature, pressure, and density at the given altitude
     temperature_K = params_physics.sea_level_ambient_temperature_K - params_physics.temperature_lapse_rate_K_m * altitude_m
     pressure_Pa = params_physics.sea_level_ambient_pressure_bar*1e5 * \
         (1 - params_physics.temperature_lapse_rate_K_m * altitude_m / params_physics.sea_level_ambient_temperature_K) ** \
             ((physical_constants['standard acceleration of gravity'][0]) / ((physical_constants['molar gas constant'][0]/molar_mass) * params_physics.temperature_lapse_rate_K_m))  #calculation of specific gas constant by R/molar_mass(air)
+    density_kg_m3 = CP.PropsSI("D", "T", temperature_K, "P", pressure_Pa, "Air")
 
-    return temperature_K, pressure_Pa
+
+    return temperature_K, pressure_Pa, density_kg_m3
     
 def compute_air_mass_flow(stoichiometry, current_A, cellcount=275):
     """
