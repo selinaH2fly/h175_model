@@ -126,6 +126,7 @@ class Radiator:
 import sys
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)) + "/..")
+import matplotlib.pyplot as plt
 import parameters
 from basic_physics import convert, icao_atmosphere
 
@@ -136,9 +137,26 @@ ambient_temperature_K, ambient_pressure_Pa, ambient_density_kg_m3 = icao_atmosph
 _params_radiator = parameters.Radiator_Parameters()
 
 radiator = Radiator(params=_params_radiator)
-radiator.thermal_power_W = 394.8e3
-radiator.coolant_temperature_in_K = convert(100, "degC", "K")
+radiator.thermal_power_W = 240e3 # 240 kW radiator heat flux relates to 2x 140 kW FCM net power under optimized conditions
 
-radiator_drag_power_W = radiator.calculate_drag_power(true_airspeed_m_s=convert(80, 'kn', 'm_s'), ambient_temperature_K=ambient_temperature_K, air_density_kg_m3=ambient_density_kg_m3)
+# Evaluation for different coolant temperatures
+temp_coolant_stack_out_list_degC = [60, 70, 80, 90, 100, 110, 120]
+radiator_drag_power_list_W = []
+for temp_coolant_stack_out_degC in temp_coolant_stack_out_list_degC:
+    radiator.coolant_temperature_in_K = convert(temp_coolant_stack_out_degC, "degC", "K")
+    radiator_drag_power_W = radiator.calculate_drag_power(true_airspeed_m_s=convert(true_airspeed_kn, 'kn', 'm_s'), ambient_temperature_K=ambient_temperature_K, air_density_kg_m3=ambient_density_kg_m3)
+    radiator_drag_power_list_W.append(radiator_drag_power_W)
 
-print(f"\nRadiator Drag Power ({str(true_airspeed_kn)} ktas at FL{str(flight_level_100ft)}): {radiator_drag_power_W/1000:.2f} kW")
+# Plot radiator drag power against coolant temperature
+plt.figure(figsize=(10, 6))
+plt.plot(temp_coolant_stack_out_list_degC, radiator_drag_power_list_W, marker='o')
+plt.suptitle('Radiator Drag Power vs Coolant Temperature')
+plt.title('(Scenario: {} kW heat flux, {} ktas, ISA at FL{}, "Low dP - Large Size" Option)'.format(radiator.thermal_power_W/1e3, true_airspeed_kn, flight_level_100ft))
+plt.xlabel('Coolant Temperature (°C)')
+plt.ylabel('Radiator Drag Power (W)')
+plt.grid()
+plt.xticks(temp_coolant_stack_out_list_degC)
+plt.xlim(min(temp_coolant_stack_out_list_degC), max(temp_coolant_stack_out_list_degC))
+plt.show()
+
+# print(f"\nRadiator Drag Power ({str(true_airspeed_kn)} ktas at FL{str(flight_level_100ft)}): {radiator_drag_power_W/1000:.2f} kW")
