@@ -6,7 +6,7 @@ class Radiator:
     A class to model a liquid/air radiator
     """
 
-    def __init__(self, params, mass_by_power_kg_kW="Herve_Radiator_Model"):
+    def __init__(self, params, variant=None, mass_by_power_kg_kW="Herve_Radiator_Model"):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
@@ -18,13 +18,25 @@ class Radiator:
         # Parameter assignment
         self.nominal_pressure_drop_Pa = params.nominal_pressure_drop_Pa
         self.nominal_coolant_flow_m3_s = params.nominal_coolant_flow_m3_s
-        self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK = params.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK
-        self.cooling_air_massflow_rate_per_area_kg_m2_s = params.cooling_air_massflow_rate_per_area_kg_m2_s
-        self.cooling_air_pressure_drop_coefficient_ = params.cooling_air_pressure_drop_coefficient_
         self.inclination_pressure_loss_factor_ = params.inclination_pressure_loss_factor_ 
         self.inclination_angle_rad = params.inclination_angle_rad
         self.inlet_area_duct_ratio_ = params.inlet_area_duct_ratio_
         self.inlet_losses_ = params.inlet_losses_
+
+        if variant == "Low dp - Large Size":
+            self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK  = params.low_dp_large_size["cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK"]
+            self.cooling_air_massflow_rate_per_area_kg_m2_s = params.low_dp_large_size["cooling_air_massflow_rate_per_area_kg_m2_s"]
+            self.cooling_air_pressure_drop_coefficient_ = params.low_dp_large_size["cooling_air_pressure_drop_coefficient_"]
+        elif variant == "Med dp - Med Size":
+            self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK  = params.med_dp_med_size["cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK"]
+            self.cooling_air_massflow_rate_per_area_kg_m2_s = params.med_dp_med_size["cooling_air_massflow_rate_per_area_kg_m2_s"]
+            self.cooling_air_pressure_drop_coefficient_ = params.med_dp_med_size["cooling_air_pressure_drop_coefficient_"]
+        elif variant == "High dp - Small Size":
+            self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK  = params.high_dp_small_size["cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK"]
+            self.cooling_air_massflow_rate_per_area_kg_m2_s = params.high_dp_small_size["cooling_air_massflow_rate_per_area_kg_m2_s"]
+            self.cooling_air_pressure_drop_coefficient_ = params.high_dp_small_size["cooling_air_pressure_drop_coefficient_"]
+        else:
+            raise ValueError("Invalid variant specified. Choose from 'Low dp - Large Size', 'Med dp - Med Size', or 'High dp - Small Size'.")
         
         # Attribute Initialization
         self.coolant_flow_m3_s = None

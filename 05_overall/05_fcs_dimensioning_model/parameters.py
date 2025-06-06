@@ -243,10 +243,12 @@ class Radiator_Parameters:
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.4 bar pressure drop at 250 l/min coolant in HT cooling circuit (including hoses and valves)
+        # TODO: apply values from Herve's radiator model!
         self.nominal_pressure_drop_Pa = 0.4*1e5
         self.nominal_coolant_flow_m3_s = 250/(1000*60)
 
         # Mass estimate given radiator cooling demand and coolant temperature
+        # TODO: Update to latest version of Herve's radiator model
         self.mass_by_power_kg_kW = {"Herve_Radiator_Model": {"T_stack_out": [60.0,65.0,70.0,75.0,80.0,85.0,90.0,95.0,100.0],
                                                              "mass_by_power": [0.1483,0.0854,0.0625,0.0501,0.0420,0.0358,0.0316,0.0279,0.0253]},
                                     #"mean": 1.0, 
@@ -254,13 +256,32 @@ class Radiator_Parameters:
                                     }
         
         # Aero parameters for radiator drag power calculation (cf. Hervé SHY4 radiator model)
-        self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK = 0.637e3 # B35, "Low dP - Large Size" Radiator Option
-        self.cooling_air_massflow_rate_per_area_kg_m2_s = 5.950 # B36, "Low dP - Large Size" Radiator Option 
-        self.cooling_air_pressure_drop_coefficient_ = 18.12 # B37, "Low dP - Large Size" Radiator Option
-        self.inclination_pressure_loss_factor_ = 1.02 # B32
-        self.inclination_angle_rad = 60*np.pi/180 # B31
-        self.inlet_area_duct_ratio_ = 0.6 # B17
+
+        self.inclination_angle_rad = 60 * np.pi / 180  # B31
+        self.inclination_pressure_loss_factor_ = 1.02  # B32
+        self.inlet_area_duct_ratio_ = 0.6  # B17
         self.inlet_losses_ = 0.05 # B18
+
+        self.low_dp_large_size = {
+            "cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK": 0.637e3, # B35
+            "cooling_air_massflow_rate_per_area_kg_m2_s": 5.950, # B36
+            "cooling_air_pressure_drop_coefficient_": 18.12, # B37
+            "coolant_pressure_drop_coefficient_": 5.172, # B38
+        }
+
+        self.med_dp_med_size = {
+            "cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK": 0.493e3, # C35
+            "cooling_air_massflow_rate_per_area_kg_m2_s": 11.900, # C36
+            "cooling_air_pressure_drop_coefficient_": 13.72, # C37
+            "coolant_pressure_drop_coefficient_": 5.368, # C38
+        }
+
+        self.high_dp_small_size = {
+            "cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK": 0.382e3, # D35
+            "cooling_air_massflow_rate_per_area_kg_m2_s": 23.800, # D36
+            "cooling_air_pressure_drop_coefficient_": 10.39, # D37
+            "coolant_pressure_drop_coefficient_": 5.671, # D38
+        }
 
 class Stack_Parameters:
 
