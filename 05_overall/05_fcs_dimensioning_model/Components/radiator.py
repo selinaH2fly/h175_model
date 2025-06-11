@@ -22,21 +22,27 @@ class Radiator:
         self.inclination_angle_rad = params.inclination_angle_rad
         self.inlet_area_duct_ratio_ = params.inlet_area_duct_ratio_
         self.inlet_losses_ = params.inlet_losses_
+        self.variant = variant
 
-        if variant == "Low dp - Large Size":
+        if self.variant == "Low dp - Large Size":
             self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK  = params.low_dp_large_size["cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK"]
             self.cooling_air_massflow_rate_per_area_kg_m2_s = params.low_dp_large_size["cooling_air_massflow_rate_per_area_kg_m2_s"]
             self.cooling_air_pressure_drop_coefficient_ = params.low_dp_large_size["cooling_air_pressure_drop_coefficient_"]
-        elif variant == "Med dp - Med Size":
+        elif self.variant == "Med dp - Med Size":
             self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK  = params.med_dp_med_size["cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK"]
             self.cooling_air_massflow_rate_per_area_kg_m2_s = params.med_dp_med_size["cooling_air_massflow_rate_per_area_kg_m2_s"]
             self.cooling_air_pressure_drop_coefficient_ = params.med_dp_med_size["cooling_air_pressure_drop_coefficient_"]
-        elif variant == "High dp - Small Size":
+        elif self.variant == "High dp - Small Size":
             self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK  = params.high_dp_small_size["cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK"]
             self.cooling_air_massflow_rate_per_area_kg_m2_s = params.high_dp_small_size["cooling_air_massflow_rate_per_area_kg_m2_s"]
             self.cooling_air_pressure_drop_coefficient_ = params.high_dp_small_size["cooling_air_pressure_drop_coefficient_"]
+        elif self.variant is None:
+            # Do not consider radiator drag power in this case
+            self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK  = None
+            self.cooling_air_massflow_rate_per_area_kg_m2_s = None
+            self.cooling_air_pressure_drop_coefficient_ = None
         else:
-            raise ValueError("Invalid variant specified. Choose from 'Low dp - Large Size', 'Med dp - Med Size', or 'High dp - Small Size'.")
+            raise ValueError("Invalid variant specified. Choose from 'Low dp - Large Size', 'Med dp - Med Size', 'High dp - Small Size', or None (for not considering radiator drag).")
         
         # Attribute Initialization
         self.coolant_flow_m3_s = None
@@ -106,6 +112,11 @@ class Radiator:
         
         # %% Drag Power Calculation
         ''' comments refer to cells in the original spreadsheet'''
+
+        if self.variant is None:
+            # Do not consider radiator drag power in this case
+            self.drag_power_W = 0.0
+            return self.drag_power_W
 
         cooling_air_massflow_rate_kg_s = self.thermal_power_W\
             /(self.cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK * (self.coolant_temperature_in_K - ambient_temperature_K)) # H27

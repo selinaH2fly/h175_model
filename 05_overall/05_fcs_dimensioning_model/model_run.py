@@ -146,7 +146,7 @@ if __name__ == '__main__':
     parser.add_argument("-v", "--ktas", type=float, default=80, help="A/C true air Speed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
-    parser.add_argument("--rad", type=str, choices=["Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="Med dp - Med Size", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
+    parser.add_argument("--rad", type=str, choices=[None, "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default=None, help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
