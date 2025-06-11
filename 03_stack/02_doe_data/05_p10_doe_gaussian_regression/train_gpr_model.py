@@ -47,18 +47,20 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         pd_dataframe = load_455_cell_DOE_data()
     else:
         raise ValueError('Invalid data selection!')
-            
+    
     train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names = \
         preprocess_data(pd_dataframe, target, cutoff_current, params_pyhsics=_params_pyhsics, data=data)
-
-    # print the names of the features used for training
-    print(f'\nTraining the Gaussian process regression model for target variable {target} with the following features:\n{feature_names}\n')
     
+    # print the names of the features used for training
+    print(f'\nTraining the Gaussian process regression model for target variable {target} with the following features:')
+    for i, feature in enumerate(feature_names):
+        print(f'{i}: {feature}')
+        
     # Likelihood and model
     likelihood = gpytorch.likelihoods.GaussianLikelihood()
     if kernel == 'rbf_simple':
         model = ExactGPModel_RBF(train_input_tensor, train_target_tensor, likelihood)
-        print("Using Simple RBF Kernel...\n")
+        print("\nUsing Simple RBF Kernel...\n")
     elif kernel == 'rbf_multilenscale':
         model = ExactGPModel_RBF_MultiLenscale(train_input_tensor, train_target_tensor, likelihood)
         print("Using Multi Length Scale RBF Kernel. This is a new kernel. Please verify model performance with snapshots!\n")
