@@ -63,7 +63,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         print("\nUsing Simple RBF Kernel...\n")
     elif kernel == 'rbf_multilenscale':
         model = ExactGPModel_RBF_MultiLenscale(train_input_tensor, train_target_tensor, likelihood)
-        print("Using Multi Length Scale RBF Kernel. This is a new kernel. Please verify model performance with snapshots!\n")
+        print("\nUsing Multi Length Scale RBF Kernel. This is a new kernel. Please verify model performance with snapshots!\n")
     else:
         raise ValueError('Invalid kernel selection!')
     

@@ -2,6 +2,10 @@ import os
 from pathlib import Path
 import pandas as pd
 import torch
+#for corr matric plot:
+import seaborn as sns
+import matplotlib.pyplot as plt
+
 
 # Load the high amp DoE data
 def load_high_amp_doe_data():
@@ -80,17 +84,34 @@ def load_455_cell_DOE_data():
 # Preprocess the data
 def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp'):
 
-    # Drop data points from the dataframe with current values below the cutoff value
-    df = df[df['current'] >= cutoff_current]
-    df = df[df['cathode_stoich'] <= 5.0]
+    # Drop data points from the dataframe 
+    df = df[(df['current'] >= cutoff_current)      
+            &(df['cathode_stoich'] <= 5.0)          
+            &(df['anode_stoich'] <= 5.0)
+            #&(df['temp_coolant_inlet'] >= 50.0)     
+            #&(df['temp_coolant_outlet'] >= 50.0)
+            ]
     
     # Assign target data and input data
     target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
 
+
+    
     # Convert to pytorch tensors
     input_data_tensor = torch.tensor(list(input_data_dict.values()), dtype=torch.float32).T
     target_data_tensor = torch.tensor(target_data, dtype=torch.float32)
 
+    #convert tensor to dataframe
+    
+    # Use the extracted data to visualize the correlation between features and save the plot
+    pd_dataframe = pd.DataFrame(input_data_tensor.numpy(), columns=feature_names)
+    corr_matrix = pd_dataframe.corr()
+    sns.heatmap(corr_matrix, annot=True, cmap='coolwarm')
+    plt.title('Correlation Matrix of Features')
+    plt.savefig('correlation_matrix.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    
+    
     # Randomly split the data into training and testing sets
     train_size = int(0.8 * len(input_data_tensor))
     indices = torch.randperm(len(input_data_tensor))
@@ -196,7 +217,7 @@ def voltage_input_data_dict(df_dict, params_pyhsics):
     input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
     #Only testing ... dew point temp
     input_data_dict['dew_point_temperature_degC'] = df_dict['temp_cathode_dewpoint_gas']
-    input_data_dict['temp_cathode_inlet_degC'] = df_dict['temp_cathode_inlet']
+    #input_data_dict['temp_cathode_inlet_degC'] = df_dict['temp_cathode_inlet']
 
     return input_data_dict
 
