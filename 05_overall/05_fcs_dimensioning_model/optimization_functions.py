@@ -37,7 +37,7 @@ current_iteration = 0
 last_time = time.time()  # Initialize the timer
 
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, true_airspeed_kn, cellcount=275,
-                                 power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False):
+                                 equivalent_power_kW=None, radiator_variant=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False):
     """
     Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
 
@@ -104,7 +104,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                      electric_efficiency=_params_coolant_pump.electric_efficiency)
     coolant_pump_lt =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency) # virtual LT coolant pump for straight-forward power computation
-    radiator        =   Radiator(params=_params_radiator)
+    radiator        =   Radiator(params=_params_radiator, variant=radiator_variant)
     stack           =   Stack(cellcount=cellcount, cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients)
     intercooler     =   Intercooler(effectiveness=_params_intercooler.effectiveness, primary_fluid = _params_intercooler.primary_fluid,
                                     coolant_fluid=_params_intercooler.primary_fluid , ALLOWED_FLUIDS=_params_intercooler.ALLOWED_FLUIDS)
@@ -527,6 +527,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 compressor_total_assemblies_electrical_power_W = compressor_total_assemblies_electrical_power_W,
                                 reci_pump_power_W=reci_pump_power_W,
                                 coolant_pump_power_W=coolant_pump_power_W,
+                                radiator_drag_power_W = radiator_drag_power_W,
                                 # pressure drops
                                 cathode_pressure_drop_bar = stack.cathode_pressure_drop_bar,
                                 anode_pressure_drop_bar = stack.anode_pressure_drop_bar,
@@ -553,7 +554,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         return ResultModels.result, components
     
     # Define constraint wrapper functions
-    wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
+    wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, equivalent_power_constraint_kW = equivalent_power_kW) 
     wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, cell_voltage_model = cell_voltage_model)

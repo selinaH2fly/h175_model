@@ -11,7 +11,7 @@ params_physics = Stack_Parameters()
 ########################## Constraints ####################################### 
   
 # %% Net Power Constraint:
-def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
+def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_kW):
     """
     Calculates the difference between the stack power and the auxiliary power.
     """
@@ -30,7 +30,9 @@ def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
     coolant_pump_power_W = result_models.coolant_pump_power_W
     P_auxiliaries_W = compressor_total_assemblies_electrical_power_W + reci_pump_power_W + coolant_pump_power_W
 
-    power_balance_offset_W = P_stack_W - P_auxiliaries_W - power_constraint_kW * 1000        
+    radiator_drag_power_W = result_models.radiator_drag_power_W
+
+    power_balance_offset_W = (P_stack_W - P_auxiliaries_W - radiator_drag_power_W) - equivalent_power_constraint_kW * 1000        
 
     return power_balance_offset_W        
 

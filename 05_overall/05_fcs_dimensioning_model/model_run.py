@@ -13,7 +13,7 @@ from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import  convert
 
-def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80,
+def optimize_input_variables(equivalent_power_kW=75.0, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
                              consider_turbine=True, consider_recup=True, compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Start the clock
@@ -31,9 +31,10 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
         torch.manual_seed(_params_optimization.seed)
 
     # Print specified high-level input variables
-    print(f"\nOptimization System (Net) Power Constraint: {power_constraint_kW:.0f} kW")
+    print(f"\Equivalent System (Net) Power Demand: {equivalent_power_kW:.0f} kW")
     print(f"Specified Flight Level: {flight_level_100ft} (100x ft)")
-    print(f"Specified Cell Count: {specified_cell_count}")
+    print(f"Specified A/C True Airspeed: {true_airspeed_kn} (knots)")
+    # print(f"Specified Cell Count: {specified_cell_count}")
 
     # Load the trained cell voltage model from the "Trained_Models" folder
     if _params_stack.stack_model == 'LT':
@@ -57,7 +58,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Optimize the input variables
     results, components = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
                                             flight_level_100ft, cellcount=specified_cell_count, true_airspeed_kn=true_airspeed_kn,
-                                            power_constraint_kW=power_constraint_kW,
+                                            equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant,
                                             consider_turbine=consider_turbine, consider_recup=consider_recup,
                                             compressor_map=compressor_map,
                                             end_of_life=end_of_life
@@ -101,26 +102,26 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     label_width = 45
     value_width = 10
     total_width = label_width + value_width + 7
-    runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
-    print(f"Resultant Power Numbers (at FL{str(flight_level_100ft)}):")
+    print(f"Resultant Power Numbers ({str(true_airspeed_kn)} ktas at FL{str(flight_level_100ft)}):")
     print(f"  {'Stack (Gross) Power Estimate:':<{label_width}}  {results.stack_power_W/1000:>{value_width}.2f} kW")
+    print("-" * (total_width))
     print(f"  {'Compressor Assembly Power Estimate:':<{label_width}} -{results.compressor_total_assemblies_electrical_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Recirculation Pump Power Estimate:':<{label_width}} -{results.reci_pump_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Coolant Pump Power Estimate:':<{label_width}} -{results.coolant_pump_power_W/1000:>{value_width}.2f} kW")
     print("-" * (total_width))
+    print(f"  {'Flight Radiator Drag Power Estimate:':<{label_width}} -{results.radiator_drag_power_W/1000:>{value_width}.2f} kW")
+    print("=" * (total_width))
     print(f"  {'System (Net) Power (s.t. Optimization):':<{label_width}} ={results.system_power_W/1000:>{value_width}.2f} kW")
-    print("-" * (total_width))
-    print(f"{runtime_str:^{total_width}}")
-    print("=" * total_width)
 
-    # Print the radiator drag power
-    print(f"\nRadiator Drag Power ({str(true_airspeed_kn)} ktas at FL{str(flight_level_100ft)}): {results.radiator_drag_power_W/1000:.2f} kW")
-    
+    # Print the runtime
+    runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
+    print(f"\n{runtime_str:^{total_width}}")
+
     # Save results to a .csv file 
     export_to_csv(
         results=results,  # Pass the fully populated named tuple
         feature_names=['current_(A)','stoich_cathode_(-)','pressure_cathode_in_(bara)','temp_coolant_inlet_(C)','temp_coolant_outlet_(C)','stoich_anode_(-)','pressure_anode_in_(bara)',], 
-        power_constraint_kW=power_constraint_kW, 
+        power_constraint_kW=equivalent_power_kW, 
         specified_cell_count=specified_cell_count, 
         flight_level_100ft=flight_level_100ft, 
         consider_turbine=consider_turbine,
@@ -139,12 +140,13 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-p", "--power", type=float, default=140, help="Power constraint for input variable optimization")
-    parser.add_argument("-n", "--cellcount", type=int, default=455, help="Stack cell number for optimizing subject to power constraint")
-    parser.add_argument("-f", "--flightlevel", type=int, default=0, help="Flight level in 100x feets")
-    parser.add_argument("-v", "--ktas", type=float, default=80, help="True Air Speed in knots (default: 80 ktas)")
-    parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).")
-    parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via Air-Air IC shall be taken into account (default: True).")
+    parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
+    parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
+    parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
+    parser.add_argument("-v", "--ktas", type=float, default=80, help="A/C true air Speed in knots (default: 80 ktas)")
+    parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
+    parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
+    parser.add_argument("--rad", type=str, choices=["Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="Med dp - Med Size", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
@@ -161,8 +163,8 @@ if __name__ == '__main__':
     profiler.enable()
     
     # Call the optimize_with_trained_model function
-    optimize_input_variables(power_constraint_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
-                             consider_turbine=consider_turbine, consider_recup=consider_recup,
+    optimize_input_variables(equivalent_power_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
+                             consider_turbine=consider_turbine, consider_recup=consider_recup, radiator_variant=args.rad,
                              compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     
     profiler.disable()
