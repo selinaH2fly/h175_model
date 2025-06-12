@@ -82,7 +82,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     system_net_power_W = module_net_power_W * fuel_cell_module_count
     system_specific_power_kW_kg = module_specific_power_kW_kg # TODO: This is merely a placeholder
                                  
-    system_efficiency = round((module_net_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * _params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
+    system_efficiency = round((system_net_power_W * 1e-3) / (results.system_hydrogen_supply_rate_g_s * _params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
 
     results = results._replace(module_net_power_W=module_net_power_W, module_specific_power_kW_kg=module_specific_power_kW_kg,
                                system_net_power_W=system_net_power_W, system_efficiency=system_efficiency, system_specific_power_kW_kg=system_specific_power_kW_kg, runtime_s=elapsed_time)
