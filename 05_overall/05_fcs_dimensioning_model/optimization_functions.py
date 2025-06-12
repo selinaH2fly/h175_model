@@ -577,7 +577,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Evaluate the models with the normalized input
         result_models, _ = evaluate_models(x)
-        hydrogen_supply_rate_g_s =result_models.hydrogen_supply_rate_g_s  
+        system_hydrogen_supply_rate_g_s = result_models.system_hydrogen_supply_rate_g_s
         system_mass_kg = result_models.system_mass_kg
 
         # Scale the system mass such that 2 g/s hydrogen supply rate is equivalent to 100 kg system mass
@@ -585,7 +585,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Compute the objective function
         # objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
-        objective = (hydrogen_supply_rate_g_s - 2.0)/1
+        objective = (system_hydrogen_supply_rate_g_s - 2.0)/1
 
         return objective
     
