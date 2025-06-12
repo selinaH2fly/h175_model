@@ -23,12 +23,14 @@ class Stack:
         self.cellcount = cellcount
         self.current_A = current_A
         self.cell_voltage_V = cell_voltage_V
-        self.cell_voltage_V_std         = None
+        self.cell_voltage_V_std             = None
         self.coolant_flow_m3_s = coolant_flow_m3_s
         #self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
         self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
-        self.heat_flux_W                = None
-        self.power_W                    = None
+        self.heat_flux_W                    = None
+        self.power_W                        = None
+        self.hydrogen_supply_rate_g_s       = None
+        self.hydrogen_consumption_rate_g_s  = None
         # optimized stack parameters: 
         self.stoich_cathode             = None
         self.stoich_anode               = None 

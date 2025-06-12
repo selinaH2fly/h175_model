@@ -318,10 +318,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         #reci_pump.fixed_recirculation_ratio=reci_pump.fixed_recirculation_ratio
 
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
-        hydrogen_consumption_rate_stack_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
+        stack.hydrogen_consumption_rate_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
             (2 * (physical_constants['Faraday constant'][0])) * 1000 # specific stack consupmtion for lambda=1
         
-        hydrogen_supply_by_lambda_g_s = hydrogen_consumption_rate_stack_g_s*stack.stoich_anode # hydrogen supply by optimized lambda value
+        stack.hydrogen_supply_rate_g_s = stack.hydrogen_consumption_rate_g_s*stack.stoich_anode # hydrogen supply by optimized lambda value
 
         # Calculate reci pump volume flow in liter per minute
         if reci_pump.fixed_recirculation_ratio is None:
