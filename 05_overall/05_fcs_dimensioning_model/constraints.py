@@ -11,7 +11,7 @@ params_physics = Stack_Parameters()
 ########################## Constraints ####################################### 
   
 # %% Net Power Constraint:
-def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_kW):
+def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_kW, fuel_cell_module_count):
     """
     Calculates the difference between the stack power and the auxiliary power.
     """
@@ -30,11 +30,11 @@ def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_k
     coolant_pump_power_W = result_models.coolant_pump_power_W
     P_auxiliaries_W = compressor_total_assemblies_electrical_power_W + reci_pump_power_W + coolant_pump_power_W
 
-    radiator_drag_power_W = result_models.radiator_drag_power_W
+    radiator_drag_power_per_module_W = result_models.radiator_drag_power_W / fuel_cell_module_count
 
-    power_balance_offset_W = (P_stack_W - P_auxiliaries_W - radiator_drag_power_W) - equivalent_power_constraint_kW * 1000        
+    module_power_balance_offset_W = (P_stack_W - P_auxiliaries_W - radiator_drag_power_per_module_W) - equivalent_power_constraint_kW * 1000        
 
-    return power_balance_offset_W        
+    return module_power_balance_offset_W        
 
 # %% Constraint to ensure that the coolant outlet temperature is higher than the inlet temperature
 def nonlinear_constraint_Temperature(x, cell_voltage_model):
