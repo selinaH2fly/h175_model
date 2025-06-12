@@ -268,8 +268,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             recuperator.calculate_outlet_temperature("coolant")
             recuperator.calculate_pressure_out("primary")
             recuperator.calculate_pressure_out("coolant")
-            recuperator.heat_flux_W = recuperator.calculate_heat_flux()
-
         else:
             recuperator.heat_flux_W = 0 # set heatflux to 0 for csv export later, to not make the export more complicated...
             
