@@ -512,7 +512,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             ResultModels.update(optimized_input=optimized_input,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
-                                hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                                system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
                                 system_mass_kg=system_mass_kg,
                                 # power numbers
                                 compressor_shaft_power_W = compressor.shaft_power_W,
