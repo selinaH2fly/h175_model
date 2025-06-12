@@ -463,7 +463,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             ResultModels.update(optimized_input=optimized_input,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
-                                hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                                system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
                                 hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
                                 cathode_airflow_g_s = stack.cathode_flow_g_s,
                                 anode_flow_g_s = stack.anode_flow_g_s,
