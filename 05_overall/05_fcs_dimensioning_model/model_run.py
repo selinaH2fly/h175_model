@@ -13,7 +13,7 @@ from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import  convert
 
-def optimize_input_variables(equivalent_power_kW=75.0, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
+def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
                              consider_turbine=True, consider_recup=True, compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Start the clock
@@ -57,11 +57,9 @@ def optimize_input_variables(equivalent_power_kW=75.0, specified_cell_count=275,
     
     # Optimize the input variables
     results, components = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
-                                            flight_level_100ft, cellcount=specified_cell_count, true_airspeed_kn=true_airspeed_kn,
-                                            equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant,
-                                            consider_turbine=consider_turbine, consider_recup=consider_recup,
-                                            compressor_map=compressor_map,
-                                            end_of_life=end_of_life
+                                            flight_level_100ft, cellcount=specified_cell_count, true_airspeed_kn=true_airspeed_kn, fuel_cell_module_count=fuel_cell_module_count,
+                                            equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant, consider_turbine=consider_turbine, consider_recup=consider_recup,
+                                            compressor_map=compressor_map, end_of_life=end_of_life
                                             )
     
     # Stop the clock
@@ -140,7 +138,8 @@ def optimize_input_variables(equivalent_power_kW=75.0, specified_cell_count=275,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
+    parser.add_argument("-p", "--power", type=float, default=280, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
+    parser.add_argument("-m", "--modulecount", type=int, default=2, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=80, help="A/C true air Speed in knots (default: 80 ktas)")
@@ -163,7 +162,7 @@ if __name__ == '__main__':
     profiler.enable()
     
     # Call the optimize_with_trained_model function
-    optimize_input_variables(equivalent_power_kW=args.power, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
+    optimize_input_variables(equivalent_power_kW=args.power, fuel_cell_module_count=args.modulecount, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
                              consider_turbine=consider_turbine, consider_recup=consider_recup, radiator_variant=args.rad,
                              compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     

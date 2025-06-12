@@ -36,7 +36,7 @@ from constraints import (nonlinear_constraint_Power,
 current_iteration = 0
 last_time = time.time()  # Initialize the timer
 
-def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, true_airspeed_kn, cellcount=275,
+def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, true_airspeed_kn, cellcount=275, fuel_cell_module_count=1,
                                  equivalent_power_kW=None, radiator_variant=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False):
     """
     Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
