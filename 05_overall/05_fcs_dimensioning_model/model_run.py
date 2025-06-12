@@ -33,7 +33,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Print specified high-level input variables
     print(f"\nOptimization System (Net) Power Constraint: {power_constraint_kW:.0f} kW")
     print(f"Specified Flight Level: {flight_level_100ft} (100x ft)")
-    print(f"Specified Cell Count: {specified_cell_count}")
+    print(f"Specified Cell Count: {specified_cell_count}\n")
 
     # Load the trained cell voltage model from the "Trained_Models" folder
     if _params_stack.stack_model == 'LT':
@@ -44,7 +44,13 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
         print("----------Using HT Stack Model----------")
     elif _params_stack.stack_model == 'testing':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_DPT_dT_noAnodePressure.pth"))
-        print("----------Using HT Stack Model----------")
+        # comparing each feature name to the each key of the bounds dictionary and give a warning if they are not equal and print the feature names
+        feature_names = list(gpr_model_cell_voltage.feature_names)
+        bounds_keys = list(_params_optimization.bounds.keys())
+        for x, y in zip(feature_names, bounds_keys):
+            if x != y:
+                print(f"Warning: Feature name does not match bounds key: {x} != {y}")
+        print("----------Using LT Stack Model without Anode pressure, DWT and dT----------")
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
     
