@@ -31,18 +31,19 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         torch.manual_seed(_params_optimization.seed)
 
     # Print specified high-level input variables
-    print(f"\Equivalent System (Net) Power Demand: {equivalent_power_kW:.0f} kW")
+    print(f"\nSpecified Equivalent System (Net) Power Demand: {equivalent_power_kW:.0f} kW")
     print(f"Specified Flight Level: {flight_level_100ft} (100x ft)")
-    print(f"Specified A/C True Airspeed: {true_airspeed_kn} (knots)")
-    # print(f"Specified Cell Count: {specified_cell_count}")
+    print(f"Specified A/C True Airspeed: {true_airspeed_kn} knots")
+    print(f"Specified No. of FCMs in FCS: {fuel_cell_module_count}")
+    print(f"Specified Cell Count: {specified_cell_count}")
 
     # Load the trained cell voltage model from the "Trained_Models" folder
     if _params_stack.stack_model == 'LT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
-        print("----------Using LT Stack Model----------")
+        print("\n----------Using LT Stack Model----------")
     elif _params_stack.stack_model == 'HT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
-        print("----------Using HT Stack Model----------")
+        print("\n----------Using HT Stack Model----------")
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
     
@@ -98,7 +99,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 
     print(f"\nOptimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
     print(f"  Hydrogen Supply Rate: {results.hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {multiobjective_weighting})")
-    print(f"  Specific Module Power: {specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
+    print(f"  Specific Module Power: {module_specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
     print(f"\nCell Voltage (s.t. Optimized Input Variables, System Power Constraint, Flightlevel & Cell Count):\n  {results.cell_voltage_V:.4f} V\n")
 
     # Print the resultant power numbers
