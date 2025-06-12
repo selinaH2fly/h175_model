@@ -84,8 +84,15 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Adjust pressures of bounds to altitude
     for key in ["pressure_cathode_in_barg", "pressure_anode_in_barg"]:
-        low, high =    _params_optimization.bounds[key]
-        _params_optimization.bounds[key] = (low + convert(ambient_pressure_Pa, 'Pa','bar'), high + convert(ambient_pressure_Pa, 'Pa','bar'))
+        low, high = _params_optimization.bounds[key]
+        # Calculate new bounds in bara
+        new_bounds = (low + convert(ambient_pressure_Pa, 'Pa', 'bar'), high + convert(ambient_pressure_Pa, 'Pa', 'bar'))
+        # Create new key by replacing the last part after the last underscore with 'bara'
+        new_key = key.rsplit('_', 1)[0] + '_bara'
+        # Assign new key and value
+        _params_optimization.bounds[new_key] = new_bounds
+        # Remove old key
+        del _params_optimization.bounds[key]
         
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
