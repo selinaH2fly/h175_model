@@ -9,12 +9,14 @@ class Optimization_Parameters:
         # Bounds for the optimization problem TODO: make these a dictionary
         self.bounds = {
                         "current_A": (400, 1000),
-                        "stoich_cathode": (1.6, 5.0),
+                        "stoich_cathode_": (1.6, 5.0),
                         "pressure_cathode_in_barg": (0.0, 2.3),
                         "temp_coolant_inlet_degC": (60, 95),
                         "temp_coolant_outlet_degC": (60, 105),
-                        "stoich_anode": (1.5, 10),
+                        "temp_coolant_diff_degC": (0, 15),
+                        "stoich_anode_": (1.5, 10),
                         "pressure_anode_in_barg": (0.0, 2.3),
+                        "dew_point_temperature_degC": (0, 20),
                         }
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
