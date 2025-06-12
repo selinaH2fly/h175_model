@@ -105,9 +105,11 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     
     # Use the extracted data to visualize the correlation between features and save the plot
     pd_dataframe = pd.DataFrame(input_data_tensor.numpy(), columns=feature_names)
-    corr_matrix = pd_dataframe.corr()
+    corr_matrix = pd_dataframe.corr().abs()
+    #heatmap plot using seaborn showing absolute values of the correlation coefficients
+    
     sns.heatmap(corr_matrix, annot=True, cmap='coolwarm')
-    plt.title('Correlation Matrix of Features')
+    plt.title('Abs. Correlation Matrix of Features')
     plt.savefig('correlation_matrix.png', dpi=300, bbox_inches='tight')
     plt.close()
     
@@ -212,9 +214,10 @@ def voltage_input_data_dict(df_dict, params_pyhsics):
     input_data_dict['stoich_cathode'] = df_dict['cathode_stoich']
     input_data_dict['pressure_cathode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
     input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet']
-    input_data_dict['temp_coolant_outlet_degC'] = df_dict['temp_coolant_outlet']
+    input_data_dict['temp_coolant_diff_degC'] = [outlet - inlet for inlet, outlet in zip(df_dict['temp_coolant_inlet'], df_dict['temp_coolant_outlet'])]
+    #input_data_dict['temp_coolant_outlet_degC'] = df_dict['temp_coolant_outlet']
     input_data_dict['stoich_anode'] = df_dict['anode_stoich']
-    input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
+    #input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
     #Only testing ... dew point temp
     input_data_dict['dew_point_temperature_degC'] = df_dict['temp_cathode_dewpoint_gas']
     #input_data_dict['temp_cathode_inlet_degC'] = df_dict['temp_cathode_inlet']
