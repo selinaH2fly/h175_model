@@ -83,9 +83,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
     
     # Adjust pressures of bounds to altitude
-    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Cathode pressure bound
-    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Anode pressure bound
-    
+    for key in ["pressure_cathode_in_barg", "pressure_anode_in_barg"]:
+        low, high =    _params_optimization.bounds[key]
+        _params_optimization.bounds[key] = (low + convert(ambient_pressure_Pa, 'Pa','bar'), high + convert(ambient_pressure_Pa, 'Pa','bar'))
+        
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
 
@@ -564,9 +565,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
     
     # Normalize the bounds
-    normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
-                         zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]    
-
+    normalized_bounds = [((low - mean) / std, (high - mean) / std)
+                        for (low, high), mean, std in zip(_params_optimization.bounds.values(), cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())
+                        ]
+    
     # Define the objective function for optimization
     def objective_function(x):
 

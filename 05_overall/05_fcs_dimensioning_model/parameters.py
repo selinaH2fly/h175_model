@@ -7,13 +7,15 @@ from collections import namedtuple # Used to create a datacontainer for evaluate
 class Optimization_Parameters:
     def __init__(self):
         # Bounds for the optimization problem TODO: make these a dictionary
-        self.bounds = [ (400,  1e3),     # current_A
-                        (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
-                        (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (60,  95),      # temp_coolant_inlet_degC
-                        (60,  105),     # temp_coolant_outlet_degC
-                        (1.5, 10),      # stoich_anode
-                        (0.0, 2.3)]     # pressure_anode_in_barg
+        self.bounds = {
+                        "current_A": (400, 1000),
+                        "stoich_cathode": (1.6, 5.0),
+                        "pressure_cathode_in_barg": (0.0, 2.3),
+                        "temp_coolant_inlet_degC": (60, 95),
+                        "temp_coolant_outlet_degC": (60, 105),
+                        "stoich_anode": (1.5, 10),
+                        "pressure_anode_in_barg": (0.0, 2.3),
+                        }
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
@@ -257,7 +259,7 @@ class Stack_Parameters:
 
      def __init__(self):
         
-        self.stack_model = "HT"    
+        self.stack_model = "testing"    
         self.cell_area_m2 = 300 / (100 * 100)
 
         #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
