@@ -70,16 +70,21 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     minutes = int(elapsed_time // 60)
     seconds = elapsed_time % 60
 
-    # Compute system net power
-    system_power_W = results.stack_power_W          \
+    # Compute module net power and efficiency
+    module_net_power_W = results.stack_power_W          \
                         - results.compressor_total_assemblies_electrical_power_W \
                         - results.reci_pump_power_W    \
                         - results.coolant_pump_power_W                        
-    specific_power_kW_kg = system_power_W * 1e-3/results.module_mass_kg
-                                 
-    system_efficiency = round((system_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * _params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
+    module_specific_power_kW_kg = module_net_power_W * 1e-3/results.module_mass_kg
 
-    results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency, specific_power_kW_kg=specific_power_kW_kg, runtime_s=elapsed_time)
+    # Compute system net power and efficiency
+    system_net_power_W = module_net_power_W * fuel_cell_module_count
+    system_specific_power_kW_kg = module_specific_power_kW_kg # TODO: This is merely a placeholder
+                                 
+    system_efficiency = round((module_net_power_W * 1e-3) / (results.hydrogen_supply_rate_g_s * _params_physics.hydrogen_lhv_MJ_kg * 3600) * 1000, 4)
+
+    results = results._replace(module_net_power_W=module_net_power_W, module_specific_power_kW_kg=module_specific_power_kW_kg,
+                               system_net_power_W=system_net_power_W, system_efficiency=system_efficiency, system_specific_power_kW_kg=system_specific_power_kW_kg, runtime_s=elapsed_time)
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
