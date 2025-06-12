@@ -42,6 +42,9 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     elif _params_stack.stack_model == 'HT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
         print("----------Using HT Stack Model----------")
+    elif _params_stack.stack_model == 'testing':
+        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_DPT_dT_noAnodePressure.pth"))
+        print("----------Using HT Stack Model----------")
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
     
