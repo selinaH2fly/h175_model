@@ -98,8 +98,8 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")
 
     print(f"\nOptimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
-    print(f"  Hydrogen Supply Rate: {results.hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {multiobjective_weighting})")
-    print(f"  Specific Module Power: {module_specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
+    print(f"  FCS Hydrogen Supply Rate: {results.system_hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {multiobjective_weighting})")
+    print(f"  Specific FCS Power: {system_specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
     print(f"\nCell Voltage (s.t. Optimized Input Variables, System Power Constraint, Flightlevel & Cell Count):\n  {results.cell_voltage_V:.4f} V\n")
 
     # Print the resultant power numbers
@@ -112,10 +112,12 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     print(f"  {'Compressor Assembly Power Estimate:':<{label_width}} -{results.compressor_total_assemblies_electrical_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Recirculation Pump Power Estimate:':<{label_width}} -{results.reci_pump_power_W/1000:>{value_width}.2f} kW")
     print(f"  {'Coolant Pump Power Estimate:':<{label_width}} -{results.coolant_pump_power_W/1000:>{value_width}.2f} kW")
+    print("=" * (total_width))
+    print(f"  {'Module (Net) Power Estimate:':<{label_width}} ={results.module_net_power_W/1000:>{value_width}.2f} kW")
     print("-" * (total_width))
     print(f"  {'Flight Radiator Drag Power Estimate:':<{label_width}} -{results.radiator_drag_power_W/1000:>{value_width}.2f} kW")
     print("=" * (total_width))
-    print(f"  {'System (Net) Power (s.t. Optimization):':<{label_width}} ={results.system_power_W/1000:>{value_width}.2f} kW")
+    print(f"  {'System (Net) Power (s.t. Optimization):':<{label_width}} ={results.system_net_power_W/1000:>{value_width}.2f} kW")
 
     # Print the runtime
     runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
