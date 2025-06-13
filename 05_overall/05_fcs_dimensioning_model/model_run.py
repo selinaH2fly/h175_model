@@ -87,41 +87,67 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     results = results._replace(module_net_power_W=module_net_power_W, module_specific_power_kW_kg=module_specific_power_kW_kg,
                                system_net_power_W=system_net_power_W, system_efficiency=system_efficiency, system_specific_power_kW_kg=system_specific_power_kW_kg, runtime_s=elapsed_time)
 
-    # Print the optimal input, target variables, and bounds including feature names and target variable
-    print("\nOptimized Input Variables:")
-    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
-    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
-    
-    for name, value, bound in zip(gpr_model_cell_voltage.feature_names, results.optimized_input, _params_optimization.bounds):
-        lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
-        upper_bound_formatted = f"{bound[1]:.2f}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
-        print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")
 
-    print(f"Optimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
-    print(f"  FCS Hydrogen Supply Rate: {results.system_hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {multiobjective_weighting})")
-    print(f"  Specific FCS Power: {system_specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
-    print(f"\nCell Voltage (s.t. Optimized Input Variables, System Power Constraint, Flightlevel & Cell Count):\n  {results.cell_voltage_V:.4f} V\n")
+    # %% Terminal output for checking the optimization results
 
-    # Print the resultant power numbers
+    # Define the label and value widths for formatting
     label_width = 45
     value_width = 10
-    total_width = label_width + value_width + 7
-    print(f"Resultant Power Numbers ({str(true_airspeed_kn)} ktas at FL{str(flight_level_100ft)}):")
-    print(f"  {'Stack (Gross) Power Estimate:':<{label_width}}  {results.stack_power_W/1000:>{value_width}.2f} kW")
+    total_width = label_width + value_width + 3
+
+    # Print a header
+    print("\n" + "=" * total_width)
+    print(f"{'Design Analysis and Optimization Results':^{total_width}}")
+    print("=" * total_width)
+
+    # Convert pressure bounds to absolute values in bar(a)
+    # _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    # _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    
+    # Print the optimized input variables
+    print(f"\nOptimized Inputs:")
+    # for name, value, bound in zip(gpr_model_cell_voltage.feature_names, results.optimized_input, _params_optimization.bounds):
+    #     lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
+    #     upper_bound_formatted = f"{bound[1]:.2f}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
+    #     print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")
+    for name, value in zip(gpr_model_cell_voltage.feature_names, results.optimized_input):
+        print(f"  {name:<{label_width}} {value:>{value_width}.4g}")
+    print("-" * total_width)
+
+    # Print the optimized target variables
+    print(f"\nOptimized Targets:")
+    print(f"  {'FCS Hydrogen Supply Rate (g/s):':<{label_width}} {f'{results.system_hydrogen_supply_rate_g_s:.2f}':>{value_width}}")
+    print(f"  {'FCS Efficiency (-):':<{label_width}} {f'{100*results.system_efficiency:.2f}':>{value_width}}")
+    print(f"  {'Cell Voltage (V):':<{label_width}} {f'{results.cell_voltage_V:.2f}':>{value_width}}")
+    print(f"  {'Specific FCS Power (kW/kg):':<{label_width}} {f'{results.system_specific_power_kW_kg:.2f}':>{value_width}}")
+    print(f"  {'FCS Mass (kg):':<{label_width}} {f'{results.system_mass_kg:.2f}':>{value_width}}")
+    print("-" * total_width)
+
+    # Print the resultant power numbers on FCS level
+    print(f"\n{'Resultant Power Numbers on FCS Level:'}")
+    print(f"  {'System Net Power (kW):':<{label_width}} {results.system_net_power_W/1000:>{value_width}.2f}")
     print("-" * (total_width))
-    print(f"  {'Compressor Assembly Power Estimate:':<{label_width}} -{results.compressor_total_assemblies_electrical_power_W/1000:>{value_width}.2f} kW")
-    print(f"  {'Recirculation Pump Power Estimate:':<{label_width}} -{results.reci_pump_power_W/1000:>{value_width}.2f} kW")
-    print(f"  {'Coolant Pump Power Estimate:':<{label_width}} -{results.coolant_pump_power_W/1000:>{value_width}.2f} kW")
+    print(f"  {'Flight Radiator Drag Power (kW):':<{label_width}}-{results.radiator_drag_power_W/1000:>{value_width}.2f}")
     print("=" * (total_width))
-    print(f"  {'Module (Net) Power Estimate:':<{label_width}} ={results.module_net_power_W/1000:>{value_width}.2f} kW")
+    print(f"  {'Equivalent System Power Demand (kW):':<{label_width}}={equivalent_power_kW:>{value_width}.2f}")
     print("-" * (total_width))
-    print(f"  {'Flight Radiator Drag Power Estimate:':<{label_width}} -{results.radiator_drag_power_W/1000:>{value_width}.2f} kW")
+
+    # Print the resultant power numbers on FCM level
+    print(f"\n{'Resultant Power Numbers on FCM Level:'}")
+    print(f"  {'Stack (Gross) Power (kW):':<{label_width}} {results.stack_power_W/1000:>{value_width}.2f}")
+    print("-" * (total_width))
+    print(f"  {'Compressor Assembly Power (kW):':<{label_width}}-{results.compressor_total_assemblies_electrical_power_W/1000:>{value_width}.2f}")
+    print(f"  {'Recirculation Pump Power (kW):':<{label_width}}-{results.reci_pump_power_W/1000:>{value_width}.2f}")
+    print(f"  {'Coolant Pump Power (kW):':<{label_width}}-{results.coolant_pump_power_W/1000:>{value_width}.2f}")
     print("=" * (total_width))
-    print(f"  {'System (Net) Power (s.t. Optimization):':<{label_width}} ={results.system_net_power_W/1000:>{value_width}.2f} kW")
+    print(f"  {'Module Net Power (kW):':<{label_width}}={results.module_net_power_W/1000:>{value_width}.2f}")
+    print("-" * (total_width))
 
     # Print the runtime
     runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
     print(f"\n{runtime_str:^{total_width}}")
+
+    # %% Data export
 
     # Save results to a .csv file 
     export_to_csv(
@@ -149,11 +175,11 @@ if __name__ == '__main__':
     parser.add_argument("-p", "--power", type=float, default=280, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=2, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
-    parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
-    parser.add_argument("-v", "--ktas", type=float, default=80, help="A/C true airspeed in knots (default: 80 ktas)")
+    parser.add_argument("-f", "--flightlevel", type=int, default=120, help="A/C flight level in 100x feets")
+    parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
-    parser.add_argument("--rad", type=str, choices=[None, "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="Med dp - Med Size", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
+    parser.add_argument("--rad", type=str, choices=[None, "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="High dp - Small Size", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
@@ -170,7 +196,8 @@ if __name__ == '__main__':
     profiler.enable()
     
     # Call the optimize_with_trained_model function
-    optimize_input_variables(equivalent_power_kW=args.power, fuel_cell_module_count=args.modulecount, specified_cell_count=args.cellcount, flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
+    optimize_input_variables(equivalent_power_kW=args.power, fuel_cell_module_count=args.modulecount, specified_cell_count=args.cellcount,
+                             flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
                              consider_turbine=consider_turbine, consider_recup=consider_recup, radiator_variant=args.rad,
                              compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     
