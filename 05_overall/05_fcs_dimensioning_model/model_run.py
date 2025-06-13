@@ -30,13 +30,6 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         np.random.seed(_params_optimization.seed)
         torch.manual_seed(_params_optimization.seed)
 
-    # Print specified high-level input variables
-    print(f"\nSpecified Equivalent System (Net) Power Demand: {equivalent_power_kW:.0f} kW")
-    print(f"Specified Flight Level: {flight_level_100ft} (100x ft)")
-    print(f"Specified A/C True Airspeed: {true_airspeed_kn} knots")
-    print(f"Specified No. of FCMs in FCS: {fuel_cell_module_count}")
-    print(f"Specified Cell Count: {specified_cell_count}")
-
     # Load the trained cell voltage model from the "Trained_Models" folder
     if _params_stack.stack_model == 'LT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
@@ -95,24 +88,29 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     value_width = 10
     total_width = label_width + value_width + 3
 
-    # Print a header
+    # Print the header for input variables
+    print("=" * total_width)
+    print(f"{'Design Analysis and Optimization Setup':^{total_width}}")
+    print("=" * total_width)
+
+    # Print specified high-level input variables
+    print(f"\nSpecified Parameters:")
+    print(f"  {'Equivalent System Net Power Demand (kW):':<{label_width}}{f'{equivalent_power_kW:.0f}':>{value_width}}")
+    print(f"  {'Flight Level (100x ft):':<{label_width}}{f'{flight_level_100ft}':>{value_width}}")
+    print(f"  {'A/C True Airspeed (kn):':<{label_width}}{f'{true_airspeed_kn}':>{value_width}}")
+    print(f"  {'No. of FCMs in FCS:':<{label_width}}{f'{fuel_cell_module_count}':>{value_width}}")
+    print(f"  {'FCM Cell Count:':<{label_width}}{f'{specified_cell_count}':>{value_width}}")
+
+    # Print a header for results
     print("\n" + "=" * total_width)
     print(f"{'Design Analysis and Optimization Results':^{total_width}}")
     print("=" * total_width)
-
-    # Convert pressure bounds to absolute values in bar(a)
-    # _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
-    # _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
     
     # Print the optimized input variables
     print(f"\nOptimized Inputs:")
-    # for name, value, bound in zip(gpr_model_cell_voltage.feature_names, results.optimized_input, _params_optimization.bounds):
-    #     lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
-    #     upper_bound_formatted = f"{bound[1]:.2f}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
-    #     print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")
     for name, value in zip(gpr_model_cell_voltage.feature_names, results.optimized_input):
         print(f"  {name:<{label_width}} {value:>{value_width}.4g}")
-    print("-" * total_width)
+    print("=" * total_width)
 
     # Print the optimized target variables
     print(f"\nOptimized Targets:")
@@ -121,27 +119,25 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     print(f"  {'Cell Voltage (V):':<{label_width}} {f'{results.cell_voltage_V:.2f}':>{value_width}}")
     print(f"  {'Specific FCS Power (kW/kg):':<{label_width}} {f'{results.system_specific_power_kW_kg:.2f}':>{value_width}}")
     print(f"  {'FCS Mass (kg):':<{label_width}} {f'{results.system_mass_kg:.2f}':>{value_width}}")
-    print("-" * total_width)
+    print("=" * total_width)
 
     # Print the resultant power numbers on FCS level
     print(f"\n{'Resultant Power Numbers on FCS Level:'}")
     print(f"  {'System Net Power (kW):':<{label_width}} {results.system_net_power_W/1000:>{value_width}.2f}")
-    print("-" * (total_width))
     print(f"  {'Flight Radiator Drag Power (kW):':<{label_width}}-{results.radiator_drag_power_W/1000:>{value_width}.2f}")
-    print("=" * (total_width))
-    print(f"  {'Equivalent System Power Demand (kW):':<{label_width}}={equivalent_power_kW:>{value_width}.2f}")
     print("-" * (total_width))
+    print(f"  {'Equivalent System Power Demand (kW):':<{label_width}}={equivalent_power_kW:>{value_width}.2f}")
+    print("=" * (total_width))
 
     # Print the resultant power numbers on FCM level
     print(f"\n{'Resultant Power Numbers on FCM Level:'}")
     print(f"  {'Stack (Gross) Power (kW):':<{label_width}} {results.stack_power_W/1000:>{value_width}.2f}")
-    print("-" * (total_width))
     print(f"  {'Compressor Assembly Power (kW):':<{label_width}}-{results.compressor_total_assemblies_electrical_power_W/1000:>{value_width}.2f}")
     print(f"  {'Recirculation Pump Power (kW):':<{label_width}}-{results.reci_pump_power_W/1000:>{value_width}.2f}")
     print(f"  {'Coolant Pump Power (kW):':<{label_width}}-{results.coolant_pump_power_W/1000:>{value_width}.2f}")
-    print("=" * (total_width))
-    print(f"  {'Module Net Power (kW):':<{label_width}}={results.module_net_power_W/1000:>{value_width}.2f}")
     print("-" * (total_width))
+    print(f"  {'Module Net Power (kW):':<{label_width}}={results.module_net_power_W/1000:>{value_width}.2f}")
+    print("=" * (total_width))
 
     # Print the runtime
     runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
