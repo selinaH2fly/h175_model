@@ -97,7 +97,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         upper_bound_formatted = f"{bound[1]:.2f}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
         print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")
 
-    print(f"\nOptimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
+    print(f"Optimized Targets (s.t. Optimized Input Variables, System Power Constraint, Flighlevel & Cell Count):")
     print(f"  FCS Hydrogen Supply Rate: {results.system_hydrogen_supply_rate_g_s:.4f} g/s (Weighting: {multiobjective_weighting})")
     print(f"  Specific FCS Power: {system_specific_power_kW_kg:.4f} kW/kg (Weighting: {multiobjective_weighting})")
     print(f"\nCell Voltage (s.t. Optimized Input Variables, System Power Constraint, Flightlevel & Cell Count):\n  {results.cell_voltage_V:.4f} V\n")
@@ -150,10 +150,10 @@ if __name__ == '__main__':
     parser.add_argument("-m", "--modulecount", type=int, default=2, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
-    parser.add_argument("-v", "--ktas", type=float, default=80, help="A/C true air Speed in knots (default: 80 ktas)")
+    parser.add_argument("-v", "--ktas", type=float, default=80, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
-    parser.add_argument("--rad", type=str, choices=[None, "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default=None, help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
+    parser.add_argument("--rad", type=str, choices=[None, "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="Med dp - Med Size", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")

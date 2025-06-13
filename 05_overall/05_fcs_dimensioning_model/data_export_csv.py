@@ -60,10 +60,10 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             #                "turbine (t/f)","recuperator_(t/f)","eol (t/f)", "weighting ([0,1])","runtime_s","iteration", "converged (t/f)"])
             
             header.extend([
-            'hydrogen_supply_rate_(g_s)',
+            'system_hydrogen_supply_rate_(g_s)',
             'hydrogen_supply_by_lambda_(-)',
             'cell_voltage_(V)',
-            'system_power_(kW)',
+            'system_net_power_(kW)',
 
             'compressor_shaft_power_(kW)',
             'turbine_shaft_power_(kW)',
@@ -102,7 +102,7 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             'cathode_pressure_drop_(bar)',
             'anode_pressure_drop_(bar)',
             'thermal_pressure_drop_(bar)',
-            'specific_power_(kW_kg)',
+            'system_specific_power_(kW_kg)',
 
             'ambient_pressure_(Pa)',
             'ambient_temperature_(K)',
@@ -122,8 +122,10 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
         data = [idx, f'{results.optimization_converged}', f'{results.iteration:.0f}', power_constraint_kW, specified_cell_count, flight_level_100ft]
         data.extend([f'{value:.4f}' for value in results.optimized_input])  # Optimized input values
         data.extend([
-            f'{results.hydrogen_supply_rate_g_s:.4f}', f'{results.hydrogen_supply_by_lambda:.4f}', f'{results.cell_voltage_V:.4f}', 
-            f'{results.system_power_W / 1000:.2f}', 
+            f'{results.system_hydrogen_supply_rate_g_s:.4f}',
+            f'{results.hydrogen_supply_by_lambda:.4f}',
+            f'{results.cell_voltage_V:.4f}', 
+            f'{results.system_net_power_W / 1000:.2f}', 
             f'{results.compressor_shaft_power_W / 1000:.2f}',
             #f'{results.compressor_electrical_power_W / 1000:.2f}',
             f'{results.turbine_shaft_power_W / 1000:.2f}',
@@ -145,7 +147,8 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             f'{results.system_mass_kg:.2f}',  f'{results.module_mass_kg:.2f}',
             f'{results.fixed_mass:.2f}', #f'{results.power_dependent_mass:.2f}',
             f'{results.cellcount_dependent_mass:.2f}',f'{results.H2_dependend_mass:.2f}', f'{results.system_efficiency}',
-            f"{results.cathode_pressure_drop_bar:.4f}",f"{results.anode_pressure_drop_bar:.4f}", f"{results.thermal_pressure_drop_bar:.4f}", f'{results.specific_power_kW_kg:.2f}',
+            f"{results.cathode_pressure_drop_bar:.4f}",f"{results.anode_pressure_drop_bar:.4f}", f"{results.thermal_pressure_drop_bar:.4f}",
+            f'{results.system_specific_power_kW_kg:.2f}',
             f'{results.ambient_pressure_Pa:.2f}', f'{results.ambient_temperature_K:.2f}',
             f'{consider_turbine}',f'{consider_recup}', f'{end_of_life}', 
             f'{multiobjective_weighting}', f'{results.runtime_s:.0f}'  
