@@ -94,10 +94,10 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
-    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
     _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
     
-    for name, value, bound in zip(gpr_model_cell_voltage.feature_names, results.optimized_input, _params_optimization.bounds):
+    for name, value, bound in zip(_params_optimization.bounds_names, results.optimized_input, _params_optimization.bounds):
         lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
         upper_bound_formatted = f"{bound[1]:.2f}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
         print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")
