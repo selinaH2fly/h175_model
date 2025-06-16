@@ -33,20 +33,7 @@ def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
 
     power_balance_offset_W = P_stack_W - P_auxiliaries_W - power_constraint_kW * 1000        
 
-    return power_balance_offset_W        
-
-# %% Constraint to ensure that the coolant outlet temperature is higher than the inlet temperature
-#constraint not needed, as coolant dT is already bound by the optimization bounds
-# def nonlinear_constraint_Temperature(x, cell_voltage_model):
-#     """
-#     Calculates the difference between the coolant outlet temperature and the coolant inlet temperature.
-#     """
-#     x_denormalized = GPR.denormalize_features(GPR.extract_model_features(x, model="CellVoltage"))
-    
-#     temp_coolant_inlet_degC  = x_denormalized[3]
-#     temp_coolant_outlet_degC = x_denormalized[3] + x_denormalized[4]
-    
-#     return (temp_coolant_outlet_degC) - (temp_coolant_outlet_degC)
+    return power_balance_offset_W   
         
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
 def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, cell_voltage_model):
@@ -55,8 +42,7 @@ def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, cell_v
     This function calculates the pressure drop across the cathode (dp-GPR model look up)
     and returns the difference between the cathode outlet pressure and the anode inlet pressure.
     """
-    #x_denormalized = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    
+
     # Features: current_A, stoich_cathode, temp_coolant_inlet_degC, temp_coolant_outlet_degC, pressure_cathode_in_bara
     extracted_model_features = GPR.extract_model_features(x, model="CellVoltage")
     denormalized_CellVoltage_features = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
@@ -84,14 +70,6 @@ def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model, cell_vol
     denormalized_CellVoltage_features = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
     x_denormed = list(denormalized_CellVoltage_features) + [x[7]] # adding pressure_anode_in_bara to the end of the list
     anode_pressure_drop_features = GPR.extract_model_features(x_denormed, model="PressureDropAnode")
-    
-    # x_denormalized = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    # anode_pressure_drop_features = [x_denormalized[0],                              # current_A
-    #                                 params_physics.H2_concentration_fix*1e-2,       # H2_concentration
-    #                                 x_denormalized[3],                              # temp_coolant_inlet_degC           
-    #                                 x_denormalized[4],                              # temp_coolant_outlet_degC
-    #                                 convert(x_denormalized[6], "bara", "barg"),     # pressure_anode_in_bara
-    #                                 x_denormalized[5]]                              # stoich_anode        
     
     anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
     
