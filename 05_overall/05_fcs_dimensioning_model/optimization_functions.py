@@ -27,7 +27,7 @@ from Components.bop_surrogate import calculate_quadratic_pressure_drop
 from basic_physics import compute_air_mass_flow, icao_atmosphere, convert, convert2NLPM
 from mass_estimation import sum_fixed_mass
 from constraints import (nonlinear_constraint_Power, 
-                         nonlinear_constraint_Temperature,
+                         #nonlinear_constraint_Temperature,
                          nlc_pressure_delta_anodeIn_cathodeOut,
                          nlc_pressure_delta_anodeOut_cathodeIn,
                          )
@@ -78,14 +78,17 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_tank = parameters.Tank_Parameters()
     _params_mass = parameters.Mass_Parameters()
     _params_assumptions = parameters.Assumptions()
+    _params_GPR = parameters.GPR_Parameters()
     
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
     
-    # Adjust pressures of bounds to altitude
-    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Cathode pressure bound
-    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Anode pressure bound
-    
+    # Adjust pressures of bounds to altitude    
+    # Cathode pressure bound
+    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()
+    # Anode pressure bound
+    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() 
+        
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
 
@@ -141,20 +144,22 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Directly use the namedtuple to create instances
         ResultModels = VariableContainer()
         
+        cell_voltage_features = _params_GPR.extract_model_features(x, model = "CellVoltage")
+        
         # %% Cell Voltage Model
 
         # Evaluate the cell voltage model
-        x_tensor = torch.tensor(x, dtype=torch.float).unsqueeze(0)
+        x_tensor = torch.tensor(cell_voltage_features, dtype=torch.float).unsqueeze(0)
 
         cell_voltage_model.model.eval()
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
             cell_voltage = cell_voltage_model.model(x_tensor).mean.item()
             cell_voltage_std = cell_voltage_model.model(x_tensor).stddev.item()
-
-  
-
+            
         # Denormalize
-        optimized_input = x * np.array(cell_voltage_model.input_data_std) + np.array(cell_voltage_model.input_data_mean)
+        optimized_input = _params_GPR.denormalize_features(cell_voltage_features, cell_voltage_model)
+        optimized_input = list(optimized_input) + [x[7]]  # Append anode pressure as a new entry        
+        
         optimized_cell_voltage_V = (cell_voltage * cell_voltage_model.target_data_std + cell_voltage_model.target_data_mean).numpy()
         optimized_cell_voltage_std_V = (cell_voltage_std * cell_voltage_model.target_data_std).numpy()
         
@@ -162,11 +167,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         stack.current_A = optimized_input[0]
         stack.stoich_cathode = optimized_input[1]
-        stack.pressure_cathode_in_bara = optimized_input[2]
+        stack.stoich_anode = optimized_input[2]
         stack.temp_coolant_inlet_degC = optimized_input[3]
-        stack.temp_coolant_outlet_degC = optimized_input[4]
-        stack.stoich_anode = optimized_input[5]
-        stack.pressure_anode_in_bara = optimized_input[6]
+        stack.temp_delta_coolant_degC = optimized_input[4]
+        stack.temp_coolant_outlet_degC =  stack.temp_coolant_inlet_degC + stack.temp_delta_coolant_degC
+        stack.temp_dew_point_degC = optimized_input[5]   
+        stack.pressure_cathode_in_bara = optimized_input[6]
+        stack.pressure_anode_in_bara = x[7]
 
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
@@ -550,23 +557,26 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Define constraint wrapper functions
     wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
-    wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
+    #wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     
     # Define the nonlinear constraints via wrapper functions
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
-    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
+    #nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
     nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     
     # Basic constraints
-    nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
+    nlc = [nlc_power, #nlc_temp, 
+           nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
     
-    # Normalize the bounds
-    normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
-                         zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]    
-
+    # Normalize the bounds where needed (extract_model_features will extract tupels of (min, max) values!)
+    feature_bounds = _params_GPR.extract_model_features(_params_optimization.bounds, model="CellVoltage")
+    normalized_feature_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
+                         zip(feature_bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]
+    normalized_bounds = normalized_feature_bounds + _params_optimization.bounds[7:]  # Append the anode pressure bounds directly
+    
     # Define the objective function for optimization
     def objective_function(x):
 

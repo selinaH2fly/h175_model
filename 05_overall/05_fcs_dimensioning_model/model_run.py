@@ -33,7 +33,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Print specified high-level input variables
     print(f"\nOptimization System (Net) Power Constraint: {power_constraint_kW:.0f} kW")
     print(f"Specified Flight Level: {flight_level_100ft} (100x ft)")
-    print(f"Specified Cell Count: {specified_cell_count}")
+    print(f"Specified Cell Count: {specified_cell_count}\n")
 
     # Load the trained cell voltage model from the "Trained_Models" folder
     if _params_stack.stack_model == 'LT':
@@ -42,6 +42,16 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     elif _params_stack.stack_model == 'HT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
         print("----------Using HT Stack Model----------")
+    elif _params_stack.stack_model == 'testing':
+        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_DPT_dT_noAnodePressure.pth"))
+        print("----------Using LT Stack Model without Anode pressure, DWT and dT----------")
+        feature_names = list(gpr_model_cell_voltage.feature_names)
+        for i, feature in enumerate(feature_names):
+            print(f"Feature {i}: {feature}")
+        print("\n")
+        for i, optimized_var in enumerate(zip(_params_optimization.bounds_names,_params_optimization.bounds)):
+            print(f"Var to optimize {i}: {optimized_var}")
+        
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
     
@@ -84,10 +94,10 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
-    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
     _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
     
-    for name, value, bound in zip(gpr_model_cell_voltage.feature_names, results.optimized_input, _params_optimization.bounds):
+    for name, value, bound in zip(_params_optimization.bounds_names, results.optimized_input, _params_optimization.bounds):
         lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
         upper_bound_formatted = f"{bound[1]:.2f}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
         print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")
