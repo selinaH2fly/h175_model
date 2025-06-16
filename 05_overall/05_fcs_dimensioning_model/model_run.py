@@ -48,6 +48,9 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
         feature_names = list(gpr_model_cell_voltage.feature_names)
         for i, feature in enumerate(feature_names):
             print(f"Feature {i}: {feature}")
+        print("\n")
+        for i, optimized_var in enumerate(zip(_params_optimization.bounds_names,_params_optimization.bounds)):
+            print(f"Var to optimize {i}: {optimized_var}")
         
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
