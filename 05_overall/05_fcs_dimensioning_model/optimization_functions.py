@@ -148,7 +148,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # %% Cell Voltage Model
 
-        
         # Evaluate the cell voltage model
         x_tensor = torch.tensor(cell_voltage_features, dtype=torch.float).unsqueeze(0)
 
