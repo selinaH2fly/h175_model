@@ -50,7 +50,7 @@ def plot_polarization_curves(plot_params, params_general, show_plot, saving=True
                 scatter = ax.scatter(
                     df['current_(A)'], 
                     df['cell_voltage_(V)'], 
-                    c=df['system_power_(kW)'], 
+                    c=df['module_net_power_(kW)'], 
                     cmap='viridis', norm=norm, 
                     edgecolor='k', s=100, 
                     marker=markers[i], label=plot_params['label'][i]
