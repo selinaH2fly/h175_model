@@ -178,7 +178,7 @@ if __name__ == '__main__':
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
-    parser.add_argument("--rad", type=str, choices=[None, "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="High dp - Small Size", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
+    parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="None", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
@@ -190,6 +190,7 @@ if __name__ == '__main__':
     consider_recup = args.recup == "True"
     end_of_life = args.eol == "True"
     compressor_map = args.map if args.map != "None" else None
+    radiator_variant = args.rad if args.rad != "None" else None
 
     profiler = cProfile.Profile()
     profiler.enable()
@@ -197,7 +198,7 @@ if __name__ == '__main__':
     # Call the optimize_with_trained_model function
     optimize_input_variables(equivalent_power_kW=args.power, fuel_cell_module_count=args.modulecount, specified_cell_count=args.cellcount,
                              flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
-                             consider_turbine=consider_turbine, consider_recup=consider_recup, radiator_variant=args.rad,
+                             consider_turbine=consider_turbine, consider_recup=consider_recup, radiator_variant=radiator_variant,
                              compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     
     profiler.disable()
