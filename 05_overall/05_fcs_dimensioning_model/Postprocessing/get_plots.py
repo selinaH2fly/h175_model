@@ -112,6 +112,7 @@ def analyze_data(_file_path1, saving=True):
     fl_set =           get_unique_values(df1, 'flight_level_(100ft)')
     weighting =        get_unique_values(df1, 'weighting_(-)')
     cellcounts =       get_unique_values(df1, 'cell_count_(-)')
+    modulecounts =     get_unique_values(df1, 'module_count_(-)')
     power_constraint = get_unique_values(df1, 'power_constraint_(kW)')
 
     # Split the data
@@ -128,7 +129,8 @@ def analyze_data(_file_path1, saving=True):
     'fl': fl_set, 
     'fl_max' : fl_max,
     'weightings': weighting,
-    'cellcounts': cellcounts, 
+    'cellcounts': cellcounts,
+    'modulecounts': modulecounts, 
     'power_constraint': power_constraint,
     'titles' : titles,
     'colors': [ "tab:blue", "tab:orange",  "tab:red"], 
