@@ -3,8 +3,8 @@ import os
 
 from basic_physics import convert
 
-def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_count, 
-                  flight_level_100ft, consider_turbine,consider_recup, end_of_life, 
+def export_to_csv(results, feature_names, power_constraint_kW, specified_module_count, specified_cell_count, 
+                  flight_level_100ft, true_airspeed_kn, consider_turbine, consider_recup, radiator_variant, end_of_life, 
                   multiobjective_weighting, filename='optimized_input_data.csv'):
     """
     Export optimization results to a CSV file.
@@ -37,7 +37,7 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
         
         # Write the header if the file does not exist
         if not file_exists:
-            header = ['idx','converged_(bool)','iteration_(-)','power_constraint_(kW)','cell_count_(-)','flight_level_(100ft)']
+            header = ['idx', 'converged_(bool)', 'iteration_(-)', 'power_constraint_(kW)', 'module_count_(-)', 'cell_count_(-)', 'flight_level_(100ft)', 'tas_(kn)']
             header.extend(feature_names)
             
             # header.extend(['Hydrogen Supply Rate (g/s)', 'hydrogen_supply_by_lambda', 'Cell Voltage (V)', 
@@ -64,6 +64,8 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             'hydrogen_supply_by_lambda_(-)',
             'cell_voltage_(V)',
             'system_net_power_(kW)',
+            'module_net_power_(kW)',
+            'radiator_drag_power_(kW)',
 
             'compressor_shaft_power_(kW)',
             'turbine_shaft_power_(kW)',
@@ -109,6 +111,7 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
 
             'turbine_(bool)',
             'recuperator_(bool)',
+            'radiator_variant_(str)',
             'eol_(bool)',
 
             'weighting_(-)',
@@ -119,13 +122,15 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             
             
         # Prepare data for export, converting relevant fields to the desired units
-        data = [idx, f'{results.optimization_converged}', f'{results.iteration:.0f}', power_constraint_kW, specified_cell_count, flight_level_100ft]
+        data = [idx, f'{results.optimization_converged}', f'{results.iteration:.0f}', power_constraint_kW, specified_module_count, specified_cell_count, flight_level_100ft, true_airspeed_kn]
         data.extend([f'{value:.4f}' for value in results.optimized_input])  # Optimized input values
         data.extend([
             f'{results.system_hydrogen_supply_rate_g_s:.4f}',
             f'{results.hydrogen_supply_by_lambda:.4f}',
             f'{results.cell_voltage_V:.4f}', 
-            f'{results.system_net_power_W / 1000:.2f}', 
+            f'{results.system_net_power_W / 1000:.2f}',
+            f'{results.module_net_power_W / 1000:.2f}',
+            f'{results.radiator_drag_power_W / 1000:.2f}', 
             f'{results.compressor_shaft_power_W / 1000:.2f}',
             #f'{results.compressor_electrical_power_W / 1000:.2f}',
             f'{results.turbine_shaft_power_W / 1000:.2f}',
@@ -150,7 +155,7 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_cell_co
             f"{results.cathode_pressure_drop_bar:.4f}",f"{results.anode_pressure_drop_bar:.4f}", f"{results.thermal_pressure_drop_bar:.4f}",
             f'{results.system_specific_power_kW_kg:.2f}',
             f'{results.ambient_pressure_Pa:.2f}', f'{results.ambient_temperature_K:.2f}',
-            f'{consider_turbine}',f'{consider_recup}', f'{end_of_life}', 
+            f'{consider_turbine}',f'{consider_recup}', f'{radiator_variant}', f'{end_of_life}', 
             f'{multiobjective_weighting}', f'{results.runtime_s:.0f}'  
         ])
         
