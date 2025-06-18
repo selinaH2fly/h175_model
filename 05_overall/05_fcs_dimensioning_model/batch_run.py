@@ -12,11 +12,14 @@ class SimulationSetup:
         self.dir_prefix = "batch_run_name"
         #Simulation parameters:
         self.param_grid = {
-            "power":        [140]*20,
+            "power":        [280],
             "cellcount":    [455],
+            "modulecount":  [2],
             "flightlevel":  [120],
+            "ktas":         [100],
             "turbine":      [True],
             "recup":        [True],
+            "rad":          ["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"],
             "map":          ["Iris"],
             "eol":          [False],
             "weighting":    [0]
@@ -39,9 +42,12 @@ def build_command(parameter):
         "python", "model_run.py",
         "--power", str(parameter["power"]),
         "--cellcount", str(parameter["cellcount"]),
+        "--modulecount", str(parameter["modulecount"]),
         "--flightlevel", str(parameter["flightlevel"]),
+        "--ktas", str(parameter["ktas"]),
         "--turbine", str(parameter["turbine"]),
         "--recup", str(parameter["recup"]),
+        "--rad", str(parameter["rad"]),
         "--map", str(parameter["map"]),
         "--eol", str(parameter["eol"]),
         "--weighting", str(parameter["weighting"])
