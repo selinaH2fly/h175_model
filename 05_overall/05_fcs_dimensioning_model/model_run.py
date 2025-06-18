@@ -156,7 +156,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         true_airspeed_kn=true_airspeed_kn, 
         consider_turbine=consider_turbine,
         consider_recup=consider_recup,
-        radiator_variant=radiator_variant,
+        radiator_variant=radiator_variant if radiator_variant != None else 'None',
         end_of_life=end_of_life, 
         multiobjective_weighting=multiobjective_weighting, 
         filename='optimized_input_data.csv'
