@@ -30,7 +30,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True ):
             
             #Formate the data to the needed formate:
             df, power_range  = format_data_for_plot(df1, plot_params['components'], fl, plot_params['power_range'], weighting, eol_col='eol_(bool)')
-            plot_params['power_range'] = power_range
+            plot_params['power_range'] = power_range / params_general['modulecounts'][0]
             
             if df.empty:
                 print(f"No data available for Component Powers {title} at FL {fl} or for weighting {weighting}. Skipping plot.")

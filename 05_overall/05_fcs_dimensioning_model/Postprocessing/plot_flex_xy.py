@@ -59,30 +59,30 @@ def plot_flex_xy_graphs(plot_params, params_general, show_plot, saving=True):
                 sc1 = ax1.scatter(df_bol[x_data], df_bol[y_data], 
                             
                             linewidth=1, zorder=1,
-                            c=df_bol['system_net_power_(kW)'],
+                            c=df_bol['module_net_power_(kW)'],
                             s=120, edgecolor='black',
                             cmap='jet',
                             vmin=plot_params['vmin'], vmax=plot_params['vmax']
                             ,)
     
                 annotate_data(ax1, df_bol[x_data], df_bol[y_data], 
-                            df_bol['system_net_power_(kW)'], "tab:blue", "tab:blue", -1)
+                            df_bol['module_net_power_(kW)'], "tab:blue", "tab:blue", -1)
                 #EoL data:
                 ax1.plot(df_eol[x_data], df_eol[y_data], label=f'{y_name} EoL', color='tab:orange', linewidth=2, zorder=0)
                 sc2 = ax1.scatter(df_eol[x_data], df_eol[y_data],
                             linewidth=1, zorder=1,
-                            c=df_eol['system_net_power_(kW)'],
+                            c=df_eol['module_net_power_(kW)'],
                             s=120, edgecolor='black',
                             cmap='jet',
                             vmin=plot_params['vmin'], vmax=plot_params['vmax']
                             ,)
                 annotate_data(ax1, df_eol[x_data], df_eol[y_data],
-                            df_eol['system_net_power_(kW)'], "tab:orange", "tab:orange", -1)
+                            df_eol['module_net_power_(kW)'], "tab:orange", "tab:orange", -1)
                 
                 # Set up colormap for 'System Power (kW)'
                 norm, cmap = create_colormap(plot_params['vmin'], plot_params['vmax'], cmap='viridis')
                 # Add colorbar
-                cbar = plt.colorbar(sc1, ax=ax1, label="system_net_power_(kW)", pad=0.02)
+                cbar = plt.colorbar(sc1, ax=ax1, label="module_net_power_(kW)", pad=0.02)
                 cbar.ax.tick_params(labelsize=12)
                 plt.title(f"{title_name}, at FL {int(fl)}, weighting {weighting}")
                 sc1.set_clim(20, 140)

@@ -124,7 +124,7 @@ def create_colormap_power_grid(vmin, vmax):
 
 def add_colorbar_power_grid(fig, norm, cmap, ax): 
         cbar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax)
-        cbar.set_label('Net Power (kW)')
+        cbar.set_label('Power (kW)')
         return cbar
 
 def set_y_axis_power_grid(ax, power_range): 

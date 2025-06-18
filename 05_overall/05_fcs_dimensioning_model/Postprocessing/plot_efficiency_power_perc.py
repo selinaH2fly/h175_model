@@ -24,7 +24,7 @@ def plot_eff_power_perc(plot_params, params_general, show_plot, saving=True):
     titles = params_general['titles']
     colors = params_general['colors']
     markers = params_general['markers_oL']
-    max_power = 145 * params_general['modulecounts'] # max defined system power
+    max_power = 145 * params_general['modulecounts'][0]  # Extract the number from the list
 
     # Store handles and labels for manual legend creation
     handles = []

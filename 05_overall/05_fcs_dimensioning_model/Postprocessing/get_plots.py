@@ -44,7 +44,7 @@ def sort_prefilter_df(df):
     df["pressure_Ain_Cout_(bara)"]    = df["pressure_anode_in_(bara)"] - df["pressure_cathode_out_(bara)"]
     df["pressure_Aout_Cin_(bara)"]    = df["pressure_anode_out_(bara)"] - df["pressure_cathode_in_(bara)"]
     
-    group_columns = ["power_constraint_(kW)", "cell_count_(-)", "flight_level_(100ft)", "eol_(bool)", "weighting_(-)"]
+    group_columns = ["power_constraint_(kW)", "module_count_(-)", "cell_count_(-)", "flight_level_(100ft)", "tas_(kn)", "eol_(bool)", "weighting_(-)", "radiator_variant_(str)"]
     return df.groupby(group_columns).median().reset_index()
 
 # Split the data based on 'cell_count_(-)'
@@ -182,10 +182,10 @@ def analyze_data(_file_path1, saving=True):
     }
     plot_polarization_curves_bol_eol(plot_params_polarization_curves_bol_eol, params_general, show_plot=params_general['show_plot'], saving=saving)
     
-    ############PLOT: System Power Grid Plot
-    print("###    System Power Grid Plot    ###")
+    ############PLOT: Module Power Grid Plot
+    print("###    Module Power Grid Plot    ###")
     plot_params_power_needs = {
-    'name': 'System Power Needs',
+    'name': 'Module Power Balance',
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
@@ -365,17 +365,17 @@ def analyze_data(_file_path1, saving=True):
             ["current_(A)", "anode_pressure_drop_(bar)", limits_current, [0,0.3]],
             ["current_(A)", "cathode_pressure_drop_(bar)", limits_current, [0.0,0.3]],
             
-            ["system_power_(kW)", "compressor_shaft_power_(kW)",limits_power, [10,25]],
-            ["system_power_(kW)", "turbine_shaft_power_(kW)",limits_power, [0,10]],
+            ["module_net_power_(kW)", "compressor_shaft_power_(kW)",limits_power, [10,25]],
+            ["module_net_power_(kW)", "turbine_shaft_power_(kW)",limits_power, [0,10]],
 
-            ["system_power_(kW)", "stack_heat_flux_(kW)", limits_power, [100,230]],
+            ["module_net_power_(kW)", "stack_heat_flux_(kW)", limits_power, [100,230]],
             ["current_(A)", "stack_heat_flux_(kW)", limits_current, [100,230]],
 
-            ["system_power_(kW)", 'radiator_heat_flux_(kW)', limits_power, [100,220]],
+            ["system_net_power_(kW)", 'radiator_heat_flux_(kW)', limits_power, [100,220]],
             ["current_(A)", 'radiator_heat_flux_(kW)', limits_current, [100,220]],
             
-            ["system_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_power (kW)","system efficiency (-)"],
-            ["system_power_(kW)", "system_hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system power (kW)","hydrogen supply rate (g/s)"],                
+            ["system_net_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_net_power (kW)","system efficiency (-)"],
+            ["system_net_power_(kW)", "system_hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system net power (kW)","hydrogen supply rate (g/s)"],                
             ]
     
     plot_params_flex_xy = {
@@ -446,7 +446,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_name_consolidated_2\batch_run_name_optimized_parameters.csv"
+    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_evaluate_radiator_models_consolidated_1\batch_run_evaluate_radiator_models_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 
