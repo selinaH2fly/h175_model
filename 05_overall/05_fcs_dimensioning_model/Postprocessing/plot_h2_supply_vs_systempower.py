@@ -11,15 +11,15 @@ def print_example_between_points(data):
     if len(data) == 3:
             _H2_400 = data[0][(data[0]["Flight Level (100x ft)"] == 120) & 
                             (data[0]["Power Constraint (kW)"] == 125) &
-                            (data[0]["eol_(bool)"] == False)]["hydrogen_supply_rate_(g_s)"].iloc[0]
+                            (data[0]["eol_(bool)"] == False)]["system_hydrogen_supply_rate_(g_s)"].iloc[0]
         
             _H2_500 = data[2][(data[2]["Flight Level (100x ft)"] == 120) & 
                             (data[2]["Power Constraint (kW)"] == 125) &
-                            (data[2]["eol_(bool)"] == False)]["hydrogen_supply_rate_(g_s)"].iloc[0]
+                            (data[2]["eol_(bool)"] == False)]["system_hydrogen_supply_rate_(g_s)"].iloc[0]
             
             _H2_500_eol = data[2][(data[2]["Flight Level (100x ft)"] == 120) & 
                                 (data[2]["Power Constraint (kW)"] == 125) &
-                                (data[2]["eol_(bool)"] == True)]["hydrogen_supply_rate_(g_s)"].iloc[0]
+                                (data[2]["eol_(bool)"] == True)]["system_hydrogen_supply_rate_(g_s)"].iloc[0]
             
             print("H2 Supply Rate, FL 120, 125 kW, BoL, 400 vs 500 cells:")
             print(f"{100-(_H2_500/_H2_400*100):.2f} % ")
@@ -69,13 +69,13 @@ def plot_h2_supply_vs_systempower(plot_params, params_general, show_plot, saving
                                 &(df["current_(A)"] <= 700)]
                 
                 # Scatter plot for each dataset
-                scatter = ax.scatter(filtered_df['system_power_(kW)'], 
-                                    (filtered_df['hydrogen_supply_rate_(g_s)']), 
+                scatter = ax.scatter(filtered_df['system_net_power_(kW)'], 
+                                    (filtered_df['system_hydrogen_supply_rate_(g_s)']), 
                                     s=100, edgecolor='k', color=color, marker=marker)
                 
                 # Extract x and y data
-                x = filtered_df['system_power_(kW)']
-                y = filtered_df['hydrogen_supply_rate_(g_s)']
+                x = filtered_df['system_net_power_(kW)']
+                y = filtered_df['system_hydrogen_supply_rate_(g_s)']
                 
                 # Construct the design matrix [x^2, x]
                 A = np.vstack([x**2, x]).T

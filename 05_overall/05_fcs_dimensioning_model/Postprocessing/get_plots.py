@@ -227,9 +227,9 @@ def analyze_data(_file_path1, saving=True):
     plot_params_supply_vs_systempower = {
     'title': '', 
     'x_label': 'System Net Power (kW)', 
-    'x_lim': get_min_max_values_axes(['system_power_(kW)'], df1),
+    'x_lim': get_min_max_values_axes(['system_net_power_(kW)'], df1),
     'y_label': 'Hydrogen Supply Rate (g/s)',
-    'y_lim': get_min_max_values_axes(['hydrogen_supply_rate_(g_s)'], df1),  
+    'y_lim': get_min_max_values_axes(['system_hydrogen_supply_rate_(g_s)'], df1),  
     }
     plot_h2_supply_vs_systempower(plot_params_supply_vs_systempower, params_general, show_plot=params_general['show_plot'], saving=saving)
 
@@ -238,7 +238,7 @@ def analyze_data(_file_path1, saving=True):
     plot_params_system_efficiency = {
     'title': '', 
     'x_label': 'System Net Power (kW)', 
-    'x_lim': get_min_max_values_axes(['system_power_(kW)'], df1), 
+    'x_lim': get_min_max_values_axes(['system_net_power_(kW)'], df1), 
     'y_label': 'System Efficiency [-]',
     'y_lim': None,  
     }
@@ -375,7 +375,7 @@ def analyze_data(_file_path1, saving=True):
             ["current_(A)", 'radiator_heat_flux_(kW)', limits_current, [100,220]],
             
             ["system_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_power (kW)","system efficiency (-)"],
-            ["system_power_(kW)", "hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system power (kW)","hydrogen supply rate (g/s)"],                
+            ["system_power_(kW)", "system_hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system power (kW)","hydrogen supply rate (g/s)"],                
             ]
     
     plot_params_flex_xy = {

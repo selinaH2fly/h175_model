@@ -24,7 +24,7 @@ def plot_eff_power_perc(plot_params, params_general, show_plot, saving=True):
     titles = params_general['titles']
     colors = params_general['colors']
     markers = params_general['markers_oL']
-    max_power = 145 # max defined system power
+    max_power = 145 * params_general['modulecounts'] # max defined system power
 
     # Store handles and labels for manual legend creation
     handles = []
@@ -43,12 +43,12 @@ def plot_eff_power_perc(plot_params, params_general, show_plot, saving=True):
                                 &(df["current_(A)"] <= 700)]
                 
                 # Scatter plot for each dataset TODO: magic 33.3 to plot_params
-                scatter = ax.scatter(filtered_df['system_power_(kW)']/max_power*100, 
+                scatter = ax.scatter(filtered_df['system_net_power_(kW)']/max_power*100, 
                                     filtered_df['system_efficiency_(-)'], 
                                     s=100, edgecolor='k', color=color, marker=marker)
                 
                 # Extract x and y data
-                x = filtered_df['system_power_(kW)']/max_power*100
+                x = filtered_df['system_net_power_(kW)']/max_power*100
                 y =filtered_df['system_efficiency_(-)']
                 
                 # Construct the design matrix [x^2, x, 1]
