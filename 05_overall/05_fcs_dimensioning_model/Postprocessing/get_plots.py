@@ -114,6 +114,8 @@ def analyze_data(_file_path1, saving=True):
     cellcounts =       get_unique_values(df1, 'cell_count_(-)')
     modulecounts =     get_unique_values(df1, 'module_count_(-)')
     power_constraint = get_unique_values(df1, 'power_constraint_(kW)')
+    true_airspeeds =    get_unique_values(df1, 'tas_(kn)')
+    radiator_variants = get_unique_values(df1, 'radiator_variant_(str)')
 
     # Split the data
     data = split_data_based_on_cell_count(df1)
@@ -126,7 +128,9 @@ def analyze_data(_file_path1, saving=True):
     ########Plot general:   
     params_general = {
     'data': data,
-    'fl': fl_set, 
+    'fl': fl_set,
+    'tas': true_airspeeds,
+    'radiator_variants': radiator_variants,
     'fl_max' : fl_max,
     'weightings': weighting,
     'cellcounts': cellcounts,

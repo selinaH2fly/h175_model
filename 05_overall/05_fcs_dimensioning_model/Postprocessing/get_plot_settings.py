@@ -214,7 +214,7 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
 
 
 
-def format_data_for_plot(df, components, fl_set, power_range = None, weighting = 0, eol_col='eol_(bool)', tolerance=0.01):
+def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, weighting = 0, eol_col='eol_(bool)', module_count = 1, tolerance=0.01):
     """
     Formats the DataFrame for plotting by separating components based on the eol_(bool) column.
     Also checks if 'power_constraint_(kW)_bol' matches the stack power values within a tolerance and sets NaN if not.
@@ -233,7 +233,7 @@ def format_data_for_plot(df, components, fl_set, power_range = None, weighting =
     if power_range is None:
         power_range = sorted(df['power_constraint_(kW)'].unique())
     #current = df["current_A (Value)"]
-    df = df[(df['flight_level_(100ft)'] == fl_set) & (df['power_constraint_(kW)'].isin(power_range)) & (df['weighting_(-)'] == weighting)]
+    df = df[(df['flight_level_(100ft)'] == fl_set) & (df['tas_(kn)'] == tas) & (df['radiator_variant_(str)'] == rad) & (df['power_constraint_(kW)'].isin(power_range)) & (df['weighting_(-)'] == weighting)]
     
     for component in components:
         # Filter out the columns related to the component
