@@ -190,18 +190,32 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
                 # Round the value to the nearest integer
                 cell_value = round(cell_value)
                 if cell_value == 0: #<= cell_value <= 0.99:
-                    # Annotate the cell with "< 1"
-                    ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
-                            str("< 1"), color='black', ha='center', va='center')
+                    # in case of radiator drag power, show "-" instead of "< 1"
+                    if df.columns[j + 1].endswith('radiator_drag_power_(kW)_bol') or df.columns[j + 1].endswith('radiator_drag_power_(kW)_eol'):
+                        # Annotate the cell with "-"
+                        ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
+                                str("-"), color='black', ha='center', va='center')
+                    else:
+                        # Annotate the cell with "< 1"
+                        ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
+                                str("< 1"), color='black', ha='center', va='center')
                 # elif cell_value == 0:
                 #     # Annotate the cell with "X"
                 #     ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
                 #             str("X"), color='black', ha='center', va='center')
                     
                 else:
+                    
                     # Annotate the cell with the value
-                    ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
-                            str(cell_value), color='black', ha='center', va='center')
+                    if df.columns[j + 1].endswith('radiator_drag_power_(kW)_bol') or df.columns[j + 1].endswith('radiator_drag_power_(kW)_eol') \
+                        or df.columns[j + 1].endswith('radiator_heat_flux_(kW)_bol') or df.columns[j + 1].endswith('radiator_heat_flux_(kW)_eol'):
+                        # Add a footnote sign for radiator drag power
+                        ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2,
+                                str(f"{cell_value}$^*$"), color='black', ha='center', va='center')
+                    else:
+                        ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2,
+                                str(cell_value), color='black', ha='center', va='center')
+
             else:
                 # if it is NaN make it an X
                 cell_value = "X"
@@ -277,6 +291,18 @@ def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, w
     for drop_column in drop_columns:
         if drop_column in formatted_df.columns:
             formatted_df.drop(drop_column, axis=1, inplace=True)
+
+    # Divide ratiator drag power by the module count
+    if 'radiator_drag_power_(kW)_bol' in formatted_df.columns:
+        formatted_df['radiator_drag_power_(kW)_bol'] /= module_count
+    if 'radiator_drag_power_(kW)_eol' in formatted_df.columns:
+        formatted_df['radiator_drag_power_(kW)_eol'] /= module_count
+
+    # Divide radiator heat flux power by the module count
+    if 'radiator_heat_flux_(kW)_bol' in formatted_df.columns:
+        formatted_df['radiator_heat_flux_(kW)_bol'] /= module_count
+    if 'radiator_heat_flux_(kW)_eol' in formatted_df.columns:
+        formatted_df['radiator_heat_flux_(kW)_eol'] /= module_count
 
     return formatted_df.abs(), power_range
 

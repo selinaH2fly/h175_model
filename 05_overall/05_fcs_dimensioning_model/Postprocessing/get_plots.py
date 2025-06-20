@@ -75,6 +75,9 @@ def analyze_data(_file_path1, saving=True):
     df1 = pd.read_csv(_file_path1)
     #df1 = df1.loc[df1['cell_count_(-)'] != 455]
 
+    # Replace missing values in the 'radiator_variant_(str)' column with the string 'None'
+    df1.fillna({"radiator_variant_(str)": "None"}, inplace=True)   
+
     # Load the DoE High AMP Data
     #path = r"C:\dev\H175\03_stack\02_doe_data\01_p10_doe_basic_files\02_TV500106_750A\FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
     #DoE_data, _ = data_processing.load_high_amp_doe_data(path)
@@ -189,33 +192,33 @@ def analyze_data(_file_path1, saving=True):
     ############PLOT: Module Power Grid Plot
     print("###    Module Power Grid Plot    ###")
     plot_params_power_needs = {
-    'name': 'Module Power Balance',
+    'name': 'FCM Power Balance',
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
     'power_range' : None, 
     # Adjust labels for the secondary x-axis
-    'names': ["C & T el. (+)", "Turbine (-)", "Reci. Pump (+)", "Coolant Pump (+)", "Stack (-)"],   
+    'names': ["C & T el. (-)", "Reci. Pump (-)", "Cool. Pump (-)", "Rad. Drag (-)", "Stack (+)",],   
     # List of pd column names of data for components which will be considered.
     'components' :  ["power_constraint_(kW)",
                   "current_(A)",
-                  "compressor_single_assembly_electrical_power_(kW)",	
-                  "turbine_shaft_power_(kW)",	
+                  "compressor_total_electrical_power_(kW)",
                   "recirculation_pump_power_(kW)",	
                   "coolant_pump_power_(kW)",	
-                  "stack_power_(kW)"]
+                  "radiator_drag_power_(kW)",
+                  "stack_power_(kW)",]
     }      
     plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ############PLOT: System Heat Flux Grid Plot 
-    print("###    System Heat Flux Grid Plot    ###")
+    print("###    Modukle Heat Flux Grid Plot    ###")
     plot_params_power_needs_heatflux = {
-    'name': 'System Heat Fluxes',
+    'name': 'FCM Heat Flux Balance',
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
     'power_range' : None,
-    'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (*)", "Radiator (+)"],   
+    'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (/)", "Radiator (+)"],   
     'components' :  ["power_constraint_(kW)",
                     "current_(A)",
                     'stack_heat_flux_(kW)',
@@ -450,7 +453,7 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_evaluate_radiator_models_consolidated_1\batch_run_evaluate_radiator_models_optimized_parameters.csv"
+    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_evaluate_radiator_models_280kW_consolidated_1\batch_run_name_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
 
