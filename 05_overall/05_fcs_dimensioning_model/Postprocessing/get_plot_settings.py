@@ -134,6 +134,13 @@ def set_y_axis_power_grid(ax, power_range):
     ax.set_yticklabels([f'{power_range[i]} kW' for i in range(len(power_range))])
     ax.set_ylim(-0.5, len(y_tick_positions) * 2 - 0.5)
 
+def set_y_axis_power_grid_radiator_eval(ax, radiator_variants): 
+    y_tick_positions = np.arange(1, len(radiator_variants) * 2, 2) - 0.5  # Center y-ticks by shifting them down
+    ax.set_yticks(y_tick_positions)
+    #power_range = [20,50,80,125,150,175]
+    ax.set_yticklabels([f'{radiator_variants[i]}' for i in range(len(radiator_variants))])
+    ax.set_ylim(-0.5, len(y_tick_positions) * 2 - 0.5)
+
 
 def set_x_axis_power_grid(ax, df): 
     total_columns = df.shape[1] - 1 + (df.shape[1] - 2) // 2  # Adjusted number of columns with gaps
@@ -226,8 +233,6 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
                 
 
 
-
-
 def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, weighting = 0, eol_col='eol_(bool)', module_count = 1, tolerance=0.01):
     """
     Formats the DataFrame for plotting by separating components based on the eol_(bool) column.
@@ -247,7 +252,13 @@ def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, w
     if power_range is None:
         power_range = sorted(df['power_constraint_(kW)'].unique())
     #current = df["current_A (Value)"]
-    df = df[(df['flight_level_(100ft)'] == fl_set) & (df['tas_(kn)'] == tas) & (df['radiator_variant_(str)'] == rad) & (df['power_constraint_(kW)'].isin(power_range)) & (df['weighting_(-)'] == weighting)]
+    df = df[
+        (df['flight_level_(100ft)'] == fl_set) &
+        (df['tas_(kn)'] == tas) &
+        (df['radiator_variant_(str)'].isin(rad)) &
+        (df['power_constraint_(kW)'].isin(power_range)) &
+        (df['weighting_(-)'] == weighting)
+    ]
     
     for component in components:
         # Filter out the columns related to the component

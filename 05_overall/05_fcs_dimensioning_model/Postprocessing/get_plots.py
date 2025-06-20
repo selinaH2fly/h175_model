@@ -18,7 +18,7 @@ import parameters
 from get_plots_operating_parameters import plot_optimized_parameters
 from plot_pol_curves import plot_polarization_curves
 from plot_pol_curves_connected import plot_polarization_curves_bol_eol
-from plot_power_grid import plot_grid #annotate_boxes, format_data_for_plot, 
+from plot_power_grid import plot_grid, plot_grid_radiator_eval #annotate_boxes, format_data_for_plot, plot_grid_radiator_eval
 
 from plot_h2_supply_vs_systempower import plot_h2_supply_vs_systempower
 from plot_system_efficiency import plot_system_efficiency
@@ -116,7 +116,7 @@ def analyze_data(_file_path1, saving=True):
     weighting =        get_unique_values(df1, 'weighting_(-)')
     cellcounts =       get_unique_values(df1, 'cell_count_(-)')
     modulecounts =     get_unique_values(df1, 'module_count_(-)')
-    power_constraint = get_unique_values(df1, 'power_constraint_(kW)')
+    power_constraints = get_unique_values(df1, 'power_constraint_(kW)')
     true_airspeeds =    get_unique_values(df1, 'tas_(kn)')
     radiator_variants = get_unique_values(df1, 'radiator_variant_(str)')
 
@@ -138,7 +138,7 @@ def analyze_data(_file_path1, saving=True):
     'weightings': weighting,
     'cellcounts': cellcounts,
     'modulecounts': modulecounts, 
-    'power_constraint': power_constraint,
+    'power_constraints': power_constraints,
     'titles' : titles,
     'colors': [ "tab:blue", "tab:orange",  "tab:red"], 
     'markers': ["o", "v", "s"],
@@ -147,7 +147,6 @@ def analyze_data(_file_path1, saving=True):
     }
 
     change_show_plot_pipeline(params_general)
-
 
     ########Plot test:
     # print("###     h2_vs_mass    ###")
@@ -210,8 +209,15 @@ def analyze_data(_file_path1, saving=True):
     }      
     plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
+    ###########PLOT: Radiator Evaluation Power Grid Plot
+    print("###    Radiator Evaluation Power Grid Plot    ###")
+    
+    # Check if radiator variants are available
+    if len(radiator_variants) > 1:
+        plot_grid_radiator_eval(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
+    
     ############PLOT: System Heat Flux Grid Plot 
-    print("###    Modukle Heat Flux Grid Plot    ###")
+    print("###    Module Heat Flux Grid Plot    ###")
     plot_params_power_needs_heatflux = {
     'name': 'FCM Heat Flux Balance',
     'title': '', 
@@ -229,6 +235,7 @@ def analyze_data(_file_path1, saving=True):
     }
     plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
     #plot_power_needs(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
+    
     ###########PLOT: H2 supply
     print("###    H2 supply   ###") 
     plot_params_supply_vs_systempower = {
