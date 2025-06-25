@@ -247,11 +247,13 @@ def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, w
     Returns:
     - pd.DataFrame: A formatted DataFrame for plotting.
     """
+
     # Create an empty DataFrame to store formatted data
     formatted_df = pd.DataFrame()
     if power_range is None:
         power_range = sorted(df['power_constraint_(kW)'].unique())
-    #current = df["current_A (Value)"]
+
+    # Filter the DataFrame based on the provided parameters
     df = df[
         (df['flight_level_(100ft)'] == fl_set) &
         (df['tas_(kn)'] == tas) &
@@ -315,7 +317,17 @@ def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, w
     if 'radiator_heat_flux_(kW)_eol' in formatted_df.columns:
         formatted_df['radiator_heat_flux_(kW)_eol'] /= module_count
 
-    return formatted_df.abs(), power_range
+    # Convert numeric columns to absolute values
+    formatted_df = formatted_df.abs()
+
+    # Provide the radiator variants information in the original DataFrame
+    # formatted_df['radiator_variant_(str)'] = df['radiator_variant_(str)'].unique()[0] if not df['radiator_variant_(str)'].empty else None
+    
+    # Return the radiator variants in the consistent order as the data in formatted_df
+    if 'radiator_variant_(str)' in df.columns:
+        radiator_variants = df['radiator_variant_(str)'].unique()
+
+    return formatted_df, power_range, radiator_variants
 
 
 

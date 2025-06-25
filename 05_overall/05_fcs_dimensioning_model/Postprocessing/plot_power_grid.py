@@ -34,7 +34,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True):
         for df1, title in zip(data, titles):
             
             #Formate the data to the needed formate:
-            df, power_range  = format_data_for_plot(df1, plot_params['components'], fl, tas, [rad], plot_params['power_range'], weighting, eol_col='eol_(bool)', module_count=module_count)
+            df, power_range, _  = format_data_for_plot(df1, plot_params['components'], fl, tas, [rad], plot_params['power_range'], weighting, eol_col='eol_(bool)', module_count=module_count)
             plot_params['power_range'] = power_range
             
             if df.empty:
@@ -91,10 +91,6 @@ def plot_grid_radiator_eval(plot_params, params_general, show_plot, saving=True)
     weightings = params_general['weightings']
     true_airspeeds = params_general['tas']
     radiator_variants = params_general['radiator_variants']
-    # Sort radiator_variants according to the specified order
-    radiator_order = ["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"]
-    radiator_variants = sorted(radiator_variants, key=lambda x: radiator_order.index(x) if x in radiator_order else len(radiator_order))
-    titles = params_general['titles']
     module_counts = params_general['modulecounts']
     power_constraints = params_general['power_constraints']
 
@@ -103,11 +99,11 @@ def plot_grid_radiator_eval(plot_params, params_general, show_plot, saving=True)
         for df1 in zip(data):
 
             #Formate the data to the needed format
-            df, _  = format_data_for_plot(df1[0], plot_params['components'], fl, tas, radiator_variants, [power_constraint], weighting, eol_col='eol_(bool)', module_count=module_count)
+            df, _, radiator_order_get  = format_data_for_plot(df1[0], plot_params['components'], fl, tas, radiator_variants, [power_constraint], weighting, eol_col='eol_(bool)', module_count=module_count)
             
-            # Sort df according to the specified radiator variant order
-            radiator_order = ["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"]
-            
+            # Sort df according to the specified radiator variant order; TODO: TBD
+            radiator_order_set = ["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"]
+          
             if df.empty:
                 print(f"No data available for Component Powers {title} at FL {fl} or for weighting {weighting}. Skipping plot.")
                 continue  # Skip plotting if no data exists
@@ -119,7 +115,7 @@ def plot_grid_radiator_eval(plot_params, params_general, show_plot, saving=True)
             norm, cmap = create_colormap_power_grid(plot_params['vmin'], plot_params['vmax'])
 
             # Adjust y-ticks to be centered on the colored boxes
-            set_y_axis_power_grid_radiator_eval(ax, radiator_variants)
+            set_y_axis_power_grid_radiator_eval(ax, radiator_order_get)
 
             # Plot each cell with a gap between every second column
             create_cells_power_grid(df, ax, cmap, norm)
@@ -139,7 +135,7 @@ def plot_grid_radiator_eval(plot_params, params_general, show_plot, saving=True)
             ax.set_title(f"{title}", pad=30, loc='center', fontsize=14)
 
             # Create footnote text and insert it into the plot
-            footnote_text = f"FCM Equivalent Power Demand = {power_constraint/module_count} (kW), TAS = {tas} kn at FL{fl}\n$^*$Radiator Share per FCM"
+            footnote_text = f"FCM Equivalent Power Demand = {power_constraint/module_count} kW, TAS = {tas} kn at FL{fl}\n$^*$Radiator Share per FCM"
             ax.text(1.0, -0.08, footnote_text, ha='right', va='top', transform=ax.transAxes, fontsize=10)
 
             # Save and show the plot
