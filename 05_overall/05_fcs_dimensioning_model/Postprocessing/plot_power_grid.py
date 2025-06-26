@@ -100,13 +100,15 @@ def plot_grid_radiator_eval(plot_params, params_general, show_plot, saving=True)
 
             #Formate the data to the needed format
             df, _, radiator_order_get  = format_data_for_plot(df1[0], plot_params['components'], fl, tas, radiator_variants, [power_constraint], weighting, eol_col='eol_(bool)', module_count=module_count)
-            
-            # Sort df according to the specified radiator variant order; TODO: TBD
-            radiator_order_set = ["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"]
           
             if df.empty:
                 print(f"No data available for Component Powers {title} at FL {fl} or for weighting {weighting}. Skipping plot.")
                 continue  # Skip plotting if no data exists
+            
+            # Sort df according to the specified radiator variant order; TODO: TBD
+            radiator_order_set = ["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"]
+            radiator_order_get = [radiator_order_set.index(r) for r in radiator_order_get]
+            df = df.iloc[radiator_order_get, :]
 
             # Set up the figure and axis
             fig, ax = plt.subplots(figsize=(10, 8))
@@ -115,7 +117,7 @@ def plot_grid_radiator_eval(plot_params, params_general, show_plot, saving=True)
             norm, cmap = create_colormap_power_grid(plot_params['vmin'], plot_params['vmax'])
 
             # Adjust y-ticks to be centered on the colored boxes
-            set_y_axis_power_grid_radiator_eval(ax, radiator_order_get)
+            set_y_axis_power_grid_radiator_eval(ax, radiator_order_set)
 
             # Plot each cell with a gap between every second column
             create_cells_power_grid(df, ax, cmap, norm)
@@ -135,7 +137,7 @@ def plot_grid_radiator_eval(plot_params, params_general, show_plot, saving=True)
             ax.set_title(f"{title}", pad=30, loc='center', fontsize=14)
 
             # Create footnote text and insert it into the plot
-            footnote_text = f"FCM Equivalent Power Demand = {power_constraint/module_count} kW, TAS = {tas} kn at FL{fl}\n$^*$Radiator Share per FCM"
+            footnote_text = f"FCM Equivalent Power Demand = {power_constraint/module_count} kW, TAS = {tas} kn at FL{fl}\n$^*$Radiator Share per FCM ({module_count} FCMs in FCS)"
             ax.text(1.0, -0.08, footnote_text, ha='right', va='top', transform=ax.transAxes, fontsize=10)
 
             # Save and show the plot

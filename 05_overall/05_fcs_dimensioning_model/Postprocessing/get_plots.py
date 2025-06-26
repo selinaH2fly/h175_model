@@ -112,13 +112,13 @@ def analyze_data(_file_path1, saving=True):
         return
 
     # get flight level, weighting, cellcounts from csv
-    fl_set =           get_unique_values(df1, 'flight_level_(100ft)')
-    weighting =        get_unique_values(df1, 'weighting_(-)')
-    cellcounts =       get_unique_values(df1, 'cell_count_(-)')
-    modulecounts =     get_unique_values(df1, 'module_count_(-)')
-    power_constraints = get_unique_values(df1, 'power_constraint_(kW)')
-    true_airspeeds =    get_unique_values(df1, 'tas_(kn)')
-    radiator_variants = get_unique_values(df1, 'radiator_variant_(str)')
+    fl_set              = get_unique_values(df1, 'flight_level_(100ft)')
+    weighting           = get_unique_values(df1, 'weighting_(-)')
+    cellcounts          = get_unique_values(df1, 'cell_count_(-)')
+    modulecounts        = get_unique_values(df1, 'module_count_(-)')
+    power_constraints   = get_unique_values(df1, 'power_constraint_(kW)')
+    true_airspeeds      = get_unique_values(df1, 'tas_(kn)')
+    radiator_variants   = get_unique_values(df1, 'radiator_variant_(str)')
 
     # Split the data
     data = split_data_based_on_cell_count(df1)
