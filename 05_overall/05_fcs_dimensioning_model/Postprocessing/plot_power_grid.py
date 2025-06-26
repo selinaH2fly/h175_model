@@ -71,7 +71,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True):
             ax.set_title(f"{title}", pad=30, loc='center', fontsize=14)
 
             # Create footnote text and insert it into the plot
-            footnote_text = f"TAS = {tas} kn at FL{fl}, Radiator Variant: {rad}\n$^*$Radiator Share per FCM"
+            footnote_text = f"TAS = {tas} kn at FL{fl}, Radiator Variant: {rad}\n$^*$Radiator Share per FCM ({module_count} FCMs in FCS)"
             ax.text(1.0, -0.08, footnote_text, ha='right', va='top', transform=ax.transAxes, fontsize=10)
         
             # Save and show the plot

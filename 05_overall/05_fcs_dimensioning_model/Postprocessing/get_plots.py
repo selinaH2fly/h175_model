@@ -210,10 +210,10 @@ def analyze_data(_file_path1, saving=True):
     plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: Radiator Evaluation Power Grid Plot
-    print("###    Radiator Evaluation Power Grid Plot    ###")
     
     # Check if radiator variants are available
     if len(radiator_variants) > 1:
+        print("###    Radiator Evaluation Power Grid Plot    ###")
         plot_grid_radiator_eval(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ############PLOT: System Heat Flux Grid Plot 
@@ -233,8 +233,14 @@ def analyze_data(_file_path1, saving=True):
                     'evaporator_heat_flux_(kW)',
                     'radiator_heat_flux_(kW)',]
     }
-    plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
-    #plot_power_needs(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
+    plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)
+
+    ###########PLOT: Radiator Evaluation Heat Flux Grid Plot
+    
+    # Check if radiator variants are available
+    if len(radiator_variants) > 1:
+        print("###    Radiator Evaluation Heat Flux Grid Plot    ###")
+        plot_grid_radiator_eval(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: H2 supply
     print("###    H2 supply   ###") 
