@@ -19,7 +19,6 @@ from get_plots_operating_parameters import plot_optimized_parameters
 from plot_pol_curves import plot_polarization_curves
 from plot_pol_curves_connected import plot_polarization_curves_bol_eol
 from plot_power_grid import plot_grid
-from plot_temperature_grid import plot_temp_grid
 
 from plot_h2_supply_vs_systempower import plot_h2_supply_vs_systempower
 from plot_system_efficiency import plot_system_efficiency
@@ -208,14 +207,14 @@ def analyze_data(_file_path1, saving=True):
                   "radiator_drag_power_(kW)",
                   "stack_power_(kW)",]
     }      
-    # plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
+    plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
     ###########PLOT: Radiator Evaluation Power Grid Plot
     
     # Check if radiator variants are available
     if len(radiator_variants) > 1:
         print("###    Radiator Evaluation Power Grid Plot    ###")
-        # plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
+        plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
     
     ############PLOT: System Heat Flux Grid Plot 
     print("###    Module Heat Flux Grid Plot    ###")
@@ -234,33 +233,32 @@ def analyze_data(_file_path1, saving=True):
                     'evaporator_heat_flux_(kW)',
                     'radiator_heat_flux_(kW)',]
     }
-    # plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)
+    plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)
 
     ###########PLOT: Radiator Evaluation Heat Flux Grid Plot
     
     # Check if radiator variants are available
     if len(radiator_variants) > 1:
         print("###    Radiator Evaluation Heat Flux Grid Plot    ###")
-        # plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
+        plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
 
-    ############PLOT: Temperature Grid Plot
-    print("###    Temperature Grid Plot    ###")
-    plot_params_temperature = {
-        'name': 'FCM Coolant Temperature',
+    ############PLOT: Coolant Temp Grid Plot
+    if len(radiator_variants) > 1: 
+        print("###    Coolant Temp. Grid Plot    ###")
+        plot_params_coolant_temp_eval = {
+        'name': 'Coolant Temp. Evaluation',
         'title': '', 
-        'vmin': 50,   # Minimum temperature in °C
-        'vmax': 120,  # Maximum temperature in °C
-        'components': [
-            "power_constraint_(kW)",
-            "temp_coolant_inlet_(C)",      # This should match your actual column names
-            "temp_coolant_outlet_(C)"      # This should match your actual column names
-        ]
-    }
-
-    # Check if radiator variants are available
-    if len(radiator_variants) > 1:
-        plot_temp_grid(plot_params_temperature, params_general, show_plot=params_general['show_plot'], saving=saving)
-        
+        'vmin' : 60, 
+        'vmax' : 90, 
+        'power_range' : None,
+        'names': ["Coolant Inlet Temp. (°C)", "Coolant Outlet Temp. (°C)"],
+        'components' :  ["power_constraint_(kW)",
+                        "current_(A)",
+                        'temp_coolant_inlet_(C)',
+                        'temp_coolant_outlet_(C)',]
+        }
+        plot_grid(plot_params_coolant_temp_eval, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
+   
     ###########PLOT: H2 supply
     print("###    H2 supply   ###") 
     plot_params_supply_vs_systempower = {

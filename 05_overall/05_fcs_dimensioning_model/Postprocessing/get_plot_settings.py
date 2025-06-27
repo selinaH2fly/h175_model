@@ -117,14 +117,19 @@ def handles_lables_for_legends(handles, labels, scatter, title, label_suffix, li
 
 
 #####Power Grid
-def create_colormap_power_grid(vmin, vmax): 
+def create_colormap_power_grid(vmin, vmax, is_temperature_plot=False): 
         cmap = plt.cm.coolwarm
-        norm = mcolors.LogNorm(vmin=vmin, vmax=vmax)  # Logarithmic normalization
-        return norm, cmap
+        if is_temperature_plot:
+            label = 'Temperature (°C)'
+            norm = mcolors.Normalize(vmin=vmin, vmax=vmax)
+        else:
+            label = 'Power (kW)'            
+            norm = mcolors.LogNorm(vmin=vmin, vmax=vmax)  # Logarithmic normalization
+        return norm, cmap, label
 
-def add_colorbar_power_grid(fig, norm, cmap, ax): 
+def add_colorbar_power_grid(fig, norm, cmap, ax, label='Power (kW)'): 
         cbar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax)
-        cbar.set_label('Power (kW)')
+        cbar.set_label(label)
         return cbar
 
 def set_y_axis_power_grid(ax, power_range): 

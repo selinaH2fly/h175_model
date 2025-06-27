@@ -72,11 +72,15 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
                 
                 power_constraint = None  # Not used in regular grid plot
 
+        # Check if temperature components are being plotted
+        temp_components = ['temp_coolant_inlet_(C)', 'temp_coolant_outlet_(C)']
+        is_temperature_plot = any(comp in plot_params['components'] for comp in temp_components)
+        
         # Set up the figure and axis
         fig, ax = plt.subplots(figsize=(10, 8))
     
         # Define the colormap and normalization
-        norm, cmap = create_colormap_power_grid(plot_params['vmin'], plot_params['vmax'])
+        norm, cmap, colorbar_label = create_colormap_power_grid(plot_params['vmin'], plot_params['vmax'], is_temperature_plot)
 
         # Adjust y-ticks to be centered on the colored boxes
         if radiator_eval:
@@ -94,21 +98,21 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
         ax2.set_xticklabels([col.replace(' Power (kW)_bol', '').replace(' Power (kW)_eol', '') for col in df.columns[1::2]])
         ax2.set_xticklabels(plot_params['names'])
         
-        # Add colorbar
-        add_colorbar_power_grid(fig, norm, cmap, ax)
+        add_colorbar_power_grid(fig, norm, cmap, ax, label=colorbar_label)
 
-        # Set the title centered between the colored boxes
-        plot_title = f"{plot_params['name']} (kW)"
-        ax.set_title(f"{plot_title}", pad=30, loc='center', fontsize=14)
-
-        # Create footnote text and insert it into the plot
+        # Create footnote text and plot title
+        plot_title = f"{plot_params['name']}"
         if radiator_eval:
-            footnote_text = f"FCM Equivalent Power Demand = {power_constraint/module_count} kW, TAS = {tas} kn at FL{fl}\n$^*$Radiator Share per FCM ({module_count} FCMs in FCS)"
+            if is_temperature_plot:
+                footnote_text = f"FCS Equivalent Power Demand = {power_constraint:.0f} kW, TAS = {tas} kn at FL{fl}"
+            else:
+                footnote_text = f"FCM Equivalent Power Demand = {power_constraint/module_count:.0f} kW, TAS = {tas} kn at FL{fl}\n$^*$Radiator Share per FCM ({module_count} FCMs in FCS)"
             filename = f"{plot_params['name']}_tas{tas}_fl{fl}_weighting{weighting}.png"
         else:
             footnote_text = f"TAS = {tas} kn at FL{fl}, Radiator Variant: {rad}\n$^*$Radiator Share per FCM ({module_count} FCMs in FCS)"
             filename = f"{plot_params['name']}_tas{tas}_fl{fl}_{rad}_weighting{weighting}.png"
-        
+
+        ax.set_title(f"{plot_title}", pad=30, loc='center', fontsize=14)
         ax.text(1.0, -0.08, footnote_text, ha='right', va='top', transform=ax.transAxes, fontsize=10)
     
         # Save and show the plot
