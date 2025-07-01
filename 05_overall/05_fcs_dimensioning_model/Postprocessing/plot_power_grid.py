@@ -39,7 +39,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
             weighting, fl, tas, module_count, power_constraint = params_tuple
             data_iterator = zip(data) #TODO: Do we need zip(data)? 
             for df1 in data_iterator:
-                df, _, radiator_order_get = format_data_for_plot(
+                df, _ = format_data_for_plot(
                     df1[0], plot_params['components'], fl, tas, radiator_variants, 
                     [power_constraint], weighting, eol_col='eol_(bool)', module_count=module_count
                 )
@@ -60,7 +60,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
             weighting, fl, tas, rad, module_count = params_tuple
             data_iterator = zip(data, titles) #TODO: Do we need zip(data)? 
             for df1, title in data_iterator:
-                df, power_range, _ = format_data_for_plot(
+                df, power_range = format_data_for_plot(
                     df1, plot_params['components'], fl, tas, [rad], 
                     plot_params['power_range'], weighting, eol_col='eol_(bool)', module_count=module_count
                 )
@@ -78,6 +78,9 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
         
         # Set up the figure and axis
         fig, ax = plt.subplots(figsize=(10, 8))
+
+        # Discard radiator_variant columns from the dataframe
+        df_plot = df.drop(columns=[col for col in df.columns if 'radiator_variant' in col], errors='ignore')
     
         # Define the colormap and normalization
         norm, cmap, colorbar_label = create_colormap_power_grid(plot_params['vmin'], plot_params['vmax'], is_temperature_plot)
@@ -89,13 +92,13 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
             set_y_axis_power_grid(ax, plot_params['power_range']/module_count)
 
         # Plot each cell with a gap between every second column
-        create_cells_power_grid(df, ax, cmap, norm)
-        annotate_boxes(ax, df, cell_width=1, cell_height=2)
+        create_cells_power_grid(df_plot, ax, cmap, norm)
+        annotate_boxes(ax, df_plot, cell_width=1, cell_height=2)
         
         # Adjust xlim to ensure the first cell is fully inside the plot
-        set_x_axis_power_grid(ax, df)
-        ax2 = create_second_x_axis_power_grid(ax, df)
-        ax2.set_xticklabels([col.replace(' Power (kW)_bol', '').replace(' Power (kW)_eol', '') for col in df.columns[1::2]])
+        set_x_axis_power_grid(ax, df_plot)
+        ax2 = create_second_x_axis_power_grid(ax, df_plot)
+        ax2.set_xticklabels([col.replace(' Power (kW)_bol', '').replace(' Power (kW)_eol', '') for col in df_plot.columns[1::2]])
         ax2.set_xticklabels(plot_params['names'])
         
         add_colorbar_power_grid(fig, norm, cmap, ax, label=colorbar_label)

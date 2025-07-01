@@ -174,7 +174,8 @@ def create_cells_power_grid(df, ax, cmap, norm):
         for j in range(df.shape[1] - 1):
             col_pos = j + (j // 2)  # Calculate position with gaps after every second column
             cell_value = df.iloc[i, j + 1]
-            if not pd.isna(cell_value):  # Check if the cell value is NaN
+            # Check if the cell value is numeric and not NaN
+            if isinstance(cell_value, (int, float)) or pd.isna(cell_value):
                 y_pos = i * 2  # This matches the actual index directly without inverting
                 ax.imshow([[cell_value]], aspect='auto', cmap=cmap, norm=norm,
                             extent=[col_pos, col_pos + 1, y_pos, y_pos + 1])
@@ -198,7 +199,7 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
             # Get the cell value and handle NaN values
             cell_value = df.iloc[i, j + 1]
             
-            if not pd.isna(cell_value):
+            if isinstance(cell_value, (int, float)) and not pd.isna(cell_value):
                 # Round the value to the nearest integer
                 cell_value = round(cell_value)
                 if cell_value == 0: #<= cell_value <= 0.99:
@@ -292,9 +293,9 @@ def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, w
     #     eol_exceeds_threshold = formatted_df['current_(A)_eol'] > current_threshold_A
 
     # Set all component power values to NaN if their corresponding current exceeds the threshold
-    for component in components:
-        bol_col = f'{component}_bol'
-        eol_col = f'{component}_eol'
+    # for component in components:
+    #     bol_col = f'{component}_bol'
+    #     eol_col = f'{component}_eol'
 
         # if bol_col in formatted_df.columns:
         #     formatted_df.loc[bol_exceeds_threshold, bol_col] = np.nan
@@ -322,13 +323,20 @@ def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, w
         formatted_df['radiator_heat_flux_(kW)_eol'] /= module_count
 
     # Convert numeric columns to absolute values
-    formatted_df = formatted_df.abs()
-    
-    # Return the radiator variants in the consistent order as the data in formatted_df
-    if 'radiator_variant_(str)' in df.columns:
-        radiator_variants = df['radiator_variant_(str)'].unique()
+    numeric_columns = formatted_df.select_dtypes(include=[np.number]).columns
+    for col in numeric_columns:
+        formatted_df[col] = formatted_df[col].abs()
 
-    return formatted_df, power_range, radiator_variants
+    
+    # # Return the radiator variants in the consistent order as the data in formatted_df
+    # if 'radiator_variant_(str)' in df.columns:
+    #     radiator_variants = df['radiator_variant_(str)'].unique()
+
+    # Include the radiator variants in the formatted DataFrame
+    # formatted_df['radiator_variant_(str)'] = df['radiator_variant_(str)']
+
+
+    return formatted_df, power_range
 
 
 

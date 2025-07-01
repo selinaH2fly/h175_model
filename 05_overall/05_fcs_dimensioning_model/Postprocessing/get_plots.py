@@ -207,6 +207,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     # List of pd column names of data for components which will be considered.
     'components' :  ["power_constraint_(kW)",
                   "current_(A)",
+                  "radiator_variant_(str)",
                   "compressor_total_electrical_power_(kW)",
                   "recirculation_pump_power_(kW)",	
                   "coolant_pump_power_(kW)",	
@@ -233,6 +234,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (/)", "Radiator (-)"],   
     'components' :  ["power_constraint_(kW)",
                     "current_(A)",
+                    "radiator_variant_(str)",
                     'stack_heat_flux_(kW)',
                     'intercooler_heat_flux_(kW)',
                     'evaporator_heat_flux_(kW)',
@@ -260,6 +262,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
         'names': ["Coolant Inlet Temp. (°C)", "Coolant Outlet Temp. (°C)"],
         'components' :  ["power_constraint_(kW)",
                         "current_(A)",
+                        "radiator_variant_(str)",
                         'temp_coolant_inlet_(C)',
                         'temp_coolant_outlet_(C)',]
         }
