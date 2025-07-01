@@ -17,7 +17,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 500              # maximum number of iterations
+        self.maxiter = 700              # maximum number of iterations
         self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
         self.recombination = 0.8        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
