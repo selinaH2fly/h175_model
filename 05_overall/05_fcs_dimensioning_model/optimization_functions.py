@@ -416,10 +416,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         evaporator.heat_flux_W = evaporator_heat_flux_W
 
         # %% Radiator
-        radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W) * fuel_cell_module_count
+        radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W) * fuel_cell_module_count # Note that evaporator_heat_flux_W is negative, already: rad = stack + ic - |evap|
         radiator_heat_flux_W = radiator.thermal_power_W
         radiator.coolant_temperature_in_K = stack.temp_coolant_out_K
-        radiator_mass_kg = radiator.calculate_mass() * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asapissimo
+        radiator_mass_kg = radiator.calculate_mass() * 2 # Suggestion from Chris as safety factor for mass TODO: remove this asapissimo
         radiator_drag_power_W = radiator.calculate_drag_power(true_airspeed_m_s=convert(true_airspeed_kn, 'kn', 'm_s'), ambient_temperature_K=ambient_temperature_K, air_density_kg_m3=ambient_density_kg_m3)
 
         # %% Tank:
