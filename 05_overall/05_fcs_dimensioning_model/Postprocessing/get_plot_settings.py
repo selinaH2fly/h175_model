@@ -220,8 +220,9 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
                     
                     # Annotate the cell with the value
                     if df.columns[j + 1].endswith('radiator_drag_power_(kW)_bol') or df.columns[j + 1].endswith('radiator_drag_power_(kW)_eol') \
-                        or df.columns[j + 1].endswith('radiator_heat_flux_(kW)_bol') or df.columns[j + 1].endswith('radiator_heat_flux_(kW)_eol'):
-                        # Add a footnote sign for radiator drag power
+                        or df.columns[j + 1].endswith('radiator_heat_flux_(kW)_bol') or df.columns[j + 1].endswith('radiator_heat_flux_(kW)_eol') \
+                            or df.columns[j + 1].endswith('evaporator_heat_flux_(kW)_eol') or df.columns[j + 1].endswith('evaporator_heat_flux_(kW)_bol'):
+                        # Add a footnote sign for radiator drag power, radiator heat flux and evaporator heat flux
                         ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2,
                                 str(f"{cell_value}$^*$"), color='black', ha='center', va='center')
                     else:

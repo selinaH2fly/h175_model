@@ -106,10 +106,10 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
             if is_temperature_plot:
                 footnote_text = f"FCS Equivalent Power Demand = {power_constraint:.0f} kW, TAS = {tas} kn at FL{fl}"
             else:
-                footnote_text = f"FCM Equivalent Power Demand = {power_constraint/module_count:.0f} kW, TAS = {tas} kn at FL{fl}\n$^*$Radiator Share per FCM ({module_count} FCMs in FCS)"
+                footnote_text = f"FCM Equivalent Power Demand = {power_constraint/module_count:.0f} kW, TAS = {tas} kn at FL{fl}\n$^*$Share per FCM ({module_count} FCMs in FCS)"
             filename = f"{plot_params['name']}_tas{tas}_fl{fl}_weighting{weighting}.png"
         else:
-            footnote_text = f"TAS = {tas} kn at FL{fl}, Radiator Variant: {rad}\n$^*$Radiator Share per FCM ({module_count} FCMs in FCS)"
+            footnote_text = f"TAS = {tas} kn at FL{fl}, Radiator Variant: {rad}\n$^*$Share per FCM ({module_count} FCMs in FCS)"
             filename = f"{plot_params['name']}_tas{tas}_fl{fl}_{rad}_weighting{weighting}.png"
 
         ax.set_title(f"{plot_title}", pad=30, loc='center', fontsize=14)
