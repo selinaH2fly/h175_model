@@ -224,13 +224,13 @@ def analyze_data(_file_path1, saving=True):
     'vmin' : 0.1, 
     'vmax' : 225, 
     'power_range' : None,
-    'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (/)", "Radiator (+)"],   
+    'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (/)", "Radiator (-)"],   
     'components' :  ["power_constraint_(kW)",
                     "current_(A)",
                     'stack_heat_flux_(kW)',
                     'intercooler_heat_flux_(kW)',
-                    'recuperator_heat_flux_(kW)',
                     'evaporator_heat_flux_(kW)',
+                    'recuperator_heat_flux_(kW)',
                     'radiator_heat_flux_(kW)',]
     }
     plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)
