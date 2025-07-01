@@ -238,7 +238,7 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
                 
 
 
-def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, weighting = 0, eol_col='eol_(bool)', module_count = 1, tolerance=0.01):
+def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, weighting = 0, eol_col='eol_(bool)', module_count = 1):
     """
     Formats the DataFrame for plotting by separating components based on the eol_(bool) column.
     Also checks if 'power_constraint_(kW)_bol' matches the stack power values within a tolerance and sets NaN if not.
@@ -324,9 +324,6 @@ def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, w
 
     # Convert numeric columns to absolute values
     formatted_df = formatted_df.abs()
-
-    # Provide the radiator variants information in the original DataFrame
-    # formatted_df['radiator_variant_(str)'] = df['radiator_variant_(str)'].unique()[0] if not df['radiator_variant_(str)'].empty else None
     
     # Return the radiator variants in the consistent order as the data in formatted_df
     if 'radiator_variant_(str)' in df.columns:
