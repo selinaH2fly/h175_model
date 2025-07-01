@@ -282,27 +282,25 @@ def format_data_for_plot(df, components, fl_set, tas, rad, power_range = None, w
         # Append to the formatted DataFrame
         formatted_df = pd.concat([formatted_df, df_false, df_true], axis=1)
 
-
     # Convert to numeric, coercing errors to NaN
     formatted_df['current_(A)_bol'] = pd.to_numeric(formatted_df['current_(A)_bol'], errors='coerce')
     formatted_df['current_(A)_eol'] = pd.to_numeric(formatted_df['current_(A)_eol'], errors='coerce')
     
-    current_caint = 600  # Threshold value for current
-
     # Identify rows where current exceeds threshold for BOL and EOL
-    bol_exceeds_threshold = formatted_df['current_(A)_bol'] > current_caint
-    eol_exceeds_threshold = formatted_df['current_(A)_eol'] > current_caint
+    # if current_threshold_A is not None:
+    #     bol_exceeds_threshold = formatted_df['current_(A)_bol'] > current_threshold_A
+    #     eol_exceeds_threshold = formatted_df['current_(A)_eol'] > current_threshold_A
 
     # Set all component power values to NaN if their corresponding current exceeds the threshold
     for component in components:
         bol_col = f'{component}_bol'
         eol_col = f'{component}_eol'
 
-        if bol_col in formatted_df.columns:
-            formatted_df.loc[bol_exceeds_threshold, bol_col] = np.nan
+        # if bol_col in formatted_df.columns:
+        #     formatted_df.loc[bol_exceeds_threshold, bol_col] = np.nan
 
-        if eol_col in formatted_df.columns:
-            formatted_df.loc[eol_exceeds_threshold, eol_col] = np.nan
+        # if eol_col in formatted_df.columns:
+        #     formatted_df.loc[eol_exceeds_threshold, eol_col] = np.nan
     
     
     # Drop columns that should not be in the final DataFrame

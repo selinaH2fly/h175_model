@@ -35,15 +35,21 @@ from plot_flex_xy import plot_flex_xy_graphs
 #%%  
 
 # Sort and prefilter and calc median of data
-def sort_prefilter_df(df):
+def sort_prefilter_df(df, current_threshold_A=None):
+
+    # filter columns
     df = df[df["converged_(bool)"] == True]
+    if current_threshold_A is not None:
+        df = df[df["current_(A)"] <= current_threshold_A]
     df = df.sort_values(by="power_constraint_(kW)",ascending=True)
-    #generate new columns:
+
+    # generate new columns
     df["pressure_cathode_out_(bara)"] = df["pressure_cathode_in_(bara)"] - df["cathode_pressure_drop_(bar)"]
     df["pressure_anode_out_(bara)"]   = df["pressure_anode_in_(bara)"] - df["anode_pressure_drop_(bar)"]    
     df["pressure_Ain_Cout_(bara)"]    = df["pressure_anode_in_(bara)"] - df["pressure_cathode_out_(bara)"]
     df["pressure_Aout_Cin_(bara)"]    = df["pressure_anode_out_(bara)"] - df["pressure_cathode_in_(bara)"]
     
+    # group columns and calculate median
     group_columns = ["power_constraint_(kW)", "module_count_(-)", "cell_count_(-)", "flight_level_(100ft)", "tas_(kn)", "eol_(bool)", "weighting_(-)", "radiator_variant_(str)"]
     return df.groupby(group_columns).median().reset_index()
 
@@ -69,7 +75,7 @@ def change_show_plot_pipeline(dict):
     if show_plot_env is not None:
           dict.update({'show_plot': False})
         
-def analyze_data(_file_path1, saving=True):
+def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     
     # Load the CSV file into a DataFrame
     df1 = pd.read_csv(_file_path1)
@@ -105,7 +111,7 @@ def analyze_data(_file_path1, saving=True):
     #     df1[col] = df1[col].str.strip().map({'True': True, 'False': False})
     
     # Sort and prefilter data
-    df1 = sort_prefilter_df(df1)
+    df1 = sort_prefilter_df(df1, current_threshold_A=current_threshold_A)
 
     if check_empty_df(df1): 
         print("df is empty after prefilter, skip plotting")
@@ -486,12 +492,12 @@ if __name__ == "__main__":
     default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_evaluate_radiator_models_280kW_consolidated_1\batch_run_name_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
-
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
+    parser.add_argument("-t", "--threshold", type=float, default=None, help="Current threshold for filtering data (default: None, no filtering)")
     args = parser.parse_args()
     
     # Convert 'True'/'False' string to boolean
     saving = args.saving == "True"#"True"
     
     # Run analyze_data as an example if the script is called directly
-    analyze_data(args.filepath, saving)
+    analyze_data(args.filepath, saving, args.threshold)
