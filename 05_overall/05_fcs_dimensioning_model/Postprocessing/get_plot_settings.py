@@ -202,7 +202,7 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
                 # Round the value to the nearest integer
                 cell_value = round(cell_value)
                 if cell_value == 0: #<= cell_value <= 0.99:
-                    # in case of radiator drag power, show "-" instead of "< 1"
+                    # in case of radiator drag power, show "-" instead of "< 1" since it means that the radiator drag is not considered
                     if df.columns[j + 1].endswith('radiator_drag_power_(kW)_bol') or df.columns[j + 1].endswith('radiator_drag_power_(kW)_eol'):
                         # Annotate the cell with "-"
                         ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 

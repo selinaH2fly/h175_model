@@ -37,7 +37,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
     for params_tuple in iteration_params:
         if radiator_eval:
             weighting, fl, tas, module_count, power_constraint = params_tuple
-            data_iterator = zip(data) #TODO: Why do we need zip(data) here? 
+            data_iterator = zip(data) #TODO: Do we need zip(data)? 
             for df1 in data_iterator:
                 df, _, radiator_order_get = format_data_for_plot(
                     df1[0], plot_params['components'], fl, tas, radiator_variants, 
@@ -58,7 +58,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
                 
         else:
             weighting, fl, tas, rad, module_count = params_tuple
-            data_iterator = zip(data, titles) #TODO: Why do we need zip(data) here? 
+            data_iterator = zip(data, titles) #TODO: Do we need zip(data)? 
             for df1, title in data_iterator:
                 df, power_range, _ = format_data_for_plot(
                     df1, plot_params['components'], fl, tas, [rad], 
