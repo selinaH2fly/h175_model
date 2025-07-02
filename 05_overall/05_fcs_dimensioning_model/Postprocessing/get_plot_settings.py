@@ -179,6 +179,21 @@ def create_cells_power_grid(df, ax, cmap, norm):
                 y_pos = i * 2  # This matches the actual index directly without inverting
                 ax.imshow([[cell_value]], aspect='auto', cmap=cmap, norm=norm,
                             extent=[col_pos, col_pos + 1, y_pos, y_pos + 1])
+                
+def create_cells_radiator_eval(df, ax, cmap, norm, eol=False): 
+    for i in range(len(df)):
+        for j in range((df.shape[1] - 1)//2):
+            if eol:
+                col_pos = 3*j + 1
+                cell_value = df.iloc[i, 2*j + 2]
+            else:
+                col_pos = 3*j
+                cell_value = df.iloc[i, 2*j + 1]    
+            # Check if the cell value is numeric and not NaN
+            if isinstance(cell_value, (int, float)) or pd.isna(cell_value):
+                y_pos = i * 2  # This matches the actual index directly without inverting
+                ax.imshow([[cell_value]], aspect='auto', cmap=cmap, norm=norm,
+                            extent=[col_pos, col_pos + 1, y_pos, y_pos + 1])
 
 
 
@@ -223,6 +238,65 @@ def annotate_boxes(ax, df, cell_width=1, cell_height=2):
                     if df.columns[j + 1].endswith('radiator_drag_power_(kW)_bol') or df.columns[j + 1].endswith('radiator_drag_power_(kW)_eol') \
                         or df.columns[j + 1].endswith('radiator_heat_flux_(kW)_bol') or df.columns[j + 1].endswith('radiator_heat_flux_(kW)_eol') \
                             or df.columns[j + 1].endswith('evaporator_heat_flux_(kW)_eol') or df.columns[j + 1].endswith('evaporator_heat_flux_(kW)_bol'):
+                        # Add a footnote sign for radiator drag power, radiator heat flux and evaporator heat flux
+                        ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2,
+                                str(f"{cell_value}$^*$"), color='black', ha='center', va='center')
+                    else:
+                        ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2,
+                                str(cell_value), color='black', ha='center', va='center')
+
+            else:
+                # if it is NaN make it an X
+                cell_value = "X"
+                
+                # Annotate the cell with the value
+                ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
+                        str(cell_value), color='black', ha='center', va='center')
+                
+def annotate_boxes_radiator_eval(ax, df, cell_width=1, cell_height=2, eol=False):
+    """
+    Annotates each cell in the plot with its corresponding value, taking into account the gaps between columns.
+    - ax: plt ax object of the plot (eg for 400 cells)
+    - df: data of the plot (eg for 400 cells)
+    - cell_width: int, size of the cell width
+    - cell_height: int, size of the cell height
+    """
+    for i in range(len(df)):
+        for j in range((df.shape[1] - 1)//2):
+
+            if eol:
+                col_pos = 3*j + 1
+                cell_value = df.iloc[i, 2*j + 2]
+            else:
+                col_pos = 3*j
+                cell_value = df.iloc[i, 2*j + 1]
+
+            y_pos = i * cell_height-0.5  # Y position for each row
+            
+            if isinstance(cell_value, (int, float)) and not pd.isna(cell_value):
+                # Round the value to the nearest integer
+                cell_value = round(cell_value)
+                if cell_value == 0: #<= cell_value <= 0.99:
+                    # in case of radiator drag power, show "-" instead of "< 1" since it means that the radiator drag is not considered
+                    if df.columns[2*j + 1].endswith('radiator_drag_power_(kW)_bol') or df.columns[2*j + 2].endswith('radiator_drag_power_(kW)_eol'):
+                        # Annotate the cell with "-"
+                        ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
+                                str("-"), color='black', ha='center', va='center')
+                    else:
+                        # Annotate the cell with "< 1"
+                        ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
+                                str("< 1"), color='black', ha='center', va='center')
+                # elif cell_value == 0:
+                #     # Annotate the cell with "X"
+                #     ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2, 
+                #             str("X"), color='black', ha='center', va='center')
+                    
+                else:
+                    
+                    # Annotate the cell with the value
+                    if df.columns[2*j + 1].endswith('radiator_drag_power_(kW)_bol') or df.columns[2*j + 2].endswith('radiator_drag_power_(kW)_eol') \
+                        or df.columns[2*j + 1].endswith('radiator_heat_flux_(kW)_bol') or df.columns[2*j + 2].endswith('radiator_heat_flux_(kW)_eol') \
+                            or df.columns[2*j + 1].endswith('evaporator_heat_flux_(kW)_eol') or df.columns[2*j + 2].endswith('evaporator_heat_flux_(kW)_bol'):
                         # Add a footnote sign for radiator drag power, radiator heat flux and evaporator heat flux
                         ax.text(col_pos + cell_width / 2, y_pos + cell_height / 2,
                                 str(f"{cell_value}$^*$"), color='black', ha='center', va='center')

@@ -31,6 +31,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
     if radiator_eval:
         power_constraints = params_general['power_constraints']
         iteration_params = itertools.product(weightings, fl_set, true_airspeeds, module_counts, power_constraints)
+        radiator_order_set = ["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"]
     else:
         iteration_params = itertools.product(weightings, fl_set, true_airspeeds, radiator_variants, module_counts)
 
@@ -47,12 +48,7 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
                 if df.empty:
                     print(f"No data available for Component Powers at FL {fl} or for weighting {weighting}. Skipping plot.")
                     continue
-                
-                # Sort df according to the specified radiator variant order
-                radiator_order_set = ["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"]
-                radiator_order_get = [radiator_order_set.index(r) for r in radiator_order_get]
-                df = df.iloc[radiator_order_get, :]
-                
+
                 title = None  # No title needed for radiator eval
                 rad = None    # Not used in radiator eval
                 
@@ -87,13 +83,39 @@ def plot_grid(plot_params, params_general, show_plot, saving=True, radiator_eval
 
         # Adjust y-ticks to be centered on the colored boxes
         if radiator_eval:
-            set_y_axis_power_grid_radiator_eval(ax, radiator_order_set)
+            set_y_axis_power_grid_radiator_eval(ax, radiator_order_set) # TODO: Check if all radiator variants are present in the data
+
+            # Remove NaN and keep only variants present in radiator_order_set
+            valid_bol_variants = [v for v in radiator_order_set if v in df['radiator_variant_(str)_bol'].dropna().values]
+            valid_eol_variants = [v for v in radiator_order_set if v in df['radiator_variant_(str)_eol'].dropna().values]
+
+            # Create a mask for valid rows and sort according to radiator_order_set; TODO: This only works if there are no gaps in between the radiator variants
+            df_bol_sorted = (
+                df[df['radiator_variant_(str)_bol'].isin(valid_bol_variants)]
+                .set_index('radiator_variant_(str)_bol')
+                .loc[valid_bol_variants]
+                .reset_index()
+            )
+
+            df_eol_sorted = (
+                df[df['radiator_variant_(str)_eol'].isin(valid_eol_variants)]
+                .set_index('radiator_variant_(str)_eol')
+                .loc[valid_eol_variants]
+                .reset_index()
+            )
+            
+            create_cells_radiator_eval(df_bol_sorted.drop(columns=[col for col in df_bol_sorted.columns if 'radiator_variant' in col], errors='ignore'), ax, cmap, norm, eol=False)
+            create_cells_radiator_eval(df_eol_sorted.drop(columns=[col for col in df_eol_sorted.columns if 'radiator_variant' in col], errors='ignore'), ax, cmap, norm, eol=True)
+
+            annotate_boxes_radiator_eval(ax, df_bol_sorted.drop(columns=[col for col in df_bol_sorted.columns if 'radiator_variant' in col], errors='ignore'), cell_width=1, cell_height=2, eol=False)
+            annotate_boxes_radiator_eval(ax, df_eol_sorted.drop(columns=[col for col in df_eol_sorted.columns if 'radiator_variant' in col], errors='ignore'), cell_width=1, cell_height=2, eol=True)
+
+
         else:
             set_y_axis_power_grid(ax, plot_params['power_range']/module_count)
-
-        # Plot each cell with a gap between every second column
-        create_cells_power_grid(df_plot, ax, cmap, norm)
-        annotate_boxes(ax, df_plot, cell_width=1, cell_height=2)
+            create_cells_power_grid(df_plot, ax, cmap, norm)
+            annotate_boxes(ax, df_plot, cell_width=1, cell_height=2)
+        
         
         # Adjust xlim to ensure the first cell is fully inside the plot
         set_x_axis_power_grid(ax, df_plot)
