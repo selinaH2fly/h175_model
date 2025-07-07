@@ -100,6 +100,8 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     print(f"  {'A/C True Airspeed (kn):':<{label_width}}{f'{true_airspeed_kn}':>{value_width}}")
     print(f"  {'No. of FCMs in FCS:':<{label_width}}{f'{fuel_cell_module_count}':>{value_width}}")
     print(f"  {'FCM Cell Count:':<{label_width}}{f'{specified_cell_count}':>{value_width}}")
+    print(f"  {'Radiator Variant:':<{label_width}}{radiator_variant if radiator_variant is not None else 'None':>{value_width}}")
+    print(f"  {'Operation Mode:':<{label_width}}{'End of Life' if end_of_life else 'Nominal':>{value_width}}")
 
     # Print a header for results
     print("\n" + "=" * total_width)
@@ -117,8 +119,8 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     print(f"  {'FCS Hydrogen Supply Rate (g/s):':<{label_width}} {f'{results.system_hydrogen_supply_rate_g_s:.2f}':>{value_width}}")
     print(f"  {'FCS Efficiency (-):':<{label_width}} {f'{100*results.system_efficiency:.2f}':>{value_width}}")
     print(f"  {'Cell Voltage (V):':<{label_width}} {f'{results.cell_voltage_V:.2f}':>{value_width}}")
-    print(f"  {'Specific FCS Power (kW/kg):':<{label_width}} {f'{results.system_specific_power_kW_kg:.2f}':>{value_width}}")
-    print(f"  {'FCS Mass (kg):':<{label_width}} {f'{results.system_mass_kg:.2f}':>{value_width}}")
+    # print(f"  {'Specific FCS Power (kW/kg):':<{label_width}} {f'{results.system_specific_power_kW_kg:.2f}':>{value_width}}")
+    # print(f"  {'FCS Mass (kg):':<{label_width}} {f'{results.system_mass_kg:.2f}':>{value_width}}")
     print("=" * total_width)
 
     # Print the resultant power numbers on FCS level
@@ -178,7 +180,7 @@ if __name__ == '__main__':
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
-    parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="None", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
+    parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="High dp - Small Size", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
