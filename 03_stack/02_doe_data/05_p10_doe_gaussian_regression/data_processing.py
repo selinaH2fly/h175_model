@@ -162,10 +162,12 @@ def assign_input_and_target_data(dataframe, target, params_pyhsics, data):
             input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
         elif target == 'cell_voltage' and data == 'high_amp':
             target_data = df_dict['metis_CVM_Cell_Voltage_Mean']
-            input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
+            # input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
+            input_data_dict = voltage_input_data_dict_complete(df_dict, params_pyhsics)
         elif target == 'cell_voltage' and data == 'high_temp':
             target_data = df_dict['cell_voltage_mean']
-            input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
+            # input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
+            input_data_dict = voltage_input_data_dict_complete(df_dict, params_pyhsics)
         elif target == 'cathode_pressure_drop':
             target_data = [pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_cathode_inlet'], df_dict['pressure_cathode_outlet'])]
             input_data_dict = cathode_dp_input_data_dict(df_dict, params_pyhsics)        
@@ -208,20 +210,40 @@ def voltage_input_data_dict(df_dict, params_pyhsics):
 
     input_data_dict = {}
 
-    # "Best" features from the feature selection process for the voltage prediction (in consultation with Steffen P.)
+    # "Best" features from the feature selection process for the voltage prediction (in consultation with Steffen P. and Steffen F.)
     input_data_dict['current_A'] = df_dict['current']
     #input_data_dict['cathode_rh_in_perc'] = [calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])]
     input_data_dict['stoich_cathode_'] = df_dict['cathode_stoich']
-    input_data_dict['stoich_anode_'] = df_dict['anode_stoich']
-    input_data_dict['temperature_coolant_inlet_degC'] = df_dict['temp_coolant_inlet']
-    input_data_dict['temperature_coolant_diff_degC'] = [outlet - inlet for inlet, outlet in zip(df_dict['temp_coolant_inlet'], df_dict['temp_coolant_outlet'])]
-    #input_data_dict['temp_coolant_outlet_degC'] = df_dict['temp_coolant_outlet']
+    # input_data_dict['stoich_anode_'] = df_dict['anode_stoich']
+    # input_data_dict['temperature_coolant_inlet_degC'] = df_dict['temp_coolant_inlet']
+    # input_data_dict['temperature_coolant_diff_degC'] = [outlet - inlet for inlet, outlet in zip(df_dict['temp_coolant_inlet'], df_dict['temp_coolant_outlet'])]
+    input_data_dict['temp_coolant_outlet_degC'] = df_dict['temp_coolant_outlet']
     #input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
     #Only testing ... dew point temp
-    input_data_dict['dew_point_temperature_degC'] = df_dict['temp_cathode_dewpoint_gas']
+    input_data_dict['dew_point_cathode_degC'] = df_dict['temp_cathode_dewpoint_gas']
+    # input_data_dict['dew_point_anode_degC'] = df_dict['temp_anode_dewpoint_gas']
     #input_data_dict['temp_cathode_inlet_degC'] = df_dict['temp_cathode_inlet']
     input_data_dict['pressure_cathode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
     
+    return input_data_dict
+
+# Voltage modeling input data dict
+def voltage_input_data_dict_complete(df_dict, params_pyhsics):
+
+    input_data_dict = {}
+
+    # SteNo's choice of features for a complete information set for the voltage prediction
+    input_data_dict['current_A'] = df_dict['current']
+    input_data_dict['h2_concentration_anode_perc'] = df_dict['Anode_H2_Concentration'] if 'Anode_H2_Concentration' in df_dict else df_dict['concentration_anode_h2_set']
+    input_data_dict['stoich_anode_'] = df_dict['anode_stoich']
+    input_data_dict['stoich_cathode_'] = df_dict['cathode_stoich']
+    input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
+    input_data_dict['pressure_cathode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
+    input_data_dict['dew_point_anode_degC'] = df_dict['temp_anode_dewpoint_gas']
+    input_data_dict['dew_point_cathode_degC'] = df_dict['temp_cathode_dewpoint_gas']
+    input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet']
+    input_data_dict['temp_coolant_outlet_degC'] = df_dict['temp_coolant_outlet']
+
     return input_data_dict
 
 # Cathode pressure drop modeling input data dict
