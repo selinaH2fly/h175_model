@@ -43,8 +43,8 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
         print("----------Using HT Stack Model----------")
     elif _params_stack.stack_model == 'testing':
-        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_DPT_dT_noAnodePressure.pth"))
-        print("----------Using LT Stack Model without Anode pressure, DWT and dT----------")
+        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"))
+        print("----------Using Fully Informed Stack Model----------")
         feature_names = list(gpr_model_cell_voltage.feature_names)
         for i, feature in enumerate(feature_names):
             print(f"Feature {i}: {feature}")
