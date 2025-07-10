@@ -44,7 +44,7 @@ class Optimization_Parameters:
     - Input pressure bounds are ALWAYS specified in barg (gauge pressure)
     - The optimization functions automatically convert them to bara (absolute pressure)
     - All internal model calculations use bara
-    - Display functions convert back to barg for user-friendly output
+    - Display functions show bara to users (no conversion back to barg)
     """
     def __init__(self):
         _params_stack = Stack_Parameters()

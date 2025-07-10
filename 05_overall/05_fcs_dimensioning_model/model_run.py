@@ -95,25 +95,27 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
     
-    # Display bounds: Convert bara back to barg for user-friendly display
-    # Pressure Convention: Bounds are provided in barg, but optimization uses bara internally
+    # Display bounds and names in bara (absolute pressure) for user-friendly display
+    # Pressure Convention: Bounds are provided in barg, converted to bara during optimization,
+    # and displayed in bara to the user (no conversion back to barg)
     display_bounds = _params_optimization.optimization_bounds.copy()
     display_names = _params_optimization.optimization_bounds_names.copy()
     
-    # Convert pressure bounds back to barg for display (subtract ambient pressure)
+    # Convert pressure names from barg to bara for display (bounds are already converted during optimization)
+    # Also get ambient pressure for the conversion
     ambient_pressure_bar = convert(results.ambient_pressure_Pa, 'Pa', 'bar')
     
     for i, name in enumerate(display_names):
-        if name == "pressure_anode_in_bara":
-            # Convert back to barg for display
-            bara_bounds = display_bounds[i]
-            display_bounds[i] = (bara_bounds[0] - ambient_pressure_bar, bara_bounds[1] - ambient_pressure_bar)
-            display_names[i] = "pressure_anode_in_barg"
-        elif name == "pressure_cathode_in_bara":
-            # Convert back to barg for display
-            bara_bounds = display_bounds[i]
-            display_bounds[i] = (bara_bounds[0] - ambient_pressure_bar, bara_bounds[1] - ambient_pressure_bar)
-            display_names[i] = "pressure_cathode_in_barg"
+        if name == "pressure_anode_in_barg":
+            # Convert bounds from barg to bara and update name
+            barg_bounds = display_bounds[i]
+            display_bounds[i] = (barg_bounds[0] + ambient_pressure_bar, barg_bounds[1] + ambient_pressure_bar)
+            display_names[i] = "pressure_anode_in_bara"
+        elif name == "pressure_cathode_in_barg":
+            # Convert bounds from barg to bara and update name
+            barg_bounds = display_bounds[i]
+            display_bounds[i] = (barg_bounds[0] + ambient_pressure_bar, barg_bounds[1] + ambient_pressure_bar)
+            display_names[i] = "pressure_cathode_in_bara"
     
     for name, value, bound in zip(display_names, results.optimized_input, display_bounds):
         lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"

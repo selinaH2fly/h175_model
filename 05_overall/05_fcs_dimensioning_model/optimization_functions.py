@@ -20,7 +20,7 @@ This module follows a consistent pressure convention:
 2. PROCESSING: Optimization functions convert pressure bounds to bara (absolute pressure) 
    by adding ambient pressure and renaming variables from "*_barg" to "*_bara"
 3. INTERNAL: All model calculations and optimization use bara values
-4. DISPLAY: Output functions convert back to barg for user-friendly display
+4. DISPLAY: Output functions show bara values to users (no conversion back to barg)
 
 This ensures consistency across the entire optimization framework while maintaining
 intuitive input/output interfaces.
