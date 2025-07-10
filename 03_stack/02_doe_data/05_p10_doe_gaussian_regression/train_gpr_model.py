@@ -135,7 +135,7 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         'model_type': kernel                            
     }
 
-    torch.save(model_dict, f'gpr_model_{target}.pth')   
+    torch.save(model_dict, f'gpr_model_{target}_{data}.pth')   
 
     # Save the loss values and the corresponding iteration values to a dat file
     with open('loss_values.dat', 'w', newline='') as file:
