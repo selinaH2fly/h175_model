@@ -44,13 +44,13 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
         print("----------Using HT Stack Model----------")
     elif _params_stack.stack_model == 'testing':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"))
-        print("----------Using Fully Informed Stack Model----------")
+        print("----------Using Fully Informed Stack Model----------\n")
         feature_names = list(gpr_model_cell_voltage.feature_names)
         for i, feature in enumerate(feature_names):
             print(f"Feature {i}: {feature}")
         print("\n")
-        for i, optimized_var in enumerate(zip(_params_optimization.bounds_names,_params_optimization.bounds)):
-            print(f"Var to optimize {i}: {optimized_var}")
+        for i, optimized_var in enumerate(zip(_params_optimization.optimization_bounds_names, _params_optimization.optimization_bounds)):
+            print(f"Var. s.t. Optimization {i}: {optimized_var}")
         
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
@@ -94,10 +94,28 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
     print("\nOptimized Input Variables:")
-    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
-    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(results.ambient_pressure_Pa, 'Pa','bar')).tolist()
     
-    for name, value, bound in zip(_params_optimization.bounds_names, results.optimized_input, _params_optimization.bounds):
+    # Display bounds: Convert bara back to barg for user-friendly display
+    # Pressure Convention: Bounds are provided in barg, but optimization uses bara internally
+    display_bounds = _params_optimization.optimization_bounds.copy()
+    display_names = _params_optimization.optimization_bounds_names.copy()
+    
+    # Convert pressure bounds back to barg for display (subtract ambient pressure)
+    ambient_pressure_bar = convert(results.ambient_pressure_Pa, 'Pa', 'bar')
+    
+    for i, name in enumerate(display_names):
+        if name == "pressure_anode_in_bara":
+            # Convert back to barg for display
+            bara_bounds = display_bounds[i]
+            display_bounds[i] = (bara_bounds[0] - ambient_pressure_bar, bara_bounds[1] - ambient_pressure_bar)
+            display_names[i] = "pressure_anode_in_barg"
+        elif name == "pressure_cathode_in_bara":
+            # Convert back to barg for display
+            bara_bounds = display_bounds[i]
+            display_bounds[i] = (bara_bounds[0] - ambient_pressure_bar, bara_bounds[1] - ambient_pressure_bar)
+            display_names[i] = "pressure_cathode_in_barg"
+    
+    for name, value, bound in zip(display_names, results.optimized_input, display_bounds):
         lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"
         upper_bound_formatted = f"{bound[1]:.2f}" if abs(bound[1]) < 1e3 else f"{bound[1]:.1e}"
         print(f"  {name}: {value:.4f} (Bounds: [{lower_bound_formatted}, {upper_bound_formatted}])")

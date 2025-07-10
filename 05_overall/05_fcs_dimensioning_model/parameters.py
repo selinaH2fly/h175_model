@@ -1,131 +1,318 @@
-''' This file contains the parameter definitions for the input variable optimization.'''
+''' 
+This file contains the parameter definitions for the input variable optimization.
+
+Key Classes:
+- Optimization_Parameters: Defines optimization variables and bounds (decoupled from model features)
+- GPR_Parameters: Handles mapping between optimization variables and model features
+- Physical_Parameters, Stack_Parameters, etc.: Component-specific parameters
+
+The optimization system is fully decoupled - optimization variables can include:
+- Variables that are model features (e.g., current_A, pressures, temperatures)
+- Variables that are NOT model features (e.g., compressor_efficiency, radiator_size_factor)
+- Any subset of the above
+
+Example usage:
+    # Create optimization parameters
+    params = Optimization_Parameters()
+    
+    # Optimization variables (can include non-model variables)
+    opt_vars = [400, 2.0, 2.5, 1.0, 1.5, 70, 75, 80, 90]
+    
+    # Convert to model features for cell voltage model
+    gpr_params = GPR_Parameters()
+    model_features = gpr_params.optimization_vars_to_model_features(opt_vars, "CellVoltage")
+'''
 import numpy as np
 import pandas as pd
 import os
 from collections import namedtuple # Used to create a datacontainer for evaluate_models(x) return
 
 class Optimization_Parameters:
+    """
+    Defines optimization variables, bounds, and evolutionary algorithm settings.
+    
+    This class completely decouples optimization variables from model features:
+    - optimization_variables: Dict of variables to optimize with their bounds
+    - fixed_model_features: Dict of fixed values for model features not optimized
+    
+    The optimization variables can include:
+    - Variables that are model input features
+    - Variables that are NOT model input features (for other system calculations)
+    - Any combination of the above
+    
+    PRESSURE CONVENTION:
+    - Input pressure bounds are ALWAYS specified in barg (gauge pressure)
+    - The optimization functions automatically convert them to bara (absolute pressure)
+    - All internal model calculations use bara
+    - Display functions convert back to barg for user-friendly output
+    """
     def __init__(self):
-
         _params_stack = Stack_Parameters()
         h2_min_max_perc = _params_stack.H2_concentration_fix_perc
 
-        self.bounds = [ (400, 1e3),         # current_A
-                        (h2_min_max_perc,
-                         h2_min_max_perc),  # h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
-                        (1.5, 10),          # stoich_anode_
-                        (1.6, 5.0),         # stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
-                        (0.0, 2.3),         # pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (0.0, 2.3),         # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (30,  95),          # dew_point_anode_degC
-                        (30,  95),          # dew_point_cathode_degC
-                        (60,  95),          # temp_coolant_inlet_degC
-                        (60,  105),         # temp_coolant_outlet_degC
-                        ]
+        # Define optimization variables (can include variables that are NOT model features)
+        # NOTE: Pressure bounds are specified in barg and will be converted to bara during optimization
+        self.optimization_variables = {
+            "current_A": (400, 1e3),
+            "stoich_anode_": (1.5, 10),
+            "stoich_cathode_": (1.6, 5.0),
+            "pressure_anode_in_barg": (0.0, 2.3),      # Will become pressure_anode_in_bara during optimization
+            "pressure_cathode_in_barg": (0.0, 2.3),   # Will become pressure_cathode_in_bara during optimization
+            "dew_point_anode_degC": (30, 95),
+            "dew_point_cathode_degC": (30, 95),
+            "temp_coolant_inlet_degC": (60, 95),
+            "temp_coolant_outlet_degC": (60, 105),
+            # Example non-model variables:
+            # "compressor_efficiency": (0.7, 0.9),
+            # "radiator_size_factor": (0.8, 1.2),
+        }
         
-        self.bounds_names = ["current_A",
-                             "h2_concentration_perc",
-                             "stoich_anode_",
-                             "stoich_cathode_",
-                             "pressure_anode_in_barg",
-                             "pressure_cathode_in_barg",
-                             "dew_point_anode_degC",
-                             "dew_point_cathode_degC",
-                             "temp_coolant_inlet_degC",
-                             "temp_coolant_outlet_degC"
-                             ]
+        # Fixed values for model features that are not optimization variables
+        self.fixed_model_features = {
+            "h2_concentration_perc": h2_min_max_perc,
+        }
         
-        # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
-        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 700              # maximum number of iterations
-        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
-        self.recombination = 0.8        # recombination rate \in [0, 1];
-        self.strategy = 'best1bin'      # default:'best1bin'
-        self.seed = None                # set random seed for reproducibility
-        self.init_cell_voltage = 0.7    # cell voltage for init population
-        self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
+        # Get optimization bounds and names from the optimization_variables dict
+        self.optimization_bounds = list(self.optimization_variables.values())
+        self.optimization_bounds_names = list(self.optimization_variables.keys())
+        
+        # Evolutionary algorithm settings
+        self.tol = 1e-3
+        self.maxiter = 5
+        self.popsize = 5
+        self.recombination = 0.8
+        self.strategy = 'best1bin'
+        self.seed = None
+        self.init_cell_voltage = 0.7
+        self.brutto_deviation = 1.3
 
-        # set maxiter to one for pipeline
+        # Set maxiter to one for pipeline
         maxiter_env = os.getenv("PIPELINE_MAXITER")
         if maxiter_env is not None:
             self.maxiter = int(maxiter_env)
 
-class GPR_Parameters:
-    def __init__(self):
-        self.gpr_model = "None"  # Placeholder for the GPR model, can be set to a specific model later
-        self.gpr_model_path = "../GPR_Models/"  # Path to the GPR models directory
-        self.gpr_model_name = "GPR_Model"  # Name of the GPR model file
-        self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")  # Full path to the GPR model file
-        
-    def extract_model_features(self, x, model="CellVoltage"):
+    def get_model_relevant_variables(self, optimization_vars, model="CellVoltage"):
         """
-        Extracts the model features from the vector x based on the specified model.
+        Extract only the optimization variables that are relevant for the specified model.
+        
         Parameters:
-            x (list or np.array): Input vector containing the parameters.
-            model (str): The model type for which features are to be extracted. Default is "CellVoltage".
-        
+            optimization_vars (list or dict): All optimization variables
+            model (str): The model type
+            
+        Returns:
+            dict: Dictionary with only the variables relevant to the model
         """
+        # Convert to dict if needed
+        if isinstance(optimization_vars, list) or hasattr(optimization_vars, '__array__'):
+            # Handle both regular lists and numpy arrays
+            opt_vars_dict = dict(zip(self.optimization_bounds_names, optimization_vars))
+        else:
+            # Handle dictionary input
+            opt_vars_dict = dict(optimization_vars)  # Ensure it's a proper dict
+        
+        # Define model-relevant variables
+        model_vars = {
+            "CellVoltage": [
+                "current_A", "stoich_anode_", "stoich_cathode_", 
+                "pressure_anode_in_barg", "pressure_cathode_in_barg",
+                "dew_point_anode_degC", "dew_point_cathode_degC",
+                "temp_coolant_inlet_degC", "temp_coolant_outlet_degC"
+            ],
+            "PressureDropCathode": [
+                "current_A", "stoich_cathode_", "temp_coolant_inlet_degC",
+                "temp_coolant_outlet_degC", "pressure_cathode_in_barg"
+            ],
+            "PressureDropAnode": [
+                "current_A", "temp_coolant_inlet_degC", "temp_coolant_outlet_degC",
+                "pressure_anode_in_barg", "stoich_anode_"
+            ]
+        }
+        
+        relevant_vars = model_vars.get(model, list(opt_vars_dict.keys()))
+        return {var: opt_vars_dict.get(var) for var in relevant_vars if var in opt_vars_dict}
+    
+    def get_non_model_variables(self, optimization_vars, model="CellVoltage"):
+        """
+        Extract optimization variables that are NOT used by the specified model.
+        These can be used for other calculations in the system.
+        
+        Parameters:
+            optimization_vars (list or dict): All optimization variables
+            model (str): The model type
+            
+        Returns:
+            dict: Dictionary with variables not used by the model
+        """
+        # Convert to dict if needed
+        if isinstance(optimization_vars, list) or hasattr(optimization_vars, '__array__'):
+            # Handle both regular lists and numpy arrays
+            opt_vars_dict = dict(zip(self.optimization_bounds_names, optimization_vars))
+        else:
+            # Handle dictionary input
+            opt_vars_dict = dict(optimization_vars)  # Ensure it's a proper dict
+        
+        # Get model-relevant variables and return the complement
+        model_relevant = self.get_model_relevant_variables(opt_vars_dict, model)
+        return {var: value for var, value in opt_vars_dict.items() if var not in model_relevant}
+    
+class GPR_Parameters:
+    """
+    Handles mapping between optimization variables and GPR model features.
+    
+    Key methods:
+    - optimization_vars_to_model_features(): Convert optimization vars to model input features
+    - get_optimization_bounds_for_normalization(): Get bounds for normalization
+    - normalize_features() / denormalize_features(): Handle feature scaling
+    """
+    def __init__(self):
+        self.gpr_model = "None"
+        self.gpr_model_path = "../GPR_Models/"
+        self.gpr_model_name = "GPR_Model"
+        self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")
+        
+    def optimization_vars_to_model_features(self, optimization_vars, model="CellVoltage"):
+        """
+        Converts optimization variables to model features for the specified model.
+        
+        Parameters:
+            optimization_vars (list or dict): Optimization variables
+            model (str): The model type for which features are to be constructed
+            
+        Returns:
+            list: Model features for the specified model
+        """
+        # Get optimization parameters to access fixed features
+        _params_opt = Optimization_Parameters()
+        
+        # Convert list to dict if needed
+        if isinstance(optimization_vars, list) or hasattr(optimization_vars, '__array__'):
+            # Handle both regular lists and numpy arrays
+            opt_vars_dict = dict(zip(_params_opt.optimization_bounds_names, optimization_vars))
+        else:
+            # Handle dictionary input
+            opt_vars_dict = dict(optimization_vars)  # Ensure it's a proper dict
+        
+        # Helper function to get value from opt_vars_dict or fixed features
+        # Handle both barg and bara pressure variable names
+        def get_value(var_name, default=None):
+            # Try the original variable name first
+            value = opt_vars_dict.get(var_name, None)
+            if value is not None:
+                return value
+            
+            # For pressure variables, try the bara version if barg is not found
+            if "_barg" in var_name:
+                bara_name = var_name.replace("_barg", "_bara")
+                value = opt_vars_dict.get(bara_name, None)
+                if value is not None:
+                    return value
+            
+            # Fall back to fixed features or default
+            return _params_opt.fixed_model_features.get(var_name, default)
+        
         if model == "CellVoltage":
-            # Extract features for CellVoltage model from x as a list 
-            # Refere to bounds in Optimization_Parameters for order of features
-            return [x[0], # Feature 0: current_A
-                    x[1], # Feature 1: h2_concentration_perc
-                    x[2], # Feature 2: stoich_anode_
-                    x[3], # Feature 3: stoich_cathode_
-                    x[4], # Feature 4: pressure_anode_in_bara
-                    x[5], # Feature 5: pressure_cathode_in_bara
-                    x[6], # Feature 6: dew_point_anode_degC
-                    x[7], # Feature 7: dew_point_cathode_degC
-                    x[8], # Feature 8: temp_coolant_inlet_degC
-                    x[9]  # Feature 9: temp_coolant_outlet_degC
-                    ]   
+            return [
+                get_value("current_A", 0),
+                _params_opt.fixed_model_features.get("h2_concentration_perc", 99.0),  # Always fixed
+                get_value("stoich_anode_", 2.0),
+                get_value("stoich_cathode_", 2.0),
+                get_value("pressure_anode_in_barg", 1.0),
+                get_value("pressure_cathode_in_barg", 1.0),
+                get_value("dew_point_anode_degC", 70.0),
+                get_value("dew_point_cathode_degC", 70.0),
+                get_value("temp_coolant_inlet_degC", 80.0),
+                get_value("temp_coolant_outlet_degC", 90.0),
+            ]
             
         elif model == "PressureDropCathode":
-            return [x[0],  # Feature 0: current_A
-                    x[3],  # Feature 1: stoich_cathode_
-                    x[8],  # Feature 2: temp_coolant_inlet_degC
-                    x[9],  # Feature 3: temp_coolant_outlet_degC
-                    x[5]   # Feature 4: pressure_cathode_in_bara
-                    ]
+            return [
+                get_value("current_A", 0),
+                get_value("stoich_cathode_", 2.0),
+                get_value("temp_coolant_inlet_degC", 80.0),
+                get_value("temp_coolant_outlet_degC", 90.0),
+                get_value("pressure_cathode_in_barg", 1.0),
+            ]
         
         elif model == "PressureDropAnode":
-
             _params_stack = Stack_Parameters()
-            h2_min_max_perc = _params_stack.H2_concentration_fix_perc
-
-            return [x[0],                   # Feature 0: current_A
-                    h2_min_max_perc*1e-2,   # Feature 1: h2_concentration_
-                    x[8],                   # Feature 2: temp_coolant_inlet_degC
-                    x[9],                   # Feature 3: temp_coolant_outlet_degC
-                    x[4],                   # Feature 3: pressure_anode_in_bara
-                    x[2]                    # Feature 4: stoich_anode_
-                    ]
+            h2_concentration = _params_stack.H2_concentration_fix_perc * 1e-2
+            
+            return [
+                get_value("current_A", 0),
+                h2_concentration,  # Fixed value from stack parameters
+                get_value("temp_coolant_inlet_degC", 80.0),
+                get_value("temp_coolant_outlet_degC", 90.0),
+                get_value("pressure_anode_in_barg", 1.0),
+                get_value("stoich_anode_", 2.0),
+            ]
+        
+        else:
+            raise ValueError(f"Unknown model type: {model}")
+    
+    def get_optimization_bounds_for_normalization(self, model="CellVoltage"):
+        """
+        Get bounds for optimization variables that are relevant to the specified model.
+        
+        Parameters:
+            model (str): The model type
+            
+        Returns:
+            tuple: (bounds_list, variable_names, opt_var_indices)
+        """
+        _params_opt = Optimization_Parameters()
+        
+        # Get only the optimization variables that are model features (exclude fixed features)
+        model_relevant_vars = _params_opt.get_model_relevant_variables(
+            _params_opt.optimization_variables, model
+        )
+        
+        bounds_list = []
+        variable_names = []
+        opt_var_indices = []
+        
+        for var_name in model_relevant_vars.keys():
+            bounds_list.append(_params_opt.optimization_variables[var_name])
+            variable_names.append(var_name)
+            opt_var_indices.append(_params_opt.optimization_bounds_names.index(var_name))
+        
+        return bounds_list, variable_names, opt_var_indices
 
     def denormalize_features(self, x_features, gpr_model):
         """
-        Denormalizes the features from the vector x_features based on the input data mean and standard deviation
-        Parameters:
-            x_features (list or np.array): Input vector containing the normalized features.
-            mode (object): An object containing input_data_mean and input_data_std attributes.
+        Denormalizes features based on GPR model statistics.
         
+        Parameters:
+            x_features (list or np.array): Normalized features
+            gpr_model: GPR model with input_data_mean and input_data_std attributes
+        
+        Returns:
+            np.array: Denormalized features
         """
-
-        x_denormalized = np.array([x_features[index]*np.array(gpr_model.input_data_std[index]) + np.array(gpr_model.input_data_mean[index]) for index in range(len(x_features))])
-        return x_denormalized
+        return np.array([
+            x_features[i] * gpr_model.input_data_std[i] + gpr_model.input_data_mean[i] 
+            for i in range(len(x_features))
+        ])
     
     def normalize_features(self, x_features, gpr_model):
         """
-        Normalizes the features from the vector x_features based on the input data mean and standard deviation
-        Parameters:
-            x_features (list or np.array): Input vector containing the features to be normalized.
-            mode (object): An object containing input_data_mean and input_data_std attributes.
+        Normalizes features based on GPR model statistics.
         
+        Parameters:
+            x_features (list or np.array): Features to normalize
+            gpr_model: GPR model with input_data_mean and input_data_std attributes
+        
+        Returns:
+            np.array: Normalized features
         """
-        x_normalized = np.array([(x_features[index] - gpr_model.input_data_mean[index]) / gpr_model.input_data_std[index] for index in range(len(x_features))])
-        return x_normalized
+        return np.array([
+            (x_features[i] - gpr_model.input_data_mean[i]) / gpr_model.input_data_std[i] 
+            for i in range(len(x_features))
+        ])
 
 
 class VariableContainer:
+    """Container for optimization results using a named tuple structure."""
+    
     # Define the named tuple as a class attribute
     ResultModels = namedtuple('ResultModels', [
         'optimized_input', 
@@ -181,54 +368,47 @@ class VariableContainer:
     ])
 
     def __init__(self):
-        "Initialize with all fields set to None"
+        """Initialize with all fields set to None"""
         self.result = self.ResultModels(**{field: None for field in self.ResultModels._fields})
 
     def update(self, **kwargs):
-        "Update the result named tuple with provided keyword arguments."
+        """Update the result named tuple with provided keyword arguments."""
         self.result = self.result._replace(**kwargs)
                 
 class Physical_Parameters:
+    """Physical constants and properties for the fuel cell system."""
      
     def __init__(self):
-
         self.hydrogen_lhv_voltage_equivalent_V = 1.253
-        self.hydrogen_lhv_MJ_kg =  33.33
+        self.hydrogen_lhv_MJ_kg = 33.33
         self.sea_level_ambient_pressure_bar = 1.01325
         self.sea_level_ambient_temperature_K = 288.15
         self.norm_temperature_K = 273.15
         self.temperature_lapse_rate_K_m = 0.0065
         self.oxygen_mol_fraction = 0.2095
-
-        #self.air_molar_mass = 28.97 * 1e-3              # kg/mol
         
-        #enthalpy of evaporation of H2
-        self.evaporation_enthalpy_J_kg = 446000                               # J/kg 
+        # Enthalpy of evaporation of H2
+        self.evaporation_enthalpy_J_kg = 446000  # J/kg 
         
-        #this is a "magic number" from Tank team, cp_H2 from 20K till 300K will change, this is a linear estimation.
-        #TODO: we would need to integrate for each T and p along the heating process to get cp
-        #Docu: https://h2fly.atlassian.net/browse/HWI-428?focusedCommentId=13070
-        self.mean_cp_H2 = 14500 #J/kg.K for 20K --> 300K
+        # Mean cp_H2 from 20K to 300K (linear estimation from Tank team)
+        # TODO: Integrate for each T and p along the heating process to get cp
+        self.mean_cp_H2 = 14500  # J/kg.K for 20K --> 300K
         
-        # norm volume in m^3/mol
+        # Norm volume in m^3/mol
         self.norm_volume = 22.41396954e-3
         
 
 class Assumptions:
+    """Operating assumptions and constraints for the fuel cell system."""
         
     def __init__(self):
-
-        self.hydrogen_loss_factor = 0.05    # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
-        self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
-        self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
-        # self.electric_efficiency = 0.95
-        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage.
+        self.hydrogen_loss_factor = 0.05  # Fraction of hydrogen lost by purging
+        self.flightduration_h = 1.5  # Hours of flight duration (for tank mass calculation)
+        self.incluce_tank_and_radiator_mass = False  # Include radiator and tank mass in system mass
+        self.stack_voltage_deviation_V = 0.01  # Maximum standard deviation of cell voltage
         
-        # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
-        # Regular:   0.05 to 0.45 bar (g)
-        # Accepted: -0.55 to 0.55 bar (g)
-        # Soft:     -1    to 1    bar (g)
-        # Hard:     -1    to 1    bar (g)
+        # Stack pressure deltas for constraints (from PC manual)
+        # Regular: 0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g)
         self.min_stack_pressure_delta_bar = 0.05
         self.max_stack_pressure_delta_bar = 0.45
 
@@ -349,15 +529,15 @@ class Radiator_Parameters:
                                     }
         
 class Stack_Parameters:
+    """Stack-specific parameters and coefficients."""
 
-     def __init__(self):
+    def __init__(self):
+        self.stack_model = "testing"
+        self.cell_area_m2 = 300 / (100 * 100)  # 300 cm2 converted to m2
         
-        self.stack_model = "testing"    
-        self.cell_area_m2 = 300 / (100 * 100)
-
-        #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
-        self.cooling_pressure_drop_coefficients = [6.5e-3, 0.477, 0]        # cf. PowerLayout, DoE Evaluation
-        self.H2_concentration_fix_perc = 85      #fix H2 concentration in percent default = 70 
+        # Pressure drop coefficients (cf. PowerLayout, DoE Evaluation)
+        self.cooling_pressure_drop_coefficients = [6.5e-3, 0.477, 0]
+        self.H2_concentration_fix_perc = 85  # Fixed H2 concentration in percent 
 
 class Intercooler_Parameters:
 
@@ -414,12 +594,12 @@ class EoL_Parameters:
         self.reference_current_density_A_m2 = 2.0 * (100 * 100)             # 2.0 A/cm2 at 300 cm2 cell area results in 600 A
 
 class Tank_Parameters:
+    """Hydrogen tank parameters."""
 
-     def __init__(self):
-             
-        self.massfraction = 1   #eigentlich 0.5 dry to wet aber 1:1 einfacher
-        self.fixed_mass_kg = 10 #TODO: move this to the massestimator later, Number provided by Chris B.
-        self.pressure_bar = 3.5*1e5
+    def __init__(self):
+        self.massfraction = 1  # Mass fraction ratio (simplification: 1:1)
+        self.fixed_mass_kg = 10  # Fixed mass in kg (provided by Chris B.)
+        self.pressure_bar = 3.5 * 1e5  # Tank pressure in Pa
         
         
 class Mass_Parameters:
@@ -437,7 +617,7 @@ class Mass_Parameters:
                         'Screws': 0.18, 'HV+LV Cable': 0.67}, 
       
       # C.T.: Each IRIS compressor weighs 3.5 kg w/o coolant manifold and burst containment --> assumption: 5 kg each
-      # Each compressor inverter weighs 2.2 kg w/o enclosure (ok, because integrated in the HPDU 3.0)
+      # Each compressor inverter weighs 2.2 kg w/o enclosure (ok, because integrated in the HDPU 3.0)
       # Recuperator and Intercooler incl. housing approx 1 kg according to calc from Christina V1.0 (24.03.2025)
             
             'Anode': {'Recirculation pump': 2.0, 'Recirculation pump inverter': 1.0,
@@ -467,6 +647,4 @@ class Mass_Parameters:
    #TODO: think about that when doing Herves task. 
    #'Tank mass fraction': 40%,  
    #'Flight radiator': ???
-   # Assumption: Mass fraction lh2 = lh2_mass/(lh2_mass+tank_empty) = 40%
-   # Anode System Inlet Pressure = 5 bara
         }

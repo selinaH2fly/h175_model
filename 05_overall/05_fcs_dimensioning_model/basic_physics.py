@@ -164,8 +164,12 @@ def convert(value, input_unit , target_unit, fluid="Air", temperature=20, pressu
     Returns:
     - Converted value in the target unit.
     """
-    if not isinstance(value, (int, float)):
-        raise ValueError("Value must be a numerical type, not a string.")
+    # Handle numpy scalars by converting to Python float
+    if hasattr(value, 'item'):  # numpy scalar
+        value = float(value.item())
+    
+    if not isinstance(value, (int, float, complex)):
+        raise ValueError(f"Value must be a numerical type (int, float, complex), got {type(value).__name__}: {value}")
     
     # multiply humidity by 100 if it is between 0 and 1
     relative_humidity= checkHumidity(relative_humidity)

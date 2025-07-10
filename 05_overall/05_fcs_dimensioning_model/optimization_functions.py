@@ -10,6 +10,22 @@ from scipy.constants import physical_constants
 from pathlib import Path
 from functools import partial
 import time
+
+"""
+PRESSURE CONVENTION:
+===================
+This module follows a consistent pressure convention:
+
+1. INPUT: Pressure bounds are always provided in barg (gauge pressure) in parameters.py
+2. PROCESSING: Optimization functions convert pressure bounds to bara (absolute pressure) 
+   by adding ambient pressure and renaming variables from "*_barg" to "*_bara"
+3. INTERNAL: All model calculations and optimization use bara values
+4. DISPLAY: Output functions convert back to barg for user-friendly display
+
+This ensures consistency across the entire optimization framework while maintaining
+intuitive input/output interfaces.
+"""
+
 # Import custom classes and functions
 import parameters
 from parameters import VariableContainer
@@ -40,7 +56,29 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                  power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
                                  multiobjective_weighting=0, constraint=True):
     """
-    Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
+    Optimize system variables using differential evolution with complete decoupling of optimization variables from GPR model features.
+    
+    KEY FEATURES:
+    1. COMPLETE DECOUPLING: Optimization variables are completely independent of GPR model features
+    2. FLEXIBLE VARIABLES: Can optimize variables that are NOT GPR model inputs (e.g., component efficiencies, size factors)
+    3. SUBSET OPTIMIZATION: Can optimize only a subset of GPR model features while keeping others fixed
+    4. EASY CONFIGURATION: Configure optimization variables via parameters.Optimization_Parameters.optimization_variables dict
+    
+    HOW IT WORKS:
+    - Optimization variables are defined in parameters.Optimization_Parameters.optimization_variables
+    - These variables are mapped to GPR model features via optimization_vars_to_model_features()
+    - Variables not used by GPR models can still be used for other component calculations
+    - Fixed GPR model features are defined in parameters.Optimization_Parameters.fixed_model_features
+    
+    EXAMPLES:
+    1. Optimize subset of GPR features:
+       optimization_variables = {"current_A": (400, 1000), "stoich_cathode_": (1.6, 5.0)}
+       
+    2. Include non-GPR variables:
+       optimization_variables = {"current_A": (400, 1000), "compressor_efficiency": (0.7, 0.9)}
+       
+    3. Fix some GPR features:
+       fixed_model_features = {"h2_concentration_perc": 99.0, "temp_coolant_inlet_degC": 80.0}
 
     Parameters:
     - cell_voltage_model: The trained GPyTorch model (alongside likelihood and input/target data statistics).
@@ -54,16 +92,21 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     - end_of_life: Whether to consider the end of life derating factor.
 
     Returns:
-    - optimal_input: The optimal input values in the original scale.
+    - optimal_input: The optimal input values in the original scale (full feature vector).
     - hydrogen_mass_flow_g_s: The minimized target.
     - compressor_power: The power of the compressor.
+    
+    Configuration:
+    - Modify parameters.Optimization_Parameters.optimization_variables to change what gets optimized
+    - Modify parameters.Optimization_Parameters.fixed_model_features to set fixed GPR model inputs
+    - See example_usage.py for detailed examples
     """
     
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()
     _params_assumptions = parameters.Assumptions()
     _params_compressor = parameters.Compressor_Parameters()
-    _params_compressor.compressor_map = compressor_map # Set the compressor map into the parameters
+    _params_compressor.compressor_map = compressor_map
     _params_turbine = parameters.Turbine_Parameters()
     _params_recirculation_pump = parameters.Recirculation_Pump_Parameters()
     _params_coolant_pump = parameters.Coolant_Pump_Parameters()
@@ -83,11 +126,25 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
     
-    # Adjust pressures of bounds to altitude    
-    # Cathode pressure bound
-    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()
-    # Anode pressure bound
-    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() 
+    # Pressure Convention: Input bounds are always in barg, but optimization processing uses bara
+    # Convert pressure bounds from barg to bara by adding ambient pressure
+    ambient_pressure_bar = convert(ambient_pressure_Pa, 'Pa', 'bar')
+    
+    # Convert cathode pressure bounds from barg to bara
+    if "pressure_cathode_in_barg" in _params_optimization.optimization_variables:
+        min_p, max_p = _params_optimization.optimization_variables["pressure_cathode_in_barg"]
+        _params_optimization.optimization_variables["pressure_cathode_in_bara"] = (min_p + ambient_pressure_bar, max_p + ambient_pressure_bar)
+        del _params_optimization.optimization_variables["pressure_cathode_in_barg"]
+    
+    # Convert anode pressure bounds from barg to bara
+    if "pressure_anode_in_barg" in _params_optimization.optimization_variables:
+        min_p, max_p = _params_optimization.optimization_variables["pressure_anode_in_barg"]
+        _params_optimization.optimization_variables["pressure_anode_in_bara"] = (min_p + ambient_pressure_bar, max_p + ambient_pressure_bar)
+        del _params_optimization.optimization_variables["pressure_anode_in_barg"]
+    
+    # Update optimization bounds after pressure conversion
+    _params_optimization.optimization_bounds = list(_params_optimization.optimization_variables.values())
+    _params_optimization.optimization_bounds_names = list(_params_optimization.optimization_variables.keys())
         
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
@@ -124,27 +181,29 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
    
     def evaluate_models(x, final_bool=False):
         """
-        Helper function to evaluate models and compute necessary values.
+        Evaluate models and compute system values from optimization variables.
 
         Parameters:
-        - x: Normalized input variables.
-        - final_bool: Boolean to indicate whether the function is called in the final iteration.
+        - x: Optimization variables (can include variables that are not model features)
+        - final_bool: Whether this is the final evaluation (affects return detail level)
 
         Returns:
-        - optimal_input: Denormalized optimal input variables.
-        - cell_voltage: Denormalized cell voltage.
-        - compressor_power_W: Computed compressor power.
-        - turbine_shaft_power_W: Computed turbine power.
-        - reci_pump_power_W: Computed recirculation pump power.
-        - coolant_pump_power_W: Computed coolant pump power.
-        - hydrogen_mass_flow_g_s: Computed hydrogen mass flow rate.
-        ...
+        - ResultModels: Container with all computed values
+        - components: Dictionary of component objects
         """
 
-        # Directly use the namedtuple to create instances
+        # Create result container
         ResultModels = VariableContainer()
         
-        cell_voltage_features = _params_GPR.extract_model_features(x, model = "CellVoltage")
+        # Extract model features from optimization variables
+        cell_voltage_features = _params_GPR.optimization_vars_to_model_features(x, model="CellVoltage")
+        
+        # Extract non-model optimization variables for other calculations
+        non_model_vars = _params_optimization.get_non_model_variables(x, model="CellVoltage")
+        
+        # Use non-model optimization variables
+        compressor_efficiency_override = non_model_vars.get("compressor_efficiency", None)
+        radiator_size_factor = non_model_vars.get("radiator_size_factor", 1.0)
         
         # %% Cell Voltage Model
 
@@ -256,6 +315,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Calculate compressor power
         compressor_shaft_power_W =  compressor.calculate_power()
+        
+        # NEW: Example of using non-model optimization variables
+        # Apply compressor efficiency override if it's an optimization variable
+        if compressor_efficiency_override is not None:
+            # Modify compressor efficiency based on optimization variable
+            original_efficiency = compressor.electric_efficiency
+            compressor.electric_efficiency = compressor_efficiency_override
+            # Recalculate power with new efficiency
+            compressor_shaft_power_W = compressor.calculate_power()
+            # You could also log this change for debugging
+            # print(f"Compressor efficiency modified from {original_efficiency} to {compressor_efficiency_override}")
+        
         compressor.shaft_power_W = compressor_shaft_power_W
         
         # Compute the pressure after surrogate cathode out BoP components
@@ -432,6 +503,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W)
         radiator_heat_flux_W = radiator.thermal_power_W
         radiator_mass_kg = radiator.calculate_mass(stack.temp_coolant_out_K - 273.15) * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asap
+        
+        # NEW: Example of using radiator size factor optimization variable
+        # Apply radiator size factor if it's an optimization variable
+        radiator_mass_kg *= radiator_size_factor  # Scale radiator mass based on optimization variable
+        
         radiator.mass_kg = radiator_mass_kg
         # %% Tank:
         flightduration_h = _params_assumptions.flightduration_h #X h Flight time, e.g. 4 h
@@ -572,16 +648,66 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc = [nlc_power, #nlc_temp, 
            nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
     
-    # Normalize the bounds where needed (extract_model_features will extract tupels of (min, max) values!)
-    feature_bounds = _params_GPR.extract_model_features(_params_optimization.bounds, model="CellVoltage")
-    normalized_feature_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
-                         zip(feature_bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]
-    normalized_bounds = normalized_feature_bounds + _params_optimization.bounds[7:]  # Append the anode pressure bounds directly
+    # Get optimization bounds and prepare normalization
+    optimization_bounds = _params_optimization.optimization_bounds
+    
+    # Get normalization parameters for optimization variables that map to model features
+    optimization_means = cell_voltage_model.input_data_mean.numpy()
+    optimization_stds = cell_voltage_model.input_data_std.numpy()
+    
+    # Model feature mapping for normalization
+    # Pressure Convention: Features use "barg" names, but optimization variables are "bara" after conversion
+    feature_to_opt_var = [
+        "current_A",                      # Feature 0: current_A
+        None,                             # Feature 1: h2_concentration_perc (fixed)
+        "stoich_anode_",                  # Feature 2: stoich_anode_
+        "stoich_cathode_",                # Feature 3: stoich_cathode_
+        "pressure_anode_in_barg",         # Feature 4: pressure_anode_in_barg (maps to bara variable)
+        "pressure_cathode_in_barg",       # Feature 5: pressure_cathode_in_barg (maps to bara variable)
+        "dew_point_anode_degC",           # Feature 6: dew_point_anode_degC
+        "dew_point_cathode_degC",         # Feature 7: dew_point_cathode_degC
+        "temp_coolant_inlet_degC",        # Feature 8: temp_coolant_inlet_degC
+        "temp_coolant_outlet_degC",       # Feature 9: temp_coolant_outlet_degC
+    ]
+    
+    # Create normalized bounds for all optimization variables
+    normalized_bounds = []
+    for i, opt_var_name in enumerate(_params_optimization.optimization_bounds_names):
+        min_val, max_val = _params_optimization.optimization_bounds[i]
+        
+        # Map optimization variable to model feature for normalization
+        # Pressure variables: "bara" optimization vars map to "barg" model features
+        feature_name = opt_var_name
+        if opt_var_name.endswith("_bara"):
+            feature_name = opt_var_name.replace("_bara", "_barg")
+        
+        if feature_name in feature_to_opt_var:
+            # Get normalization parameters from model
+            feature_idx = feature_to_opt_var.index(feature_name)
+            mean = optimization_means[feature_idx]
+            std = optimization_stds[feature_idx]
+            
+            # Normalize the bounds
+            normalized_min = (min_val - mean) / std
+            normalized_max = (max_val - mean) / std
+            normalized_bounds.append((normalized_min, normalized_max))
+        else:
+            # This optimization variable doesn't correspond to a model feature
+            # Keep original bounds (no normalization)
+            normalized_bounds.append((min_val, max_val))
     
     # Define the objective function for optimization
     def objective_function(x):
-
-        # Evaluate the models with the normalized input
+        """
+        Objective function for the optimization.
+        
+        Parameters:
+        - x: Optimization variables (subset of all model features)
+        
+        Returns:
+        - objective: Objective value to minimize
+        """
+        # Evaluate the models with the optimization variables
         result_models, _ = evaluate_models(x)
         hydrogen_supply_rate_g_s =result_models.hydrogen_supply_rate_g_s  
         system_mass_kg = result_models.system_mass_kg
@@ -621,8 +747,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Update results
     results = results._replace(
         optimization_converged = optimization_converged,
-        ambient_pressure_Pa = round(ambient_pressure_Pa,2),
-        ambient_temperature_K = round(ambient_temperature_K,2),
+        ambient_pressure_Pa = float(round(ambient_pressure_Pa,2)),
+        ambient_temperature_K = float(round(ambient_temperature_K,2)),
         iteration = current_iteration
         )
     
