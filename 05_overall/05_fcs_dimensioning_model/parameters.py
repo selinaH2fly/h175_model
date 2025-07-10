@@ -47,15 +47,12 @@ class Optimization_Parameters:
     - Display functions show bara to users (no conversion back to barg)
     """
     def __init__(self):
-        _params_stack = Stack_Parameters()
-        h2_min_max_perc = _params_stack.H2_concentration_fix_perc
-
         # Define optimization variables (can include variables that are NOT model features)
         # NOTE: Pressure bounds are specified in barg and will be converted to bara during optimization
         self.optimization_variables = {
             "current_A": (400, 1e3),
-            "stoich_anode_": (1.5, 10),
-            "stoich_cathode_": (1.6, 5.0),
+            # "stoich_anode_": (1.5, 10),                # Moved to fixed_model_features
+            # "stoich_cathode_": (1.6, 5.0),             # Moved to fixed_model_features
             "pressure_anode_in_barg": (0.0, 2.3),      # Will become pressure_anode_in_bara during optimization
             "pressure_cathode_in_barg": (0.0, 2.3),   # Will become pressure_cathode_in_bara during optimization
             "dew_point_anode_degC": (30, 95),
@@ -69,7 +66,9 @@ class Optimization_Parameters:
         
         # Fixed values for model features that are not optimization variables
         self.fixed_model_features = {
-            "h2_concentration_perc": h2_min_max_perc,
+            "h2_concentration_perc": 85,    # Fixed H2 concentration in percent
+            "stoich_anode_": 1.5,          # Fixed anode stoichiometry
+            "stoich_cathode_": 1.6,        # Fixed cathode stoichiometry
         }
         
         # Get optimization bounds and names from the optimization_variables dict
@@ -113,18 +112,18 @@ class Optimization_Parameters:
         # Define model-relevant variables
         model_vars = {
             "CellVoltage": [
-                "current_A", "stoich_anode_", "stoich_cathode_", 
+                "current_A", 
                 "pressure_anode_in_barg", "pressure_cathode_in_barg",
                 "dew_point_anode_degC", "dew_point_cathode_degC",
                 "temp_coolant_inlet_degC", "temp_coolant_outlet_degC"
             ],
             "PressureDropCathode": [
-                "current_A", "stoich_cathode_", "temp_coolant_inlet_degC",
+                "current_A", "temp_coolant_inlet_degC",
                 "temp_coolant_outlet_degC", "pressure_cathode_in_barg"
             ],
             "PressureDropAnode": [
                 "current_A", "temp_coolant_inlet_degC", "temp_coolant_outlet_degC",
-                "pressure_anode_in_barg", "stoich_anode_"
+                "pressure_anode_in_barg"
             ]
         }
         
@@ -214,8 +213,8 @@ class GPR_Parameters:
             return [
                 get_value("current_A", 0),
                 _params_opt.fixed_model_features.get("h2_concentration_perc", 99.0),  # Always fixed
-                get_value("stoich_anode_", 2.0),
-                get_value("stoich_cathode_", 2.0),
+                _params_opt.fixed_model_features.get("stoich_anode_", 1.5),  # Fixed value
+                _params_opt.fixed_model_features.get("stoich_cathode_", 1.6),  # Fixed value
                 get_value("pressure_anode_in_barg", 1.0),
                 get_value("pressure_cathode_in_barg", 1.0),
                 get_value("dew_point_anode_degC", 70.0),
@@ -227,23 +226,23 @@ class GPR_Parameters:
         elif model == "PressureDropCathode":
             return [
                 get_value("current_A", 0),
-                get_value("stoich_cathode_", 2.0),
+                _params_opt.fixed_model_features.get("stoich_cathode_", 1.6),  # Fixed value
                 get_value("temp_coolant_inlet_degC", 80.0),
                 get_value("temp_coolant_outlet_degC", 90.0),
                 get_value("pressure_cathode_in_barg", 1.0),
             ]
         
         elif model == "PressureDropAnode":
-            _params_stack = Stack_Parameters()
-            h2_concentration = _params_stack.H2_concentration_fix_perc * 1e-2
+            # Convert H2 concentration from percentage to fraction
+            h2_concentration = _params_opt.fixed_model_features.get("h2_concentration_perc", 85) * 1e-2
             
             return [
                 get_value("current_A", 0),
-                h2_concentration,  # Fixed value from stack parameters
+                h2_concentration,  # Fixed value from fixed_model_features
                 get_value("temp_coolant_inlet_degC", 80.0),
                 get_value("temp_coolant_outlet_degC", 90.0),
                 get_value("pressure_anode_in_barg", 1.0),
-                get_value("stoich_anode_", 2.0),
+                _params_opt.fixed_model_features.get("stoich_anode_", 1.5),  # Fixed value
             ]
         
         else:

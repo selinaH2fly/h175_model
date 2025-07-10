@@ -146,7 +146,7 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     # Save results to a .csv file 
     export_to_csv(
         results=results,  # Pass the fully populated named tuple
-        feature_names=['current_(A)','stoich_cathode_(-)','pressure_cathode_in_(bara)','temp_coolant_inlet_(C)','temp_coolant_outlet_(C)','stoich_anode_(-)','pressure_anode_in_(bara)',], 
+        feature_names=['current_(A)','h2_concentration_(%)','stoich_anode_(-)','stoich_cathode_(-)','pressure_anode_in_(bara)','pressure_cathode_in_(bara)','dew_point_anode_(C)','dew_point_cathode_(C)','temp_coolant_inlet_(C)','temp_coolant_outlet_(C)',], 
         power_constraint_kW=power_constraint_kW, 
         specified_cell_count=specified_cell_count, 
         flight_level_100ft=flight_level_100ft, 
