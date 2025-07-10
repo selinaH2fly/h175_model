@@ -234,7 +234,7 @@ def voltage_input_data_dict_complete(df_dict, params_pyhsics):
 
     # SteNo's choice of features for a complete information set for the voltage prediction
     input_data_dict['current_A'] = df_dict['current']
-    input_data_dict['h2_concentration_anode_perc'] = df_dict['Anode_H2_Concentration'] if 'Anode_H2_Concentration' in df_dict else df_dict['concentration_anode_h2_set']
+    input_data_dict['h2_concentration_perc'] = df_dict['Anode_H2_Concentration'] if 'Anode_H2_Concentration' in df_dict else df_dict['concentration_anode_h2_set']
     input_data_dict['stoich_anode_'] = df_dict['anode_stoich']
     input_data_dict['stoich_cathode_'] = df_dict['cathode_stoich']
     input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
