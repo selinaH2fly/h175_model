@@ -20,7 +20,7 @@ class Optimization_Parameters:
                         (30,  95),          # dew_point_anode_degC
                         (30,  95),          # dew_point_cathode_degC
                         (60,  95),          # temp_coolant_inlet_degC
-                        (0,   15),          # temp_coolant_diff_degC
+                        (60,  105),         # temp_coolant_outlet_degC
                         ]
         
         self.bounds_names = ["current_A",
