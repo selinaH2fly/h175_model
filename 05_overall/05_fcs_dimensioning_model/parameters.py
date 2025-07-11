@@ -8,7 +8,7 @@ class Optimization_Parameters:
     def __init__(self):
 
         _params_stack = Stack_Parameters()
-        h2_min_max_perc = _params_stack.H2_concentration_fix_perc
+        h2_min_max_perc = _params_stack.H2_concentration_fix_perc  # TODO: rather define here and then assign stack object property
 
         self.bounds = [ (400, 1e3),         # current_A
                         (h2_min_max_perc,
@@ -23,12 +23,12 @@ class Optimization_Parameters:
                         (60,  105),         # temp_coolant_outlet_degC
                         ]
         
-        self.bounds_names = ["current_A",
+        self.optimization_variables_names = ["current_A",
                              "h2_concentration_perc",
                              "stoich_anode_",
                              "stoich_cathode_",
-                             "pressure_anode_in_barg",
-                             "pressure_cathode_in_barg",
+                             "pressure_anode_in_bara",      # bounds are given in barg but converted to bara during runtime
+                             "pressure_cathode_in_bara",    # bounds are given in barg but converted to bara during runtime
                              "dew_point_anode_degC",
                              "dew_point_cathode_degC",
                              "temp_coolant_inlet_degC",
