@@ -1,3 +1,2 @@
 sha,filename,url,lines,title,comment,priority,category,additional,id,private
 "","\optimization_functions.py","","45:25-45:25","Unnecessary imports","Let's discard all libraries and variables that are not used (anymore)","1","Best Practices","","5da5569d-92b7-4946-89ec-d559076b3ad3","0"
-"","\model_run.py","","38:0-39:0","Model Selection Control","Is it a good idea to specify the cell-voltage model via a parameter? Shouldn't it rather be an argument to the main function!?","0","Architecture","","38b78744-fa18-4860-9c7e-b107a3e62551","0"

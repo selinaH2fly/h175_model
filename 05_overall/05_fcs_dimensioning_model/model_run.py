@@ -11,7 +11,7 @@ import parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
-from basic_physics import  convert
+from basic_physics import convert, icao_atmosphere
 
 def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275, flight_level_100ft=50, consider_turbine=True, consider_recup=True,
                              compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
@@ -35,6 +35,21 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     print(f"Specified Flight Level: {flight_level_100ft} (100x ft)")
     print(f"Specified Cell Count: {specified_cell_count}\n")
 
+    # Convert pressure bounds from barg to bara based on the specified flight level
+    _, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
+    ambient_pressure_bar = convert(ambient_pressure_Pa, 'Pa', 'bar')
+        
+    # Convert pressure bounds from barg (gauge) to bara (absolute) by adding ambient pressure
+    for var_name in _params_optimization.optimization_variables:
+        if var_name.endswith("_bara"):
+            min_p, max_p = _params_optimization.optimization_variables[var_name]
+            _params_optimization.optimization_variables[var_name] = (min_p + ambient_pressure_bar, max_p + ambient_pressure_bar)
+    
+    # Update optimization bounds after pressure conversion
+    _params_optimization.optimization_bounds = list(_params_optimization.optimization_variables.values())
+    _params_optimization.optimization_bounds_names = list(_params_optimization.optimization_variables.keys())
+    print()  # Add blank line for readability
+    
     # Load the trained cell voltage model from the "Trained_Models" folder
     if _params_stack.stack_model == 'LT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
@@ -46,12 +61,12 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"))
         print("----------Using Fully Informed Stack Model----------\n")
         feature_names = list(gpr_model_cell_voltage.feature_names)
+        print("Cell-Votlage Model Features:")
         for i, feature in enumerate(feature_names):
-            print(f"Feature {i}: {feature}")
-        print("\n")
+            print(f"  Feature {i}: {feature}")
+        print("\nOptimization Variables:")
         for i, optimized_var in enumerate(zip(_params_optimization.optimization_bounds_names, _params_optimization.optimization_bounds)):
-            print(f"Var. s.t. Optimization {i}: {optimized_var}")
-        
+            print(f"  Variable {i}: {optimized_var}")
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
     
@@ -93,29 +108,14 @@ def optimize_input_variables(power_constraint_kW=75.0, specified_cell_count=275,
     results = results._replace(system_power_W = system_power_W, system_efficiency=system_efficiency, specific_power_kW_kg=specific_power_kW_kg, runtime_s=elapsed_time)
 
     # Print the optimal input, target variables, and bounds including feature names and target variable
-    print("\nOptimized Input Variables:")
+    print("Optimized Input Variables:")
     
     # Display bounds and names in bara (absolute pressure) for user-friendly display
-    # Pressure Convention: Bounds are provided in barg, converted to bara during optimization,
-    # and displayed in bara to the user (no conversion back to barg)
     display_bounds = _params_optimization.optimization_bounds.copy()
     display_names = _params_optimization.optimization_bounds_names.copy()
     
-    # Convert pressure names from barg to bara for display (bounds are already converted during optimization)
-    # Also get ambient pressure for the conversion
-    ambient_pressure_bar = convert(results.ambient_pressure_Pa, 'Pa', 'bar')
-    
-    for i, name in enumerate(display_names):
-        if name == "pressure_anode_in_barg":
-            # Convert bounds from barg to bara and update name
-            barg_bounds = display_bounds[i]
-            display_bounds[i] = (barg_bounds[0] + ambient_pressure_bar, barg_bounds[1] + ambient_pressure_bar)
-            display_names[i] = "pressure_anode_in_bara"
-        elif name == "pressure_cathode_in_barg":
-            # Convert bounds from barg to bara and update name
-            barg_bounds = display_bounds[i]
-            display_bounds[i] = (barg_bounds[0] + ambient_pressure_bar, barg_bounds[1] + ambient_pressure_bar)
-            display_names[i] = "pressure_cathode_in_bara"
+    # Note: pressure bounds are already converted to bara during optimization,
+    # and variable names already use *_bara, so no conversion needed
     
     for name, value, bound in zip(display_names, results.optimized_input, display_bounds):
         lower_bound_formatted = f"{bound[0]:.2f}" if abs(bound[0]) < 1e3 else f"{bound[0]:.1e}"

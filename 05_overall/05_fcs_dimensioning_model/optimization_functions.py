@@ -11,21 +11,6 @@ from pathlib import Path
 from functools import partial
 import time
 
-"""
-PRESSURE CONVENTION:
-===================
-This module follows a consistent pressure convention:
-
-1. INPUT: Pressure bounds are always provided in barg (gauge pressure) in parameters.py
-2. PROCESSING: Optimization functions convert pressure bounds to bara (absolute pressure) 
-   by adding ambient pressure and renaming variables from "*_barg" to "*_bara"
-3. INTERNAL: All model calculations and optimization use bara values
-4. DISPLAY: Output functions show bara values to users (no conversion back to barg)
-
-This ensures consistency across the entire optimization framework while maintaining
-intuitive input/output interfaces.
-"""
-
 # Import custom classes and functions
 import parameters
 from parameters import VariableContainer
@@ -56,29 +41,24 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                  power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
                                  multiobjective_weighting=0, constraint=True):
     """
-    Optimize system variables using differential evolution with complete decoupling of optimization variables from GPR model features.
+    Optimize system variables using differential evolution with decoupling of optimization variables from GPR model features.
     
     KEY FEATURES:
-    1. COMPLETE DECOUPLING: Optimization variables are completely independent of GPR model features
-    2. FLEXIBLE VARIABLES: Can optimize variables that are NOT GPR model inputs (e.g., component efficiencies, size factors)
-    3. SUBSET OPTIMIZATION: Can optimize only a subset of GPR model features while keeping others fixed
-    4. EASY CONFIGURATION: Configure optimization variables via parameters.Optimization_Parameters.optimization_variables dict
+    1. DECOUPLED VARIABLES: Optimization variables are independent of GPR model features
+    2. SUBSET OPTIMIZATION: Can optimize only a subset of GPR model features while keeping others fixed
+    3. EASY CONFIGURATION: Configure optimization variables via parameters.Optimization_Parameters.optimization_variables dict
     
     HOW IT WORKS:
     - Optimization variables are defined in parameters.Optimization_Parameters.optimization_variables
     - These variables are mapped to GPR model features via optimization_vars_to_model_features()
-    - Variables not used by GPR models can still be used for other component calculations
     - Fixed GPR model features are defined in parameters.Optimization_Parameters.fixed_model_features
     
     EXAMPLES:
     1. Optimize subset of GPR features:
-       optimization_variables = {"current_A": (400, 1000), "stoich_cathode_": (1.6, 5.0)}
+       optimization_variables = {"current_A": (400, 1000), "pressure_cathode_in_bara": (1.0, 3.0)}
        
-    2. Include non-GPR variables:
-       optimization_variables = {"current_A": (400, 1000), "compressor_efficiency": (0.7, 0.9)}
-       
-    3. Fix some GPR features:
-       fixed_model_features = {"h2_concentration_perc": 99.0, "temp_coolant_inlet_degC": 80.0}
+    2. Fix some GPR features:
+       fixed_model_features = {"h2_concentration_perc": 85.0, "stoich_anode_": 1.5}
 
     Parameters:
     - cell_voltage_model: The trained GPyTorch model (alongside likelihood and input/target data statistics).
@@ -92,14 +72,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     - end_of_life: Whether to consider the end of life derating factor.
 
     Returns:
-    - optimal_input: The optimal input values in the original scale (full feature vector).
-    - hydrogen_mass_flow_g_s: The minimized target.
-    - compressor_power: The power of the compressor.
-    
-    Configuration:
-    - Modify parameters.Optimization_Parameters.optimization_variables to change what gets optimized
-    - Modify parameters.Optimization_Parameters.fixed_model_features to set fixed GPR model inputs
-    - See example_usage.py for detailed examples
+    - results: A dictionary containing the optimization results
+    - components: class instances of the components used in the model
     """
     
     # Load parameters
@@ -125,26 +99,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
-    
-    # Pressure Convention: Input bounds are always in barg, but optimization processing uses bara
-    # Convert pressure bounds from barg to bara by adding ambient pressure
-    ambient_pressure_bar = convert(ambient_pressure_Pa, 'Pa', 'bar')
-    
-    # Convert cathode pressure bounds from barg to bara
-    if "pressure_cathode_in_barg" in _params_optimization.optimization_variables:
-        min_p, max_p = _params_optimization.optimization_variables["pressure_cathode_in_barg"]
-        _params_optimization.optimization_variables["pressure_cathode_in_bara"] = (min_p + ambient_pressure_bar, max_p + ambient_pressure_bar)
-        del _params_optimization.optimization_variables["pressure_cathode_in_barg"]
-    
-    # Convert anode pressure bounds from barg to bara
-    if "pressure_anode_in_barg" in _params_optimization.optimization_variables:
-        min_p, max_p = _params_optimization.optimization_variables["pressure_anode_in_barg"]
-        _params_optimization.optimization_variables["pressure_anode_in_bara"] = (min_p + ambient_pressure_bar, max_p + ambient_pressure_bar)
-        del _params_optimization.optimization_variables["pressure_anode_in_barg"]
-    
-    # Update optimization bounds after pressure conversion
-    _params_optimization.optimization_bounds = list(_params_optimization.optimization_variables.values())
-    _params_optimization.optimization_bounds_names = list(_params_optimization.optimization_variables.keys())
         
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
@@ -199,11 +153,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cell_voltage_features = _params_GPR.optimization_vars_to_model_features(x, model="CellVoltage")
         
         # Extract non-model optimization variables for other calculations
-        non_model_vars = _params_optimization.get_non_model_variables(x, model="CellVoltage")
-        
-        # Use non-model optimization variables
-        compressor_efficiency_override = non_model_vars.get("compressor_efficiency", None)
-        radiator_size_factor = non_model_vars.get("radiator_size_factor", 1.0)
+        # non_model_vars = _params_optimization.get_non_model_variables(x, model="CellVoltage")
+
+        # Normalize the cell voltage features
+        cell_voltage_features = _params_GPR.normalize_features(cell_voltage_features, cell_voltage_model)
         
         # %% Cell Voltage Model
 
@@ -218,7 +171,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Denormalize
         optimized_input = _params_GPR.denormalize_features(cell_voltage_features, cell_voltage_model)
         # optimized_input = list(optimized_input) + [x[7]]  # Append anode pressure as a new entry        
-        
+           
         optimized_cell_voltage_V = (cell_voltage * cell_voltage_model.target_data_std + cell_voltage_model.target_data_mean).numpy()
         optimized_cell_voltage_std_V = (cell_voltage_std * cell_voltage_model.target_data_std).numpy()
         
@@ -315,17 +268,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Calculate compressor power
         compressor_shaft_power_W =  compressor.calculate_power()
-        
-        # NEW: Example of using non-model optimization variables
-        # Apply compressor efficiency override if it's an optimization variable
-        if compressor_efficiency_override is not None:
-            # Modify compressor efficiency based on optimization variable
-            original_efficiency = compressor.electric_efficiency
-            compressor.electric_efficiency = compressor_efficiency_override
-            # Recalculate power with new efficiency
-            compressor_shaft_power_W = compressor.calculate_power()
-            # You could also log this change for debugging
-            # print(f"Compressor efficiency modified from {original_efficiency} to {compressor_efficiency_override}")
         
         compressor.shaft_power_W = compressor_shaft_power_W
         
@@ -504,10 +446,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         radiator_heat_flux_W = radiator.thermal_power_W
         radiator_mass_kg = radiator.calculate_mass(stack.temp_coolant_out_K - 273.15) * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asap
         
-        # NEW: Example of using radiator size factor optimization variable
-        # Apply radiator size factor if it's an optimization variable
-        radiator_mass_kg *= radiator_size_factor  # Scale radiator mass based on optimization variable
-        
         radiator.mass_kg = radiator_mass_kg
         # %% Tank:
         flightduration_h = _params_assumptions.flightduration_h #X h Flight time, e.g. 4 h
@@ -632,38 +570,73 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         return ResultModels.result, components
     
-    # Define constraint wrapper functions
-    wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
-    #wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
-    wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
-    wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
+    # Define denormalization function for constraint wrappers
+    def denormalize_optimization_vars(x_normalized):
+        """
+        Denormalize optimization variables for constraint functions.
+        
+        Parameters:
+        - x_normalized: Normalized optimization variables from differential evolution
+        
+        Returns:
+        - x_denormalized: Real-world optimization variables
+        """
+        x_denormalized = []
+        for i, (opt_var_name, x_norm) in enumerate(zip(_params_optimization.optimization_bounds_names, x_normalized)):
+            if opt_var_name in feature_to_opt_var:
+                # This variable corresponds to a model feature - denormalize it
+                feature_idx = feature_to_opt_var.index(opt_var_name)
+                mean = optimization_means[feature_idx]
+                std = optimization_stds[feature_idx]
+                x_real = x_norm * std + mean
+                x_denormalized.append(x_real)
+            else:
+                # This variable doesn't correspond to a model feature - no normalization was applied
+                x_denormalized.append(x_norm)
+        return x_denormalized
+
+    # Define constraint wrapper functions that handle normalized inputs
+    def wrapper_nonlinear_constraint_Power_normalized(x_normalized):
+        x_denormalized = denormalize_optimization_vars(x_normalized)
+        return nonlinear_constraint_Power(x_denormalized, evaluate_models=evaluate_models, power_constraint_kW=power_constraint_kW)
     
-    # Define the nonlinear constraints via wrapper functions
-    nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
+    def wrapper_nlc_pressure_delta_anodeIn_cathodeOut_normalized(x_normalized):
+        x_denormalized = denormalize_optimization_vars(x_normalized)
+        return nlc_pressure_delta_anodeIn_cathodeOut(x_denormalized, cathode_pressure_drop_model=cathode_pressure_drop_model, params_optimization=_params_optimization)
+    
+    def wrapper_nlc_pressure_delta_anodeOut_cathodeIn_normalized(x_normalized):
+        x_denormalized = denormalize_optimization_vars(x_normalized)
+        return nlc_pressure_delta_anodeOut_cathodeIn(x_denormalized, anode_pressure_drop_model=anode_pressure_drop_model, params_optimization=_params_optimization)
+
+    # Define constraint wrapper functions
+    # wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
+    # #wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
+    # wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, params_optimization=_params_optimization)
+    # wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, params_optimization=_params_optimization)
+    
+    # Define the nonlinear constraints via normalized wrapper functions
+    nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power_normalized, 0, 1000)
     #nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
-    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut_normalized, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
+    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn_normalized, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     
     # Basic constraints
     nlc = [nlc_power, #nlc_temp, 
            nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
-    
-    # Get optimization bounds and prepare normalization
-    optimization_bounds = _params_optimization.optimization_bounds
     
     # Get normalization parameters for optimization variables that map to model features
     optimization_means = cell_voltage_model.input_data_mean.numpy()
     optimization_stds = cell_voltage_model.input_data_std.numpy()
     
     # Model feature mapping for normalization
-    # Pressure Convention: Features use "barg" names, but optimization variables are "bara" after conversion
+    # Note: Both optimization variables and model features use "_bara" names
     feature_to_opt_var = [
         "current_A",                      # Feature 0: current_A
         None,                             # Feature 1: h2_concentration_perc (fixed)
-        "stoich_anode_",                  # Feature 2: stoich_anode_
-        "stoich_cathode_",                # Feature 3: stoich_cathode_
-        "pressure_anode_in_barg",         # Feature 4: pressure_anode_in_barg (maps to bara variable)
-        "pressure_cathode_in_barg",       # Feature 5: pressure_cathode_in_barg (maps to bara variable)
+        None,                             # Feature 2: stoich_anode_ (fixed)
+        None,                             # Feature 3: stoich_cathode_ (fixed)  
+        "pressure_anode_in_bara",         # Feature 4: pressure_anode_in_bara
+        "pressure_cathode_in_bara",       # Feature 5: pressure_cathode_in_bara
         "dew_point_anode_degC",           # Feature 6: dew_point_anode_degC
         "dew_point_cathode_degC",         # Feature 7: dew_point_cathode_degC
         "temp_coolant_inlet_degC",        # Feature 8: temp_coolant_inlet_degC
@@ -675,15 +648,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     for i, opt_var_name in enumerate(_params_optimization.optimization_bounds_names):
         min_val, max_val = _params_optimization.optimization_bounds[i]
         
-        # Map optimization variable to model feature for normalization
-        # Pressure variables: "bara" optimization vars map to "barg" model features
-        feature_name = opt_var_name
-        if opt_var_name.endswith("_bara"):
-            feature_name = opt_var_name.replace("_bara", "_barg")
-        
-        if feature_name in feature_to_opt_var:
+        # Check if this optimization variable corresponds to a model feature
+        if opt_var_name in feature_to_opt_var:
             # Get normalization parameters from model
-            feature_idx = feature_to_opt_var.index(feature_name)
+            feature_idx = feature_to_opt_var.index(opt_var_name)
             mean = optimization_means[feature_idx]
             std = optimization_stds[feature_idx]
             
@@ -702,13 +670,27 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         Objective function for the optimization.
         
         Parameters:
-        - x: Optimization variables (subset of all model features)
+        - x: Normalized optimization variables from differential evolution
         
         Returns:
         - objective: Objective value to minimize
         """
-        # Evaluate the models with the optimization variables
-        result_models, _ = evaluate_models(x)
+        # Denormalize the optimization variables
+        x_denormalized = []
+        for i, (opt_var_name, x_norm) in enumerate(zip(_params_optimization.optimization_bounds_names, x)):
+            if opt_var_name in feature_to_opt_var:
+                # This variable corresponds to a model feature - denormalize it
+                feature_idx = feature_to_opt_var.index(opt_var_name)
+                mean = optimization_means[feature_idx]
+                std = optimization_stds[feature_idx]
+                x_real = x_norm * std + mean
+                x_denormalized.append(x_real)
+            else:
+                # This variable doesn't correspond to a model feature - no normalization was applied
+                x_denormalized.append(x_norm)
+        
+        # Evaluate the models with the denormalized optimization variables
+        result_models, _ = evaluate_models(x_denormalized)
         hydrogen_supply_rate_g_s =result_models.hydrogen_supply_rate_g_s  
         system_mass_kg = result_models.system_mass_kg
 

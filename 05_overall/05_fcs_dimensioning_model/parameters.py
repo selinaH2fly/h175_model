@@ -10,17 +10,6 @@ The optimization system is fully decoupled - optimization variables can include:
 - Variables that are model features (e.g., current_A, pressures, temperatures)
 - Variables that are NOT model features (e.g., compressor_efficiency, radiator_size_factor)
 - Any subset of the above
-
-Example usage:
-    # Create optimization parameters
-    params = Optimization_Parameters()
-    
-    # Optimization variables (can include non-model variables)
-    opt_vars = [400, 2.0, 2.5, 1.0, 1.5, 70, 75, 80, 90]
-    
-    # Convert to model features for cell voltage model
-    gpr_params = GPR_Parameters()
-    model_features = gpr_params.optimization_vars_to_model_features(opt_vars, "CellVoltage")
 '''
 import numpy as np
 import pandas as pd
@@ -48,13 +37,14 @@ class Optimization_Parameters:
     """
     def __init__(self):
         # Define optimization variables (can include variables that are NOT model features)
-        # NOTE: Pressure bounds are specified in barg and will be converted to bara during optimization
+        # NOTE: Pressure variable names end with "_bara" but bounds are specified in barg
+        # The bounds will be converted to bara in model_run.py based on the specified flight level
         self.optimization_variables = {
             "current_A": (400, 1e3),
             # "stoich_anode_": (1.5, 10),                # Moved to fixed_model_features
             # "stoich_cathode_": (1.6, 5.0),             # Moved to fixed_model_features
-            "pressure_anode_in_barg": (0.0, 2.3),      # Will become pressure_anode_in_bara during optimization
-            "pressure_cathode_in_barg": (0.0, 2.3),   # Will become pressure_cathode_in_bara during optimization
+            "pressure_anode_in_bara": (0.0, 2.3),      # Bounds in barg, optimization uses bara
+            "pressure_cathode_in_bara": (0.0, 2.3),    # Bounds in barg, optimization uses bara
             "dew_point_anode_degC": (30, 95),
             "dew_point_cathode_degC": (30, 95),
             "temp_coolant_inlet_degC": (60, 95),
@@ -113,17 +103,17 @@ class Optimization_Parameters:
         model_vars = {
             "CellVoltage": [
                 "current_A", 
-                "pressure_anode_in_barg", "pressure_cathode_in_barg",
+                "pressure_anode_in_bara", "pressure_cathode_in_bara",
                 "dew_point_anode_degC", "dew_point_cathode_degC",
                 "temp_coolant_inlet_degC", "temp_coolant_outlet_degC"
             ],
             "PressureDropCathode": [
                 "current_A", "temp_coolant_inlet_degC",
-                "temp_coolant_outlet_degC", "pressure_cathode_in_barg"
+                "temp_coolant_outlet_degC", "pressure_cathode_in_bara"
             ],
             "PressureDropAnode": [
                 "current_A", "temp_coolant_inlet_degC", "temp_coolant_outlet_degC",
-                "pressure_anode_in_barg"
+                "pressure_anode_in_bara"
             ]
         }
         
@@ -176,6 +166,7 @@ class GPR_Parameters:
         Parameters:
             optimization_vars (list or dict): Optimization variables
             model (str): The model type for which features are to be constructed
+            ambient_pressure_bar (float): Ambient pressure in bar for bara->barg conversion
             
         Returns:
             list: Model features for the specified model
@@ -192,19 +183,11 @@ class GPR_Parameters:
             opt_vars_dict = dict(optimization_vars)  # Ensure it's a proper dict
         
         # Helper function to get value from opt_vars_dict or fixed features
-        # Handle both barg and bara pressure variable names
         def get_value(var_name, default=None):
             # Try the original variable name first
             value = opt_vars_dict.get(var_name, None)
             if value is not None:
                 return value
-            
-            # For pressure variables, try the bara version if barg is not found
-            if "_barg" in var_name:
-                bara_name = var_name.replace("_barg", "_bara")
-                value = opt_vars_dict.get(bara_name, None)
-                if value is not None:
-                    return value
             
             # Fall back to fixed features or default
             return _params_opt.fixed_model_features.get(var_name, default)
@@ -215,8 +198,8 @@ class GPR_Parameters:
                 _params_opt.fixed_model_features.get("h2_concentration_perc", 99.0),  # Always fixed
                 _params_opt.fixed_model_features.get("stoich_anode_", 1.5),  # Fixed value
                 _params_opt.fixed_model_features.get("stoich_cathode_", 1.6),  # Fixed value
-                get_value("pressure_anode_in_barg", 1.0),
-                get_value("pressure_cathode_in_barg", 1.0),
+                get_value("pressure_anode_in_bara", 1.0),     # Model expects bara, direct mapping
+                get_value("pressure_cathode_in_bara", 1.0),   # Model expects bara, direct mapping
                 get_value("dew_point_anode_degC", 70.0),
                 get_value("dew_point_cathode_degC", 70.0),
                 get_value("temp_coolant_inlet_degC", 80.0),
@@ -229,19 +212,16 @@ class GPR_Parameters:
                 _params_opt.fixed_model_features.get("stoich_cathode_", 1.6),  # Fixed value
                 get_value("temp_coolant_inlet_degC", 80.0),
                 get_value("temp_coolant_outlet_degC", 90.0),
-                get_value("pressure_cathode_in_barg", 1.0),
+                get_value("pressure_cathode_in_bara", 1.0),   # Model expects bara, direct mapping
             ]
         
-        elif model == "PressureDropAnode":
-            # Convert H2 concentration from percentage to fraction
-            h2_concentration = _params_opt.fixed_model_features.get("h2_concentration_perc", 85) * 1e-2
-            
+        elif model == "PressureDropAnode":          
             return [
                 get_value("current_A", 0),
-                h2_concentration,  # Fixed value from fixed_model_features
+                _params_opt.fixed_model_features.get("h2_concentration_perc", 85) * 1e-2,  
                 get_value("temp_coolant_inlet_degC", 80.0),
                 get_value("temp_coolant_outlet_degC", 90.0),
-                get_value("pressure_anode_in_barg", 1.0),
+                get_value("pressure_anode_in_bara", 1.0),     # Model expects bara, direct mapping
                 _params_opt.fixed_model_features.get("stoich_anode_", 1.5),  # Fixed value
             ]
         

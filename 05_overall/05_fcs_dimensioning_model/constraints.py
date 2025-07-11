@@ -36,47 +36,48 @@ def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
     return power_balance_offset_W   
         
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
-def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, cell_voltage_model):
+def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, params_optimization):
     """
     Constraint to ensure that the pressure delta over the stack is between a min and a max pressure in mbar.
     This function calculates the pressure drop across the cathode (dp-GPR model look up)
     and returns the difference between the cathode outlet pressure and the anode inlet pressure.
     """
-
-    # Features: current_A, stoich_cathode, temp_coolant_inlet_degC, temp_coolant_outlet_degC, pressure_cathode_in_bara
-    extracted_model_features = GPR.optimization_vars_to_model_features(x, model="CellVoltage")
-    denormalized_CellVoltage_features = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
-    x_denormed = list(denormalized_CellVoltage_features) + [x[7]]
-    cathode_pressure_drop_features = GPR.optimization_vars_to_model_features(x_denormed, model="PressureDropCathode")
+    # Map optimization variables to dictionary
+    opt_vars_dict = dict(zip(params_optimization.optimization_bounds_names, x))
     
+    # Extract pressure values
+    pressure_anode_in_bara = opt_vars_dict["pressure_anode_in_bara"]
+    pressure_cathode_in_bara = opt_vars_dict["pressure_cathode_in_bara"]
+    
+    # Get features for cathode pressure drop model
+    cathode_pressure_drop_features = GPR.optimization_vars_to_model_features(x, model="PressureDropCathode")
     cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
     
-    # Assigning the features to variables for clarity
-    pressure_anode_in_bara = x_denormed[7]
-    pressure_cathode_in_bara = x_denormed[6]
+    # Calculate cathode outlet pressure and pressure delta
     pressure_cathode_out_bara = pressure_cathode_in_bara - cathode_pressure_drop_bar
-    
     pressure_delta_anodeIN_cathodeOUT_bara = pressure_anode_in_bara - pressure_cathode_out_bara
 
     return pressure_delta_anodeIN_cathodeOUT_bara
 
-def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model, cell_voltage_model):
+def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model, params_optimization):
     """
     Constraint to ensure that the pressure delta over the stack is between a min and a max pressure in mbar.
     This function calculates the pressure drop across the anode (dp-GPR model look up)
     and returns the difference between the anode outlet pressure and the cathode inlet pressure.
     """
-    extracted_model_features = GPR.optimization_vars_to_model_features(x, model="CellVoltage")
-    denormalized_CellVoltage_features = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
-    x_denormed = list(denormalized_CellVoltage_features) + [x[7]] # adding pressure_anode_in_bara to the end of the list
-    anode_pressure_drop_features = GPR.optimization_vars_to_model_features(x_denormed, model="PressureDropAnode")
+    # Map optimization variables to dictionary
+    opt_vars_dict = dict(zip(params_optimization.optimization_bounds_names, x))
     
+    # Extract pressure values
+    pressure_anode_in_bara = opt_vars_dict["pressure_anode_in_bara"]
+    pressure_cathode_in_bara = opt_vars_dict["pressure_cathode_in_bara"]
+    
+    # Get features for anode pressure drop model
+    anode_pressure_drop_features = GPR.optimization_vars_to_model_features(x, model="PressureDropAnode")
     anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
     
-    pressure_anode_in_bara = x_denormed[7]
+    # Calculate anode outlet pressure and pressure delta
     pressure_anode_out_bara = pressure_anode_in_bara - anode_pressure_drop_bar
-    pressure_cathode_in_bara = x_denormed[6]
-    
     pressure_delta_anodeOUT_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_in_bara
     
     return pressure_delta_anodeOUT_cathodeIN_bara  
