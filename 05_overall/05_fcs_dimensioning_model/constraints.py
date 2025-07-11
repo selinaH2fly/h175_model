@@ -45,15 +45,14 @@ def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, cell_v
 
     # Features: current_A, stoich_cathode, temp_coolant_inlet_degC, temp_coolant_outlet_degC, pressure_cathode_in_bara
     extracted_model_features = GPR.extract_model_features(x, model="CellVoltage")
-    denormalized_CellVoltage_features = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
-    x_denormed = list(denormalized_CellVoltage_features) + [x[7]]
+    x_denormed = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
     cathode_pressure_drop_features = GPR.extract_model_features(x_denormed, model="PressureDropCathode")
     
     cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
     
     # Assigning the features to variables for clarity
-    pressure_anode_in_bara = x_denormed[7]
-    pressure_cathode_in_bara = x_denormed[6]
+    pressure_anode_in_bara = x_denormed[4]
+    pressure_cathode_in_bara = x_denormed[5]
     pressure_cathode_out_bara = pressure_cathode_in_bara - cathode_pressure_drop_bar
     
     pressure_delta_anodeIN_cathodeOUT_bara = pressure_anode_in_bara - pressure_cathode_out_bara
@@ -67,15 +66,14 @@ def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model, cell_vol
     and returns the difference between the anode outlet pressure and the cathode inlet pressure.
     """
     extracted_model_features = GPR.extract_model_features(x, model="CellVoltage")
-    denormalized_CellVoltage_features = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
-    x_denormed = list(denormalized_CellVoltage_features) + [x[7]] # adding pressure_anode_in_bara to the end of the list
+    x_denormed = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
     anode_pressure_drop_features = GPR.extract_model_features(x_denormed, model="PressureDropAnode")
     
     anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
     
-    pressure_anode_in_bara = x_denormed[7]
+    pressure_anode_in_bara = x_denormed[4]
     pressure_anode_out_bara = pressure_anode_in_bara - anode_pressure_drop_bar
-    pressure_cathode_in_bara = x_denormed[6]
+    pressure_cathode_in_bara = x_denormed[5]
     
     pressure_delta_anodeOUT_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_in_bara
     
