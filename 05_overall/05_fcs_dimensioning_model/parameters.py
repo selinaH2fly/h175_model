@@ -7,14 +7,10 @@ from collections import namedtuple # Used to create a datacontainer for evaluate
 class Optimization_Parameters:
     def __init__(self):
 
-        _params_stack = Stack_Parameters()
-        h2_min_max_perc = _params_stack.H2_concentration_fix_perc  # TODO: rather define here and then assign stack object property
-
         self.bounds = [ (400, 1e3),         # current_A
-                        (h2_min_max_perc,
-                         h2_min_max_perc),  # h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
-                        (1.5, 10),          # stoich_anode_
-                        (1.6, 5.0),         # stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
+                        (85,  85),          # h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
+                        (1.5, 1.5),         # stoich_anode_
+                        (1.6, 1.6),         # stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
                         (0.0, 2.3),         # pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
                         (0.0, 2.3),         # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
                         (30,  95),          # dew_point_anode_degC
@@ -37,7 +33,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 700              # maximum number of iterations
+        self.maxiter = int(1e3)         # maximum number of iterations
         self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
         self.recombination = 0.8        # recombination rate \in [0, 1];
         self.strategy = 'best1bin'      # default:'best1bin'
@@ -90,11 +86,8 @@ class GPR_Parameters:
         
         elif model == "PressureDropAnode":
 
-            _params_stack = Stack_Parameters()
-            h2_min_max_perc = _params_stack.H2_concentration_fix_perc
-
             return [x[0],                   # Feature 0: current_A
-                    h2_min_max_perc*1e-2,   # Feature 1: h2_concentration_
+                    x[1]*1e-2,              # Feature 1: h2_concentration_
                     x[8],                   # Feature 2: temp_coolant_inlet_degC
                     x[9],                   # Feature 3: temp_coolant_outlet_degC
                     x[4],                   # Feature 3: pressure_anode_in_bara
