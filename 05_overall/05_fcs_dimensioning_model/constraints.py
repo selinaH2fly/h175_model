@@ -12,10 +12,11 @@ GPR = GPR_Parameters()
 ########################## Constraints ####################################### 
   
 # %% Net Power Constraint:
-def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
+def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_kW, fuel_cell_module_count):
     """
     Calculates the difference between the stack power and the auxiliary power.
     """
+
     result_models, components = evaluate_models(x)
     stack = components["stack"]
     
@@ -26,12 +27,17 @@ def nonlinear_constraint_Power(x, evaluate_models, power_constraint_kW):
         #print(f"Stack Gross Power set to 1e-3 V, due to high STD in GRM with {int(stack.cell_voltage_V_std*1e3)} mV")
         P_stack_W = 1e-3
     
+    # Calculate the BoP power demand
     compressor_total_assemblies_electrical_power_W = result_models.compressor_total_assemblies_electrical_power_W
     reci_pump_power_W = result_models.reci_pump_power_W
     coolant_pump_power_W = result_models.coolant_pump_power_W
-    P_auxiliaries_W = compressor_total_assemblies_electrical_power_W + reci_pump_power_W + coolant_pump_power_W
+    module_bop_power_demand_W = compressor_total_assemblies_electrical_power_W + reci_pump_power_W + coolant_pump_power_W
 
-    power_balance_offset_W = P_stack_W - P_auxiliaries_W - power_constraint_kW * 1000        
+    # Calculate the FCM net power
+    module_net_power_W = P_stack_W - module_bop_power_demand_W
+
+    # Evaluate the power balance on system level
+    power_balance_offset_W = module_net_power_W * fuel_cell_module_count - result_models.radiator_drag_power_W - equivalent_power_constraint_kW * 1000        
 
     return power_balance_offset_W   
         

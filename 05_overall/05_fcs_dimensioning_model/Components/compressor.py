@@ -3,11 +3,10 @@ from scipy.interpolate import griddata
 from scipy.spatial import ConvexHull
 import numpy as np
 import matplotlib.pyplot as plt
-from parameters import Mass_Parameters
 
 class Compressor:
 
-    def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.75, electric_efficiency=0.95,
+    def __init__(self, isentropic_efficiency=0.75, electric_efficiency=0.95,
                  air_mass_flow_kg_s=1, temperature_in_K=293.15, pressure_in_Pa=1.013e5, pressure_out_Pa=1.013e5,
                  reference_ambient_conditions=(1.01325 * 1e5, 25 + 273.15),
                  compressor_map=None):

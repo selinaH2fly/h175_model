@@ -18,7 +18,7 @@ import parameters
 from get_plots_operating_parameters import plot_optimized_parameters
 from plot_pol_curves import plot_polarization_curves
 from plot_pol_curves_connected import plot_polarization_curves_bol_eol
-from plot_power_grid import plot_grid #annotate_boxes, format_data_for_plot, 
+from plot_power_grid import plot_grid
 
 from plot_h2_supply_vs_systempower import plot_h2_supply_vs_systempower
 from plot_system_efficiency import plot_system_efficiency
@@ -35,16 +35,22 @@ from plot_flex_xy import plot_flex_xy_graphs
 #%%  
 
 # Sort and prefilter and calc median of data
-def sort_prefilter_df(df):
+def sort_prefilter_df(df, current_threshold_A=None):
+
+    # filter columns
     df = df[df["converged_(bool)"] == True]
+    if current_threshold_A is not None:
+        df = df[df["current_(A)"] <= current_threshold_A]
     df = df.sort_values(by="power_constraint_(kW)",ascending=True)
-    #generate new columns:
+
+    # generate new columns
     df["pressure_cathode_out_(bara)"] = df["pressure_cathode_in_(bara)"] - df["cathode_pressure_drop_(bar)"]
     df["pressure_anode_out_(bara)"]   = df["pressure_anode_in_(bara)"] - df["anode_pressure_drop_(bar)"]    
     df["pressure_Ain_Cout_(bara)"]    = df["pressure_anode_in_(bara)"] - df["pressure_cathode_out_(bara)"]
     df["pressure_Aout_Cin_(bara)"]    = df["pressure_anode_out_(bara)"] - df["pressure_cathode_in_(bara)"]
     
-    group_columns = ["power_constraint_(kW)", "cell_count_(-)", "flight_level_(100ft)", "eol_(bool)", "weighting_(-)"]
+    # group columns and calculate median
+    group_columns = ["power_constraint_(kW)", "module_count_(-)", "cell_count_(-)", "flight_level_(100ft)", "tas_(kn)", "eol_(bool)", "weighting_(-)", "radiator_variant_(str)"]
     return df.groupby(group_columns).median().reset_index()
 
 # Split the data based on 'cell_count_(-)'
@@ -69,11 +75,14 @@ def change_show_plot_pipeline(dict):
     if show_plot_env is not None:
           dict.update({'show_plot': False})
         
-def analyze_data(_file_path1, saving=True):
+def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     
     # Load the CSV file into a DataFrame
     df1 = pd.read_csv(_file_path1)
     #df1 = df1.loc[df1['cell_count_(-)'] != 455]
+
+    # Replace missing values in the 'radiator_variant_(str)' column with the string 'None'
+    df1.fillna({"radiator_variant_(str)": "None"}, inplace=True)   
 
     # Load the DoE High AMP Data
     #path = r"C:\dev\H175\03_stack\02_doe_data\01_p10_doe_basic_files\02_TV500106_750A\FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
@@ -102,17 +111,20 @@ def analyze_data(_file_path1, saving=True):
     #     df1[col] = df1[col].str.strip().map({'True': True, 'False': False})
     
     # Sort and prefilter data
-    df1 = sort_prefilter_df(df1)
+    df1 = sort_prefilter_df(df1, current_threshold_A=current_threshold_A)
 
     if check_empty_df(df1): 
         print("df is empty after prefilter, skip plotting")
         return
 
     # get flight level, weighting, cellcounts from csv
-    fl_set =           get_unique_values(df1, 'flight_level_(100ft)')
-    weighting =        get_unique_values(df1, 'weighting_(-)')
-    cellcounts =       get_unique_values(df1, 'cell_count_(-)')
-    power_constraint = get_unique_values(df1, 'power_constraint_(kW)')
+    fl_set              = get_unique_values(df1, 'flight_level_(100ft)')
+    weighting           = get_unique_values(df1, 'weighting_(-)')
+    cellcounts          = get_unique_values(df1, 'cell_count_(-)')
+    modulecounts        = get_unique_values(df1, 'module_count_(-)')
+    power_constraints   = get_unique_values(df1, 'power_constraint_(kW)')
+    true_airspeeds      = get_unique_values(df1, 'tas_(kn)')
+    radiator_variants   = get_unique_values(df1, 'radiator_variant_(str)')
 
     # Split the data
     data = split_data_based_on_cell_count(df1)
@@ -125,11 +137,14 @@ def analyze_data(_file_path1, saving=True):
     ########Plot general:   
     params_general = {
     'data': data,
-    'fl': fl_set, 
+    'fl': fl_set,
+    'tas': true_airspeeds,
+    'radiator_variants': radiator_variants,
     'fl_max' : fl_max,
     'weightings': weighting,
-    'cellcounts': cellcounts, 
-    'power_constraint': power_constraint,
+    'cellcounts': cellcounts,
+    'modulecounts': modulecounts, 
+    'power_constraints': power_constraints,
     'titles' : titles,
     'colors': [ "tab:blue", "tab:orange",  "tab:red"], 
     'markers': ["o", "v", "s"],
@@ -138,7 +153,6 @@ def analyze_data(_file_path1, saving=True):
     }
 
     change_show_plot_pipeline(params_general)
-
 
     ########Plot test:
     # print("###     h2_vs_mass    ###")
@@ -180,54 +194,88 @@ def analyze_data(_file_path1, saving=True):
     }
     plot_polarization_curves_bol_eol(plot_params_polarization_curves_bol_eol, params_general, show_plot=params_general['show_plot'], saving=saving)
     
-    ############PLOT: System Power Grid Plot
-    print("###    System Power Grid Plot    ###")
+    ############PLOT: Module Power Grid Plot
+    print("###    Module Power Grid Plot    ###")
     plot_params_power_needs = {
-    'name': 'System Power Needs',
+    'name': 'FCM Power Balance',
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
     'power_range' : None, 
     # Adjust labels for the secondary x-axis
-    'names': ["C & T el. (+)", "Turbine (-)", "Reci. Pump (+)", "Coolant Pump (+)", "Stack (-)"],   
+    'names': ["C & T el. (-)", "Reci. Pump (-)", "Cool. Pump (-)", "Rad. Drag (-)", "Stack (+)",],   
     # List of pd column names of data for components which will be considered.
     'components' :  ["power_constraint_(kW)",
                   "current_(A)",
-                  "compressor_single_assembly_electrical_power_(kW)",	
-                  "turbine_shaft_power_(kW)",	
+                  "radiator_variant_(str)",
+                  "compressor_total_electrical_power_(kW)",
                   "recirculation_pump_power_(kW)",	
                   "coolant_pump_power_(kW)",	
-                  "stack_power_(kW)"]
+                  "radiator_drag_power_(kW)",
+                  "stack_power_(kW)",]
     }      
     plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving)
     
+    ###########PLOT: Radiator Evaluation Power Grid Plot
+    
+    # Check if radiator variants are available
+    if len(radiator_variants) > 1:
+        print("###    Radiator Evaluation Power Grid Plot    ###")
+        plot_grid(plot_params_power_needs, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
+    
     ############PLOT: System Heat Flux Grid Plot 
-    print("###    System Heat Flux Grid Plot    ###")
+    print("###    Module Heat Flux Grid Plot    ###")
     plot_params_power_needs_heatflux = {
-    'name': 'System Heat Fluxes',
+    'name': 'FCM Heat Flux Balance',
     'title': '', 
     'vmin' : 0.1, 
     'vmax' : 225, 
     'power_range' : None,
-    'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (*)", "Radiator (+)"],   
+    'names': ["Stack (+)", "Intercooler (+)", "Evaporator (-)","Recuperator (/)", "Radiator (-)"],   
     'components' :  ["power_constraint_(kW)",
                     "current_(A)",
+                    "radiator_variant_(str)",
                     'stack_heat_flux_(kW)',
                     'intercooler_heat_flux_(kW)',
-                    'recuperator_heat_flux_(kW)',
                     'evaporator_heat_flux_(kW)',
+                    'recuperator_heat_flux_(kW)',
                     'radiator_heat_flux_(kW)',]
     }
-    plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
-    #plot_power_needs(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)    
+    plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving)
+
+    ###########PLOT: Radiator Evaluation Heat Flux Grid Plot
+    
+    # Check if radiator variants are available
+    if len(radiator_variants) > 1:
+        print("###    Radiator Evaluation Heat Flux Grid Plot    ###")
+        plot_grid(plot_params_power_needs_heatflux, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
+
+    ############PLOT: Coolant Temp Grid Plot
+    if len(radiator_variants) > 1: 
+        print("###    Coolant Temp. Grid Plot    ###")
+        plot_params_coolant_temp_eval = {
+        'name': 'Coolant Temp. Evaluation',
+        'title': '', 
+        'vmin' : 60, 
+        'vmax' : 90, 
+        'power_range' : None,
+        'names': ["Coolant Inlet Temp. (°C)", "Coolant Outlet Temp. (°C)"],
+        'components' :  ["power_constraint_(kW)",
+                        "current_(A)",
+                        "radiator_variant_(str)",
+                        'temp_coolant_inlet_(C)',
+                        'temp_coolant_outlet_(C)',]
+        }
+        plot_grid(plot_params_coolant_temp_eval, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
+   
     ###########PLOT: H2 supply
     print("###    H2 supply   ###") 
     plot_params_supply_vs_systempower = {
     'title': '', 
     'x_label': 'System Net Power (kW)', 
-    'x_lim': get_min_max_values_axes(['system_power_(kW)'], df1),
+    'x_lim': get_min_max_values_axes(['system_net_power_(kW)'], df1),
     'y_label': 'Hydrogen Supply Rate (g/s)',
-    'y_lim': get_min_max_values_axes(['hydrogen_supply_rate_(g_s)'], df1),  
+    'y_lim': get_min_max_values_axes(['system_hydrogen_supply_rate_(g_s)'], df1),  
     }
     plot_h2_supply_vs_systempower(plot_params_supply_vs_systempower, params_general, show_plot=params_general['show_plot'], saving=saving)
 
@@ -236,7 +284,7 @@ def analyze_data(_file_path1, saving=True):
     plot_params_system_efficiency = {
     'title': '', 
     'x_label': 'System Net Power (kW)', 
-    'x_lim': get_min_max_values_axes(['system_power_(kW)'], df1), 
+    'x_lim': get_min_max_values_axes(['system_net_power_(kW)'], df1), 
     'y_label': 'System Efficiency [-]',
     'y_lim': None,  
     }
@@ -363,17 +411,17 @@ def analyze_data(_file_path1, saving=True):
             ["current_(A)", "anode_pressure_drop_(bar)", limits_current, [0,0.3]],
             ["current_(A)", "cathode_pressure_drop_(bar)", limits_current, [0.0,0.3]],
             
-            ["system_power_(kW)", "compressor_shaft_power_(kW)",limits_power, [10,25]],
-            ["system_power_(kW)", "turbine_shaft_power_(kW)",limits_power, [0,10]],
+            ["module_net_power_(kW)", "compressor_shaft_power_(kW)",limits_power, [10,25]],
+            ["module_net_power_(kW)", "turbine_shaft_power_(kW)",limits_power, [0,10]],
 
-            ["system_power_(kW)", "stack_heat_flux_(kW)", limits_power, [100,230]],
+            ["module_net_power_(kW)", "stack_heat_flux_(kW)", limits_power, [100,230]],
             ["current_(A)", "stack_heat_flux_(kW)", limits_current, [100,230]],
 
-            ["system_power_(kW)", 'radiator_heat_flux_(kW)', limits_power, [100,220]],
+            ["system_net_power_(kW)", 'radiator_heat_flux_(kW)', limits_power, [100,220]],
             ["current_(A)", 'radiator_heat_flux_(kW)', limits_current, [100,220]],
             
-            ["system_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_power (kW)","system efficiency (-)"],
-            ["system_power_(kW)", "hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system power (kW)","hydrogen supply rate (g/s)"],                
+            ["system_net_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_net_power (kW)","system efficiency (-)"],
+            ["system_net_power_(kW)", "system_hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system net power (kW)","hydrogen supply rate (g/s)"],                
             ]
     
     plot_params_flex_xy = {
@@ -444,15 +492,15 @@ def analyze_data(_file_path1, saving=True):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_name_consolidated_2\batch_run_name_optimized_parameters.csv"
+    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_evaluate_radiator_models_280kW_consolidated_1\batch_run_name_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
-
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
+    parser.add_argument("-t", "--threshold", type=float, default=None, help="Current threshold for filtering data (default: None, no filtering)")
     args = parser.parse_args()
     
     # Convert 'True'/'False' string to boolean
     saving = args.saving == "True"#"True"
     
     # Run analyze_data as an example if the script is called directly
-    analyze_data(args.filepath, saving)
+    analyze_data(args.filepath, saving, args.threshold)

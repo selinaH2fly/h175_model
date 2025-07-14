@@ -142,7 +142,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
                 ax.clabel(contour_lines, inline=True, fontsize=10, fmt="%.2f")
             
             # Sort the operating points by 'Compressor Corrected Air Flow (g/s)'
-            operating_points = df.sort_values(by='system_power_(kW)')
+            operating_points = df.sort_values(by='module_net_power_(kW)')
             
             # Add a line plot connecting the operating points
             ax.plot(
@@ -160,7 +160,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             scatter = ax.scatter(
                 operating_points["compressor_corrected_airflow_(g_s)"],
                 operating_points["compressor_pressure_ratio_(-)"],
-                c=operating_points['system_power_(kW)'],
+                c=operating_points['module_net_power_(kW)'],
                 cmap='jet', vmin=plot_params['vmin'], vmax=plot_params['vmax'],
                 edgecolor='black',
                 s=120,
@@ -173,7 +173,7 @@ def plot_compressor_map_of_all_operating_points(plot_params, params_general, sho
             # add system power values as text 
             for x, y, value in zip( operating_points["compressor_corrected_airflow_(g_s)"],
                                     operating_points["compressor_pressure_ratio_(-)"],
-                                    operating_points['system_power_(kW)']):
+                                    operating_points['module_net_power_(kW)']):
            
                 y_text = y + 0.3
                 

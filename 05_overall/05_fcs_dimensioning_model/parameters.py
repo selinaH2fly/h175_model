@@ -133,14 +133,16 @@ class VariableContainer:
         'compressor_total_assemblies_electrical_power_W',
         'reci_pump_power_W', 
         'coolant_pump_power_W',
+        'radiator_drag_power_W',
         'stack_heat_flux_W', 
         'intercooler_heat_flux_W', 
         'recuperator_heat_flux_W',
         'evaporator_heat_flux_W', 
         'radiator_heat_flux_W', 
-        'hydrogen_supply_rate_g_s',
+        'system_hydrogen_supply_rate_g_s',
         'hydrogen_supply_by_lambda',
-        'system_mass_kg', 
+        'system_mass_kg',
+        'module_mass_kg', 
         'fixed_mass', 
         'power_dependent_mass', 
         'compressor_mass_kg', 
@@ -160,14 +162,17 @@ class VariableContainer:
         'compressor_efficiency',
         'compressor_torque_Nm',
         "compressor_RPM",
-        'system_power_W',
-        "specific_power_kW_kg",
-        "cell_voltage_V", 
+        'system_net_power_W',
+        'module_net_power_W',
+        "system_specific_power_kW_kg",
+        "module_specific_power_kW_kg",
+        "cell_voltage_V",
+        "cell_voltage_V_std", 
         "system_efficiency",
+        "module_efficiency",
         "cathode_pressure_drop_bar",
         "anode_pressure_drop_bar",
         "thermal_pressure_drop_bar",
-        "module_mass_kg",
         "ambient_pressure_Pa",
         "ambient_temperature_K",
         "runtime_s",
@@ -207,7 +212,6 @@ class Physical_Parameters:
         # norm volume in m^3/mol
         self.norm_volume = 22.41396954e-3
         
-
 class Assumptions:
         
     def __init__(self):
@@ -226,7 +230,6 @@ class Assumptions:
         self.min_stack_pressure_delta_bar = 0.05
         self.max_stack_pressure_delta_bar = 0.45
 
-# TODO: move component parameters to component class definitions!?!
 class Compressor_Parameters:
 
     def __init__(self):
@@ -295,7 +298,6 @@ class Compressor_Parameters:
         self._compressor_map = value
         self.set_factor_parallel_compressor()
         
-        
 class Turbine_Parameters:
 
     def __init__(self):
@@ -334,14 +336,43 @@ class Radiator_Parameters:
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
 
         # Assumption: ~0.4 bar pressure drop at 250 l/min coolant in HT cooling circuit (including hoses and valves)
+        # TODO: apply values from Herve's radiator model!
         self.nominal_pressure_drop_Pa = 0.4*1e5
         self.nominal_coolant_flow_m3_s = 250/(1000*60)
+
+        # Mass estimate given radiator cooling demand and coolant temperature
+        # TODO: Update to latest version of Herve's radiator model
         self.mass_by_power_kg_kW = {"Herve_Radiator_Model": {"T_stack_out": [60.0,65.0,70.0,75.0,80.0,85.0,90.0,95.0,100.0],
                                                              "mass_by_power": [0.1483,0.0854,0.0625,0.0501,0.0420,0.0358,0.0316,0.0279,0.0253]},
                                     #"mean": 1.0, 
                                     #"sd": 0.1
                                     }
         
+        # Aero parameters for radiator drag power calculation (cf. Hervé SHy4 radiator model)
+        self.inclination_pressure_loss_factor_ = 1.02  # B32
+        self.inlet_losses_ = 0.05 # B18
+
+        self.low_dp_large_size = {
+            "cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK": 0.637e3, # B35
+            "core_air_massflow_rate_per_area_kg_m2_s": 5.950, # B36
+            "core_air_pressure_drop_coefficient_": 18.12, # B37
+            "coolant_pressure_drop_coefficient_": 5.172, # B38
+        }
+
+        self.med_dp_med_size = {
+            "cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK": 0.493e3, # C35
+            "core_air_massflow_rate_per_area_kg_m2_s": 11.900, # C36
+            "core_air_pressure_drop_coefficient_": 13.72, # C37
+            "coolant_pressure_drop_coefficient_": 5.368, # C38
+        }
+
+        self.high_dp_small_size = {
+            "cooling_power_per_massflow_rate_per_temperature_delta_Ws_kgK": 0.382e3, # D35
+            "core_air_massflow_rate_per_area_kg_m2_s": 23.800, # D36
+            "core_air_pressure_drop_coefficient_": 10.39, # D37
+            "coolant_pressure_drop_coefficient_": 5.671, # D38
+        }
+
 class Stack_Parameters:
 
      def __init__(self):
@@ -414,9 +445,9 @@ class Tank_Parameters:
         self.massfraction = 1   #eigentlich 0.5 dry to wet aber 1:1 einfacher
         self.fixed_mass_kg = 10 #TODO: move this to the massestimator later, Number provided by Chris B.
         self.pressure_bar = 3.5*1e5
-        
-        
+             
 class Mass_Parameters:
+    
     def __init__(self):
         # Mass estimates for fixed mass components
         # Components with 0 will be scaled masses, resembled by the first line of each component.

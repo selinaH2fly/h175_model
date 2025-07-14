@@ -36,9 +36,8 @@ from constraints import (nonlinear_constraint_Power,
 current_iteration = 0
 last_time = time.time()  # Initialize the timer
 
-def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, cellcount=275,
-                                 power_constraint_kW=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False,
-                                 multiobjective_weighting=0, constraint=True):
+def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, true_airspeed_kn, cellcount=275, fuel_cell_module_count=1,
+                                 equivalent_power_kW=None, radiator_variant=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False):
     """
     Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
 
@@ -46,6 +45,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     - cell_voltage_model: The trained GPyTorch model (alongside likelihood and input/target data statistics).
     - cathode_pressure_drop_model: The trained GPyTorch model for the cathode pressure drop. (alongside likelihood and input/target data statistics).
     - flight_level_100ft: Flight level in 100 feet units.
+    - true_airspeed_kn: True airspeed in knots.
     - cellcount: Number of cells.
     - power_constraint_kW: Power constraint in kilowatts.
     - consider_turbine: Whether to consider power recuperation in the optimization.
@@ -81,7 +81,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_GPR = parameters.GPR_Parameters()
     
     # Evaluate ambient conditions
-    ambient_temperature_K, ambient_pressure_Pa = icao_atmosphere(flight_level_100ft)
+    ambient_temperature_K, ambient_pressure_Pa, ambient_density_kg_m3 = icao_atmosphere(flight_level_100ft)
     
     # Adjust pressures of bounds to altitude    
     # Cathode pressure bound
@@ -93,7 +93,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
 
     # Instantiate components
-    compressor      =   Compressor(mass_estimator=_params_mass, isentropic_efficiency=_params_compressor.isentropic_efficiency,
+    # TODO: Instantiate like: compressor      =   Compressor(params=_params_compressor, ...)
+    compressor      =   Compressor(isentropic_efficiency=_params_compressor.isentropic_efficiency,
                                    electric_efficiency=_params_compressor.electric_efficiency, temperature_in_K=ambient_temperature_K, pressure_in_Pa=ambient_pressure_Pa,
                                    compressor_map=compressor_map, reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K))
     turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency, pressure_out_Pa=ambient_pressure_Pa)
@@ -106,8 +107,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                      electric_efficiency=_params_coolant_pump.electric_efficiency)
     coolant_pump_lt =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency) # virtual LT coolant pump for straight-forward power computation
-    radiator        =   Radiator(nominal_pressure_drop_Pa=_params_radiator.nominal_pressure_drop_Pa,
-                                 nominal_coolant_flow_m3_s=_params_radiator.nominal_coolant_flow_m3_s)
+    radiator        =   Radiator(params=_params_radiator, variant=radiator_variant)
     stack           =   Stack(cellcount=cellcount, cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients)
     intercooler     =   Intercooler(effectiveness=_params_intercooler.effectiveness, primary_fluid = _params_intercooler.primary_fluid,
                                     coolant_fluid=_params_intercooler.primary_fluid , ALLOWED_FLUIDS=_params_intercooler.ALLOWED_FLUIDS)
@@ -278,8 +278,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             recuperator.calculate_outlet_temperature("coolant")
             recuperator.calculate_pressure_out("primary")
             recuperator.calculate_pressure_out("coolant")
-            recuperator.heat_flux_W = recuperator.calculate_heat_flux()
-
         else:
             recuperator.heat_flux_W = 0 # set heatflux to 0 for csv export later, to not make the export more complicated...
             
@@ -316,6 +314,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         compressor_single_assembly_electrical_power_W = compressor_single_assembly_shaft_power_W/_params_compressor.electric_efficiency
         compressor_total_assemblies_electrical_power_W = factor_parallel_compressor * compressor_single_assembly_shaft_power_W/_params_compressor.electric_efficiency
         compressor.totalassemblies_electrical_power_W = compressor_total_assemblies_electrical_power_W
+
         # %% Recirculation Pump
 
         # Set recirculation pump attributes
@@ -326,10 +325,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         #reci_pump.fixed_recirculation_ratio=reci_pump.fixed_recirculation_ratio
 
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
-        hydrogen_consumption_rate_stack_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
+        stack.hydrogen_consumption_rate_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
             (2 * (physical_constants['Faraday constant'][0])) * 1000 # specific stack consupmtion for lambda=1
         
-        hydrogen_supply_by_lambda_g_s = hydrogen_consumption_rate_stack_g_s*stack.stoich_anode # hydrogen supply by optimized lambda value
+        stack.hydrogen_supply_rate_g_s = stack.hydrogen_consumption_rate_g_s*stack.stoich_anode # hydrogen supply by optimized lambda value
 
         # Calculate reci pump volume flow in liter per minute
         if reci_pump.fixed_recirculation_ratio is None:
@@ -341,19 +340,15 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         hydrogen_reci_g_s = hydrogen_recirculated_mol_s * CP.PropsSI('M', 'Hydrogen') * 1000
 
         # Calculate hydrogen supply rate delivered by tank
-        hydrogen_supply_rate_g_s = hydrogen_supply_by_lambda_g_s - hydrogen_reci_g_s
-        hydrogen_supply_by_lambda = hydrogen_supply_rate_g_s/hydrogen_consumption_rate_stack_g_s
+        module_hydrogen_supply_rate_g_s = stack.hydrogen_supply_rate_g_s - hydrogen_reci_g_s
+        hydrogen_supply_by_lambda = module_hydrogen_supply_rate_g_s/stack.hydrogen_consumption_rate_g_s
         
         # Transform mol_s in g/s
         hydrogen_recirculated_g_s = hydrogen_recirculated_mol_s * CP.PropsSI('M', 'H2') * 1e3
-        
         nitrogen_recirculated_g_s = nitrogen_recirculated_mol_s * CP.PropsSI('M', 'N2') * 1e3  
         
-        # Define total reci-pump volume flow at Stack inlet
-        reci_pump_anode_volume_flow_in_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s
-        
         # Calculate total anode stack flow: H2 reci + N2 reci + H2 feed
-        stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s + hydrogen_supply_rate_g_s
+        stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s + module_hydrogen_supply_rate_g_s
         
         # Compute the anode pressure drop 
         # Assign input features, sequence is important:
@@ -384,13 +379,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # %% Coolant Pump
 
         # Compute the pressure drop across the radiator        
-        radiator.coolant_flow_m3_s = stack.coolant_flow_m3_s # TODO: This ignores the TCV split between radiator and stack. Improve.
-        radiator_pressure_drop_Pa = radiator.calculate_pressure_drop()
+        radiator.coolant_flow_m3_s = stack.coolant_flow_m3_s * fuel_cell_module_count # TODO: This ignores the TCV split between radiator and stack. Improve.
+        radiator_pressure_drop_Pa = radiator.calculate_coolant_pressure_drop()
         radiator.radiator_pressure_drop_Pa = radiator_pressure_drop_Pa
 
         # Compute the coolant pump power for the HT circuit
         coolant_pump_ht.coolant_flow_m3_s = stack.coolant_flow_m3_s
-        coolant_pump_ht.head_Pa = stack_coolant_pressure_drop_Pa + radiator_pressure_drop_Pa # coolant_pump.head_Pa = stack_pressure_drop + radiator_pressure_drop (including 0.1 bar additional HT pressure drop)
+        coolant_pump_ht.head_Pa = stack_coolant_pressure_drop_Pa + radiator_pressure_drop_Pa / fuel_cell_module_count # coolant_pump.head_Pa = stack_pressure_drop + radiator_pressure_drop (including 0.1 bar additional HT pressure drop)
         coolant_pump_ht.component_name = "Coolant_Pump_HT"
         # Compute the (virtual) coolant pump power for the LT circuit (assuming a constant flow rate)
         coolant_pump_lt.coolant_flow_m3_s = _params_coolant_pump.nominal_coolant_flow_lt_m3_s
@@ -420,22 +415,26 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
               
         # Compute heat flux of intercooler
         intercooler_heat_flux_W = intercooler.calculate_heat_flux("primary")
-        intercooler.heat_flux_W = intercooler_heat_flux_W        
+        intercooler.heat_flux_W = intercooler_heat_flux_W
+
         # %% Evaporator:
         evaporator.primary_T_in_K = _params_evaporator.primary_T_in_K
         evaporator.primary_T_out_K = _params_evaporator.primary_T_out_K
-        evaporator.primary_mdot_in_kg_s = hydrogen_supply_rate_g_s/1000 #g -> kg
+        evaporator.primary_mdot_in_kg_s = module_hydrogen_supply_rate_g_s/1000 #g -> kg
         _evaporator_cp = evaporator.calculate_specific_heat(evaporator.primary_fluid, evaporator.primary_T_in_K, evaporator.primary_T_out_K, evaporator.primary_p_in_Pa, 10)
         evaporator_heat_flux_W = evaporator.calculate_heat_flux("primary", _evaporator_cp, _params_physics.evaporation_enthalpy_J_kg)
         evaporator.heat_flux_W = evaporator_heat_flux_W
+
         # %% Radiator
-        radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W)
+        radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W) * fuel_cell_module_count # Note that evaporator_heat_flux_W is negative, already: rad = stack + ic - |evap|
         radiator_heat_flux_W = radiator.thermal_power_W
-        radiator_mass_kg = radiator.calculate_mass(stack.temp_coolant_out_K - 273.15) * 2 #Suggestion from Chris as safety factor for mass TODO: remove this asap
-        radiator.mass_kg = radiator_mass_kg
+        radiator.coolant_temperature_in_K = stack.temp_coolant_out_K
+        radiator_mass_kg = radiator.calculate_mass() * 2 # Suggestion from Chris as safety factor for mass TODO: remove this asapissimo
+        radiator_drag_power_W = radiator.calculate_drag_power(true_airspeed_m_s=convert(true_airspeed_kn, 'kn', 'm_s'), ambient_temperature_K=ambient_temperature_K, air_density_kg_m3=ambient_density_kg_m3)
+
         # %% Tank:
         flightduration_h = _params_assumptions.flightduration_h #X h Flight time, e.g. 4 h
-        tank.H2_mass_kg = tank.calculate_H2_mass(flightduration_h, hydrogen_supply_rate_g_s) 
+        tank.H2_mass_kg = tank.calculate_H2_mass(flightduration_h, module_hydrogen_supply_rate_g_s*fuel_cell_module_count) 
         _, tank_mass_wet_kg = tank.calculate_mass() # We only need wet mass atm
             
         # %% Compute System Mass
@@ -461,8 +460,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         cellcount_dependent_mass = stack.calculate_mass()
         H2_dependend_mass = tank_mass_wet_kg
         #incluce_tank_and_radiator_mass is set in parameters file to ex\include Tank and Radiator into system_mass_kg
-        system_mass_kg = fixed_mass + cellcount_dependent_mass + (H2_dependend_mass if _params_assumptions.incluce_tank_and_radiator_mass else 0) #+ power_dependent_mass 
         module_mass_kg = fixed_mass + cellcount_dependent_mass #+ sum([compressor_mass_kg, rezi_pump_mass_kg, coolant_pump_mass_kg])
+        system_mass_kg = module_mass_kg * fuel_cell_module_count + (H2_dependend_mass if _params_assumptions.incluce_tank_and_radiator_mass else 0) #+ power_dependent_mass 
         
         thermal_pressure_drop_Pa = stack_coolant_pressure_drop_Pa #+ radiator_pressure_drop_Pa
         thermal_pressure_drop_bar = convert(thermal_pressure_drop_Pa, "Pa", "bar")
@@ -472,7 +471,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             ResultModels.update(optimized_input=optimized_input,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
-                                hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                                system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
                                 hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
                                 cathode_airflow_g_s = stack.cathode_flow_g_s,
                                 anode_flow_g_s = stack.anode_flow_g_s,
@@ -486,7 +485,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 compressor_single_assembly_shaft_power_W = compressor_single_assembly_shaft_power_W,
                                 compressor_single_assembly_electrical_power_W = compressor_single_assembly_electrical_power_W,
                                 compressor_total_assemblies_electrical_power_W = compressor_total_assemblies_electrical_power_W,
-                                
+                                radiator_drag_power_W = radiator_drag_power_W,
                                 reci_pump_power_W=reci_pump_power_W,
                                 coolant_pump_power_W=coolant_pump_power_W,
                                 # heat fluxes
@@ -521,7 +520,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             ResultModels.update(optimized_input=optimized_input,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
-                                hydrogen_supply_rate_g_s=hydrogen_supply_rate_g_s,
+                                system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
                                 system_mass_kg=system_mass_kg,
                                 # power numbers
                                 compressor_shaft_power_W = compressor.shaft_power_W,
@@ -531,6 +530,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 compressor_total_assemblies_electrical_power_W = compressor_total_assemblies_electrical_power_W,
                                 reci_pump_power_W=reci_pump_power_W,
                                 coolant_pump_power_W=coolant_pump_power_W,
+                                radiator_drag_power_W = radiator_drag_power_W,
                                 # pressure drops
                                 cathode_pressure_drop_bar = stack.cathode_pressure_drop_bar,
                                 anode_pressure_drop_bar = stack.anode_pressure_drop_bar,
@@ -557,7 +557,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         return ResultModels.result, components
     
     # Define constraint wrapper functions
-    wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, power_constraint_kW = power_constraint_kW) 
+    wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, equivalent_power_constraint_kW = equivalent_power_kW, fuel_cell_module_count = fuel_cell_module_count) 
     #wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
@@ -583,7 +583,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Evaluate the models with the normalized input
         result_models, _ = evaluate_models(x)
-        hydrogen_supply_rate_g_s =result_models.hydrogen_supply_rate_g_s  
+        system_hydrogen_supply_rate_g_s = result_models.system_hydrogen_supply_rate_g_s
         system_mass_kg = result_models.system_mass_kg
 
         # Scale the system mass such that 2 g/s hydrogen supply rate is equivalent to 100 kg system mass
@@ -591,7 +591,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # Compute the objective function
         # objective = hydrogen_supply_rate_g_s * (1 - multiobjective_weighting) + system_mass_equivalent * multiobjective_weighting
-        objective = (hydrogen_supply_rate_g_s - 2.0)/1
+        objective = (system_hydrogen_supply_rate_g_s - 2.0)/1
 
         return objective
     
