@@ -12,8 +12,7 @@ class Stack:
 
     def __init__(self, cellcount=455, current_A=400, cell_voltage_V = 0.7, 
                  coolant_flow_m3_s=0.0,# anode_pressure_drop_coefficients=[0, 0, 0],
-                 cooling_pressure_drop_coefficients=[0, 0, 0], 
-                 temp_coolant_in_K=338.15, temp_coolant_out_K= 343.15):
+                 cooling_pressure_drop_coefficients=[0, 0, 0]):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
@@ -38,8 +37,9 @@ class Stack:
         self.temp_coolant_out_K         = None
         self.temp_coolant_inlet_degC    = None
         self.temp_coolant_outlet_degC   = None
-        self.temp_delta_coolant_degC    = None
-        self.temp_dew_point_degC     = None
+        self.dew_point_anode_degC       = None
+        self.dew_point_cathode_degC     = None
+        self.h2_concentration_perc      = None
         # further variables:
         self.pressure_cathode_out_bara  = None #pressure in - pressuredrop
         self.pressure_anode_out_bara    = None #pressure in - pressuredrop

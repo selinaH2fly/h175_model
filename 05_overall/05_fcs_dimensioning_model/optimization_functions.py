@@ -158,22 +158,23 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             
         # Denormalize
         optimized_input = _params_GPR.denormalize_features(cell_voltage_features, cell_voltage_model)
-        optimized_input = list(optimized_input) + [x[7]]  # Append anode pressure as a new entry        
+        # optimized_input = list(optimized_input) + [x[7]]  # Append anode pressure as a new entry        
         
         optimized_cell_voltage_V = (cell_voltage * cell_voltage_model.target_data_std + cell_voltage_model.target_data_mean).numpy()
         optimized_cell_voltage_std_V = (cell_voltage_std * cell_voltage_model.target_data_std).numpy()
         
         # %% Stack
         
-        stack.current_A = optimized_input[0]
-        stack.stoich_cathode = optimized_input[1]
-        stack.stoich_anode = optimized_input[2]
-        stack.temp_coolant_inlet_degC = optimized_input[3]
-        stack.temp_delta_coolant_degC = optimized_input[4]
-        stack.temp_coolant_outlet_degC =  stack.temp_coolant_inlet_degC + stack.temp_delta_coolant_degC
-        stack.temp_dew_point_degC = optimized_input[5]   
-        stack.pressure_cathode_in_bara = optimized_input[6]
-        stack.pressure_anode_in_bara = x[7]
+        stack.current_A                 = optimized_input[0]
+        stack.h2_concentration_perc     = optimized_input[1] 
+        stack.stoich_anode              = optimized_input[2]
+        stack.stoich_cathode            = optimized_input[3]
+        stack.pressure_anode_in_bara    = optimized_input[4]
+        stack.pressure_cathode_in_bara  = optimized_input[5]
+        stack.dew_point_anode_degC      = optimized_input[6]
+        stack.dew_point_cathode_degC    = optimized_input[7]   
+        stack.temp_coolant_inlet_degC   = optimized_input[8]
+        stack.temp_coolant_outlet_degC  = optimized_input[9]
 
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
@@ -357,7 +358,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Compute the anode pressure drop 
         # Assign input features, sequence is important:
         anode_pressure_drop_features = [stack.current_A, 
-                                        _params_stack.H2_concentration_fix*1e-2, #H2_concentration_fix
+                                        _params_stack.H2_concentration_fix_perc*1e-2, #H2_concentration_fix
                                         stack.temp_coolant_inlet_degC, 
                                         stack.temp_coolant_outlet_degC, 
                                         convert(stack.pressure_anode_in_bara, "bara", "barg"),
