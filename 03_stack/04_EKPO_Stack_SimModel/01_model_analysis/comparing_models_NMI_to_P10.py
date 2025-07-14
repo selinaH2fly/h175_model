@@ -9,7 +9,6 @@ Structure:
 3. Input DOE dataset into both models and capture responses in dataframes
 4. Post-processing (to be added later)
 
-Author: GitHub Copilot
 Date: July 2025
 """
 
