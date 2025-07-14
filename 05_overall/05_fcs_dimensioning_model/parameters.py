@@ -32,11 +32,12 @@ class Optimization_Parameters:
                              ]
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
-        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = int(1e3)         # maximum number of iterations
-        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
-        self.recombination = 0.8        # recombination rate \in [0, 1];
-        self.strategy = 'best1bin'      # default:'best1bin'
+        self.tol = 0.01                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies)); default: 0.01
+        self.maxiter = int(1e3)         # maximum number of iterations; default: 1000
+        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values); default: 15
+        self.recombination = 0.8        # recombination rate \in [0, 1]; default: 0.7
+        self.strategy = 'best1bin'      # default:'best1bin'; default: 'best1bin'
+        
         self.seed = None                # set random seed for reproducibility
         self.init_cell_voltage = 0.7    # cell voltage for init population
         self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
