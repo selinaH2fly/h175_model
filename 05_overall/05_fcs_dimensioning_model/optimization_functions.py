@@ -83,11 +83,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa, ambient_density_kg_m3 = icao_atmosphere(flight_level_100ft)
     
-    # Adjust pressures of bounds to altitude    
-    # Cathode pressure bound
-    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()
-    # Anode pressure bound
-    _params_optimization.bounds[7] = (np.array(_params_optimization.bounds[7]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() 
+    # Update the bounds for pressure variables to convert from barg to bara TODO: ugly copy-paste from model_run.py
+    _params_optimization.bounds[4] = (np.array(_params_optimization.bounds[4]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[5] = (np.array(_params_optimization.bounds[5]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()
         
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
@@ -574,9 +572,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Normalize the bounds where needed (extract_model_features will extract tupels of (min, max) values!)
     feature_bounds = _params_GPR.extract_model_features(_params_optimization.bounds, model="CellVoltage")
-    normalized_feature_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
+    normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
                          zip(feature_bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]
-    normalized_bounds = normalized_feature_bounds + _params_optimization.bounds[7:]  # Append the anode pressure bounds directly
     
     # Define the objective function for optimization
     def objective_function(x):
