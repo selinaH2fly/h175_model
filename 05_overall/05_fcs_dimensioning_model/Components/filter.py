@@ -7,7 +7,8 @@ from cathode_model_run import PhysicalParameters, AirFilterParameters
 
 
 class FuelCellAirFilter:
-    def __init__(self, air_mass_flow_kg_s, temperature_in_K, temperature_out_K,pressure_in_Pa,pressure_out_Pa, relative_humidity):
+    def __init__(self, air_mass_flow_kg_s, temperature_in_K, temperature_out_K,
+                 pressure_in_Pa, pressure_out_Pa, relative_humidity, filter_type):
         """
         Initialize the air filter with input air flow conditions.
 
@@ -15,15 +16,15 @@ class FuelCellAirFilter:
         :param temperature_in_K: Temperature in Kelvin
         :param pressure_in_Pa: Pressure in Pascals
         :param relative_humidity: Relative humidity (0 to 1 scale)
+        :param filter_type: Type of air filter ('airfilter_small' or 'airfilter_large') - required
         """
         self.air_mass_flow_kg_s = air_mass_flow_kg_s
         self.temperature_in_K = temperature_in_K
         self.temperature_out_K = temperature_out_K
-
         self.pressure_in_Pa = pressure_in_Pa
         self.pressure_out_Pa = pressure_out_Pa
         self.relative_humidity = relative_humidity
-        self.parameters = AirFilterParameters()  # Load parameters from cathode_model_run
+        self.parameters = AirFilterParameters(filter_type)  # Initialize with specified filter type
 
         # Physical constants
         params_physics = PhysicalParameters()
