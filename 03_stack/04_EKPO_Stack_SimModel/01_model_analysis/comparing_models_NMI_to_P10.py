@@ -55,7 +55,7 @@ except ImportError as e:
 # 1. DOE DATASET CREATION
 # ===========================
 
-def create_doe_dataset(n_samples=1000, doe_type='lhs'):
+def create_doe_dataset(param_ranges, n_samples=1000, doe_type='lhs'):
     """
     Create Design of Experiments dataset
     
@@ -67,19 +67,6 @@ def create_doe_dataset(n_samples=1000, doe_type='lhs'):
         pandas.DataFrame: DOE dataset with all input parameters
     """
     print(f"Creating {doe_type.upper()} DOE dataset with {n_samples} samples...")
-    
-    # Define parameter ranges (min, max) for all features
-    param_ranges = {
-        "j": (0.1, 3.0),              # Current density [A/cm²]
-        "T_Co_in": (50, 85),          # Coolant inlet temp [°C]
-        "T_Co_out": (55, 90),         # Coolant outlet temp [°C]
-        "T_DP_AN_in": (40, 70),       # Anode dewpoint temp [°C] - Fixed case to match PyTorch
-        "c_H2_out": (50, 100),         # H2 concentration [%]
-        "lambda_ca": (1.2, 3.0),      # Cathode stoichiometry [-]
-        "RH_Ca_in": (30, 95),         # Cathode RH [%]
-        "p_ca": (1.0, 3.0),           # Cathode pressure [barA]
-        "stack": (1, 1)               # Stack number (fixed for sklearn)
-    }
     
     param_names = list(param_ranges.keys())
     n_factors = len(param_names)
@@ -379,7 +366,19 @@ def main():
     
     # Step 1: Create DOE dataset
     print("\nStep 1: Creating DOE dataset...")
-    doe_df = create_doe_dataset(n_samples=int(1e6), doe_type='lhs')
+        # Define parameter ranges (min, max) for all features
+    param_ranges = {
+        "j": (0.1, 3.0),              # Current density [A/cm²]
+        "T_Co_in": (50, 85),          # Coolant inlet temp [°C]
+        "T_Co_out": (55, 90),         # Coolant outlet temp [°C]
+        "T_DP_AN_in": (40, 70),       # Anode dewpoint temp [°C]
+        "c_H2_out": (50, 100),        # H2 concentration [%]
+        "lambda_ca": (1.2, 3.0),      # Cathode stoichiometry [-]
+        "RH_Ca_in": (30, 95),         # Cathode RH [%]
+        "p_ca": (1.0, 3.0),           # Cathode pressure [barA]
+        "stack": (1, 1)               # Stack number (fixed for sklearn Model)
+    }
+    doe_df = create_doe_dataset(param_ranges, n_samples=int(1e3), doe_type='lhs')
     
     # Step 2: Load models
     print("\nStep 2: Loading models...")
@@ -406,17 +405,7 @@ def main():
     # Step 4: Generate plots if both models are available
     print("\nStep 4: Generate visuals")
     plot_model_comparison(results, color_by='T_Co_out')
-    #     param_ranges = {
-    #     "j": (0.1, 3.0),              # Current density [A/cm²]
-    #     "T_Co_in": (50, 85),          # Coolant inlet temp [°C]
-    #     "T_Co_out": (55, 90),         # Coolant outlet temp [°C]
-    #     "T_DP_AN_in": (40, 70),       # Anode dewpoint temp [°C] - Fixed case to match PyTorch
-    #     "c_H2_out": (50, 100),         # H2 concentration [%]
-    #     "lambda_ca": (1.2, 3.0),      # Cathode stoichiometry [-]
-    #     "RH_Ca_in": (30, 95),         # Cathode RH [%]
-    #     "p_ca": (1.0, 3.0),           # Cathode pressure [barA]
-    #     "stack": (1, 1)               # Stack number (fixed for sklearn)
-    # }
+
     return results
 
 if __name__ == '__main__':
