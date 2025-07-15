@@ -405,8 +405,18 @@ def main():
 
     # Step 4: Generate plots if both models are available
     print("\nStep 4: Generate visuals")
-    plot_model_comparison(results, color_by='p_ca')
-    
+    plot_model_comparison(results, color_by='T_Co_out')
+    #     param_ranges = {
+    #     "j": (0.1, 3.0),              # Current density [A/cm²]
+    #     "T_Co_in": (50, 85),          # Coolant inlet temp [°C]
+    #     "T_Co_out": (55, 90),         # Coolant outlet temp [°C]
+    #     "T_DP_AN_in": (40, 70),       # Anode dewpoint temp [°C] - Fixed case to match PyTorch
+    #     "c_H2_out": (50, 100),         # H2 concentration [%]
+    #     "lambda_ca": (1.2, 3.0),      # Cathode stoichiometry [-]
+    #     "RH_Ca_in": (30, 95),         # Cathode RH [%]
+    #     "p_ca": (1.0, 3.0),           # Cathode pressure [barA]
+    #     "stack": (1, 1)               # Stack number (fixed for sklearn)
+    # }
     return results
 
 if __name__ == '__main__':
