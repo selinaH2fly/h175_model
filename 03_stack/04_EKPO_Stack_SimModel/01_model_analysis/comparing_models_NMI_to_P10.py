@@ -356,6 +356,240 @@ def plot_model_comparison(results, color_by='T_Co_in', save_plot=True):
         
     plt.show()
 
+def plot_sklearn_3d(sklearn_df, variable_param='T_Co_in', save_plot=True):
+    """
+    Create 3D surface plot for sklearn model
+    X-axis: Current density (j)
+    Y-axis: Variable parameter (e.g., T_Co_in)
+    Z-axis: Cell voltage (U)
+    """
+    from mpl_toolkits.mplot3d import Axes3D
+    from scipy.interpolate import griddata
+    
+    print(f"Creating 3D plot for sklearn model with variable parameter: {variable_param}")
+    
+    # Create figure and 3D axis
+    fig = plt.figure(figsize=(12, 8))
+    ax = fig.add_subplot(111, projection='3d')
+    
+    # Extract data
+    #filter data to only include points with j*307 < 801 A
+    sklearn_df = sklearn_df[sklearn_df['j'] * 307 <= 801]
+    
+    j_data = (sklearn_df['j'].values)*307
+    var_data = sklearn_df[variable_param].values
+    u_data = sklearn_df['U_sklearn'].values
+    
+    # Create regular grid for surface
+    j_min, j_max = j_data.min(), j_data.max()
+    var_min, var_max = var_data.min(), var_data.max()
+    
+    j_grid = np.linspace(j_min, j_max, 50)
+    var_grid = np.linspace(var_min, var_max, 50)
+    J_grid, Var_grid = np.meshgrid(j_grid, var_grid)
+    
+    # Interpolate U values onto regular grid
+    points = np.column_stack((j_data, var_data))
+    U_grid = griddata(points, u_data, (J_grid, Var_grid), method='cubic')
+    
+    # Plot 3D surface
+    surf = ax.plot_surface(J_grid, Var_grid, U_grid, 
+                          cmap='viridis', alpha=0.7, 
+                          edgecolor='k', rstride=2, cstride=2)
+    
+    # Plot contour projections on walls
+    z_offset = u_data.min() - 0.05
+    x_offset = j_min - 0.2
+    y_offset = var_max + (var_max - var_min) * 0.1
+    
+    #ax.contour(J_grid, Var_grid, U_grid, zdir='z', offset=z_offset, cmap='viridis', alpha=0.6)
+    #ax.contour(J_grid, Var_grid, U_grid, zdir='x', offset=x_offset, cmap='viridis', alpha=0.6)
+    #ax.contour(J_grid, Var_grid, U_grid, zdir='y', offset=y_offset, cmap='viridis', alpha=0.6)
+    
+    # Set labels and limits
+    ax.set_xlabel('Current [A]')
+    if variable_param in ['T_Co_in', 'T_Co_out', 'T_DP_AN_in']:
+        ax.set_ylabel(f'{variable_param} [°C]')
+    elif variable_param in ['c_H2_out', 'RH_Ca_in']:
+        ax.set_ylabel(f'{variable_param} [%]')
+    elif variable_param == 'lambda_ca':
+        ax.set_ylabel(f'{variable_param} [-]')
+    elif variable_param == 'p_ca':
+        ax.set_ylabel(f'{variable_param} [barA]')
+    else:
+        ax.set_ylabel(variable_param)
+    
+    ax.set_zlabel('Cell Voltage U [V]')
+    
+    # Set limits
+    ax.set_xlim(j_min - 0.2, j_max + 0.2)
+    ax.set_ylim(var_min, var_max + (var_max - var_min) * 0.1)
+    ax.set_zlim(z_offset, u_data.max() + 0.05)
+    
+    # Add colorbar
+    cbar = plt.colorbar(surf, ax=ax, shrink=0.5, aspect=20)
+    cbar.set_label('Cell Voltage U [V]')
+    
+    # Set title and grid
+    ax.set_title('ANN Model by EKPO', pad=20)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+    plt.show()
+    # Save plot
+    if save_plot:
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        plot_path = os.path.join(script_dir, f'sklearn_3d_{variable_param}.png')
+        plt.savefig(plot_path, dpi=300, bbox_inches='tight')
+        print(f"  3D sklearn plot saved: sklearn_3d_{variable_param}.png")
+
+def plot_pytorch_3d(pytorch_df, variable_param='T_Co_in', save_plot=True):
+    """
+    Create 3D surface plot for PyTorch model
+    X-axis: Current density (j)
+    Y-axis: Variable parameter (e.g., T_Co_in)
+    Z-axis: Cell voltage (U)
+    """
+    from mpl_toolkits.mplot3d import Axes3D
+    from scipy.interpolate import griddata
+    
+    print(f"Creating 3D plot for PyTorch model with variable parameter: {variable_param}")
+    
+    # Create figure and 3D axis
+    fig = plt.figure(figsize=(12, 8))
+    ax = fig.add_subplot(111, projection='3d')
+    
+    # Extract data
+    #filter data to only include points with j*300 < 800 A
+    pytorch_df = pytorch_df[pytorch_df['j'] * 300 <= 600]
+    
+    j_data = (pytorch_df['j'].values)*300 
+    var_data = pytorch_df[variable_param].values
+    u_data = pytorch_df['U_pytorch'].values
+    
+    # Create regular grid for surface
+    j_min, j_max = j_data.min(), j_data.max()
+    var_min, var_max = var_data.min(), var_data.max()
+    
+    j_grid = np.linspace(j_min, j_max, 50)
+    var_grid = np.linspace(var_min, var_max, 50)
+    J_grid, Var_grid = np.meshgrid(j_grid, var_grid)
+    
+    # Interpolate U values onto regular grid
+    points = np.column_stack((j_data, var_data))
+    U_grid = griddata(points, u_data, (J_grid, Var_grid), method='cubic')
+    
+    # Plot 3D surface
+    surf = ax.plot_surface(J_grid, Var_grid, U_grid, 
+                          cmap='viridis', alpha=0.7, 
+                          edgecolor='k', rstride=2, cstride=2)
+    
+    # Plot contour projections on walls
+    z_offset = u_data.min() - 0.05
+    x_offset = j_min - 0.2
+    y_offset = var_max + (var_max - var_min) * 0.1
+    
+    #ax.contour(J_grid, Var_grid, U_grid, zdir='z', offset=z_offset, cmap='viridis', alpha=0.6)
+    #ax.contour(J_grid, Var_grid, U_grid, zdir='x', offset=x_offset, cmap='viridis', alpha=0.6)
+    #ax.contour(J_grid, Var_grid, U_grid, zdir='y', offset=y_offset, cmap='viridis', alpha=0.6)
+    
+    # Set labels and limits
+    ax.set_xlabel('Current [A]')
+    if variable_param in ['T_Co_in', 'T_Co_out', 'T_DP_AN_in']:
+        ax.set_ylabel(f'{variable_param} [°C]')
+    elif variable_param in ['c_H2_out', 'RH_Ca_in']:
+        ax.set_ylabel(f'{variable_param} [%]')
+    elif variable_param == 'lambda_ca':
+        ax.set_ylabel(f'{variable_param} [-]')
+    elif variable_param == 'p_ca':
+        ax.set_ylabel(f'{variable_param} [barA]')
+    else:
+        ax.set_ylabel(variable_param)
+    
+    ax.set_zlabel('Cell Voltage U [V]')
+    
+    # Set limits
+    ax.set_xlim(j_min - 0.2, j_max + 0.2)
+    ax.set_ylim(var_min, var_max + (var_max - var_min) * 0.1)
+    ax.set_zlim(z_offset, u_data.max() + 0.05)
+    
+    # Add colorbar
+    cbar = plt.colorbar(surf, ax=ax, shrink=0.5, aspect=20)
+    cbar.set_label('Cell Voltage U [V]')
+    
+    # Set title and grid
+    ax.set_title('PyTorch Model with P10 High Amp Data', pad=20)
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+    plt.show()
+    # Save plot
+    if save_plot:
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        plot_path = os.path.join(script_dir, f'pytorch_3d_{variable_param}.png')
+        plt.savefig(plot_path, dpi=300, bbox_inches='tight')
+        print(f"  3D PyTorch plot saved: pytorch_3d_{variable_param}.png")
+
+#Small plot function using the pytorch dataframe and visualizing a histogram of cell voltage SD for all points
+def plot_pytorch_cell_voltage_std(pytorch_df, save_plot=True):
+    """
+    Create histogram of cell voltage standard deviation from PyTorch model
+    """
+    print("Creating histogram of cell voltage standard deviation...")
+    
+    # Create figure
+    plt.figure(figsize=(8, 6))
+    
+    # Plot histogram
+    plt.hist(pytorch_df['U_pytorch_std'], bins=50, color='blue', alpha=0.7, edgecolor='black')
+    
+    # Set labels and title
+    plt.xlabel('Cell Voltage Standard Deviation (V)')
+    plt.ylabel('Frequency')
+    plt.title('Histogram of Cell Voltage Standard Deviation from PyTorch Model')
+    
+    # Add grid
+    plt.grid(True, alpha=0.3)
+    
+    # Save plot
+    if save_plot:
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        plot_path = os.path.join(script_dir, 'pytorch_cell_voltage_std_histogram.png')
+        plt.savefig(plot_path, dpi=300, bbox_inches='tight')
+        print(f"  Histogram plot saved: pytorch_cell_voltage_std_histogram.png")
+    
+    plt.show()
+
+# lets create a new scatter plot on x j*300, and the sd of ucell on y axis
+def plot_pytorch_cell_voltage_std_scatter(pytorch_df, save_plot=True):
+    """
+    Create scatter plot of cell voltage standard deviation from PyTorch model
+    """
+    print("Creating scatter plot of cell voltage standard deviation...")
+    
+    # Create figure
+    plt.figure(figsize=(8, 6))
+    
+    # Plot scatter
+    plt.scatter(pytorch_df['j'] * 300, pytorch_df['U_pytorch_std'], 
+                color='tab:blue', alpha=0.7, edgecolor='black', s=10)
+    
+    # Set labels and title
+    plt.xlabel('Current [A]')
+    plt.ylabel('Cell Voltage Standard Deviation (V)')
+    plt.title('Scatter Plot of Cell Voltage Standard Deviation from PyTorch Model')
+    
+    # Add grid
+    plt.grid(True, alpha=0.3)
+    
+    # Save plot
+    if save_plot:
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        plot_path = os.path.join(script_dir, 'pytorch_cell_voltage_std_scatter.png')
+        plt.savefig(plot_path, dpi=300, bbox_inches='tight')
+        print(f"  Scatter plot saved: pytorch_cell_voltage_std_scatter.png")
+    
+    plt.show()
 
 # ===========================
 # MAIN EXECUTION
@@ -378,7 +612,9 @@ def main():
         "p_ca": (1.0, 3.0),           # Cathode pressure [barA]
         "stack": (1, 1)               # Stack number (fixed for sklearn Model)
     }
-    doe_df = create_doe_dataset(param_ranges, n_samples=int(1e3), doe_type='lhs')
+    
+    n_samples = int(1e5)  # Number of samples for DOE
+    doe_df = create_doe_dataset(param_ranges, n_samples=n_samples, doe_type='lhs')
     
     # Step 2: Load models
     print("\nStep 2: Loading models...")
@@ -402,10 +638,15 @@ def main():
         pytorch_results = evaluate_pytorch_model(pytorch_model, doe_df)
         results['pytorch'] = pytorch_results
 
+
     # Step 4: Generate plots if both models are available
     print("\nStep 4: Generate visuals")
     plot_model_comparison(results, color_by='T_Co_out')
-
+    plot_pytorch_cell_voltage_std(pytorch_results, save_plot=False)
+    plot_pytorch_cell_voltage_std_scatter(pytorch_results, save_plot=False)
+    plot_sklearn_3d(results['sklearn'], variable_param='c_H2_out', save_plot=True)
+    plot_pytorch_3d(results['pytorch'], variable_param='c_H2_out', save_plot=True)
+    
     return results
 
 if __name__ == '__main__':
