@@ -644,8 +644,8 @@ def main():
     plot_model_comparison(results, color_by='T_Co_out')
     plot_pytorch_cell_voltage_std(pytorch_results, save_plot=False)
     plot_pytorch_cell_voltage_std_scatter(pytorch_results, save_plot=False)
-    plot_sklearn_3d(results['sklearn'], variable_param='c_H2_out', save_plot=True)
-    plot_pytorch_3d(results['pytorch'], variable_param='c_H2_out', save_plot=True)
+    plot_sklearn_3d(results['sklearn'], variable_param='c_H2_out', save_plot=False)
+    plot_pytorch_3d(results['pytorch'], variable_param='c_H2_out', save_plot=False)
     
     return results
 
