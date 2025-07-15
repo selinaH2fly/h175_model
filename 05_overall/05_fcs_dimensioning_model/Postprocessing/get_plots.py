@@ -263,8 +263,8 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
         'components' :  ["power_constraint_(kW)",
                         "current_(A)",
                         "radiator_variant_(str)",
-                        'temp_coolant_inlet_(C)',
-                        'temp_coolant_outlet_(C)',]
+                        'temp_coolant_inlet_(degC)',
+                        'temp_coolant_outlet_(degC)',]
         }
         plot_grid(plot_params_coolant_temp_eval, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
    
@@ -402,8 +402,8 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
             ["current_(A)", "pressure_cathode_in_(bara)", limits_current, [1.0,3.0], "Current (A)","pressure cathode in (bar)"],
             ["current_(A)", "pressure_cathode_out_(bara)", limits_current, [1.0,3.2]],
             
-            ["current_(A)", "temp_coolant_inlet_(C)", limits_current, [50,100], "Current (A)","temperature coolant inlet (°C)"],
-            ["current_(A)", "temp_coolant_outlet_(C)", limits_current, [50,100], "Current (A)","temperature coolant outlet (°C)"],
+            ["current_(A)", "temp_coolant_inlet_(degC)", limits_current, [50,100], "Current (A)","temperature coolant inlet (°C)"],
+            ["current_(A)", "temp_coolant_outlet_(degC)", limits_current, [50,100], "Current (A)","temperature coolant outlet (°C)"],
             
             ["current_(A)", "stoich_anode_(-)", limits_current, [1.4,1.6]],
             ["current_(A)", "stoich_cathode_(-)", limits_current, [1.5,4.0], "current (A)","stoich cathode (-)"],

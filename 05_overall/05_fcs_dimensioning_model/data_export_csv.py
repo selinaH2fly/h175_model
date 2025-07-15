@@ -31,14 +31,18 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
     
     # Check if the file already exists to determine if we need to write the header
     file_exists = os.path.isfile(filename)
+
+    # Convert feature names to meet the convention used for post-processing
+    converted_feature_names = convert_feature_names(feature_names)
     
+    # Write the data to the CSV file
     with open(filename, 'a', newline='') as file:
         writer = csv.writer(file)
         
         # Write the header if the file does not exist
         if not file_exists:
             header = ['idx', 'converged_(bool)', 'iteration_(-)', 'power_constraint_(kW)', 'module_count_(-)', 'cell_count_(-)', 'flight_level_(100ft)', 'tas_(kn)']
-            header.extend(feature_names)
+            header.extend(converted_feature_names)
             
             # header.extend(['Hydrogen Supply Rate (g/s)', 'hydrogen_supply_by_lambda', 'Cell Voltage (V)', 
             #                'System Power (kW)', 
@@ -393,13 +397,46 @@ def plot_components(consider_recup):
         plt.savefig('TOS_PnID_Overview_Recup.png', bbox_inches='tight')
     else:
         plt.savefig('TOS_PnID_Overview.png', bbox_inches='tight')
-        
- 
 
 
+def convert_feature_names(feature_names):
+    """
+    Convert feature names to meet the convention used for post-processing.
+    Moves units from after the last underscore to brackets.
     
-
-
-
-
+    Parameters:
+    - feature_names: List of feature names to convert
     
+    Returns:
+    - List of converted feature names
+    
+    Examples:
+    - "pressure_anode_in_bara" -> "pressure_anode_in_(bara)"
+    - "some_feature_123" -> "some_feature_123_(-)"
+    """
+    converted_feature_names = []
+    for name in feature_names:
+        parts = name.split('_')
+        if len(parts) > 1:
+            # Check if the last part looks like a unit (contains letters)
+            last_part = parts[-1]
+            if last_part and any(c.isalpha() for c in last_part):
+                # Has a unit - convert it to brackets
+                base_name = '_'.join(parts[:-1])
+                converted_name = f"{base_name}_({last_part})"
+            else:
+                # No unit - add (-)
+                converted_name = f"{name}(-)"
+        else:
+            # Single word, no underscore - add (-)
+            converted_name = f"{name}_(-)"
+        converted_feature_names.append(converted_name)
+    
+    return converted_feature_names
+
+
+
+
+
+
+
