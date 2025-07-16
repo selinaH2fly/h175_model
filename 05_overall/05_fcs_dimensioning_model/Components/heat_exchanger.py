@@ -307,7 +307,6 @@ class HeatExchanger:
             print(f"Warning: Heat balance discrepancy: {heat_discrepancy_w:.6f} W. "
                   f"Total heat added: {total_heat_added_w:.6f} W, "
                   f"Total heat used: {total_heat_used_w:.6f} W.")
-
         # Return results as a dictionary
         return {
             "coolant_T_out_K": final_temperature_k,
@@ -351,9 +350,19 @@ class HeatExchanger:
         This is only valid if we assume that all of the heat is transferred perfectly into the coolant.
         """
         c_p_coolant = self.calculate_specific_heat("coolant")
+
+        # print(self.coolant_mdot_in_kg_s*1000)
+
+
         Q_dot_primary = self.heat_flux_W  # Use the already calculated heat flux
-        coolant_T_out_K = self.coolant_T_in_K + (Q_dot_primary / (c_p_coolant * self.coolant_mdot_in_kg_s))
+
+
+
+        coolant_T_out_K = self.coolant_T_in_K + (self.effectiveness *  Q_dot_primary / (c_p_coolant * self.coolant_mdot_in_kg_s))
+
+
         self.coolant_T_out_K = coolant_T_out_K
+
         return coolant_T_out_K
 
     def calculate_coolant_T_out_with_efficiency(self) -> float:
@@ -365,6 +374,7 @@ class HeatExchanger:
 
 
         return coolant_T_out_K
+
 class Intercooler(HeatExchanger):
     def __init__(self, intercooler_type="air_liquid", **kwargs):
         super().__init__(**kwargs)
@@ -405,7 +415,7 @@ class Intercooler(HeatExchanger):
             side (str): "hot" or "cold" for air-air intercooler; ignored for air-liquid intercooler.
 
         Returns:
-            float: Mechanical power required in Watts
+            float: Mechanical power required in Watts (always non-negative)
         """
         # Get the pressure drop in Pa
         if self.intercooler_type == "air_liquid":
@@ -418,8 +428,8 @@ class Intercooler(HeatExchanger):
         # Calculate the density of the fluid
         density = self.calculate_density(temperature_K, pressure_Pa)
 
-        # Calculate the mechanical power required
-        mechanical_power = self.primary_mdot_in_kg_s * (pressure_drop_pa / density)
+        # Calculate the mechanical power required (using absolute value to ensure non-negative result)
+        mechanical_power = self.primary_mdot_in_kg_s * (abs(pressure_drop_pa) / density)
 
         return mechanical_power
 
@@ -438,9 +448,13 @@ class Intercooler(HeatExchanger):
         """
         # Calculate density using temperature and pressure
         density = self.calculate_density(temperature_K, pressure_Pa)
-
+        # print(f"temperature_K: {temperature_K:.4f} ")
+        # print(f"pressure_Pa: {pressure_Pa:.4f} ")
+        #
+        # print(f"density: {density:.4f} ")
         # Convert mass flow rate (kg/s) to volume flow rate (m³/s)
         primary_volume_flow_m3_s = self.primary_mdot_in_kg_s / density
+        # print(f"primary_volume_flow_m3_s: {primary_volume_flow_m3_s:.4f} ")
 
         # Initialize volume flows and pressure drops
         volume_flows = []
@@ -562,10 +576,10 @@ class Evaporator(HeatExchanger):
         
         return Qdot_W
     #We know: T_Tank, T_out, massflow , primary
-#
+# #
 # # Create an instance of Intercooler for air-liquid
-# intercooler_air_liquid = Intercooler(
-#     intercooler_type="air_liquid",
+# intercooler_air_air = Intercooler(
+#     intercooler_type="air_air",
 #     effectiveness=0.75,
 #     primary_fluid="Air",
 #     coolant_fluid="Air",
@@ -576,16 +590,9 @@ class Evaporator(HeatExchanger):
 #     primary_pressure_out_Pa=301000
 # )
 #
-# # Calculate specific heat capacities
-# primary_cp = intercooler_air_liquid.calculate_specific_heat("primary")
-# coolant_cp = intercooler_air_liquid.calculate_specific_heat("coolant")
-#
-# # Calculate heat flux
-# primary_heat_flux = intercooler_air_liquid.calculate_heat_flux("primary")
-# coolant_heat_flux = intercooler_air_liquid.calculate_heat_flux("coolant")
 #
 # print(f"Primary Heat Flux: {primary_heat_flux} W")
 # print(f"Coolant Heat Flux: {coolant_heat_flux} W")
-#
-#
-#
+
+
+
