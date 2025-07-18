@@ -3,7 +3,32 @@ from scipy.interpolate import interp1d
 from cathode_model_run import ValveParameters
 
 
-class BypassValve:
+class Valve:
+    """Base class for all valve types with core properties and methods."""
+
+    def __init__(self, total_air_mass_flow_kg_s, pressure_input_pa=0, pressure_output_pa=0):
+        """
+        Args:
+            total_air_mass_flow_kg_s: Mass flow rate (kg/s, >=0)
+            pressure_input_pa: Upstream pressure (Pa)
+            pressure_output_pa: Downstream pressure (Pa)
+        """
+        if total_air_mass_flow_kg_s < 0:
+            raise ValueError("Mass flow rate must be non-negative")
+
+        self.total_air_mass_flow_kg_s = total_air_mass_flow_kg_s
+        self.pressure_input_pa = pressure_input_pa
+        self.pressure_output_pa = pressure_output_pa
+        self.valve_parameters = ValveParameters()  # Shared valve map data
+
+    def get_pressure_drop(self):
+        """Base method (override in subclasses if needed)."""
+        raise NotImplementedError("Subclasses must implement this method")
+
+
+class BypassValve(Valve):
+    """General-purpose valve for manual flow control."""
+
     def __init__(self, total_air_mass_flow_kg_s, valve_position_percent=0, pressure_input_pa=0, pressure_output_pa=0):
         """
         Initializes the Valve with total air mass flow rate, valve position, and pressures.
@@ -95,6 +120,34 @@ class BypassValve:
 
         return opening_percentage_rounded
 
+
+class ShutOffValve(Valve):
+    """Binary valve (fully open or closed)."""
+
+    def __init__(self, total_air_mass_flow_kg_s, is_open=False, **kwargs):
+        super().__init__(total_air_mass_flow_kg_s, **kwargs)
+        self.is_open = is_open
+
+    def open(self):
+        """Fully open the valve."""
+        self.is_open = True
+
+    def close(self):
+        """Fully close the valve."""
+        self.is_open = False
+
+    def toggle(self):
+        """Switch between open/closed states."""
+        self.is_open = not self.is_open
+
+    def get_pressure_drop(self):
+        """Returns zero pressure drop when open, max when closed."""
+        return 0 if self.is_open else float('inf')  # Simplified model
+
+    @property
+    def status(self):
+        """Return 'OPEN' or 'CLOSED'."""
+        return "OPEN" if self.is_open else "CLOSED"
 
 # if __name__ == "__main__":
 #     # Test cases
