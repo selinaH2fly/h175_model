@@ -27,7 +27,7 @@ from Components.bop_surrogate import calculate_quadratic_pressure_drop
 from basic_physics import compute_air_mass_flow, icao_atmosphere, convert, convert2NLPM
 from mass_estimation import sum_fixed_mass
 from constraints import (nonlinear_constraint_Power, 
-                         #nonlinear_constraint_Temperature,
+                         nonlinear_constraint_Temperature,
                          nlc_pressure_delta_anodeIn_cathodeOut,
                          nlc_pressure_delta_anodeOut_cathodeIn,
                          )
@@ -556,18 +556,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Define constraint wrapper functions
     wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, equivalent_power_constraint_kW = equivalent_power_kW, fuel_cell_module_count = fuel_cell_module_count) 
-    #wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
+    wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
     
     # Define the nonlinear constraints via wrapper functions
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
-    #nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
+    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
     nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     
     # Basic constraints
-    nlc = [nlc_power, #nlc_temp, 
+    nlc = [nlc_power, nlc_temp, 
            nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
     
     # Normalize the bounds where needed (extract_model_features will extract tupels of (min, max) values!)

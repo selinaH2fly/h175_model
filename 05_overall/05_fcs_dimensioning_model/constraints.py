@@ -83,4 +83,12 @@ def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model, cell_vol
     
     pressure_delta_anodeOUT_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_in_bara
     
-    return pressure_delta_anodeOUT_cathodeIN_bara  
+    return pressure_delta_anodeOUT_cathodeIN_bara
+
+def nonlinear_constraint_Temperature(x, cell_voltage_model):
+    """
+    Calculates the difference between the coolant outlet temperature and the coolant inlet temperature.
+    """
+
+    return (x[9]*np.array(cell_voltage_model.input_data_std[9]) + np.array(cell_voltage_model.input_data_mean[9])) \
+        - (x[8]*np.array(cell_voltage_model.input_data_std[8]) + np.array(cell_voltage_model.input_data_mean[8]))
