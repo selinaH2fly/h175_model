@@ -3,7 +3,7 @@ from scipy.interpolate import interp1d
 from cathode_model_run import ValveParameters
 
 
-class Valve:
+class BypassValve:
     def __init__(self, total_air_mass_flow_kg_s, valve_position_percent=0, pressure_input_pa=0, pressure_output_pa=0):
         """
         Initializes the Valve with total air mass flow rate, valve position, and pressures.
@@ -32,15 +32,6 @@ class Valve:
         if not 0 <= new_valve_position <= 100:
             raise ValueError("Valve position must be between 0-100%")
         self.valve_position_percent = new_valve_position
-        
-    def enable_shut_off(self):
-        """Activates the shut-off state, blocking flow through the valve."""
-        self.shut_off_enabled = True
-        self.valve_position_percent = 0
-
-    def disable_shut_off(self):
-        """Deactivates the shut-off state, allowing normal operation."""
-        self.shut_off_enabled = False
 
     def get_pressure_drop(self):
         """
