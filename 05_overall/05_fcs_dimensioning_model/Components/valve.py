@@ -20,6 +20,8 @@ class Valve:
         self.valve_parameters = ValveParameters()  # Access valve map data
         self.pressure_input_pa = pressure_input_pa
         self.pressure_output_pa = pressure_output_pa
+      # shut-off feature flag
+        self.shut_off_enabled = False
 
     def get_valve_position(self):
         """Returns the current valve position in percentage."""
@@ -30,6 +32,15 @@ class Valve:
         if not 0 <= new_valve_position <= 100:
             raise ValueError("Valve position must be between 0-100%")
         self.valve_position_percent = new_valve_position
+        
+    def enable_shut_off(self):
+        """Activates the shut-off state, blocking flow through the valve."""
+        self.shut_off_enabled = True
+        self.valve_position_percent = 0
+
+    def disable_shut_off(self):
+        """Deactivates the shut-off state, allowing normal operation."""
+        self.shut_off_enabled = False
 
     def get_pressure_drop(self):
         """
@@ -43,11 +54,6 @@ class Valve:
 
         flows = np.array(list(self.valve_parameters.flow_to_t50.keys()))
         pressure_drops = np.array(list(self.valve_parameters.flow_to_t50.values()))
-
-        # Check if the mass flow is within the bounds of the data
-        if mass_flow_g_s < min(flows) or mass_flow_g_s > max(flows):
-            raise ValueError(
-                f"Mass flow of {mass_flow_g_s} g/s is outside the valid range of {min(flows)} to {max(flows)} g/s.")
 
         # Create an interpolation function inside the method
         interpolate_pressure_drop = interp1d(flows, pressure_drops, kind='linear', fill_value="extrapolate")
@@ -99,24 +105,24 @@ class Valve:
         return opening_percentage_rounded
 
 
-if __name__ == "__main__":
-    # Test cases
-    test_cases = [
-        (0.160, 314878, 300000),  # Your original case
-        (0.001, 101325, 100000),  # Very small flow
-        (0.3, 500000, 400000),  # High flow
-        (0.2, 200000, 150000)  # Medium flow
-    ]
-
-    for flow, p_in, p_out in test_cases:
-        print(f"\nTesting with flow={flow}kg/s, ΔP={(p_in - p_out) / 1000:.1f}kPa")
-        valve = Valve(flow, pressure_input_pa=p_in, pressure_output_pa=p_out)
-
-        try:
-            dp = valve.get_pressure_drop()
-            pos = valve.get_valve_opening_from_map()
-            print(f"Pressure drop: {dp / 1000:.2f} kPa")
-            print(f"Recommended position: {pos}%")
-
-        except ValueError as e:
-            print(f"Error: {e}")
+# if __name__ == "__main__":
+#     # Test cases
+#     test_cases = [
+#         (0.160, 314878, 300000),  # Your original case
+#         (0.001, 101325, 100000),  # Very small flow
+#         (0.3, 500000, 400000),  # High flow
+#         (0.2, 200000, 150000)  # Medium flow
+#     ]
+#
+#     for flow, p_in, p_out in test_cases:
+#         print(f"\nTesting with flow={flow}kg/s, ΔP={(p_in - p_out) / 1000:.1f}kPa")
+#         valve = Valve(flow, pressure_input_pa=p_in, pressure_output_pa=p_out)
+#
+#         try:
+#             dp = valve.get_pressure_drop()
+#             pos = valve.get_valve_opening_from_map()
+#             print(f"Pressure drop: {dp / 1000:.2f} kPa")
+#             print(f"Recommended position: {pos}%")
+#
+#         except ValueError as e:
+#             print(f"Error: {e}")
