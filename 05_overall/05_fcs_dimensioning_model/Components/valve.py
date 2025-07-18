@@ -149,6 +149,57 @@ class ShutOffValve(Valve):
         """Return 'OPEN' or 'CLOSED'."""
         return "OPEN" if self.is_open else "CLOSED"
 
+
+class PressureRegulatedValve(Valve):
+    """Maintains target pressure via PID control."""
+
+    def __init__(self, total_air_mass_flow_kg_s, setpoint_pa,
+                 control_mode="downstream", kp=0.5, ki=0.1, kd=0.01, **kwargs):
+        """
+        Args:
+            setpoint_pa: Target pressure (Pa)
+            control_mode: "upstream"|"downstream"
+            kp, ki, kd: PID tuning gains
+        """
+        super().__init__(total_air_mass_flow_kg_s, **kwargs)
+        self.setpoint_pa = setpoint_pa
+        self.control_mode = control_mode
+        self.kp, self.ki, self.kd = kp, ki, kd
+        self.valve_position_percent = 0  # Start closed
+        self._pid_reset()
+
+    def _pid_reset(self):
+        """Reset PID controller memory."""
+        self.integral_error = 0
+        self.last_error = 0
+
+    def regulate(self, current_pressure_pa, dt=0.1):
+        """
+        Adjust valve position using PID control.
+
+        Args:
+            current_pressure_pa: Measured pressure (Pa)
+            dt: Time step (s)
+        Returns:
+            New valve position (%)
+        """
+        error = self.setpoint_pa - current_pressure_pa
+        self.integral_error += error * dt
+        derivative_error = (error - self.last_error) / dt
+
+        delta = self.kp * error + self.ki * self.integral_error + self.kd * derivative_error
+        self.valve_position_percent = np.clip(
+            self.valve_position_percent + delta, 0, 100
+        )
+        self.last_error = error
+        return self.valve_position_percent
+
+    def get_pressure_drop(self):
+        """Approximate pressure drop based on current position."""
+        # Simplified model: Linear drop from max (closed) to min (open)
+        max_drop = self.pressure_input_pa  # Worst case
+
+
 # if __name__ == "__main__":
 #     # Test cases
 #     test_cases = [
