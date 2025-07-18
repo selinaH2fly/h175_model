@@ -63,11 +63,11 @@ class HeatExchanger_NTU:
                 try:
                     specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa, "RH", self.primary_rh)
                 except ValueError as e:
-                    if  "The water mole fraction value" in str(e):
-                        # print("Water mole fraction for primary fluid exceeded the limit. Lowering RH...")
-                        specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa, "Y", 0.94)
-                    else:
-                        raise                
+                    # if  "The water mole fraction value" in str(e):
+                    print("Water mole fraction or saturation pressure for primary fluid exceeded the limit. Lowering RH...")
+                    specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa, "Y", 0.94)
+                    # else:
+                    #     raise                
             else:
                 specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.primary_T_in_K, 'P', self.primary_p_in_Pa, self.primary_fluid)
             self.primary_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
@@ -76,11 +76,11 @@ class HeatExchanger_NTU:
                 try:
                     specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "RH", self.coolant_rh)
                 except ValueError as e:
-                    if  "The water mole fraction value" in str(e):
-                        # print("Water mole fraction for coolant exceeded the limit. Lowering RH...")
-                        specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "Y", 0.94)
-                    else:
-                        raise                
+                    # if  "The water mole fraction value" in str(e):
+                    print("Water mole fraction or stauration pressure for coolant exceeded the limit. Lowering RH...")
+                    specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "Y", 0.94)
+                    # else:
+                    #     raise                
             else:
                 specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.coolant_T_in_K, 'P', self.coolant_p_in_Pa, self.coolant_fluid)
 
