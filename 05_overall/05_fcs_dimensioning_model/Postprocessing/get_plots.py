@@ -268,38 +268,38 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
         }
         plot_grid(plot_params_coolant_temp_eval, params_general, show_plot=params_general['show_plot'], saving=saving, radiator_eval=True)
    
-    ###########PLOT: H2 supply
-    print("###    H2 supply   ###") 
-    plot_params_supply_vs_systempower = {
-    'title': '', 
-    'x_label': 'System Net Power (kW)', 
-    'x_lim': get_min_max_values_axes(['system_net_power_(kW)'], df1),
-    'y_label': 'Hydrogen Supply Rate (g/s)',
-    'y_lim': get_min_max_values_axes(['system_hydrogen_supply_rate_(g_s)'], df1),  
-    }
-    plot_h2_supply_vs_systempower(plot_params_supply_vs_systempower, params_general, show_plot=params_general['show_plot'], saving=saving)
+    # ###########PLOT: H2 supply
+    # print("###    H2 supply   ###") 
+    # plot_params_supply_vs_systempower = {
+    # 'title': '', 
+    # 'x_label': 'System Net Power (kW)', 
+    # 'x_lim': get_min_max_values_axes(['system_net_power_(kW)'], df1),
+    # 'y_label': 'Hydrogen Supply Rate (g/s)',
+    # 'y_lim': get_min_max_values_axes(['system_hydrogen_supply_rate_(g_s)'], df1),  
+    # }
+    # plot_h2_supply_vs_systempower(plot_params_supply_vs_systempower, params_general, show_plot=params_general['show_plot'], saving=saving)
 
-    ###########PLOT: System eff vs Net Power: 
-    print("###   System eff vs Net Power   ###") 
-    plot_params_system_efficiency = {
-    'title': '', 
-    'x_label': 'System Net Power (kW)', 
-    'x_lim': get_min_max_values_axes(['system_net_power_(kW)'], df1), 
-    'y_label': 'System Efficiency [-]',
-    'y_lim': None,  
-    }
-    plot_system_efficiency(plot_params_system_efficiency, params_general, show_plot=params_general['show_plot'], saving=saving)
+    # ###########PLOT: System eff vs Net Power: 
+    # print("###   System eff vs Net Power   ###") 
+    # plot_params_system_efficiency = {
+    # 'title': '', 
+    # 'x_label': 'System Net Power (kW)', 
+    # 'x_lim': get_min_max_values_axes(['system_net_power_(kW)'], df1), 
+    # 'y_label': 'System Efficiency [-]',
+    # 'y_lim': None,  
+    # }
+    # plot_system_efficiency(plot_params_system_efficiency, params_general, show_plot=params_general['show_plot'], saving=saving)
     
-    ###########PLOT: System eff vs Power in percent:
-    print("###   System eff vs Power in percent   ###")    
-    plot_params_efficiency_power_perc = {
-    'title': '', 
-    'x_label': 'System Power (%)', 
-    'x_lim': (0,100), 
-    'y_label': 'System Efficiency [-]',
-    'y_lim': (0,1),  
-    }
-    plot_eff_power_perc(plot_params_efficiency_power_perc, params_general, show_plot=params_general['show_plot'], saving=saving)
+    # ###########PLOT: System eff vs Power in percent:
+    # print("###   System eff vs Power in percent   ###")    
+    # plot_params_efficiency_power_perc = {
+    # 'title': '', 
+    # 'x_label': 'System Power (%)', 
+    # 'x_lim': (0,100), 
+    # 'y_label': 'System Efficiency [-]',
+    # 'y_lim': (0,1),  
+    # }
+    # plot_eff_power_perc(plot_params_efficiency_power_perc, params_general, show_plot=params_general['show_plot'], saving=saving)
 
     ###########PLOT: Stack power vs Weighting Factor:
     # print("###   Stack power vs Weighting Factor   ###")
@@ -392,36 +392,43 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     
     ###############PLOT: updated plots: ####################
     print("###   Flex XY Plots   ###")
-    limits_current = [0,700]
-    limits_power = [20,180]
+    limits_current = [350,600]
+    limits_power = [110,160]
     
     graphs = [# [x column name,      y column name,       [min y lim, max y lim]]
+        
             ["current_(A)", "cell_voltage_(V)", limits_current, [0.4,0.8], "Current (A)","Cell Voltage (V)"],
-            ["current_(A)", "pressure_anode_in_(bara)", limits_current, [1.0,3.2]],
-            ["current_(A)", "pressure_anode_out_(bara)", limits_current, [1.0,3.2]],
-            ["current_(A)", "pressure_cathode_in_(bara)", limits_current, [1.0,3.0], "Current (A)","pressure cathode in (bar)"],
-            ["current_(A)", "pressure_cathode_out_(bara)", limits_current, [1.0,3.2]],
-            
-            ["current_(A)", "temp_coolant_inlet_(degC)", limits_current, [50,100], "Current (A)","temperature coolant inlet (°C)"],
-            ["current_(A)", "temp_coolant_outlet_(degC)", limits_current, [50,100], "Current (A)","temperature coolant outlet (°C)"],
-            
-            ["current_(A)", "stoich_anode_(-)", limits_current, [1.4,1.6]],
-            ["current_(A)", "stoich_cathode_(-)", limits_current, [1.5,4.0], "current (A)","stoich cathode (-)"],
-            
-            ["current_(A)", "anode_pressure_drop_(bar)", limits_current, [0,0.3]],
-            ["current_(A)", "cathode_pressure_drop_(bar)", limits_current, [0.0,0.3]],
-            
-            ["module_net_power_(kW)", "compressor_shaft_power_(kW)",limits_power, [10,25]],
-            ["module_net_power_(kW)", "turbine_shaft_power_(kW)",limits_power, [0,10]],
 
-            ["module_net_power_(kW)", "stack_heat_flux_(kW)", limits_power, [100,230]],
-            ["current_(A)", "stack_heat_flux_(kW)", limits_current, [100,230]],
-
-            ["system_net_power_(kW)", 'radiator_heat_flux_(kW)', limits_power, [100,220]],
-            ["current_(A)", 'radiator_heat_flux_(kW)', limits_current, [100,220]],
+            ["current_(A)", "pressure_anode_in_(bara)", limits_current, [2.0,3.2], "Current (A)", "Anode Inlet Pressure (Bar(a))"],
+            # ["current_(A)", "pressure_anode_out_(bara)", limits_current, [1.0,3.2]],
+            ["current_(A)", "pressure_cathode_in_(bara)", limits_current, [2.0,3.0], "Current (A)", "Cathode Inlet Pressure (Bar(a))"],
+            # ["current_(A)", "pressure_cathode_out_(bara)", limits_current, [1.0,3.2]],
             
-            ["system_net_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_net_power (kW)","system efficiency (-)"],
-            ["system_net_power_(kW)", "system_hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system net power (kW)","hydrogen supply rate (g/s)"],                
+            ["current_(A)", "dew_point_anode_(degC)", limits_current, [30,95], "Current (A)", "Anode Dewpoint (°C)"],
+            ["current_(A)", "dew_point_cathode_(degC)", limits_current, [30,95], "Current (A)", "Cathode Dewpoint (°C)"],
+            
+            ["current_(A)", "temp_coolant_inlet_(degC)", limits_current, [50,100], "Current (A)","Coolant Inlet Temperature (°C)"],
+            ["current_(A)", "temp_coolant_outlet_(degC)", limits_current, [50,100], "Current (A)","Coolant Outlet Temperature (°C)"],
+            
+            # ["current_(A)", "stoich_anode_(-)", limits_current, [1.4,1.6]],
+            # ["current_(A)", "stoich_cathode_(-)", limits_current, [1.5,4.0], "current (A)","stoich cathode (-)"],
+            
+            # ["current_(A)", "anode_pressure_drop_(bar)", limits_current, [0,0.3]],
+            # ["current_(A)", "cathode_pressure_drop_(bar)", limits_current, [0.0,0.3]],
+            
+            # ["module_net_power_(kW)", "compressor_shaft_power_(kW)",limits_power, [10,25]],
+            # ["module_net_power_(kW)", "turbine_shaft_power_(kW)",limits_power, [0,10]],
+
+            # ["module_net_power_(kW)", "stack_heat_flux_(kW)", limits_power, [100,230]],
+            # ["current_(A)", "stack_heat_flux_(kW)", limits_current, [100,230]],
+
+            # ["system_net_power_(kW)", 'radiator_heat_flux_(kW)', limits_power, [100,220]],
+            # ["current_(A)", 'radiator_heat_flux_(kW)', limits_current, [100,220]],
+
+            ["current_(A)", "system_efficiency_(-)", limits_current, [0.44, 0.52], "Current (A)", "System Efficiency (-)"],
+            
+            # ["system_net_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_net_power (kW)","system efficiency (-)"],
+            # ["system_net_power_(kW)", "system_hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system net power (kW)","hydrogen supply rate (g/s)"],                
             ]
     
     plot_params_flex_xy = {
@@ -492,7 +499,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\21_Temp_Evaluation_Fully_Informed\batch_run_fully_informed_70degC\batch_run_name_optimized_parameters.csv"
+    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_105degC_consolidated_1\batch_run_105degC_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
