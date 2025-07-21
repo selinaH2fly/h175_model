@@ -50,7 +50,6 @@ GLOBAL_NORMALIZATION_PARAMS = {
     'temp_coolant_outlet_degC': {'min': 40, 'max': 95},
 }
 
-
 def apply_global_normalization(data, feature_names, normalization_params):
     """Apply global min-max normalization using predefined parameters."""
     normalized_data = np.copy(data)
@@ -77,9 +76,36 @@ def get_color_for_percentage_deviation(deviation_percent, color_config=None):
     
     return ""
 
+def save_neighbors_to_csv(input_dict, nearest_df, input_vector, mapped_columns, saving=True, filename="nearest_neighbors.csv"):
+    """Save nearest neighbors DataFrame to a CSV file with input and neighbors as rows."""
+    
+    if not saving:
+        return
 
-def print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_columns, inv_mapping, color_config=None):
+    # Create input row with same structure as nearest_df
+    # input_vector has the same column order as mapped_columns
+    input_row = pd.DataFrame([input_vector.flatten()], columns=mapped_columns)
+    input_row.index = ['INPUT']
+    
+    # Add row labels to nearest_df for clarity
+    nearest_df_labeled = nearest_df.copy()
+    nearest_df_labeled.index = [f'NN{i+1}' for i in range(len(nearest_df))]
+    
+    # Concatenate input row with nearest neighbors
+    result_df = pd.concat([input_row, nearest_df_labeled], ignore_index=False)
+    
+    # Add proper index name for the row labels column
+    result_df.index.name = 'Row_Type'
+    
+    # Save to CSV
+    result_df.to_csv(filename, index=True)
+    print(f"Nearest neighbors saved to {filename}")
+
+def print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_columns, inv_mapping, color_config=None, silent=True):
     """Print the nearest neighbors search results in a comprehensive table with color-coded deltas."""
+    if silent:
+        return
+    
     headers = [inv_mapping.get(col, col) for col in mapped_columns]
     input_values = [round(val, 3) for val in input_vector.flatten()]
     num_neighbors = len(nearest_df)
@@ -137,8 +163,7 @@ def print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_col
     
     print("="*120)
 
-
-def nearest_neighbors_search(input_dict, num_neighbors=1):
+def nearest_neighbors_search(input_dict, num_neighbors=1, saving=True, silent=True):
     """Perform k-nearest neighbors search with global normalization.
     
     Args:
@@ -225,7 +250,9 @@ def nearest_neighbors_search(input_dict, num_neighbors=1):
     nearest_df = df_filtered.iloc[indices[0]].copy()
     deltas = nearest_df.values - input_vector
     
-    print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_columns, inv_mapping)
+    print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_columns, inv_mapping, silent=silent)
+
+    save_neighbors_to_csv(input_dict, nearest_df, input_vector, mapped_columns, saving=saving, filename="nearest_neighbors.csv")
     
     return True
 
@@ -247,7 +274,7 @@ input_dict = {
 }
 
 
-nearest_neighbors_search(input_dict, 1)
+nearest_neighbors_search(input_dict, 3, saving=True, silent=True)
 
 # ===================================
 # CUSTOMIZATION EXAMPLES
