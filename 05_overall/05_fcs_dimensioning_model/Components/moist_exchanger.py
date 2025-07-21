@@ -3,7 +3,7 @@ import numpy as np
 from CoolProp.CoolProp import HAPropsSI
 from scipy.interpolate import interp1d
 from cathode_model_run import PhysicalParameters, HumidifierParameters
-
+import math
 
 class MoistExchanger:
     def __init__(self, dry_air_mass_flow_kg_s=0.166, wet_air_mass_flow_kg_s=0.176,
@@ -11,10 +11,10 @@ class MoistExchanger:
                  dry_air_temperature_out_K=402, dry_air_pressure_out_Pa=300000, dry_air_rh_out=0.88,
                  wet_air_temperature_in_K=355, wet_air_pressure_in_Pa=270000, wet_air_rh_in=0.99,
                  wet_air_pressure_out_Pa=253112, wet_air_temperature_out_K=350,humidifier_map=None,
-                 o2_mass_flow_rate=0.0052,stack_air_mass_flow_kg_s=0.166):
+                 o2_mass_flow_rate=0.0052,stack_dry_air_mass_flow_kg_s=0.166):
 
         # Initialize all given parameters
-        self.stack_air_mass_flow_kg_s = stack_air_mass_flow_kg_s
+        self.stack_dry_air_mass_flow_kg_s = stack_dry_air_mass_flow_kg_s
         self.o2_mass_flow_rate = o2_mass_flow_rate
         self.dry_air_mass_flow_kg_s = dry_air_mass_flow_kg_s
         self.dry_air_temperature_in_K = dry_air_temperature_in_K
@@ -74,6 +74,24 @@ class MoistExchanger:
     def calculate_dewpoint(self, t, p, rh):
         dew_point_temp = HAP.HAPropsSI('DewPoint', 'T', t, 'P', p, 'R', rh)
         return dew_point_temp
+
+    def calculate_RH_from_dewpoint(self, t, p, dew_point_temp):
+        if dew_point_temp > t:
+            raise ValueError("Dew point temperature cannot be higher than dry bulb temperature.")
+        rh = HAP.HAPropsSI('R', 'T', t, 'P', p, 'Tdp', dew_point_temp)
+        return rh
+
+    def calculate_relative_humidity_dp(self, t, p, dew_point_temp):
+        # Convert temperatures from K to °C
+        t_c = t - 273.15
+        t_dp_c = dew_point_temp - 273.15
+
+        numerator = math.exp((17.625 * t_dp_c) / (243.04 + t_dp_c))
+        denominator = math.exp((17.625 * t_c) / (243.04 + t_c))
+
+        rh = numerator / denominator
+        return rh  # Returns as a fraction (0–1)
+
 
     def convert_kg_s_to_slpm(self, kg_s):
         """
@@ -139,7 +157,10 @@ class MoistExchanger:
         A = 6.1094
         B = 17.625
         C = 243.04
-        return A * np.exp((B * (t - 273.15)) / ((t - 273.15) + C)) * 100
+
+        p_sat= A * np.exp((B * (t - 273.15)) / ((t - 273.15) + C)) * 100
+
+        return p_sat
 
     def calculate_partial_pressure(self, t, rh):
         """
@@ -172,6 +193,24 @@ class MoistExchanger:
         partial_pressure_vapor = (x * total_pressure_pa) / (x + (R_vapor / R_air))
 
         return partial_pressure_vapor
+
+    def calculate_mdot_vapor_from_total(self, m_dot_air, p, t ):
+        """
+        Calculate water vapor mass flow rate from total mass flow rate, temperature, total pressure, and partial pressure.
+
+        Returns:
+            float: Water vapor mass flow rate (kg/s)
+        """
+        R_air = self.R_Air
+        R_vapor = self.R_Vap
+        p_total = p
+        p_sat = self.calculate_saturation_pressure(t)
+        omega_sat = 0.622 * (p_sat) / (p_total - p_sat)
+
+        # Compute maximum vapor mass flow rate
+        mdot_vapor_max = omega_sat * m_dot_air
+
+        return mdot_vapor_max
 
     def calculate_dry_inlet_mass_flows(self):
         """
@@ -217,9 +256,10 @@ class MoistExchanger:
 
         efficiency = self.get_efficiency() / 100
 
-        m_dot_water_trans = self.calculate_water_transfer_rate(efficiency)
         m_dot_air_dry_out = m_dot_air_dry_in
-        m_dot_vap_dry_out = m_dot_air_vap_in + m_dot_water_trans
+
+        m_dot_vap_dry_out = m_dot_vap_wet_in * efficiency
+
         total_mass_flow_dry_out = m_dot_vap_dry_out + m_dot_air_dry_out
 
         return {
@@ -256,22 +296,32 @@ class MoistExchanger:
         (99% RH_out).
         """
         # Use stack inlet air mass flow directly
-        m_dot_air_stack_in = self.stack_air_mass_flow_kg_s
+        dry_inlet_flows = self.calculate_dry_inlet_mass_flows()
+        m_dot_air_dry_in = dry_inlet_flows["m_dot_air_dry_in"]
+
+        m_dot_air_stack_in = self.stack_dry_air_mass_flow_kg_s
 
         # Adjust for depleted O2 at the wet inlet
         m_dot_air_wet_in = m_dot_air_stack_in - self.o2_mass_flow_rate
+        # print(f"me_self.o2_mass_flow_rate: {self.o2_mass_flow_rate*1000:.2f} ")
+
+
+        # print(f"self.wet_air_temperature: {self.wet_air_temperature_in_K-273.15:.2f} ")
 
         # Target partial pressure of vapor for 99% RH_out at the wet inlet
         P_vapor = self.calculate_partial_pressure(self.wet_air_temperature_in_K, 0.99)
+        # print(f"partial pressure of water vapor : {P_vapor/ 1e5 :.2f} ")
 
         # Calculate partial pressure of dry air
         P_air_wet = self.wet_air_pressure_in_Pa - P_vapor
+        # print(f"self.wet_air_pressure : {self.wet_air_pressure_in_Pa / 1e5:.2f} ")
 
         # Calculate specific humidity (vapor mass per unit dry air mass) at wet inlet
         specific_humidity_wet_in = 0.622 * (P_vapor / P_air_wet)
 
         # Calculate vapor mass flow at 99% RH_out
         m_dot_vap_wet_in = m_dot_air_wet_in * specific_humidity_wet_in
+        # print(f"me_m_dot_vap_wet_in: {m_dot_vap_wet_in*1000:.2f} ")
 
         # Calculate the total wet inlet mass flow
         total_mass_flow_wet_in = m_dot_air_wet_in + m_dot_vap_wet_in
@@ -317,7 +367,6 @@ class MoistExchanger:
         """
         # Convert dry mass flow rate from kg/s to SLPM
         mass_flow_slpm = self.convert_kg_s_to_slpm(self.dry_air_mass_flow_kg_s)
-        # print(f"Dry Mass Flow Rate: {self.dry_air_mass_flow_kg_s*1000:.2f} g/s")
         # print(f"Dry Mass Flow Rate: {mass_flow_slpm:.2f} sLPM")
 
         # Extract the flow rates and efficiencies for interpolation
@@ -741,24 +790,37 @@ class Humidifier(MoistExchanger):
         super().__init__(**kwargs)
 
 # # #TODO check the numerical value of heat transfer again!
-#
+# #
 # #Initialize a Humidifier instance with specific parameters
 # humidifier = Humidifier(
-#     dry_air_mass_flow_kg_s= 12.21/1000,  # Dry air mass flow rate in kg/s
-#     o2_mass_flow_rate=0.022636,       # Oxygen mass flow rate in kg/s
+#     dry_air_mass_flow_kg_s= 160/1000,  # Dry air mass flow rate in kg/s
+#     o2_mass_flow_rate=23.92/1000,       # Oxygen mass flow rate in kg/s
 #     dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
 #     dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
 #     dry_air_rh_in=0.3,              # Dry air relative humidity at inlet
 #     dry_air_temperature_out_K=273+70,  # Dry air outlet temperature in Kelvin (78°C)
 #     dry_air_pressure_out_Pa=110000, # Dry air outlet pressure in Pa
-#     wet_air_temperature_in_K=355,   # Wet air inlet temperature in Kelvin (82°C)
-#     wet_air_pressure_in_Pa=270000,  # Wet air inlet pressure in Pa
+#     wet_air_temperature_in_K=115+273.15,   # Wet air inlet temperature in Kelvin (82°C)
+#     wet_air_pressure_in_Pa=234000,  # Wet air inlet pressure in Pa
 #     wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
 #     wet_air_temperature_out_K=350,  # Wet air outlet temperature in Kelvin (77°C)
 # )
 #
-# # # Calculate the humidifier efficiency
-# humidifier.dry_pressure_drop = max(0, humidifier.interpolate_dry_pressure_drop())
-# humidifier.dry_air_pressure_in_Pa = humidifier.dry_air_pressure_out_Pa + humidifier.dry_pressure_drop
+# print(f"wet in pressure: {humidifier.wet_air_pressure_in_Pa/ 1e5:.2f} ")
+# print(f"wet in temperature: {humidifier.wet_air_temperature_in_K - 273.15:.2f} ")
 #
-# print(f"efficiency: {humidifier.dry_pressure_drop:.2f} %")
+#
+# humidifier.p_sat = humidifier.calculate_saturation_pressure(humidifier.wet_air_temperature_in_K)
+#
+# print(f"wet in saturation pressure: {humidifier.p_sat/ 1e5:.2f} ")
+#
+# P_vapor = humidifier.calculate_partial_pressure(humidifier.wet_air_temperature_in_K, 0.99)
+# print(f"partial pressure of water vapor : {P_vapor / 1e5 :.2f} ")
+#
+#
+# humidifier.inlet_flows = humidifier.calculate_dry_inlet_mass_flows()
+# humidifier.m_dot_air_dry_in = humidifier.inlet_flows['m_dot_air_dry_in']
+# wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
+# humidifier.m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
+# humidifier.m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
+# print(f"humidifier.m_dot_air_wet_in: {humidifier.m_dot_air_wet_in * 1000:.2f} ")
