@@ -12,6 +12,7 @@ from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import convert, icao_atmosphere
+from Postprocessing.nearest_neighbors_search import nearest_neighbors_search
 
 def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
                              consider_turbine=True, consider_recup=True, compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
@@ -64,14 +65,17 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     # Load the trained cell voltage model from the "Trained_Models" folder
     if _params_stack.stack_model == 'LT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
+        model = "high_amp" 
         print("\n----------Using LT Stack Model----------")
     elif _params_stack.stack_model == 'HT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
+        model = "high_temp"
         print("----------Using HT Stack Model----------")
     elif _params_stack.stack_model == 'testing':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"))
         print("----------Using Fully Informed Stack Model----------")
         feature_names = list(gpr_model_cell_voltage.feature_names)
+        model = "high_temp"
         print("\nFeature Names:")
         for i, feature in enumerate(feature_names):
             print(f"  Feature {i}: {feature}")
@@ -191,6 +195,24 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     
     # Plot component data:
     plot_components(consider_recup)
+    
+    # Find nearest neighbors in the dataset
+    input_dict = {
+    "model": "high_temp",  # or "high_amp"
+    "features": {
+        "current_A": results.optimized_input[0],
+        "h2_concentration_perc": results.optimized_input[1],
+        "stoich_anode_": results.optimized_input[2],
+        "stoich_cathode_": results.optimized_input[3],
+        "pressure_anode_in_bara": results.optimized_input[4],
+        "pressure_cathode_in_bara": results.optimized_input[5],
+        "dew_point_anode_degC": results.optimized_input[6],
+        "dew_point_cathode_degC": results.optimized_input[7],
+        "temp_coolant_inlet_degC": results.optimized_input[8],
+        "temp_coolant_outlet_degC": results.optimized_input[9]
+    }
+}
+    nearest_neighbors_search(input_dict, 2, saving=True, silent=False)
     
 # Entry point of the script
 if __name__ == '__main__':
