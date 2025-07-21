@@ -98,7 +98,9 @@ def save_neighbors_to_csv(input_dict, nearest_df, input_vector, mapped_columns, 
     result_df.index.name = 'Row_Type'
     
     # Save to CSV
-    result_df.to_csv(filename, index=True)
+    # Get the current directory
+    current_dir = os.getcwd()
+    result_df.to_csv(os.path.join(current_dir, filename), index=True)
     print(f"Nearest neighbors saved to {filename}")
 
 def print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_columns, inv_mapping, color_config=None, silent=True):
