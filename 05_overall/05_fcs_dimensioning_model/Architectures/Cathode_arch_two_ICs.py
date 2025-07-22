@@ -20,47 +20,13 @@ from Components.heat_exchanger import Intercooler
 from Components.heat_exchanger_ntu import HeatExchanger_NTU
 from Components.filter import FuelCellAirFilter
 from Components.moist_exchanger import Humidifier
-from Components.valve import Valve
+from Components.valve import  BypassValve
 from Components.water_separator import WaterSeparator
 from Components.turbine import Turbine
-from basic_physics import compute_air_mass_flow, compute_reacted_o2_mass_flow_kg_s, icao_atmosphere
 import CoolProp.HumidAirProp as HAP  # Ensure this library is installed or replace with an alternative
 
 
-##TODO shift to basic physic??
-def calculate_relative_humidity(T_K, P_Pa, m_vapor_kg_s, m_total_kg_s):
-    """
-    Calculate relative humidity (RH_out) given temperature, pressure, vapor mass flow, and total mass flow.
 
-    Args:
-    - T_K (float): Temperature in Kelvin.
-    - P_Pa (float): Total pressure in Pascal.
-    - m_vapor_kg_s (float): Mass flow of water vapor in kg/s.
-    - m_total_kg_s (float): Total mass flow (dry air + vapor) in kg/s.
-
-    Returns:
-    - RH_out (float): Relative humidity as a percentage.
-    """
-    # Convert temperature to Celsius
-    T_C = T_K - 273.15
-
-    # Calculate humidity ratio (Y)
-    m_dry_air_kg_s = m_total_kg_s - m_vapor_kg_s
-    if m_dry_air_kg_s <= 0:
-        raise ValueError("Dry air mass flow must be greater than zero.")
-    Y = m_vapor_kg_s / m_dry_air_kg_s
-
-    # Calculate vapor pressure (P_vapor)
-    P_vapor_Pa = (Y * P_Pa) / (0.622 + Y)
-
-    # Calculate saturation pressure (P_sat) using Antoine's equation
-    A, B, C = 8.07131, 1730.63, 233.426
-    P_sat_mmHg = 10 ** (A - (B / (C + T_C)))
-    P_sat_Pa = P_sat_mmHg * 133.322
-
-    # Calculate relative humidity (RH_out)
-    RH = (P_vapor_Pa / P_sat_Pa) * 100 if P_sat_Pa > 0 else 0
-    return RH
 
 # Function to simulate the architecture
 def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360):
@@ -96,12 +62,12 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         raise ValueError(f"Stoichiometry not defined for the given current: {current_A}")
 
     # Calculate dry air mass flow based on stoich_cathode and stack current
-    dry_air_mass_flow_kg_s = compute_air_mass_flow(stoichiometry=stoich_cathode, current_A=current_A,
+    dry_air_mass_flow_kg_s = basic_physics.compute_air_mass_flow(stoichiometry=stoich_cathode, current_A=current_A,
                                                    cellcount=cellcount)
     stack_dry_air_mass_flow_kg_s = dry_air_mass_flow_kg_s #+ dry_air_mass_flow_kg_s * 0.1
 
     # Calculate the oxygen mass flow rate consumed in the stack
-    depleted_o2 = compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
+    depleted_o2 = basic_physics.compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
     # print(f"Depleted O2 Mass Flow: {depleted_o2:.6f} kg/s")
     # Get the index of the current level
     current_idx = inputs.stack_current_levels.index(current_A)
@@ -170,7 +136,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         # Calculate compressor outlet temperature based on current outlet pressure
         compressor.temperature_out_K = compressor.calculate_T_out()
 
-        compressor.RH_out = calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa,
+        compressor.RH_out = basic_physics.calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa,
                                                         compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
 
         # Instantiate the intercooler
@@ -228,7 +194,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         if intercooler_air_liquid.pressure_drop < 0:
             intercooler_air_liquid.pressure_drop = 0
 
-        intercooler_air_liquid.RH = calculate_relative_humidity(intercooler_air_liquid.primary_Temperature_out_K, intercooler_air_liquid.primary_pressure_out_Pa,
+        intercooler_air_liquid.RH = basic_physics.calculate_relative_humidity(intercooler_air_liquid.primary_Temperature_out_K, intercooler_air_liquid.primary_pressure_out_Pa,
                                                                 compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
 
         # Set up the air filter with the latest calculated pressure out
@@ -299,7 +265,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     compressor.temperature_out_K = compressor.calculate_T_out()
     compressor.power_W = factor_parallel_compressor * compressor.calculate_power()
-    compressor.RH_out = calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
+    compressor.RH_out = basic_physics.calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
     compressor.cm = compressor.calculate_corrected_mass_flow()
     compressor.PR = compressor.pressure_out_Pa/compressor.pressure_in_Pa
     # Get corrected RPM from map
@@ -339,7 +305,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     intercooler_air_air.mechanical_power = intercooler_air_air.calculate_mechanical_power(temperature_K=intercooler_air_air.primary_Temperature_in_K, pressure_Pa=intercooler_air_air.primary_pressure_in_Pa, side="hot")
 
-    intercooler_air_air.RH = calculate_relative_humidity(intercooler_air_air.primary_Temperature_out_K,
+    intercooler_air_air.RH = basic_physics.calculate_relative_humidity(intercooler_air_air.primary_Temperature_out_K,
                                                          intercooler_air_air.primary_pressure_out_Pa,
                                                          compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
 
@@ -376,7 +342,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     intercooler_air_liquid.mechanical_power = intercooler_air_liquid.calculate_mechanical_power(temperature_K=intercooler_air_liquid.primary_Temperature_in_K, pressure_Pa=intercooler_air_liquid.primary_pressure_in_Pa, side="hot")
 
-    intercooler_air_liquid.RH = calculate_relative_humidity(intercooler_air_liquid.primary_Temperature_out_K,
+    intercooler_air_liquid.RH = basic_physics.calculate_relative_humidity(intercooler_air_liquid.primary_Temperature_out_K,
                                                             intercooler_air_liquid.primary_pressure_out_Pa,
                                                             compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
 
@@ -400,7 +366,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         air_filter.pressure_drop = 0
 
     # Instantiate the valve VC310
-    valve_VC310 = Valve(
+    valve_VC310 = BypassValve(
         total_air_mass_flow_kg_s=dry_air_mass_flow_kg_s,
         pressure_input_pa=inputs.pressures_Pa[current_idx]["PTC7"],  # Humidifier wet air outlet pressure
         pressure_output_pa=inputs.pressures_Pa[current_idx]["PTC8"]
@@ -408,7 +374,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     )
 
     # Instantiate the valve VC320
-    valve_VC320 = Valve(
+    valve_VC320 = BypassValve(
         total_air_mass_flow_kg_s=dry_air_mass_flow_kg_s,
         pressure_input_pa=inputs.pressures_Pa[current_idx]["PTC7"],  # Humidifier wet air outlet pressure
         pressure_output_pa=inputs.pressures_Pa[current_idx]["PTC8"]
@@ -448,13 +414,13 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     humidifier.m_dot_air_dry_in= humidifier.inlet_flows['m_dot_air_dry_in']
     humidifier.m_dot_vap_dry_in = humidifier.inlet_flows['m_dot_vap_dry_in']
-
-    print(f"pre_DEBUG: humidifier.humidifier.m_dot_air_dry_in = {humidifier.m_dot_air_dry_in * 1000:.2f} g/s")
-    print(f"pre_DEBUG: humidifier.m_dot_vap_dry_in = {humidifier.m_dot_vap_dry_in * 1000:.2f} g/s")
-
-
-    print(f"pre_DEBUG: humidifier.stackT = {humidifier.dry_air_temperature_out_K:.2f} g/s")
-    print(f"pre_DEBUG: humidifier.stackpressure= {humidifier.dry_air_pressure_out_Pa:.2f} ")
+    #
+    # print(f"pre_DEBUG: humidifier.humidifier.m_dot_air_dry_in = {humidifier.m_dot_air_dry_in * 1000:.2f} g/s")
+    # print(f"pre_DEBUG: humidifier.m_dot_vap_dry_in = {humidifier.m_dot_vap_dry_in * 1000:.2f} g/s")
+    #
+    #
+    # print(f"pre_DEBUG: humidifier.stackT = {humidifier.dry_air_temperature_out_K:.2f} g/s")
+    # print(f"pre_DEBUG: humidifier.stackpressure= {humidifier.dry_air_pressure_out_Pa:.2f} ")
 
 
 
@@ -489,9 +455,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     humidifier.m_dot_total_wet_in = humidifier.m_dot_vap_wet_in+ humidifier.m_dot_air_wet_in
     # print(f"humidifier.m_dot_total_wet_in: {humidifier.m_dot_total_wet_in*1000:.2f} ")
-    print(f"pre_DEBUG: humidifier.m_dot_vap_wet_in = {humidifier.m_dot_vap_wet_in * 1000:.2f} g/s")
-    print(f"pre_DEBUG: humidifier.m_dot_air_wet_in = {humidifier.m_dot_air_wet_in * 1000:.2f} g/s")
-    print(f"pre_DEBUG: humidifier.m_dot_total_wet_in = {humidifier.m_dot_total_wet_in * 1000:.2f} g/s")
+    # print(f"pre_DEBUG: humidifier.m_dot_vap_wet_in = {humidifier.m_dot_vap_wet_in * 1000:.2f} g/s")
+    # print(f"pre_DEBUG: humidifier.m_dot_air_wet_in = {humidifier.m_dot_air_wet_in * 1000:.2f} g/s")
+    # print(f"pre_DEBUG: humidifier.m_dot_total_wet_in = {humidifier.m_dot_total_wet_in * 1000:.2f} g/s")
 
     def solve_for_target_rh(max_iter=100, tolerance=0.01):
         """
@@ -519,19 +485,19 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
             # Valve flow characteristics
             m_dot_2 = m_dot_1 * v1_open / (v1_open + v2_open + 1e-6)
-            print(f"m_dot_2 : {m_dot_2 * 1000:.2f}")
+            # print(f"m_dot_2 : {m_dot_2 * 1000:.2f}")
 
             humidifier.dry_air_mass_flow_kg_s = m_dot_2
             humidifier.inlet_flows = humidifier.calculate_dry_inlet_mass_flows()
 
             humidifier.m_dot_air_dry_in = humidifier.inlet_flows['m_dot_air_dry_in']
             humidifier.m_dot_vap_dry_in = humidifier.inlet_flows['m_dot_vap_dry_in']
-
-            print(f"DEBUG: humidifier.humidifier.m_dot_air_dry_in = {humidifier.m_dot_air_dry_in * 1000:.2f} g/s")
-            print(f"DEBUG: humidifier.m_dot_vap_dry_in = {humidifier.m_dot_vap_dry_in * 1000:.2f} g/s")
+            #
+            # print(f"DEBUG: humidifier.humidifier.m_dot_air_dry_in = {humidifier.m_dot_air_dry_in * 1000:.2f} g/s")
+            # print(f"DEBUG: humidifier.m_dot_vap_dry_in = {humidifier.m_dot_vap_dry_in * 1000:.2f} g/s")
 
             m_dot_4 = m_dot_1 - m_dot_2
-            print(f"m_dot_4 : {m_dot_4 * 1000:.2f}")
+            # print(f"m_dot_4 : {m_dot_4 * 1000:.2f}")
 
             # Update humidifier wet inlet flow (depends on m_dot_air_stack_in)
             wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
@@ -568,9 +534,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
             humidifier.m_dot_air_dry_out = humidifier.m_dot_air_dry_in
             humidifier.m_dot_vap_dry_out = humidifier.m_dot_vap_wet_in*humidifier.efficiency
             humidifier.total_mass_flow_dry_out = humidifier.m_dot_air_dry_out + humidifier.m_dot_vap_dry_out
-
-            print(f"DEBUG: humidifier.m_dot_vap_dry_out : {humidifier.m_dot_vap_dry_out*1000:.2f}")
-            print(f"DEBUG: humidifier.m_dot_air_dry_out : {humidifier.m_dot_air_dry_out *1000:.2f}")
+            #
+            # print(f"DEBUG: humidifier.m_dot_vap_dry_out : {humidifier.m_dot_vap_dry_out*1000:.2f}")
+            # print(f"DEBUG: humidifier.m_dot_air_dry_out : {humidifier.m_dot_air_dry_out *1000:.2f}")
 
             ## RH3 is returned as fraction
             RH3 = humidifier.calculate_relative_humidity(humidifier.m_dot_vap_dry_out,
@@ -597,18 +563,18 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
             humidifier.stack_air_mass_flow_kg_s = m_dot_5
             # print(f"humidifier.stack_air_mass_flow_kg_s: {humidifier.stack_air_mass_flow_kg_s:.2f} ")
             # Add these debug prints right before the convergence check:
-
-            print(f"\n=== ITERATION {_} ===")
-            print(f"V1: {V1}%, V2: {V2}%")
-            print(f"m_dot_2 (to humidifier): {m_dot_2 * 1000:.2f} g/s")
-            print(f"m_dot_3 (from humidifier): {m_dot_3 * 1000:.2f} g/s")
-            print(f"m_dot_4 (bypass): {m_dot_4 * 1000:.2f} g/s")
-            print(f"RH3 (humidifier output): {RH3 * 100:.2f}%")
-            print(f"RH5_mixed: {RH5_mixed * 100:.2f}%")
-            print(f"Target RH: {humidifier.target_RH * 100:.2f}%")
-            print(f"Error: {abs(RH5_mixed - humidifier.target_RH):.6f}")
-            print(f"Tolerance: {tolerance}")
-            print(f"Converged: {abs(RH5_mixed - humidifier.target_RH) < tolerance}")
+            #
+            # print(f"\n=== ITERATION {_} ===")
+            # print(f"V1: {V1}%, V2: {V2}%")
+            # print(f"m_dot_2 (to humidifier): {m_dot_2 * 1000:.2f} g/s")
+            # print(f"m_dot_3 (from humidifier): {m_dot_3 * 1000:.2f} g/s")
+            # print(f"m_dot_4 (bypass): {m_dot_4 * 1000:.2f} g/s")
+            # print(f"RH3 (humidifier output): {RH3 * 100:.2f}%")
+            # print(f"RH5_mixed: {RH5_mixed * 100:.2f}%")
+            # print(f"Target RH: {humidifier.target_RH * 100:.2f}%")
+            # print(f"Error: {abs(RH5_mixed - humidifier.target_RH):.6f}")
+            # print(f"Tolerance: {tolerance}")
+            # print(f"Converged: {abs(RH5_mixed - humidifier.target_RH) < tolerance}")
 
             # 4. Check convergence
             if abs(RH5_mixed - humidifier.target_RH) < tolerance:
@@ -695,7 +661,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     # Instantiate the valve VC520
 
-    valve_VC520 = Valve(
+    valve_VC520 = BypassValve(
         total_air_mass_flow_kg_s=humidifier.m_dot_total_wet_out - 0.1*humidifier.m_dot_total_wet_out ,  #10% for the bearing cooling
         pressure_input_pa=humidifier.wet_air_pressure_out_Pa ,  # Humidifier wet air outlet pressure
     )
