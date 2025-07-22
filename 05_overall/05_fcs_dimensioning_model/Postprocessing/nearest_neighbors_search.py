@@ -178,7 +178,10 @@ def nearest_neighbors_search(input_dict, num_neighbors=1, saving=True, silent=Tr
     script_dir = os.path.dirname(os.path.abspath(__file__))
     repo_root = os.path.dirname(os.path.dirname(os.path.dirname(script_dir)))
     
-    # Load data and define feature mapping based on model type
+    # check input_dict field convergence pass if False go on if true
+    if not input_dict.get("converged", True):
+        print("\nInput not converged, skipping nearest neighbors search.")
+        return False
     
     # Load Excel file based on model
     if input_dict["model"] == "high_amp":
@@ -261,6 +264,7 @@ def nearest_neighbors_search(input_dict, num_neighbors=1, saving=True, silent=Tr
 # Testing example
 input_dict = {
     "model": "high_temp",  # or "high_amp"
+    "converged": True, 
     "features": {
         "current_A": 479.7470,
         "h2_concentration_perc": 85,
@@ -274,7 +278,6 @@ input_dict = {
         "temp_coolant_outlet_degC": 90.0000
     }
 }
-
 
 nearest_neighbors_search(input_dict, 3, saving=False, silent=False)
 

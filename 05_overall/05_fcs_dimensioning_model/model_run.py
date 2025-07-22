@@ -199,6 +199,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     # Find nearest neighbors in the dataset
     input_dict = {
     "model": "high_temp",  # or "high_amp"
+    "converged": results.optimization_converged,  
     "features": {
         "current_A": results.optimized_input[0],
         "h2_concentration_perc": results.optimized_input[1],
