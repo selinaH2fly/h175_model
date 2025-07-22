@@ -32,6 +32,8 @@ from plot_specific_power_weighting import plot_spec_power_vs_weighting
 from plot_eff_weighting import plot_eff_vs_weighting
 from get_compressor_map_of_all_operating_points import plot_compressor_map_of_all_operating_points
 from plot_flex_xy import plot_flex_xy_graphs
+from nearest_neighbors_search import nearest_neighbors_search, formate_batch_run_data
+
 #%%  
 
 # Sort and prefilter and calc median of data
@@ -117,6 +119,11 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
         print("df is empty after prefilter, skip plotting")
         return
 
+    # Perform nearest neighbors search
+    input_dict_list = formate_batch_run_data(df1, stack_model="high_temp")
+    for input_dict in input_dict_list:
+        nearest_neighbors_search(input_dict, 3, saving=True, silent=True)
+    
     # get flight level, weighting, cellcounts from csv
     fl_set              = get_unique_values(df1, 'flight_level_(100ft)')
     weighting           = get_unique_values(df1, 'weighting_(-)')
