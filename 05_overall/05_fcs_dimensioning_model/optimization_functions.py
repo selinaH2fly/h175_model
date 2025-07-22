@@ -467,6 +467,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # %% Return
         if final_bool:
             ResultModels.update(optimized_input=optimized_input,
+                                dew_point_anode_degC=stack.dew_point_anode_degC,
+                                dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
                                 system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
@@ -516,6 +518,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 )
         else:
             ResultModels.update(optimized_input=optimized_input,
+                                dew_point_anode_degC=stack.dew_point_anode_degC,
+                                dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
                                 system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
