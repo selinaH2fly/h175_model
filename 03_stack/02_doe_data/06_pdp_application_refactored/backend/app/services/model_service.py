@@ -236,16 +236,18 @@ class ModelService:
         return feature_ranges
     def denormalize_input(self, train_inputs, mean, std): 
         return train_inputs[0] * std + mean
+    
+    
+model_service = ModelService()
+# print(gpr_module_path)    
+# ms=ModelService()
+# av_model=ms.get_available_models()
+# id = ms.load_selected_model(av_model[0]['file_path'])
+# ms.unload_model(id)
+# id1 = ms.load_selected_model(av_model[0]['file_path'])
+# #id2= ms.load_selected_model(av_model[1]['file_path'])
+# loaded = ms.get_loaded_models()
+# #msg = ms.validate_model_compatibility([id1, id2])
+# #print(msg)
 
-print(gpr_module_path)    
-ms=ModelService()
-av_model=ms.get_available_models()
-id = ms.load_selected_model(av_model[0]['file_path'])
-ms.unload_model(id)
-id1 = ms.load_selected_model(av_model[0]['file_path'])
-#id2= ms.load_selected_model(av_model[1]['file_path'])
-loaded = ms.get_loaded_models()
-#msg = ms.validate_model_compatibility([id1, id2])
-#print(msg)
-
-ms.get_model_features(id1)
+# ms.get_model_features(id1)

@@ -2,25 +2,180 @@
 from fastapi import APIRouter
 from app.services.model_service import ModelService
 
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+from typing import List, Dict, Any, Optional
+import logging
+from datetime import datetime
+
+from app.services.model_service import model_service
+
+logger = logging.getLogger(__name__)
 router = APIRouter()
-model_service = ModelService() 
 
-@router.get("/available")
+# Pydantic Models für Request/Response
+class LoadModelRequest(BaseModel):
+    file_path: str
+
+class LoadModelResponse(BaseModel):
+    success: bool
+    model_id: str
+    message: str
+    model_info: Dict[str, Any]
+    feature_info: Dict[str, Any]
+
+class AvailableModelsResponse(BaseModel):
+    available_models: List[Dict[str, Any]]
+    total_count: int
+
+class LoadedModelsResponse(BaseModel):
+    loaded_models: List[Dict[str, Any]]
+    total_count: int
+
+class ModelCompatibilityRequest(BaseModel):
+    model_ids: List[str]
+
+class ModelCompatibilityResponse(BaseModel):
+    compatible: bool
+    message: str
+
+# Endpoints
+@router.get("/available", response_model=AvailableModelsResponse)
 async def get_available_models():
-    """Gibt alle verfügbaren Model-Dateien aus dem trained_models Ordner zurück"""
-    available_models = model_service.get_available_models()
-    return {
-        "available_models": available_models,
-        "total_count": len(available_models)
-    }
+    """
+    Gibt alle verfügbaren Model-Dateien zurück
+    """
+    try:
+        available_models = model_service.get_available_models()
+        
+        logger.info(f"Found {len(available_models)} available models")
+        
+        return AvailableModelsResponse(
+            available_models=available_models,
+            total_count=len(available_models)
+        )
+        
+    except Exception as e:
+        logger.error(f"Error getting available models: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get available models: {str(e)}")
 
-@router.get("/list")
-async def list_models():
-    """Gibt alle aktuell geladenen Models zurück"""
-    return {"models": model_service.list_models()}
+@router.post("/load", response_model=LoadModelResponse)
+async def load_selected_model(request: LoadModelRequest):
+    """
+    Lädt ein ausgewähltes Model und gibt Feature-Informationen zurück
+    """
+    try:
+        logger.info(f"Loading model from: {request.file_path}")
+        
+        # Model laden
+        model_id = model_service.load_selected_model(request.file_path)
+        
+        # Feature-Informationen abrufen
+        feature_info = model_service.get_model_features(model_id)
+        
+        # Model-Informationen für Response
+        model_container = model_service.models[model_id]
+        model_info = {
+            "model_id": model_id,
+            "model_type": type(model_container.model).__name__,
+            "feature_names": model_container.feature_names,
+            "target_name": getattr(model_container.model, 'target_name', 'target'),
+            #"train_input_mean": model_container.model.train_input_mean.tolist() if hasattr(model_container.model.train_input_mean, 'tolist') else model_container.model.train_input_mean,
+            #"train_input_std": model_container.model.train_input_std.tolist() if hasattr(model_container.model.train_input_std, 'tolist') else model_container.model.train_input_std,
+            "loaded_at": datetime.now().isoformat()
+        }
+        
+        logger.info(f"Successfully loaded model: {model_id}")
+        logger.info(f"Features: {feature_info['feature_names']}")
+        logger.info(f"Feature ranges: {feature_info['feature_ranges']}")
+        
+        return LoadModelResponse(
+            success=True,
+            model_id=model_id,
+            message=f"Model loaded successfully",
+            model_info=model_info,
+            feature_info=feature_info
+        )
+        
+    except Exception as e:
+        logger.error(f"Error loading model {request.file_path}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to load model: {str(e)}")
 
-@router.post("/reload-from-directory")
-async def reload_models_from_directory():
-    """Lädt Models neu aus dem Ordner (für manuelle Aktualisierung)"""
-    await model_service.load_models_from_directory()
-    return {"success": True, "models": model_service.list_models()}
+@router.get("/loaded", response_model=LoadedModelsResponse)
+async def get_loaded_models():
+    """
+    Gibt alle aktuell geladenen Models zurück
+    """
+    try:
+        loaded_models = model_service.get_loaded_models()
+        
+        logger.info(f"Currently {len(loaded_models)} models loaded")
+        
+        return LoadedModelsResponse(
+            loaded_models=loaded_models,
+            total_count=len(loaded_models)
+        )
+        
+    except Exception as e:
+        logger.error(f"Error getting loaded models: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get loaded models: {str(e)}")
+
+@router.get("/features/{model_id}")
+async def get_model_features(model_id: str):
+    """
+    Gibt Feature-Informationen für ein spezifisches Model zurück
+    """
+    try:
+        feature_info = model_service.get_model_features(model_id)
+        
+        logger.info(f"Retrieved features for model: {model_id}")
+        
+        return feature_info
+        
+    except ValueError as e:
+        logger.error(f"Model not found: {model_id}")
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting features for model {model_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get model features: {str(e)}")
+
+@router.post("/validate-compatibility", response_model=ModelCompatibilityResponse)
+async def validate_model_compatibility(request: ModelCompatibilityRequest):
+    """
+    Prüft ob die ausgewählten Models kompatibel sind
+    """
+    try:
+        result = model_service.validate_model_compatibility(request.model_ids)
+        
+        logger.info(f"Compatibility check for models {request.model_ids}: {result['compatible']}")
+        
+        return ModelCompatibilityResponse(
+            compatible=result["compatible"],
+            message=result["message"]
+        )
+        
+    except Exception as e:
+        logger.error(f"Error validating compatibility: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to validate compatibility: {str(e)}")
+
+@router.delete("/unload/{model_id}")
+async def unload_model(model_id: str):
+    """
+    Entlädt ein Model aus dem Speicher
+    """
+    try:
+        success = model_service.unload_model(model_id)
+        
+        if success:
+            logger.info(f"Successfully unloaded model: {model_id}")
+            return {"success": True, "message": f"Model {model_id} unloaded successfully"}
+        else:
+            logger.warning(f"Model not found for unloading: {model_id}")
+            raise HTTPException(status_code=404, detail=f"Model {model_id} not found")
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error unloading model {model_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to unload model: {str(e)}")
