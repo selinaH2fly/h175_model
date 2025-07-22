@@ -305,18 +305,18 @@ def formate_batch_run_data(df1, stack_model="high_temp"):
         input_dict = {
             "model": stack_model,
             "idx": row["idx"],
-            "converged": row["converged"],
+            "converged": row["converged_(bool)"],
             "features": {
-                "current_A": row["current_A"],
-                "h2_concentration_perc": row["h2_concentration_perc"],
-                "stoich_anode_": row["stoich_anode_"],
-                "stoich_cathode_": row["stoich_cathode_"],
-                "pressure_anode_in_bara": row["pressure_anode_in_bara"],
-                "pressure_cathode_in_bara": row["pressure_cathode_in_bara"],
-                "dew_point_anode_degC": row["dew_point_anode_degC"],
-                "dew_point_cathode_degC": row["dew_point_cathode_degC"],
-                "temp_coolant_inlet_degC": row["temp_coolant_inlet_degC"],
-                "temp_coolant_outlet_degC": row["temp_coolant_outlet_degC"]
+                "current_A": round(row["current_(A)"], 2),
+                "h2_concentration_perc": row["h2_concentration_(perc)"],
+                "stoich_anode_": row["stoich_anode_(-)"],
+                "stoich_cathode_": row["stoich_cathode_(-)"],
+                "pressure_anode_in_bara": row["pressure_anode_in_(bara)"],
+                "pressure_cathode_in_bara": row["pressure_cathode_in_(bara)"],
+                "dew_point_anode_degC": row["dew_point_anode_(degC)"],
+                "dew_point_cathode_degC": row["dew_point_cathode_(degC)"],
+                "temp_coolant_inlet_degC": row["temp_coolant_inlet_(degC)"],
+                "temp_coolant_outlet_degC": row["temp_coolant_outlet_(degC)"]
             }
         }
         input_dicts.append(input_dict)

@@ -213,7 +213,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         "temp_coolant_outlet_degC": results.optimized_input[9]
     }
 }
-    nearest_neighbors_search(input_dict, 2, saving=True, silent=False)
+    nearest_neighbors_search(input_dict, 2, saving=True, silent=True)
     
 # Entry point of the script
 if __name__ == '__main__':
