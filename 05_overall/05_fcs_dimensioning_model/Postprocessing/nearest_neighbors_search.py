@@ -76,7 +76,7 @@ def get_color_for_percentage_deviation(deviation_percent, color_config=None):
     
     return ""
 
-def save_neighbors_to_csv(input_dict, nearest_df, input_vector, mapped_columns, saving=True, filename="nearest_neighbors.csv"):
+def save_neighbors_to_csv(input_vector, nearest_df, mapped_columns, saving=True, filename="nearest_neighbors.csv"):
     """Save nearest neighbors DataFrame to a CSV file with input and neighbors as rows."""
     
     if not saving:
@@ -254,7 +254,7 @@ def nearest_neighbors_search(input_dict, num_neighbors=1, saving=True, silent=Tr
     
     print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_columns, inv_mapping, silent=silent)
 
-    save_neighbors_to_csv(input_dict, nearest_df, input_vector, mapped_columns, saving=saving, filename="nearest_neighbors.csv")
+    save_neighbors_to_csv(input_vector, nearest_df, mapped_columns, saving=saving, filename="nearest_neighbors.csv")
     
     return True
 
@@ -276,7 +276,7 @@ input_dict = {
 }
 
 
-nearest_neighbors_search(input_dict, 3, saving=True, silent=True)
+nearest_neighbors_search(input_dict, 3, saving=False, silent=False)
 
 # ===================================
 # CUSTOMIZATION EXAMPLES
