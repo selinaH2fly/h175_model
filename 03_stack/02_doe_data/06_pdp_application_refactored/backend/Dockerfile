@@ -4,6 +4,8 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/code
+# Set models directory environment variable for container
+ENV MODELS_DIRECTORY=/code/models
 
 WORKDIR /code
 
@@ -16,12 +18,19 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy and install Python dependencies
-COPY ./requirements.txt /code/requirements.txt
+COPY 02_doe_data/06_pdp_application_refactored/backend/requirements.txt /code/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r /code/requirements.txt
 
+
+# Create models directory for trained models
+RUN mkdir -p /code/models
+
 # Copy application code
-COPY ./app /code/app
+COPY 02_doe_data/06_pdp_application_refactored/backend/app /code/app
+
+# Copy trained models from build context
+COPY 05_trained_models/ /code/models/
 
 # Create non-root user
 RUN useradd --create-home --shell /bin/bash app \
