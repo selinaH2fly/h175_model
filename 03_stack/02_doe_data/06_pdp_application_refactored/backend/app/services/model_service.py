@@ -1,15 +1,24 @@
 # app/services/model_service.py
 from pathlib import Path
 import os
+import sys
+from typing import List, Dict
+from datetime import datetime
 
-# from app._05_p10_doe_gaussian_regression.models.gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, GPRModelContainer
-# from filehandling import load_gpr_model
+# Add path to import GPR modules
+current_dir = Path(__file__).parent
+gpr_module_path = current_dir.parent.parent.parent.parent.parent / "02_doe_data" / "05_p10_doe_gaussian_regression"
+sys.path.append(str(gpr_module_path))
+
+# Import GPR classes
+from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, GPRModelContainer
+from file_handling import load_gpr_model
+
 
 class ModelService:
     def __init__(self):
         self.models = {}
         self.trained_models_path = self._get_trained_models_path()
-        # self.models: Dict[str, Modelcontainer] = {}  # model_id -> Modelcontainer
         
     def _get_trained_models_path(self) -> Path:
         """
@@ -17,7 +26,6 @@ class ModelService:
         Priorität:
         1. Environment Variable MODELS_DIRECTORY (für Container)
         2. Relative Pfad zum lokalen 05_trained_models Ordner (für lokale Entwicklung)
-        3. Fallback zu ./models im aktuellen Verzeichnis
         """
         # Container/VM: Environment Variable
         models_dir_env = os.getenv("MODELS_DIRECTORY")
@@ -33,11 +41,7 @@ class ModelService:
         if local_models_dir.exists():
             print(f"Using local models directory: {local_models_dir}")
             return local_models_dir.resolve()
-        
-        # Fallback: ./models im aktuellen Working Directory
-        fallback_dir = Path("./models")
-        print(f"Using fallback models directory: {fallback_dir.resolve()}")
-        return fallback_dir.resolve()
+
     
     def get_available_models(self):
         """Gibt alle verfügbaren .pth/.pkl Model-Dateien aus dem trained_models Ordner zurück"""
@@ -72,3 +76,176 @@ class ModelService:
         
         print(f"Total available models: {len(available_models)}")
         return available_models    
+   ## vlt anpassen wegen 2 gleiche modells laden nciht möglich, aber eig nicht so schlimm
+    def load_selected_model(self, file_path: str) -> str:
+            """
+            Lädt ein ausgewähltes GPR Model und gibt die Model-ID zurück
+            """
+            # Generate model ID from file path
+            model_id = self._generate_model_id(file_path)
+            
+            # Check if already loaded
+            if model_id in self.models:
+                print(f"Model {model_id} already loaded")
+                return model_id
+            
+            try:
+                print(f"Loading GPR model from: {file_path}")
+                
+                # Use load_gpr_model function 
+                gpr_model_container = load_gpr_model(file_path)
+                
+                if gpr_model_container is None:
+                    raise ValueError(f"Failed to load GPR model from {file_path}")
+                
+                # Store in models dictionary
+                self.models[model_id] = gpr_model_container
+                
+                print(f"Successfully loaded GPR model: {model_id}")
+                print(f"   Model type: {type(gpr_model_container.model).__name__}")
+                print(f"   Feature names: {gpr_model_container.feature_names}")
+                
+                return model_id
+                
+            except Exception as e:
+                print(f"Failed to load model {file_path}: {e}")
+                raise ValueError(f"Failed to load model: {e}")
+    
+    def get_loaded_models(self) -> List[Dict]:
+        """Gibt alle aktuell geladenen GPR Models zurück"""
+        loaded_models = []
+        
+        for model_id, gpr_container in self.models.items():
+            try:
+                model_info = {
+                    'model_id': model_id,
+                    'model_type': type(gpr_container.model).__name__,
+                    'feature_names': gpr_container.feature_names,
+                    'target_name': getattr(gpr_container.model, 'target_name', 'cell voltage'),
+                    'loaded_at': datetime.now().isoformat(),  # You might want to store this when loading
+                }
+                loaded_models.append(model_info)
+            except Exception as e:
+                print(f"Error getting info for model {model_id}: {e}")
+        
+        return loaded_models
+    
+    def unload_model(self, model_id: str) -> bool:
+        """Entlädt ein GPR Model aus dem Speicher"""
+        if model_id in self.models:
+            del self.models[model_id]
+            print(f"Unloaded GPR model: {model_id}")
+            return True
+        return False
+    
+    def _generate_model_id(self, file_path: str) -> str:
+        """Generiert eine eindeutige Model-ID basierend auf dem Dateipfad"""
+        path = Path(file_path)
+        
+        # Try to create meaningful ID from path
+        if self.trained_models_path in path.parents:
+            relative_path = path.relative_to(self.trained_models_path)
+        else:
+            relative_path = path
+        
+        # Create ID from path without extension
+        model_id = str(relative_path.with_suffix("")).replace("/", "_").replace("\\", "_")
+        
+        # Add timestamp if ID already exists
+        if model_id in self.models:
+            timestamp = datetime.now().strftime("%H%M%S")
+            model_id = f"{model_id}_{timestamp}"
+        
+        return model_id
+    def validate_model_compatibility(self, model_ids: List[str]) -> Dict:
+        """
+        Prüft ob die ausgewählten GPR Models kompatibel sind
+        Basierend auf Feature-Namen Vergleich
+        """
+        if len(model_ids) < 2:
+            return {"compatible": True, "message": "Single model selected"}
+        
+        # Get first model's features as reference
+        first_model_container = self.models.get(model_ids[0])
+        if not first_model_container:
+            return {"compatible": False, "message": f"Model {model_ids[0]} not found"}
+        
+        reference_features = first_model_container.feature_names
+        
+        # Check all other models
+        for model_id in model_ids[1:]:
+            model_container = self.models.get(model_id)
+            if not model_container:
+                return {"compatible": False, "message": f"Model {model_id} not found"}
+            
+            model_features = model_container.feature_names
+            if reference_features != model_features:
+                return {
+                    "compatible": False, 
+                    "message": f"Feature mismatch between models. Expected: {reference_features}, Got: {model_features}"
+                }
+        
+        return {"compatible": True, "message": "All models have compatible features"}
+    
+    
+    def get_model_features(self, model_id: str) -> Dict:
+        """Gibt Feature-Informationen für ein geladenes Model zurück"""
+        if model_id not in self.models:
+            raise ValueError(f"Model {model_id} not loaded")
+        
+        gpr_container = self.models[model_id]
+        # Get feature ranges from denormalized input (similar to original code)
+        try:
+            denormalized_data = self.denormalize_input(gpr_container.model.train_inputs, gpr_container.input_data_mean, gpr_container.input_data_std)
+            print(f"Denormalized data shape: {denormalized_data.shape}")
+            feature_ranges = self._calculate_feature_ranges(denormalized_data, gpr_container.feature_names)
+            print(feature_ranges)
+        except Exception as e:
+            print(f"Warning: Could not calculate feature ranges: {e}")
+            # Fallback to default ranges
+            feature_ranges = {name: (0.0, 1.0) for name in gpr_container.feature_names}
+            
+        return {
+            'model_id': model_id,
+            'feature_names': gpr_container.feature_names,
+            'feature_ranges': feature_ranges,
+            'target_name': getattr(gpr_container.model, 'target_name', 'target')
+        }
+    
+    def _calculate_feature_ranges(self, data, feature_names) -> Dict[str, tuple]:
+        """Berechnet Min/Max Ranges für Features aus den Daten"""
+        feature_ranges = {}
+        
+        for i, feature_name in enumerate(feature_names):
+            try:
+                if hasattr(data, 'shape') and len(data.shape) > 1:
+                    # 2D array - get column
+                    feature_data = data[:, i]
+                else:
+                    # 1D array or other format
+                    feature_data = data[i] if len(data) > i else [0, 1]
+                
+                min_val = float(feature_data.min()) if hasattr(feature_data, 'min') else 0.0
+                max_val = float(feature_data.max()) if hasattr(feature_data, 'max') else 1.0
+                
+                feature_ranges[feature_name] = (min_val, max_val)
+            except Exception as e:
+                print(f"Warning: Could not calculate range for {feature_name}: {e}")
+                feature_ranges[feature_name] = (0.0, 1.0)
+        
+        return feature_ranges
+    def denormalize_input(self, train_inputs, mean, std): 
+        return train_inputs[0] * std + mean
+
+print(gpr_module_path)    
+ms=ModelService()
+av_model=ms.get_available_models()
+id = ms.load_selected_model(av_model[0]['file_path'])
+ms.unload_model(id)
+id1 = ms.load_selected_model(av_model[0]['file_path'])
+#id2= ms.load_selected_model(av_model[1]['file_path'])
+loaded = ms.get_loaded_models()
+#msg = ms.validate_model_compatibility([id1, id2])
+#print(msg)
+
+ms.get_model_features(id1)
