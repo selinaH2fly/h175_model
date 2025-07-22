@@ -76,32 +76,47 @@ def get_color_for_percentage_deviation(deviation_percent, color_config=None):
     
     return ""
 
-def save_neighbors_to_csv(input_dict, nearest_df, input_vector, mapped_columns, saving=True, filename="nearest_neighbors.csv"):
-    """Save nearest neighbors DataFrame to a CSV file with input and neighbors as rows."""
-    
+def save_neighbors_to_csv(input_vector, nearest_df, mapped_columns, idx, saving=True, filename="nearest_neighbors.csv"):
+    """Save nearest neighbors DataFrame to a CSV file with input and neighbors as rows.
+    Creates new file if it doesn't exist, appends if it does exist."""
+
     if not saving:
         return
 
+    # Get the current directory
+    current_dir = os.getcwd()
+    csv_path = os.path.join(current_dir, filename)
+
     # Create input row with same structure as nearest_df
-    # input_vector has the same column order as mapped_columns
     input_row = pd.DataFrame([input_vector.flatten()], columns=mapped_columns)
     input_row.index = ['INPUT']
-    
+
     # Add row labels to nearest_df for clarity
     nearest_df_labeled = nearest_df.copy()
     nearest_df_labeled.index = [f'NN{i+1}' for i in range(len(nearest_df))]
-    
+
     # Concatenate input row with nearest neighbors
     result_df = pd.concat([input_row, nearest_df_labeled], ignore_index=False)
-    
+
     # Add proper index name for the row labels column
     result_df.index.name = 'Row_Type'
-    
-    # Save to CSV
-    # Get the current directory
-    current_dir = os.getcwd()
-    result_df.to_csv(os.path.join(current_dir, filename), index=True)
-    print(f"Nearest neighbors saved to {filename}")
+
+    # Add idx column and move it to the first position
+    if idx is not None:
+        result_df['idx'] = idx
+        cols = result_df.columns.tolist()
+        cols = ['idx'] + [col for col in cols if col != 'idx']
+        result_df = result_df[cols]
+
+    # Check if file exists to determine if we need to write header
+    file_exists = os.path.exists(csv_path)
+
+    if not file_exists:
+        # Create new file with header
+        result_df.to_csv(csv_path, index=True, mode='w')
+    else:
+        # Append to existing file without header
+        result_df.to_csv(csv_path, index=True, mode='a', header=False)
 
 def print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_columns, inv_mapping, color_config=None, silent=True):
     """Print the nearest neighbors search results in a comprehensive table with color-coded deltas."""
@@ -178,7 +193,10 @@ def nearest_neighbors_search(input_dict, num_neighbors=1, saving=True, silent=Tr
     script_dir = os.path.dirname(os.path.abspath(__file__))
     repo_root = os.path.dirname(os.path.dirname(os.path.dirname(script_dir)))
     
-    # Load data and define feature mapping based on model type
+    # check input_dict field convergence pass if False go on if true
+    if not input_dict.get("converged", True):
+        print("\nInput not converged, skipping nearest neighbors search.")
+        return False
     
     # Load Excel file based on model
     if input_dict["model"] == "high_amp":
@@ -219,7 +237,8 @@ def nearest_neighbors_search(input_dict, num_neighbors=1, saving=True, silent=Tr
 
     # Extract features and validate
     features = input_dict["features"]
-
+    idx = input_dict.get("idx")
+    
     # Create reverse mapping for output readability
     inv_mapping = {v: k for k, v in feature_mapping.items()}
 
@@ -254,29 +273,76 @@ def nearest_neighbors_search(input_dict, num_neighbors=1, saving=True, silent=Tr
     
     print_nearest_neighbors_results(input_vector, nearest_df, deltas, mapped_columns, inv_mapping, silent=silent)
 
-    save_neighbors_to_csv(input_dict, nearest_df, input_vector, mapped_columns, saving=saving, filename="nearest_neighbors.csv")
+    save_neighbors_to_csv(input_vector, nearest_df, mapped_columns, idx, saving=saving, filename="nearest_neighbors.csv")
     
     return True
 
+def formate_batch_run_data(df1, stack_model="high_temp"):
+    """
+    Transforms a pandas DataFrame containing batch run data into a list of dictionaries with a specific nested structure.
+    Each dictionary in the returned list represents a single row from the DataFrame, containing:
+        - 'model': The model identifier.
+        - 'converged': The convergence status.
+        - 'features': A nested dictionary with selected feature values:
+            - 'current_A'
+            - 'h2_concentration_perc'
+            - 'stoich_anode_'
+            - 'stoich_cathode_'
+            - 'pressure_anode_in_bara'
+            - 'pressure_cathode_in_bara'
+            - 'dew_point_anode_degC'
+            - 'dew_point_cathode_degC'
+            - 'temp_coolant_inlet_degC'
+            - 'temp_coolant_outlet_degC'
+    Args:
+        df1 (pandas.DataFrame): DataFrame containing batch run data with required columns.
+    Returns:
+        List[dict]: List of dictionaries, each representing a batch run with nested features.
+    """
+    input_dicts = []
+    
+    for _, row in df1.iterrows():
+        input_dict = {
+            "model": stack_model,
+            "idx": row["idx"],
+            "converged": row["converged_(bool)"],
+            "features": {
+                "current_A": round(row["current_(A)"], 2),
+                "h2_concentration_perc": row["h2_concentration_(perc)"],
+                "stoich_anode_": row["stoich_anode_(-)"],
+                "stoich_cathode_": row["stoich_cathode_(-)"],
+                "pressure_anode_in_bara": row["pressure_anode_in_(bara)"],
+                "pressure_cathode_in_bara": row["pressure_cathode_in_(bara)"],
+                "dew_point_anode_degC": row["dew_point_anode_(degC)"],
+                "dew_point_cathode_degC": row["dew_point_cathode_(degC)"],
+                "temp_coolant_inlet_degC": row["temp_coolant_inlet_(degC)"],
+                "temp_coolant_outlet_degC": row["temp_coolant_outlet_(degC)"]
+            }
+        }
+        input_dicts.append(input_dict)
+    
+    return input_dicts
+
 # Testing example
-input_dict = {
-    "model": "high_temp",  # or "high_amp"
-    "features": {
-        "current_A": 479.7470,
-        "h2_concentration_perc": 85,
-        "stoich_anode_": 1.5000,
-        "stoich_cathode_": 1.6000,
-        "pressure_anode_in_bara": 2.9139,
-        "pressure_cathode_in_bara": 2.6643,
-        "dew_point_anode_degC": 52.0347,
-        "dew_point_cathode_degC": 60.1898,
-        "temp_coolant_inlet_degC": 75.1948,
-        "temp_coolant_outlet_degC": 90.0000
-    }
-}
+# input_dict = {
+#     "model": "high_temp",  # or "high_amp"
+#     "idx": 1,
+#     "converged": True, 
+#     "features": {
+#         "current_A": 479.7470,
+#         "h2_concentration_perc": 85,
+#         "stoich_anode_": 1.5000,
+#         "stoich_cathode_": 1.6000,
+#         "pressure_anode_in_bara": 2.9139,
+#         "pressure_cathode_in_bara": 2.6643,
+#         "dew_point_anode_degC": 52.0347,
+#         "dew_point_cathode_degC": 60.1898,
+#         "temp_coolant_inlet_degC": 75.1948,
+#         "temp_coolant_outlet_degC": 90.0000
+#     }
+# }
 
-
-nearest_neighbors_search(input_dict, 3, saving=True, silent=True)
+# nearest_neighbors_search(input_dict, 3, saving=True, silent=False)
 
 # ===================================
 # CUSTOMIZATION EXAMPLES
