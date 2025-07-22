@@ -44,12 +44,9 @@ class MoistExchanger:
         self.humidifier_efficiency_map = humidifier_params.humidifier_efficiency_map
         self.pressure_drop_map = humidifier_params.pressure_drop_map
 
-    def calculate_specific_heat(self, t, p, rh) -> float:
-        return HAP.HAPropsSI('C', 'T', t, 'P', p, 'R', rh)
 
-    def calculate_density(self, t, p, rh):
-        density = HAP.HAPropsSI('D', 'T', t, 'P', p, 'R', rh)
-        return density
+
+
 
     def calculate_relative_humidity(self, m_dot_vap, m_dot_air, pressure, temperature):
         """

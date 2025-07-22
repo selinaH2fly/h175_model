@@ -1,6 +1,7 @@
 ''' This script contains the basic physics functions used in the optimization problem. '''
 
 from parameters import Physical_Parameters
+import CoolProp.HumidAirProp as HAP
 import CoolProp.CoolProp as CP
 import inspect # for unit conversion
 from CoolProp.CoolProp import PropsSI
@@ -128,7 +129,12 @@ def boiling_temperature(pressure_pa):
     """
     return PropsSI('T', 'P', pressure_pa, 'Q', 0, 'Water')
 
+def calculate_specific_heat(self, t, p, rh) -> float:
+    return HAP.HAPropsSI('C', 'T', t, 'P', p, 'R', rh)
 
+def calculate_density(self, t, p, rh):
+    density = HAP.HAPropsSI('D', 'T', t, 'P', p, 'R', rh)
+    return density
 
 def calculate_humidity_ratio(P_total_Pa, RH, temp_K):
     """
@@ -223,4 +229,15 @@ def convert(value, target_unit):
     
     # Perform the conversion using the fetched function
     return conversion_function(value)
+#
+# # # Define the flight level
+# flight_level = 80
+# #
+# # # Call the function to get temperature and pressure
+# temperature_FL120, pressure_FL120 = icao_atmosphere(flight_level)
+# #
+# # # Print the results
+# print(f"At FL{flight_level}:")
+# print(f"Temperature: {temperature_FL120-273.15:.2f} K")
+# print(f"Pressure: {pressure_FL120:.2f} Pa")
 
