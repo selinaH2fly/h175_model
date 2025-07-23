@@ -39,7 +39,13 @@ class ModelCompatibilityRequest(BaseModel):
 class ModelCompatibilityResponse(BaseModel):
     compatible: bool
     message: str
+class LoadMultipleModelsRequest(BaseModel):
+    file_paths: List[str]
 
+class LoadMultipleModelsResponse(BaseModel):
+    results: List[LoadModelResponse]
+    success_count: int
+    error_count: int
 # Endpoints
 @router.get("/available", response_model=AvailableModelsResponse)
 async def get_available_models():
@@ -101,7 +107,83 @@ async def load_selected_model(request: LoadModelRequest):
     except Exception as e:
         logger.error(f"Error loading model {request.file_path}: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to load model: {str(e)}")
-
+@router.post("/load-multiple", response_model=LoadMultipleModelsResponse)
+async def load_multiple_models(request: LoadMultipleModelsRequest):
+    """Lädt mehrere Models auf einmal"""
+    results = []
+    success_count = 0
+    error_count = 0
+    model_ids = []
+    
+    for file_path in request.file_paths:
+        try:
+            model_id = model_service.load_selected_model(file_path)
+            feature_info = model_service.get_model_features(model_id)
+            
+            results.append(LoadModelResponse(
+                success=True,
+                model_id=model_id,
+                message="Model loaded successfully",
+                model_info={"model_id": model_id},
+                feature_info=feature_info
+            ))
+            model_ids.append(model_id)
+            success_count += 1
+            
+        except Exception as e:
+            results.append(LoadModelResponse(
+                success=False,
+                model_id="",
+                message=f"Failed to load: {str(e)}",
+                model_info={},
+                feature_info={}
+            ))
+            error_count += 1
+    # Phase 2: Kompatibilitätsprüfung (nur wenn Models geladen wurden)
+    if model_ids:
+        compatibility_result = model_service.validate_model_compatibility(model_ids)
+        
+        if not compatibility_result["compatible"]:
+            # Models sind NICHT kompatibel -> alle entladen
+            logger.warning(f"Models are incompatible: {compatibility_result['message']}")
+            
+            # Alle geladenen Models entladen
+            for model_id in model_ids:
+                try:
+                    model_service.unload_model(model_id)
+                    logger.info(f"Unloaded incompatible model: {model_id}")
+                except Exception as unload_error:
+                    logger.error(f"Error unloading model {model_id}: {unload_error}")
+            
+            # Alle Results als Fehler markieren
+            for result in results:
+                if result.success:
+                    result.success = False
+                    result.message = f"Model unloaded due to incompatibility: {compatibility_result['message']}"
+                    result.model_id = ""
+                    result.feature_info = {}
+            
+            return LoadMultipleModelsResponse(
+                results=results,
+                success_count=0,
+                error_count=len(results),
+                message=f"❌ Models are incompatible and were unloaded: {compatibility_result['message']}"
+            )
+        
+        else:
+            # Models sind kompatibel
+            message = "✅ All models loaded successfully and are compatible."
+    
+    else:
+        # Keine Models erfolgreich geladen
+        message = "❌ No models could be loaded."
+    
+    return LoadMultipleModelsResponse(
+        results=results,
+        success_count=success_count,
+        error_count=error_count,
+        message=message
+    )
 @router.get("/loaded", response_model=LoadedModelsResponse)
 async def get_loaded_models():
     """

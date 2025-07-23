@@ -32,3 +32,10 @@ export interface LoadModelResponse {
   model_info: any;
   feature_info: FeatureInfo;
 }
+export interface LoadMultipleModelsResponse {
+  results: LoadModelResponse[];
+  success_count: number;
+  error_count: number;
+  total_count: number;
+  message: string;
+}

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { AvailableModel, FeatureInfo, LoadModelResponse } from './model.interfaces';
+import { AvailableModel, FeatureInfo, LoadModelResponse, LoadMultipleModelsResponse } from './model.interfaces';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 @Injectable({
@@ -17,7 +17,11 @@ export class Model {
   loadSelectedModel(filePath: string): Observable<LoadModelResponse> {
     return this.http.post<LoadModelResponse>(`${this.apiUrl}/load`, { file_path: filePath });
   }
-
+  loadMultipleSelectedModel(filePaths: string[]): Observable<LoadMultipleModelsResponse> {
+    return this.http.post<LoadMultipleModelsResponse>(`${this.apiUrl}/load-multiple`, 
+      { file_paths: filePaths }
+    );
+  }
   getLoadedModels(): Observable<{ loaded_models: any[], total_count: number }> {
     return this.http.get<{ loaded_models: any[], total_count: number }>(`${this.apiUrl}/loaded`);
   }

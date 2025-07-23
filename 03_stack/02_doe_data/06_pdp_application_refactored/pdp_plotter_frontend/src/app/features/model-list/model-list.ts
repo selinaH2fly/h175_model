@@ -2,8 +2,9 @@ import { Component, OnInit } from '@angular/core';
 import { Model } from '../../services/model';
 import { AvailableModel } from '../../services/model.interfaces';
 import { HttpClient } from '@angular/common/http';
-import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ToastrService } from 'ngx-toastr';
+
 @Component({
   selector: 'app-model-list',
   imports: [CommonModule],
@@ -15,7 +16,7 @@ export class ModelListComponent implements OnInit {
   selectedModels: AvailableModel[] = [];
   totalCount = 0;
 
-  constructor(private modelService: Model, private http: HttpClient) {}
+  constructor(private modelService: Model, private http: HttpClient, private toastr: ToastrService) {}
 
   ngOnInit(): void {
     this.modelService.getAvailableModels().subscribe({
@@ -26,7 +27,7 @@ export class ModelListComponent implements OnInit {
       },
       error: (err) => {
         // Fehlerbehandlung
-        console.error('Fehler beim Laden der Modelle:', err);
+        this.toastr.error('Fehler beim Laden der Modelle', 'Fehler');
       }
     });
   }
@@ -43,12 +44,34 @@ export class ModelListComponent implements OnInit {
     }
   }
   submitSelectedModels(): void {
-    // this.http.post('/api/models/submit-selection', {
-    //   selected: this.selectedModels
-    // }).subscribe({
-    //   next: () => alert('Auswahl erfolgreich gesendet'),
-    //   error: err => alert('Fehler beim Senden: ' + err.message)
-    // });
+    if (this.selectedModels.length === 0) return;
+    if (this.selectedModels.length === 1) {
+      const filePath = this.selectedModels[0].file_path;
+      this.modelService.loadSelectedModel(filePath).subscribe({
+        next: (response) => {
+          console.log('Model erfolgreich geladen:', response);
+          // Weiterleitung zur PDP-Komponente
+        },
+        error: (err) => {
+          this.toastr.error('Fehler beim Laden des Models', 'Fehler');
+          this.selectedModels = []; // Leeren der Auswahl bei Fehler
+        }
+      });
+      return;
+    }
+    const filePaths = this.selectedModels.map(model => model.file_path);
+
+    this.modelService.loadMultipleSelectedModel(filePaths).subscribe({
+      next: (response) => {
+        console.log(`${response.success_count} Models erfolgreich geladen`);
+        console.log(`${response.error_count} Fehler beim Laden`);
+        // Weiterleitung zur PDP-Komponente
+      },
+      error: (err) => {
+        this.toastr.error('Fehler beim Laden der Modelle', 'Fehler');
+        this.selectedModels = []; // Leeren der Auswahl bei Fehler
+      }
+    });
   }
   formatFileSize(bytes: number): string {
     if (bytes === 0) return '0 Bytes';
