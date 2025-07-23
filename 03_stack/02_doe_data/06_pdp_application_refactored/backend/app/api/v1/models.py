@@ -1,6 +1,5 @@
 # backend/app/api/v1/models.py
 from fastapi import APIRouter
-from app.services.model_service import ModelService
 
 
 from fastapi import APIRouter, HTTPException

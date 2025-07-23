@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.models import router as models_router
+from app.api.v1.plotter import router as plotter_router
 
 app = FastAPI(
     title="PDP Application Backend",
@@ -19,6 +20,7 @@ app.add_middleware(
 
 # Include API routers
 app.include_router(models_router, prefix="/api/v1/models", tags=["models"])
+app.include_router(plotter_router, prefix="/api/v1/plotter", tags=["plotter"])
 
 @app.get("/")
 async def root():

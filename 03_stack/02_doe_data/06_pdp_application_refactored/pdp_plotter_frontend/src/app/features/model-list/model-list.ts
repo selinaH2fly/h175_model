@@ -26,6 +26,7 @@ export class ModelList implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.selectedModels = [];
     this.modelService.getAvailableModels().subscribe({
       next: (response) => {
         this.availableModels = response.available_models;
