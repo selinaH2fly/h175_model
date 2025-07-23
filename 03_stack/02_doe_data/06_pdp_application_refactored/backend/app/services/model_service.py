@@ -44,7 +44,7 @@ class ModelService:
 
     
     def get_available_models(self):
-        """Gibt alle verfügbaren .pth/.pkl Model-Dateien aus dem trained_models Ordner zurück"""
+        """Gibt alle verfügbaren .pth/.pkl Model-Dateien MIT Feature-Informationen zurück"""
         if not self.trained_models_path.exists():
             print(f"Models directory not found: {self.trained_models_path}")
             return []
@@ -55,7 +55,7 @@ class ModelService:
         
         print(f"Found {len(model_files)} model files in {self.trained_models_path}")
         
-        # Liste mit Model-Informationen erstellen
+        # Liste mit Model-Informationen UND Features erstellen
         available_models = []
         for model_file in model_files:
             try:
@@ -69,14 +69,101 @@ class ModelService:
                     "file_extension": model_file.suffix,
                     "file_size": model_file.stat().st_size if model_file.exists() else 0
                 }
+                
+                # Features aus Model extrahieren (ohne vollständiges Laden)
+                try:
+                    feature_info = self._extract_features_from_file(str(model_file))
+                    model_info.update(feature_info)
+                    print(f"Extracted features for {model_file.name}: {feature_info.get('feature_names', [])}")
+                except Exception as e:
+                    print(f"Warning: Could not extract features from {model_file}: {e}")
+                    model_info.update({
+                        "feature_names": [],
+                        "target_name": "Unknown",
+                        "model_type": "Unknown",
+                        "features_available": False,
+                        "num_features": 0
+                    })
+                
                 available_models.append(model_info)
                 
             except Exception as e:
                 print(f"Error reading model file {model_file}: {e}")
         
-        print(f"Total available models: {len(available_models)}")
-        return available_models    
-   ## vlt anpassen wegen 2 gleiche modells laden nciht möglich, aber eig nicht so schlimm
+        print(f"Total available models with features: {len(available_models)}")
+        return available_models
+
+    def _extract_features_from_file(self, file_path: str) -> Dict:
+        """Extrahiert nur die Feature-Informationen aus einer Model-Datei ohne vollständiges Laden"""
+        try:
+            import torch
+            
+            # Nur das save_dict laden, nicht das komplette Model
+            save_dict = torch.load(file_path, map_location='cpu')
+            
+            # Feature-Namen extrahieren
+            feature_names = save_dict.get('feature_names', [])
+            
+
+            #####TODO TARGET NOCHMAL ANSCHAUEN NUR SO LARI FARI ####
+            # Target-Name extrahieren (mit verschiedenen möglichen Keys)
+            target_name = None
+            possible_target_keys = ['target', 'target_name', 'target_column', 'y_name', 'output_name']
+            for key in possible_target_keys:
+                if key in save_dict:
+                    target_name = save_dict[key]
+                    break
+            
+            if target_name is None:
+                # Fallback: Aus Dateinamen ableiten
+                filename = Path(file_path).stem.lower()
+                if 'pressure' in filename:
+                    target_name = 'pressure_drop'
+                elif 'temperature' in filename:
+                    target_name = 'temperature'
+                elif 'voltage' in filename:
+                    target_name = 'cell_voltage'
+                elif 'anode' in filename and 'pressure' in filename:
+                    target_name = 'anode_pressure_drop'
+                elif 'cathode' in filename and 'pressure' in filename:
+                    target_name = 'cathode_pressure_drop'
+                else:
+                    target_name = 'Unknown'
+            
+            # Weitere Metadaten extrahieren
+            model_type = save_dict.get('model_type', 'Unknown')
+            
+            # Zusätzliche Informationen
+            input_data_mean = save_dict.get('input_data_mean')
+            input_data_std = save_dict.get('input_data_std')
+            target_data_mean = save_dict.get('target_data_mean')
+            target_data_std = save_dict.get('target_data_std')
+            
+            return {
+                "feature_names": feature_names,
+                "target_name": target_name,
+                "model_type": model_type,
+                "features_available": True,
+                "num_features": len(feature_names),
+                "input_data_mean": input_data_mean.tolist() if hasattr(input_data_mean, 'tolist') else input_data_mean,
+                "input_data_std": input_data_std.tolist() if hasattr(input_data_std, 'tolist') else input_data_std,
+                "target_data_mean": float(target_data_mean) if target_data_mean is not None else None,
+                "target_data_std": float(target_data_std) if target_data_std is not None else None,
+            }
+            
+        except Exception as e:
+            print(f"Error extracting features from {file_path}: {e}")
+            return {
+                "feature_names": [],
+                "target_name": "Unknown",
+                "model_type": "Unknown",
+                "features_available": False,
+                "num_features": 0,
+                "input_data_mean": None,
+                "input_data_std": None,
+                "target_data_mean": None,
+                "target_data_std": None,
+            }
     def load_selected_model(self, file_path: str) -> str:
             """
             Lädt ein ausgewähltes GPR Model und gibt die Model-ID zurück

@@ -1,0 +1,50 @@
+<div class="container py-4 px-md-5">
+  <div class="row g-4">
+    @for (model of availableModels; track model.file_path) {
+      <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100 shadow-sm border-2 rounded-4"
+             [ngClass]="{ 'border-primary bg-light': isSelected(model) }"
+             (click)="toggleModelSelection(model)">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <h5 class="card-title text-break">{{ model.file_name }}</h5>
+              <span class="badge bg-primary text-wrap text-uppercase small px-2 py-1">
+                {{ model.model_type }}
+              </span>
+            </div>
+            <p class="mb-1"><strong>Pfad:</strong> {{ model.relative_path }}</p>
+            <p class="mb-1"><strong>Typ:</strong> {{ model.file_extension }}</p>
+            <p class="mb-1"><strong>Target:</strong> {{ model.target_name }}</p>
+            <p class="mb-1"><strong>Features ({{ model.num_features }}):</strong></p>
+
+            
+            @if (model.features_available && model.feature_names.length > 0) {
+              <div class="d-flex flex-wrap gap-1 mb-2">
+                @for (feature of model.feature_names; track feature) {
+                  <span class="badge bg-secondary text-wrap">{{ feature }}</span>
+                }
+              </div>
+            } @else {
+              <p class="text-muted mb-2">Features nicht verfügbar</p>
+            }
+
+            <p class="mt-auto"><strong>Größe:</strong> {{ formatFileSize(model.file_size) }}</p>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Auswahl senden -->
+  <div class="text-end mt-4">
+    <button class="btn btn-success"
+            [disabled]="selectedModels.length === 0"
+            (click)="submitSelectedModels()">
+      Auswahl senden ({{ selectedModels.length }})
+    </button>
+  </div>
+</div>
+
+
+
+
