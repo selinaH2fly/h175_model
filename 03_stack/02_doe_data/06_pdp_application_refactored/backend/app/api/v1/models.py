@@ -46,6 +46,8 @@ class LoadMultipleModelsResponse(BaseModel):
     results: List[LoadModelResponse]
     success_count: int
     error_count: int
+    message: str
+    joint_feature_ranges: Optional[Dict[str, Any]] = None  # <--- hinzufügen
 # Endpoints
 @router.get("/available", response_model=AvailableModelsResponse)
 async def get_available_models():
@@ -107,6 +109,8 @@ async def load_selected_model(request: LoadModelRequest):
     except Exception as e:
         logger.error(f"Error loading model {request.file_path}: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to load model: {str(e)}")
+    
+
 @router.post("/load-multiple", response_model=LoadMultipleModelsResponse)
 async def load_multiple_models(request: LoadMultipleModelsRequest):
     """Lädt mehrere Models auf einmal"""
@@ -114,6 +118,7 @@ async def load_multiple_models(request: LoadMultipleModelsRequest):
     success_count = 0
     error_count = 0
     model_ids = []
+    joint_ranges= {}
     
     for file_path in request.file_paths:
         try:
@@ -172,6 +177,8 @@ async def load_multiple_models(request: LoadMultipleModelsRequest):
         
         else:
             # Models sind kompatibel
+            joint_ranges = model_service._calculate_joint_feature_ranges(results)
+            print(f"Joint feature ranges: {joint_ranges}")
             message = "All models loaded successfully and are compatible."
     
     else:
@@ -182,7 +189,8 @@ async def load_multiple_models(request: LoadMultipleModelsRequest):
         results=results,
         success_count=success_count,
         error_count=error_count,
-        message=message
+        message=message, 
+        joint_feature_ranges=joint_ranges
     )
 @router.get("/loaded", response_model=LoadedModelsResponse)
 async def get_loaded_models():

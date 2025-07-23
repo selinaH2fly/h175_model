@@ -20,12 +20,19 @@ export class PdpPlotter implements OnInit {
 
   ngOnInit(): void {
     const response = this.dataSharingService.getModelResponse();
-    if (!response || !response.feature_info) {
+    if (!response || !response.feature_info && !response.joint_feature_ranges) {
       // Optional: Fallback, z.B. zurück zur Model-Liste
       return;
     }
+    if (response.joint_feature_ranges){
+    this.featureNames = response.results[0].feature_info.feature_names;
+    this.featureRanges = response.joint_feature_ranges;
+    }
+    else{
     this.featureNames = response.feature_info.feature_names;
     this.featureRanges = response.feature_info.feature_ranges;
+    }
+
 
     // Initialwerte für Slider setzen (z.B. auf Minimum)
     this.featureNames.forEach(feature => {

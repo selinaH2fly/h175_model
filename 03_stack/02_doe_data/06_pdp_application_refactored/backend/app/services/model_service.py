@@ -299,7 +299,24 @@ class ModelService:
             'target_name': getattr(gpr_container.model, 'target_name', 'target')
         }
     
+    def _calculate_joint_feature_ranges(self, results):
+        """Berechnet gemeinsame Feature-Ranges für mehrere Models"""
+        if not results or len(results) < 2:
+            return {}
 
+        # Alle feature_ranges sammeln
+        feature_ranges_list = [r.feature_info.get("feature_ranges", {}) for r in results if r.success]
+        if not feature_ranges_list:
+            return {}
+
+        joint_ranges = {}
+        # Alle Feature-Namen (Annahme: gleich, da kompatibel)
+        feature_names = feature_ranges_list[0].keys()
+        for feature in feature_names:
+            mins = [fr[feature][0] for fr in feature_ranges_list if feature in fr]
+            maxs = [fr[feature][1] for fr in feature_ranges_list if feature in fr]
+            joint_ranges[feature] = [min(mins), max(maxs)]
+        return joint_ranges
     ###TODO wenn zwei modelle wird min max jeweils an min max des jeweiligen modells angepasst
     def _calculate_feature_ranges(self, data, feature_names) -> Dict[str, tuple]:
         """Berechnet Min/Max Ranges für Features aus den Daten"""
@@ -316,6 +333,8 @@ class ModelService:
                 
                 min_val = float(feature_data.min()) if hasattr(feature_data, 'min') else 0.0
                 max_val = float(feature_data.max()) if hasattr(feature_data, 'max') else 1.0
+                min_val = round(min_val, 2)
+                max_val = round(max_val, 2)
                 
                 feature_ranges[feature_name] = (min_val, max_val)
             except Exception as e:
