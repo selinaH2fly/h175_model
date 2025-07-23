@@ -14,7 +14,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(), 
     importProvidersFrom(
       ToastrModule.forRoot({
-        positionClass: 'toast-bottom-right',
+        positionClass: 'toast-top-right',
         progressBar: true,
         timeOut: 3000,
         closeButton: true

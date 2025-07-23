@@ -1,0 +1,44 @@
+<div class="container py-4">
+  <button type="button"
+          class="btn btn-outline-secondary mb-3"
+          (click)="goBack()">
+    &larr; Zurück zur Modellauswahl
+  </button>
+  <h2>Feature-Slider</h2>
+  <form>
+    <div *ngFor="let feature of featureNames">
+      <div class="mb-4">
+        <label class="form-label fw-bold">
+          {{ feature }}
+          <span class="text-muted small">
+            ({{ featureRanges[feature][0] | number:'1.2-2' }} – {{ featureRanges[feature][1] | number:'1.2-2' }})
+          </span>
+        </label>
+        <!-- Textfeld über dem Slider -->
+        <input
+          type="number"
+          class="form-control mb-2"
+          [min]="featureRanges[feature][0]"
+          [max]="featureRanges[feature][1]"
+          [step]="getStep(feature)"
+          [(ngModel)]="sliderValues[feature]"
+          [name]="feature + '_input'"
+        >
+        <input
+          type="range"
+          class="form-range"
+          [min]="featureRanges[feature][0]"
+          [max]="featureRanges[feature][1]"
+          [(ngModel)]="sliderValues[feature]"
+          [attr.step]="getStep(feature)"
+          [name]="feature"
+        >
+        <div class="d-flex justify-content-between">
+          <span>{{ featureRanges[feature][0] | number:'1.2-2' }}</span>
+          <span>{{ sliderValues[feature] | number:'1.2-2' }}</span>
+          <span>{{ featureRanges[feature][1] | number:'1.2-2' }}</span>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>

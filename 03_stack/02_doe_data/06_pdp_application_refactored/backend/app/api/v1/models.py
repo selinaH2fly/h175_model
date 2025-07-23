@@ -167,17 +167,17 @@ async def load_multiple_models(request: LoadMultipleModelsRequest):
                 results=results,
                 success_count=0,
                 error_count=len(results),
-                message=f"❌ Models are incompatible and were unloaded: {compatibility_result['message']}"
+                message=f"Models are incompatible and were unloaded: {compatibility_result['message']}"
             )
         
         else:
             # Models sind kompatibel
-            message = "✅ All models loaded successfully and are compatible."
+            message = "All models loaded successfully and are compatible."
     
     else:
         # Keine Models erfolgreich geladen
-        message = "❌ No models could be loaded."
-    
+        message = "No models could be loaded."
+
     return LoadMultipleModelsResponse(
         results=results,
         success_count=success_count,

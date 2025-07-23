@@ -4,6 +4,8 @@ import { AvailableModel } from '../../services/model.interfaces';
 import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { ToastrService } from 'ngx-toastr';
+import { DataSharingService } from '../../shared/data-sharing';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-model-list',
@@ -11,17 +13,21 @@ import { ToastrService } from 'ngx-toastr';
   templateUrl: './model-list.html',
   styleUrl: './model-list.css'
 })
-export class ModelListComponent implements OnInit {
+export class ModelList implements OnInit {
   availableModels: AvailableModel[] = [];
   selectedModels: AvailableModel[] = [];
   totalCount = 0;
 
-  constructor(private modelService: Model, private http: HttpClient, private toastr: ToastrService) {}
+  constructor(
+    private modelService: Model, 
+    private router: Router, 
+    private toastr: ToastrService,
+    private dataSharingService: DataSharingService
+  ) {}
 
   ngOnInit(): void {
     this.modelService.getAvailableModels().subscribe({
       next: (response) => {
-        console.log('Verfügbare Modelle:', response);
         this.availableModels = response.available_models;
         this.totalCount = response.total_count;
       },
@@ -49,8 +55,8 @@ export class ModelListComponent implements OnInit {
       const filePath = this.selectedModels[0].file_path;
       this.modelService.loadSelectedModel(filePath).subscribe({
         next: (response) => {
-          console.log('Model erfolgreich geladen:', response);
-          // Weiterleitung zur PDP-Komponente
+          this.dataSharingService.setModelResponse(response);
+          this.router.navigate(['/pdp-plotter']);
         },
         error: (err) => {
           this.toastr.error('Fehler beim Laden des Models', 'Fehler');
@@ -63,9 +69,16 @@ export class ModelListComponent implements OnInit {
 
     this.modelService.loadMultipleSelectedModel(filePaths).subscribe({
       next: (response) => {
-        console.log(`${response.success_count} Models erfolgreich geladen`);
-        console.log(`${response.error_count} Fehler beim Laden`);
-        // Weiterleitung zur PDP-Komponente
+        
+        if (response.error_count > 0) {
+          this.toastr.error(` ${response?.results?.[0].message} (Model-ID: ${response?.results?.[0].model_info?.model_id ?? 'unbekannt'} und ${response?.results?.[1].model_info?.model_id ?? 'unbekannt'}) `, 'Fehler');
+          this.selectedModels = [];
+        }
+        else{
+          this.dataSharingService.setModelResponse(response);
+          this.router.navigate(['/pdp-plotter']);
+        }
+
       },
       error: (err) => {
         this.toastr.error('Fehler beim Laden der Modelle', 'Fehler');

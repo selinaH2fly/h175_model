@@ -1,8 +1,10 @@
 import { Routes } from '@angular/router';
-import { ModelListComponent } from './features/model-list/model-list';
+import { ModelList } from './features/model-list/model-list';
+import { PdpPlotter } from './features/pdp-plotter/pdp-plotter';
 
 export const routes: Routes = [
-  { path: '', component: ModelListComponent }, // Standard-Route
-  { path: 'models', component: ModelListComponent }, // Zusätzliche Route
+  { path: '', component: ModelList }, // Standard-Route
+  { path: 'models', component: ModelList }, // Zusätzliche Route
+  { path: 'pdp-plotter', component: PdpPlotter },
   { path: '**', redirectTo: '' } // Fallback für unbekannte Routen
 ];

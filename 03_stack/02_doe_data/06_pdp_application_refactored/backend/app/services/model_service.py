@@ -269,7 +269,7 @@ class ModelService:
             if reference_features != model_features:
                 return {
                     "compatible": False, 
-                    "message": f"Feature mismatch between models. Expected: {reference_features}, Got: {model_features}"
+                    "message": f"Feature mismatch between models."
                 }
         
         return {"compatible": True, "message": "All models have compatible features"}
@@ -299,6 +299,8 @@ class ModelService:
             'target_name': getattr(gpr_container.model, 'target_name', 'target')
         }
     
+
+    ###TODO wenn zwei modelle wird min max jeweils an min max des jeweiligen modells angepasst
     def _calculate_feature_ranges(self, data, feature_names) -> Dict[str, tuple]:
         """Berechnet Min/Max Ranges für Features aus den Daten"""
         feature_ranges = {}
