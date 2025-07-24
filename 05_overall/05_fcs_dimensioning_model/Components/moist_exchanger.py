@@ -4,6 +4,8 @@ from CoolProp.CoolProp import HAPropsSI
 from scipy.interpolate import interp1d
 from cathode_model_run import PhysicalParameters, HumidifierParameters
 import math
+import basic_physics
+
 
 class MoistExchanger:
     def __init__(self, dry_air_mass_flow_kg_s=0.166, wet_air_mass_flow_kg_s=0.176,
@@ -221,13 +223,13 @@ class MoistExchanger:
         # Calculate partial vapor pressure (in Pa)
         partial_pressure_vapor_Pa = self.calculate_partial_pressure(self.dry_air_temperature_in_K, self.dry_air_rh_in)
 
-        # Step 3: Calculate specific humidity (Y)
+        #  Calculate specific humidity (Y)
         specific_humidity_Y = 0.622 * partial_pressure_vapor_Pa / (self.dry_air_pressure_in_Pa - partial_pressure_vapor_Pa)
 
-        # Step 4: Calculate vapor mass flow rate (in g/s)
+        # Calculate vapor mass flow rate (in g/s)
         m_dot_vap_dry_in = (specific_humidity_Y / (1 + specific_humidity_Y)) * self.dry_air_mass_flow_kg_s
 
-        # Step 5: Calculate dry air mass flow rate (in g/s)
+        #  Calculate dry air mass flow rate (in g/s)
         m_dot_air_dry_in = self.dry_air_mass_flow_kg_s- m_dot_vap_dry_in
 
 
@@ -471,13 +473,13 @@ class MoistExchanger:
 
         # Calculate specific heats (using consistent method)
         # Note: Should use proper psychrometric calculations for air-vapor mixtures
-        cp_dry_air = self.calculate_specific_heat(
+        cp_dry_air = basic_physics.calculate_specific_heat(
             (self.dry_air_temperature_in_K + self.dry_air_temperature_out_K) / 2,  # Average temp
             (self.dry_air_pressure_in_Pa + self.dry_air_pressure_out_Pa) / 2,  # Average pressure
             0  # RH=0 for dry air calculation
         )
 
-        cp_vapor = self.calculate_specific_heat(
+        cp_vapor = basic_physics.calculate_specific_heat(
             (self.dry_air_temperature_in_K + self.dry_air_temperature_out_K) / 2,
             (self.dry_air_pressure_in_Pa + self.dry_air_pressure_out_Pa) / 2,
             100  # RH=100% for pure vapor calculation
