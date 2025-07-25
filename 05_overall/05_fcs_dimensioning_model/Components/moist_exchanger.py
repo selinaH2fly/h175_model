@@ -503,6 +503,12 @@ class MoistExchanger:
             "total_heat_transfer": total_heat_transfer
         }
 
+    def calculate_dry_out_temp(self,dry_air_mass_flow_kg_s,bypass_flow_kg_s ,mixed_temperature_K ):
+        """Calculate dry outlet temperature considering bypass mixing"""
+        bypass_ratio = bypass_flow_kg_s / dry_air_mass_flow_kg_s
+        self.dry_air_temperature_out_K = (mixed_temperature_K - bypass_ratio * self.dry_air_temperature_in_K) / (1 - bypass_ratio)
+        return self.dry_air_temperature_out_K
+
 
     def check_condensation(self):
         """
