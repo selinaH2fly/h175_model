@@ -46,7 +46,12 @@ export class FeatureSliderTextbox implements OnInit {
   }
   updateFeatureData(feature: string, value: number): void {
     this.sliderValues[feature] = value;
-    this.pdpPlotterService.sendFeatureData({ feature_data: { ...this.sliderValues } }).subscribe({
+    const requestData = {
+    feature_data: { ...this.sliderValues },
+    feature_ranges: this.featureRanges
+  };
+
+    this.pdpPlotterService.sendFeatureData(requestData).subscribe({
       next: (response) => {
         this.dataSharingService.setPlotData(response);
       },
@@ -61,6 +66,11 @@ export class FeatureSliderTextbox implements OnInit {
   //hier weiter machen 
     goBack(): void {
     const modelResponse = this.dataSharingService.getModelResponse();
+      if (!modelResponse) {
+    console.error('ModelResponse ist null oder undefined.');
+    this.router.navigate(['/model-list']); // Navigiere zurück zur Model-Liste
+    return;
+  }
   const modelIds: string[] = modelResponse.joint_feature_ranges
     ? modelResponse.results.map((result: any) => result.model_id) // Alle model_ids aus results extrahieren
     : [modelResponse?.model_id]

@@ -2,7 +2,7 @@
 from pathlib import Path
 import os
 import sys
-from typing import List, Dict
+from typing import List, Dict, Any
 from datetime import datetime
 
 # Add path to import GPR modules
@@ -197,7 +197,21 @@ class ModelService:
             except Exception as e:
                 print(f"Failed to load model {file_path}: {e}")
                 raise ValueError(f"Failed to load model: {e}")
-    
+    def get_model_by_id(self, model_id: str) -> Any:
+        """
+        Gibt das Modell mit der angegebenen model_id zurück.
+        """
+        try:
+            model = self.models.get(model_id)
+            if model:
+                return model
+            else:
+                print(f"Model with ID {model_id} not found.")
+                return None
+        except Exception as e:
+            print(f"Error retrieving model with ID {model_id}: {e}")
+            return None
+        
     def get_loaded_models(self) -> List[Dict]:
         """Gibt alle aktuell geladenen GPR Models zurück"""
         loaded_models = []
@@ -317,7 +331,7 @@ class ModelService:
             maxs = [fr[feature][1] for fr in feature_ranges_list if feature in fr]
             joint_ranges[feature] = [min(mins), max(maxs)]
         return joint_ranges
-    ###TODO wenn zwei modelle wird min max jeweils an min max des jeweiligen modells angepasst
+
     def _calculate_feature_ranges(self, data, feature_names) -> Dict[str, tuple]:
         """Berechnet Min/Max Ranges für Features aus den Daten"""
         feature_ranges = {}
