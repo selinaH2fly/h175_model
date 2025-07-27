@@ -1,1 +1,8 @@
 <p>plot works!</p>
+<div *ngFor="let model of plotData.models">
+  <h3>{{ model.model_id }}</h3>
+  <div *ngFor="let feature of model.features">
+    <h4>{{ feature.feature_name }}</h4>
+    <plotly-plot [data]="feature.data" [layout]="feature.layout"></plotly-plot>
+  </div>
+</div>

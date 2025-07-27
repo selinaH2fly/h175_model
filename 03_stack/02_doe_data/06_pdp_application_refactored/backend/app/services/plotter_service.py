@@ -32,7 +32,6 @@ class PlotterService:
         model_ids = [model["model_id"] for model in loaded_models]
         models = [model_service.get_model_by_id(model_id) for model_id in model_ids]
         grids, pdps = self.get_grid_and_pdp(models, feature_values, feature_ranges)
-        print(f"grids: {grids.shape}, pdps: {pdps.shape}")
 
         plot_data = {"models": []}
 
@@ -52,7 +51,7 @@ class PlotterService:
 
             plot_data["models"].append(model_data)
 
-        print(f"Plot Data: {plot_data}")
+
         return plot_data
     
     def _create_grid(self, feature_name, feature_ranges) -> np.ndarray:

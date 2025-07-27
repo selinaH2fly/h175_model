@@ -5,6 +5,7 @@ import { BehaviorSubject } from 'rxjs';
 export class DataSharingService {
   private _model_response: any = null;
   private _plot_data: any = null;
+  
   private plotDataSubject = new BehaviorSubject<any>({});
   plotData$ = this.plotDataSubject.asObservable();
 

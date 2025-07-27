@@ -26,7 +26,6 @@ async def process_feature_data(request: FeatureDataRequest):
     feature_ranges = request.feature_ranges if hasattr(request, 'feature_ranges') else {}
     # Verarbeitung der Daten mit dem Plotter-Service
     plot_data = plotter_service.calculate_plot(feature_values, feature_ranges)
-    logger.info(f"Berechnete Plot-Daten: {plot_data}")
 
     return PlotResponse(
         success=True,

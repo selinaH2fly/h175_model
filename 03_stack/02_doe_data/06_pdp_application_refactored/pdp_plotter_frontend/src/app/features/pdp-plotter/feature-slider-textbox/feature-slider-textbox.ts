@@ -63,7 +63,6 @@ export class FeatureSliderTextbox implements OnInit {
     
   }
 
-  //hier weiter machen 
     goBack(): void {
     const modelResponse = this.dataSharingService.getModelResponse();
       if (!modelResponse) {
