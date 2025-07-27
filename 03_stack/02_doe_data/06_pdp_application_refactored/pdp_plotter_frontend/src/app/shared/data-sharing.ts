@@ -5,7 +5,8 @@ import { BehaviorSubject } from 'rxjs';
 export class DataSharingService {
   private _model_response: any = null;
   private _plot_data: any = null;
-
+  private plotDataSubject = new BehaviorSubject<any>({});
+  plotData$ = this.plotDataSubject.asObservable();
 
   setModelResponse(response: any) {
     this._model_response = response;
@@ -14,12 +15,15 @@ export class DataSharingService {
   getModelResponse() {
     return this._model_response;
   }
-  setPlotData(data: any) {
-    this._plot_data = data;
-  }
-  getPlotData() {
-    return this._plot_data;
-  }
 
 
+
+
+  setPlotData(data: any): void {
+    this.plotDataSubject.next(data);
+  }
+
+  getPlotData(): any {
+    return this.plotDataSubject.value;
+  }
 }

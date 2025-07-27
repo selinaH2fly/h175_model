@@ -7,7 +7,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { PdpPlotter } from '../../../services/pdp-plotter';
-
+import { Model } from '../../../services/model';
 @Component({
   selector: 'app-feature-slider-textbox',
   templateUrl: './feature-slider-textbox.html',
@@ -19,7 +19,7 @@ export class FeatureSliderTextbox implements OnInit {
   featureRanges: { [key: string]: [number, number] } = {};
   sliderValues: { [key: string]: number } = {};
 
-  constructor(private dataSharingService: DataSharingService, private router: Router, private pdpPlotterService: PdpPlotter) {}
+  constructor(private dataSharingService: DataSharingService, private router: Router, private model: Model, private pdpPlotterService: PdpPlotter) {}
 
   ngOnInit(): void {
     const modelResponse = this.dataSharingService.getModelResponse();
@@ -48,7 +48,7 @@ export class FeatureSliderTextbox implements OnInit {
     this.sliderValues[feature] = value;
     this.pdpPlotterService.sendFeatureData({ feature_data: { ...this.sliderValues } }).subscribe({
       next: (response) => {
-        console.log('Backend-Antwort:', response);
+        this.dataSharingService.setPlotData(response);
       },
       error: (error) => {
         console.error('Fehler beim Senden der Daten:', error);
@@ -57,8 +57,34 @@ export class FeatureSliderTextbox implements OnInit {
 
     
   }
+
+  //hier weiter machen 
     goBack(): void {
+    const modelResponse = this.dataSharingService.getModelResponse();
+  const modelIds: string[] = modelResponse.joint_feature_ranges
+    ? modelResponse.results.map((result: any) => result.model_id) // Alle model_ids aus results extrahieren
+    : [modelResponse?.model_id]
+      console.log('Model-ID zum Entladen:', modelIds);
+  if (modelIds.length > 0) {
+    this.model.unloadModel(modelIds).subscribe({
+      next: (response) => {
+        console.log('Model erfolgreich entladen:', response.message);
+      },
+      error: (error) => {
+        console.error('Fehler beim Entladen des Modells:', error);
+      },
+      complete: () => {
+        // Navigiere zurück, nachdem das Modell entladen wurde
+        this.dataSharingService.setModelResponse(null);
+        this.dataSharingService.setPlotData(null);
+        this.router.navigate(['/']);
+      }
+    });
+  } else {
+    // Falls keine Model-ID vorhanden ist, navigiere direkt zurück
     this.dataSharingService.setModelResponse(null);
+    this.dataSharingService.setPlotData(null);
     this.router.navigate(['/']);
+  }
   }
 }

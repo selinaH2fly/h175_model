@@ -247,24 +247,44 @@ async def validate_model_compatibility(request: ModelCompatibilityRequest):
     except Exception as e:
         logger.error(f"Error validating compatibility: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to validate compatibility: {str(e)}")
+from pydantic import BaseModel
+from typing import List
 
-@router.delete("/unload/{model_id}")
-async def unload_model(model_id: str):
+class UnloadModelsRequest(BaseModel):
+    model_ids: List[str]  # Liste von Model-IDs, die entladen werden sollen
+
+@router.delete("/unload")
+async def unload_models(request: UnloadModelsRequest):
     """
-    Entlädt ein Model aus dem Speicher
+    Entlädt mehrere Modelle aus dem Speicher
     """
     try:
-        success = model_service.unload_model(model_id)
-        
-        if success:
-            logger.info(f"Successfully unloaded model: {model_id}")
-            return {"success": True, "message": f"Model {model_id} unloaded successfully"}
-        else:
-            logger.warning(f"Model not found for unloading: {model_id}")
-            raise HTTPException(status_code=404, detail=f"Model {model_id} not found")
-            
-    except HTTPException:
-        raise
+        unloaded_models = []
+        not_found_models = []
+
+        for model_id in request.model_ids:
+            success = model_service.unload_model(model_id)
+            if success:
+                logger.info(f"Successfully unloaded model: {model_id}")
+                unloaded_models.append(model_id)
+            else:
+                logger.warning(f"Model not found for unloading: {model_id}")
+                not_found_models.append(model_id)
+
+        if not_found_models:
+            return {
+                "success": False,
+                "message": f"Some models could not be unloaded: {not_found_models}",
+                "unloaded_models": unloaded_models,
+                "not_found_models": not_found_models
+            }
+
+        return {
+            "success": True,
+            "message": "All models unloaded successfully",
+            "unloaded_models": unloaded_models
+        }
+
     except Exception as e:
-        logger.error(f"Error unloading model {model_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to unload model: {str(e)}")
+        logger.error(f"Error unloading models: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to unload models: {str(e)}")

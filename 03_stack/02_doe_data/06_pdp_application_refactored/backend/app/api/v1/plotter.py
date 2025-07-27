@@ -25,8 +25,7 @@ async def process_feature_data(request: FeatureDataRequest):
     logger.info(f"Empfangene Feature-Daten: {feature_values}")
 
     # Verarbeitung der Daten mit dem Plotter-Service
-    #plot_data = plotter_service.calculate_plot(feature_values)
-    plot_data = {"x": [1, 2, 3], "y": [4, 5, 6]}  # RICHTIG: Ein einzelnes Dictionary
+    plot_data = plotter_service.calculate_plot(feature_values)
     logger.info(f"Berechnete Plot-Daten: {plot_data}")
 
     return PlotResponse(

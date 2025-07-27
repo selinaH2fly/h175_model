@@ -37,7 +37,7 @@ export class Model {
     );
   }
 
-  unloadModel(modelId: string): Observable<{ success: boolean, message: string }> {
-    return this.http.delete<{ success: boolean, message: string }>(`${this.apiUrl}/unload/${modelId}`);
+  unloadModel(modelIds: string[]): Observable<{ success: boolean, message: string }> {
+    return this.http.delete<{ success: boolean, message: string }>(`${this.apiUrl}/unload`, { body: { model_ids: modelIds } });
   }
 }
