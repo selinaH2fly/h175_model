@@ -71,7 +71,30 @@ export class Plot implements  OnInit, OnDestroy {
   
   // Farben für verschiedene Modelle
   const colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd'];
-  
+  const featureRanges = new Map<string, {min: number, max: number}>();
+
+plotData.models.forEach((model: any) => {
+  if (model && model.features && Array.isArray(model.features)) {
+    model.features.forEach((feature: any) => {
+      if (feature && feature.grid && feature.feature_name) {
+        const featureName = feature.feature_name;
+        const min = Math.min(...feature.grid);
+        const max = Math.max(...feature.grid);
+        
+        if (!featureRanges.has(featureName)) {
+          featureRanges.set(featureName, {min, max});
+        } else {
+          const existing = featureRanges.get(featureName)!;
+          featureRanges.set(featureName, {
+            min: Math.min(existing.min, min),
+            max: Math.max(existing.max, max)
+          });
+        }
+      }
+    });
+  }
+});
+
   plotData.models.forEach((model: any, modelIndex: number) => {
     const color = colors[modelIndex % colors.length];
     
@@ -136,7 +159,7 @@ export class Plot implements  OnInit, OnDestroy {
     title: {
       text: 'Partial Dependence Plots',
       font: { size: 18 }, 
-      y: 0.98, // Titel weiter nach oben
+      y: 0, // Titel weiter nach oben
     yanchor: 'top'
     },
     showlegend: true,
@@ -165,27 +188,36 @@ export class Plot implements  OnInit, OnDestroy {
   
   // Achsen für jedes Subplot konfigurieren
   featureArray.forEach((featureName, index) => {
-    const axisIndex = index + 1;
-    
-    // X-Achse
-    layout[`xaxis${axisIndex}`] = {
-      title: {
-        text: featureName,
-        font: { size: 12 }
-      },
-      tickfont: { size: 10 }
-    };
-    
-    // Y-Achse
-    layout[`yaxis${axisIndex}`] = {
-      title: {
-        text: targetName,
-        font: { size: 12 }
-      },
-      tickfont: { size: 10 }
-    };
-  });
+  const axisIndex = index + 1;
+  const range = featureRanges.get(featureName);
   
+  // X-Achse - FEST, nicht veränderbar
+  layout[`xaxis${axisIndex}`] = {
+    title: {
+      text: featureName,
+      font: { size: 12 }
+    },
+    tickfont: { size: 10 },
+    // Fester Bereich für X-Achse
+    range: range ? [range.min * 0.95, range.max * 1.05] : undefined,
+    fixedrange: true, // Verhindert Zoomen/Pan auf X-Achse
+    autorange: false  // Deaktiviert automatische Bereichsanpassung
+  };
+  
+  // Y-Achse - Synchronisiert und veränderbar
+  layout[`yaxis${axisIndex}`] = {
+    title: {
+      text: targetName,
+      font: { size: 12 }
+    },
+    tickfont: { size: 10 },
+    // Synchronisiere alle Y-Achsen mit der ersten
+    matches: index === 0 ? undefined : 'y',
+    scaleanchor: index === 0 ? undefined : 'y',
+    // Y-Achse bleibt zoombar/panbar
+    fixedrange: false
+  };
+});
   return {
     data: allData,
     layout: layout
