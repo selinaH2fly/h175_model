@@ -76,10 +76,12 @@ class PlotterService:
         model.model.eval()
         predictions_observed = []
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            #predictions_observed = model.model(merged_tensor)
+            predictions_observed = model.model(merged_tensor).sample().numpy()
             predictions_mean = model.model(merged_tensor).mean.numpy()
             predictions_sd = model.model(merged_tensor).stddev.numpy()
-        #predictions_observed = self.denormalize_preds(predictions_observed, model.target_data_mean, model.target_data_std)
+        print("observed: ", predictions_observed)
+        print("mean: ", predictions_mean)
+        predictions_observed = self.denormalize_preds(predictions_observed, model.target_data_mean, model.target_data_std)
         predictions_mean = self.denormalize_preds(predictions_mean, model.target_data_mean, model.target_data_std)
         predictions_sd=  self.denormalize_preds(predictions_sd, model.target_data_mean, model.target_data_std)
         

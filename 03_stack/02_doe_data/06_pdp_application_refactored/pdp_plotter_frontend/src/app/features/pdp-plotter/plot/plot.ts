@@ -91,7 +91,7 @@ export class Plot implements  OnInit, OnDestroy {
         line: { width: 0 },
         type: 'scatter',
         mode: 'lines',
-        name: `${model.model_id} – Unsicherheit`, // <-- wichtig
+        name: `Standard deviation`, 
         showlegend: featureIndex === 0,            // optional: nur bei erstem Feature
         legendgroup: `model_${modelIndex}`,
         visible: isVisible ? true : 'legendonly',
@@ -142,6 +142,28 @@ export class Plot implements  OnInit, OnDestroy {
     }
     return null;
   }
+
+  private createObservedPoints(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any): any {
+    return {
+    x: feature.grid,                    // X-Werte aus dem Grid
+    y: feature.pdp_observed,           // Y-Werte aus pdp_observed
+    type: 'scatter',
+    mode: 'markers',                   // Nur Punkte, keine Linie
+    name: `${model.model_id} – Observed`,
+    marker: {
+      size: 6,                         // Kleinere Punkte
+      color: '#666666',                
+      symbol: 'star',                  
+      line: { width: 1, color: '#ffffff' }
+    },
+    showlegend: featureIndex === 0,    // Nur beim ersten Feature in Legende
+    legendgroup: `observed points`, //Eigene Legendengruppe
+    visible: isVisible ? true : 'legendonly',
+    xaxis: `x${featureIndex + 1}`,
+    yaxis: `y${featureIndex + 1}`
+  };
+  }
+
   private createLayout(featureArray: string[], targetName: string, rows: number, cols: number, allData: any[]): any {
     return {
       title: {
@@ -217,6 +239,13 @@ export class Plot implements  OnInit, OnDestroy {
               const fillArea = this.createFillArea(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData);
               if (fillArea) {
                 allData.push(fillArea);
+              } 
+            }
+            // draw observed
+            if (this.showObserved && feature.pdp_observed && Array.isArray(feature.pdp_observed)) {
+              const observedPoints = this.createObservedPoints(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData);
+              if (observedPoints) {
+                allData.push(observedPoints);
               } 
             }
             // draw mean PDP line
