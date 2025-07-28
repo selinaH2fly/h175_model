@@ -1,8 +1,13 @@
-<p>plot works!</p>
-<div *ngFor="let model of plotData.models">
-  <h3>{{ model.model_id }}</h3>
-  <div *ngFor="let feature of model.features">
-    <h4>{{ feature.feature_name }}</h4>
-    <plotly-plot [data]="feature.data" [layout]="feature.layout"></plotly-plot>
-  </div>
+<div class="plot-container" *ngIf="plotData && plotData.data">
+  <plotly-plot 
+    [data]="plotData.data" 
+    [layout]="plotData.layout"
+    [config]="{ responsive: true, displayModeBar: true }">
+  </plotly-plot>
+</div>
+
+
+<!-- Optional: Zeige eine Nachricht, wenn keine Daten vorhanden sind -->
+<div *ngIf="!plotData || !plotData.models">
+  <!-- <p>Keine Plot-Daten verfügbar.</p> -->
 </div>

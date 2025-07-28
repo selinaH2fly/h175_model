@@ -24,6 +24,7 @@ export class FeatureSliderTextbox implements OnInit {
   ngOnInit(): void {
     const modelResponse = this.dataSharingService.getModelResponse();
     this.setSliderValues(modelResponse);  
+    this.updateFeatureData()
   
   }
   setSliderValues(modelResponse: any): void {
@@ -44,21 +45,32 @@ export class FeatureSliderTextbox implements OnInit {
     const range = this.featureRanges[feature][1] - this.featureRanges[feature][0];
     return range > 10 ? 1 : range > 1 ? 0.1 : 0.01;
   }
-  updateFeatureData(feature: string, value: number): void {
+  updateFeatureData(feature?: string, value?: number): void {
+  // Falls feature und value übergeben wurden, aktualisiere den spezifischen Wert
+  if (feature && value !== undefined) {
     this.sliderValues[feature] = value;
-    const requestData = {
+  }
+
+  // Erstelle die Request-Daten mit den aktuellen Slider-Werten
+  const requestData = {
     feature_data: { ...this.sliderValues },
     feature_ranges: this.featureRanges
   };
 
-    this.pdpPlotterService.sendFeatureData(requestData).subscribe({
-      next: (response) => {
-        this.dataSharingService.setPlotData(response);
-      },
-      error: (error) => {
-        console.error('Fehler beim Senden der Daten:', error);
-      }
-    });
+  this.pdpPlotterService.sendFeatureData(requestData).subscribe({
+    next: (response) => {
+      const combinedData = {
+        ...response,
+        feature_data: { ...this.sliderValues }
+      };
+      
+      this.dataSharingService.setPlotData(combinedData);
+    },
+    error: (error) => {
+      console.error('Fehler beim Senden der Daten:', error);
+    }
+  });
+
 
     
   }
