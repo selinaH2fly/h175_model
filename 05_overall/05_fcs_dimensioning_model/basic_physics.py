@@ -166,9 +166,15 @@ def boiling_temperature(pressure_pa):
 def calculate_specific_heat(self, t, p, rh) -> float:
     return HAP.HAPropsSI('C', 'T', t, 'P', p, 'R', rh)
 
+
 def calculate_density(self, t, p, rh):
     density = HAP.HAPropsSI('D', 'T', t, 'P', p, 'R', rh)
     return density
+
+
+def calculate_dewpoint(self, t, p, rh):
+    dew_point_temp = HAP.HAPropsSI('DewPoint', 'T', t, 'P', p, 'R', rh)
+    return dew_point_temp
 
 def calculate_humidity_ratio(P_total_Pa, RH, temp_K):
     """
