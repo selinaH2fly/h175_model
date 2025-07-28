@@ -39,7 +39,7 @@ class ExactGPModel_RBF_MultiLenscale(gpytorch.models.ExactGP):
 
 
 class GPRModelContainer:
-    def __init__(self, model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names):
+    def __init__(self, model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names, target):
         self.model = model
         self.likelihood = likelihood
         self.input_data_mean = input_data_mean
@@ -47,3 +47,4 @@ class GPRModelContainer:
         self.target_data_mean = target_data_mean
         self.target_data_std = target_data_std
         self.feature_names = feature_names
+        self.target = target  

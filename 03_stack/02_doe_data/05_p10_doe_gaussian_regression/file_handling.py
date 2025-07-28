@@ -64,6 +64,7 @@ def load_gpr_model(file_path):
     train_input_tensor = save_dict['train_input_tensor']
     train_target_tensor = save_dict['train_target_tensor']
     model_type = save_dict['model_type']
+    target = save_dict['target']
 
 
     # Initialize the likelihood
@@ -86,4 +87,4 @@ def load_gpr_model(file_path):
     likelihood.eval()
 
     # Return a single encapsulated object
-    return GPRModelContainer(model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names)
+    return GPRModelContainer(model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names, target)
