@@ -10,8 +10,12 @@ import { PlotlyModule } from 'angular-plotly.js';
   styleUrl: './plot.css'
 })
 export class Plot implements  OnInit, OnDestroy {
-  plotData: any;
+  preparedPlotData: any;
+  plotData: any; // Speichert die Plot-Daten
   private subscription!: Subscription;
+  private modelVisibility: Map<string, boolean> = new Map(); // Speichere Sichtbarkeitszustand
+  showSD: boolean = true;     // Standard Deviation
+  showObserved: boolean = false;  // Confidence Interval
   constructor(private dataSharingService: DataSharingService) {}
 
   ngOnInit(): void {
@@ -21,11 +25,13 @@ export class Plot implements  OnInit, OnDestroy {
   // Abonnement auf das Observable, um auf Änderungen zu reagieren
   this.subscription = this.dataSharingService.plotData$.subscribe(data => {
     if (data && data.plot_data && data.plot_data.models) {
-      console.log('Erhaltene Plot-Daten:', data);
-      this.plotData = this.preparePlotData(data.plot_data, data.feature_data, modelResponse);
+      
+      this.plotData = data; // Speichere die Plot-Daten
+      console.log('Erhaltene Plot-Daten:', this.plotData);
+      this.preparedPlotData = this.preparePlotData(this.plotData.plot_data, this.plotData.feature_data, modelResponse);
     } else {
       console.log('Keine gültigen Plot-Daten erhalten:', data);
-      this.plotData = null; // Optional: Plot-Daten zurücksetzen
+      this.preparedPlotData = null; // Optional: Plot-Daten zurücksetzen
     }
   });
 
@@ -37,192 +43,232 @@ export class Plot implements  OnInit, OnDestroy {
       this.subscription.unsubscribe();
     }
   }
+ // Toggle Methods
+  toggleSD(event: any): void {
+    this.showSD = event.target.checked;
+    console.log('Show Standard Deviation:', this.showSD);
+    console.log(this.preparedPlotData)
+    this.refreshPlot(); // Plot neu laden mit neuen Einstellungen
+  }
 
+  toggleObserved(event: any): void {
+    this.showObserved = event.target.checked;
+    console.log('Show Confidence Interval:', this.showObserved);
+    this.refreshPlot(); // Plot neu laden mit neuen Einstellungen
+  }
 
-  private preparePlotData(plotData: any, featureData: any, modelResponse: any): any {
-  if (!plotData || !plotData.models || !Array.isArray(plotData.models)) {
-    console.error('Ungültige plotData-Struktur:', plotData);
+  private refreshPlot(): void {
+    // Aktualisiere Plot basierend auf Toggle-Zuständen
+    if (this.preparedPlotData) {
+      //const currentData = this.dataSharingService.getCurrentPlotData();
+      const modelResponse = this.dataSharingService.getModelResponse();
+      
+      if (this.plotData && this.plotData.plot_data) {
+        this.preparedPlotData = this.preparePlotData(this.plotData.plot_data, this.plotData.feature_data, modelResponse);
+      }
+    }
+  }
+  private getFeatureArray(plotData: any): string[] {
+    const firstModel = plotData.models[0];
+      if (!firstModel || !firstModel.features || !Array.isArray(firstModel.features)) {
+        console.error('Keine Features im ersten Modell gefunden');
+        return [];
+      }
+  
+    const featureArray: string[] = firstModel.features.map((feature: any) => feature.feature_name);
+    return featureArray
+  }
+
+  private createFillArea(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any): any {
+      const upper = feature.pdp.map((y: number, i: number) => y + feature.pdp_std[i]);
+      const lower = feature.pdp.map((y: number, i: number) => y - feature.pdp_std[i]);
+
+      return {
+        x: [...feature.grid, ...feature.grid.slice().reverse()],
+        y: [...upper, ...lower.slice().reverse()],
+        fill: 'toself',
+        fillcolor: color + '33', // transparente Farbe
+        line: { width: 0 },
+        type: 'scatter',
+        mode: 'lines',
+        name: `${model.model_id} – Unsicherheit`, // <-- wichtig
+        showlegend: featureIndex === 0,            // optional: nur bei erstem Feature
+        legendgroup: `model_${modelIndex}`,
+        visible: isVisible ? true : 'legendonly',
+        xaxis: `x${featureIndex + 1}`,
+        yaxis: `y${featureIndex + 1}`
+      };
+    }
+  private createLineData(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any): any {
+    return   {
+        x: feature.grid,
+        y: feature.pdp,
+        type: 'scatter',
+        mode: 'lines',
+        name: `${model.model_id}`,
+        line: { width: 2, color: color },
+        showlegend: featureIndex === 0, // Nur beim ersten Feature Legende zeigen
+        legendgroup: `model_${modelIndex}`, // Alle Traces eines Modells gruppieren
+        visible: isVisible ? true : 'legendonly', // true oder 'legendonly' // Sichtbarkeit basierend auf dem Zustand
+        xaxis: `x${featureIndex + 1}`,
+        yaxis: `y${featureIndex + 1}`
+            };
+    }
+
+  private createPointData(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any, featureName: string): any {
+      const currentValue = featureData[featureName];
+      const interpolatedY = this.interpolateValue(feature.grid, feature.pdp, currentValue);
+      
+      if (interpolatedY !== null) {
+        const pointData = {
+          x: [currentValue],
+          y: [interpolatedY],
+          type: 'scatter',
+          mode: 'markers',
+          name: `${model.model_id} - Current`,
+          marker: { 
+            size: 10, 
+            color: color,
+            symbol: 'circle',
+            line: { width: 2, color: '#ffffff' }
+          },
+          showlegend: false,
+          legendgroup: `model_${modelIndex}`, // Gleiche Gruppe wie die Linie
+          visible: isVisible ? true : 'legendonly', // true oder 'legendonly'
+          xaxis: `x${featureIndex + 1}`,
+          yaxis: `y${featureIndex + 1}`
+        };
+      return pointData;
+    }
     return null;
   }
-  
-  const targetName = modelResponse?.model_info?.target_name || 'Target';
-  
-  // Sammle alle Features
-  const features = new Set<string>();
-  plotData.models.forEach((model: any) => {
-    if (model && model.features && Array.isArray(model.features)) {
-      model.features.forEach((feature: any) => {
-        if (feature && feature.feature_name) {
-          features.add(feature.feature_name);
-        }
-      });
+  private createLayout(featureArray: string[], targetName: string, rows: number, cols: number, allData: any[]): any {
+    return {
+      title: {
+        text: 'Partial Dependence Plots',
+        font: { size: 18 }, 
+        y: 0.98, // Titel weiter nach oben
+      yanchor: 'top'
+      },
+      showlegend: true,
+      legend: {
+        x: 0.5,
+        y: 1.02,
+        xanchor: 'center',
+        yanchor: 'bottom',
+        orientation: 'h',
+        bgcolor: 'rgba(255, 255, 255, 0.9)',
+        bordercolor: 'rgba(0, 0, 0, 0.3)',
+        borderwidth: 1,
+        font: { size: 11 }
+      },
+      grid: {
+        rows: rows,
+        columns: cols,
+        pattern: 'independent',
+        roworder: 'top to bottom'
+      }, 
+        autosize: true,
+        margin: { l: 80, r: 40, t: 80, b: 60 }, // Minimale Margins
+        height: Math.max(600, rows * 300), // Dynamische Höhe basierend auf Anzahl Zeilen
+        width: null
+    };
+  }
+  private preparePlotData(plotData: any, featureData: any, modelResponse: any): any {
+    if (!plotData || !plotData.models || !Array.isArray(plotData.models)) {
+      console.error('Ungültige plotData-Struktur:', plotData);
+      return null;
     }
-  });
+    const featureArray= this.getFeatureArray(plotData);
+    
+    console.log('Features:', featureArray);
+    const numFeatures = featureArray.length;
   
-  const featureArray = Array.from(features);
-  const numFeatures = featureArray.length;
-  
-  // Berechne Grid-Layout (2 Spalten)
-  const cols = 2;
-  const rows = Math.ceil(numFeatures / cols);
-  
-  // Alle Daten in einem Array sammeln
-  const allData: any[] = [];
-  
-  // Farben für verschiedene Modelle
-  const colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd'];
-  const featureRanges = new Map<string, {min: number, max: number}>();
+    // Berechne Grid-Layout (2 Spalten)
+    const cols = 2;
+    const rows = Math.ceil(numFeatures / cols);
+    
+    // Alle Daten in einem Array sammeln
+    const allData: any[] = [];
+    
+    // Farben für verschiedene Modelle
+    const colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd'];
+    const targetName = modelResponse?.model_info?.target_name || 'Target';
+    
+    
 
-plotData.models.forEach((model: any) => {
-  if (model && model.features && Array.isArray(model.features)) {
-    model.features.forEach((feature: any) => {
-      if (feature && feature.grid && feature.feature_name) {
-        const featureName = feature.feature_name;
-        const min = Math.min(...feature.grid);
-        const max = Math.max(...feature.grid);
-        
-        if (!featureRanges.has(featureName)) {
-          featureRanges.set(featureName, {min, max});
-        } else {
-          const existing = featureRanges.get(featureName)!;
-          featureRanges.set(featureName, {
-            min: Math.min(existing.min, min),
-            max: Math.max(existing.max, max)
-          });
-        }
+    
+// Initialisiere Sichtbarkeit für neue Modelle
+    plotData.models.forEach((model: any) => {
+      if (!this.modelVisibility.has(model.model_id)) {
+        this.modelVisibility.set(model.model_id, true); // Initial sichtbar
       }
     });
-  }
-});
-
-  plotData.models.forEach((model: any, modelIndex: number) => {
-    const color = colors[modelIndex % colors.length];
-    
-    if (model && model.features && Array.isArray(model.features)) {
-      model.features.forEach((feature: any) => {
-        if (feature && feature.grid && feature.pdp) {
-          const featureName = feature.feature_name;
-          const featureIndex = featureArray.indexOf(featureName);
-          
-          // Berechne Subplot-Position
-          const row = Math.floor(featureIndex / cols) + 1;
-          const col = (featureIndex % cols) + 1;
-          
-          // PDP-Linie
-          const lineData = {
-            x: feature.grid,
-            y: feature.pdp,
-            type: 'scatter',
-            mode: 'lines',
-            name: `${model.model_id}`,
-            line: { width: 2, color: color },
-            showlegend: featureIndex === 0, // Nur beim ersten Feature Legende zeigen
-            xaxis: `x${featureIndex + 1}`,
-            yaxis: `y${featureIndex + 1}`
-          };
-          
-          allData.push(lineData);
-          
-          // Aktueller Punkt
-          if (featureData && featureData[featureName] !== undefined) {
-            const currentValue = featureData[featureName];
-            const interpolatedY = this.interpolateValue(feature.grid, feature.pdp, currentValue);
-            
-            if (interpolatedY !== null) {
-              const pointData = {
-                x: [currentValue],
-                y: [interpolatedY],
-                type: 'scatter',
-                mode: 'markers',
-                name: `${model.model_id} - Current`,
-                marker: { 
-                  size: 10, 
-                  color: color,
-                  symbol: 'circle',
-                  line: { width: 2, color: '#ffffff' }
-                },
-                showlegend: false,
-                xaxis: `x${featureIndex + 1}`,
-                yaxis: `y${featureIndex + 1}`
-              };
-              
+    plotData.models.forEach((model: any, modelIndex: number) => {
+      const color = colors[modelIndex % colors.length];
+      const isVisible = this.modelVisibility.get(model.model_id) ?? true; 
+      if (model && model.features && Array.isArray(model.features)) {
+        model.features.forEach((feature: any) => {
+          if (feature && feature.grid && feature.pdp) {
+            const featureName = feature.feature_name;
+            const featureIndex = featureArray.indexOf(featureName);
+            // draw Standardabweichung
+            if (this.showSD && feature.pdp_std && Array.isArray(feature.pdp_std)) {
+              const fillArea = this.createFillArea(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData);
+              if (fillArea) {
+                allData.push(fillArea);
+              } 
+            }
+            // draw mean PDP line
+            const lineData = this.createLineData(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData);
+            if (lineData) {
+              allData.push(lineData);
+            }
+            // Draw current Point
+            const pointData = this.createPointData(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData, featureName);
+            if (pointData) {
               allData.push(pointData);
             }
           }
-        }
-      });
-    }
-  });
+        });
+      }
+    });
+      
+    // create Layout for subplots
+    const layout = this.createLayout(featureArray, targetName, rows, cols, allData);
+    
   
-  // Layout für Subplots erstellen
-  const layout: any = {
-    title: {
-      text: 'Partial Dependence Plots',
-      font: { size: 18 }, 
-      y: 0, // Titel weiter nach oben
-    yanchor: 'top'
-    },
-    showlegend: true,
-    legend: {
-      x: 0.5,
-      y: 1.02,
-      xanchor: 'center',
-      yanchor: 'bottom',
-      orientation: 'h',
-      bgcolor: 'rgba(255, 255, 255, 0.9)',
-      bordercolor: 'rgba(0, 0, 0, 0.3)',
-      borderwidth: 1,
-      font: { size: 11 }
-    },
-    grid: {
-      rows: rows,
-      columns: cols,
-      pattern: 'independent',
-      roworder: 'top to bottom'
-    }, 
-      autosize: true,
-  margin: { l: 80, r: 40, t: 80, b: 60 }, // Minimale Margins
-  height: Math.max(600, rows * 300), // Dynamische Höhe basierend auf Anzahl Zeilen
-  width: null
-  };
-  
-  // Achsen für jedes Subplot konfigurieren
-  featureArray.forEach((featureName, index) => {
-  const axisIndex = index + 1;
-  const range = featureRanges.get(featureName);
-  
-  // X-Achse - FEST, nicht veränderbar
-  layout[`xaxis${axisIndex}`] = {
-    title: {
-      text: featureName,
-      font: { size: 12 }
-    },
-    tickfont: { size: 10 },
-    // Fester Bereich für X-Achse
-    range: range ? [range.min * 0.95, range.max * 1.05] : undefined,
-    fixedrange: true, // Verhindert Zoomen/Pan auf X-Achse
-    autorange: false  // Deaktiviert automatische Bereichsanpassung
-  };
-  
-  // Y-Achse - Synchronisiert und veränderbar
-  layout[`yaxis${axisIndex}`] = {
-    title: {
-      text: targetName,
-      font: { size: 12 }
-    },
-    tickfont: { size: 10 },
-    // Synchronisiere alle Y-Achsen mit der ersten
-    matches: index === 0 ? undefined : 'y',
-    scaleanchor: index === 0 ? undefined : 'y',
-    // Y-Achse bleibt zoombar/panbar
-    fixedrange: false
-  };
-});
-  return {
-    data: allData,
-    layout: layout
-  };
-}
+   // Achsen für jedes Subplot konfigurieren
+    featureArray.forEach((featureName, index) => {
+        const axisIndex = index + 1;
+
+        // X-Achse -  Plotly scales automatically
+        layout[`xaxis${axisIndex}`] = {
+          title: {
+            text: featureName,
+            font: { size: 12 }
+          },
+          tickfont: { size: 10 },
+          fixedrange: true,
+          autorange: true 
+        };
+      
+      // Y-Achse - Synchronisiert und veränderbar
+      layout[`yaxis${axisIndex}`] = {
+        title: {
+          text: targetName,
+          font: { size: 12 }
+        },
+        tickfont: { size: 10 },
+        matches: index === 0 ? undefined : 'y',
+        fixedrange: false
+      };
+    });
+    return {
+      data: allData,
+      layout: layout
+    };
+  }
 
 // Hilfsmethode zur Interpolation des Y-Werts
 private interpolateValue(xArray: number[], yArray: number[], targetX: number): number | null {

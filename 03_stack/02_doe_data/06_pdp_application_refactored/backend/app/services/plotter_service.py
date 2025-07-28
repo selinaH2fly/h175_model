@@ -15,16 +15,10 @@ import gpytorch
 # Import GPR classes
 # from gpr_model import ExactGPModel_RBF, ExacGPModel_RBF_MultiLenscale, GPRModelContainer
 # from file_handling import load_gpr_model
-feature_data= {"H2_concentration": 0.76,
-"anode_stoich": 9.38,
-"current_A":  282.61,
-"pressure_anode_inlet": 1.09,
-"temp_coolant_outlet": 54.8}
 
 class PlotterService:
 
-    ## WEITER MACHEN
-    # aus frontend die feature ranges mit schicken 
+
 
     def calculate_plot(self, feature_values: Dict[str, float], feature_ranges: Dict[str, Any]) -> Dict[str, Any]:
         # Hier die Logik zur Berechnung der Plot-Daten implementieren
@@ -45,7 +39,9 @@ class PlotterService:
                 feature_data = {
                     "feature_name": feature_name,
                     "grid": grids[model_index][feature_index].tolist(),  # x-Achse
-                    "pdp": pdps[model_index][feature_index].tolist()    # y-Achse
+                    "pdp": pdps[model_index]['pred_mean'][feature_index].tolist(),  # y-Achse (Mittelwert)
+                    "pdp_observed": pdps[model_index]['pred_observed'][feature_index].tolist(),  # Beobachtete Werte
+                    "pdp_std": pdps[model_index]['pred_sd'][feature_index].tolist()  # Standardabweichung
                 }
                 model_data["features"].append(feature_data)
 
@@ -78,9 +74,16 @@ class PlotterService:
         merged_array_normalized = self.normalize_tensor(merged_array, model.input_data_mean, model.input_data_std)
         merged_tensor = torch.tensor(merged_array_normalized, dtype=torch.float)
         model.model.eval()
+        predictions_observed = []
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            predictions = model.model(merged_tensor).mean.numpy()
-        return self.denormalize_preds(predictions, model.target_data_mean, model.target_data_std)
+            #predictions_observed = model.model(merged_tensor)
+            predictions_mean = model.model(merged_tensor).mean.numpy()
+            predictions_sd = model.model(merged_tensor).stddev.numpy()
+        #predictions_observed = self.denormalize_preds(predictions_observed, model.target_data_mean, model.target_data_std)
+        predictions_mean = self.denormalize_preds(predictions_mean, model.target_data_mean, model.target_data_std)
+        predictions_sd=  self.denormalize_preds(predictions_sd, model.target_data_mean, model.target_data_std)
+        
+        return predictions_observed, predictions_mean, predictions_sd
 
 
     def get_grid_and_pdp(self, models, feature_values, feature_ranges) -> Dict[str, Any]:
@@ -92,16 +95,22 @@ class PlotterService:
 
         for model in models:
             model_grids = []
-            model_pdps = []
+            model_pdps = {
+            'pred_observed': [],
+            'pred_mean': [],
+            'pred_sd': []
+        }
 
             for index, feature_name in enumerate(feature_values):
                 fixed_values = [v for k, v in feature_values.items() if k != feature_name]
                 grid = self._create_grid(feature_name, feature_ranges)
                 merged_array = self._merge_arrays(fixed_values, grid, index)
-                predictions = self._predict(model, merged_array)
+                predictions_observed, predictions_mean, predictions_sd = self._predict(model, merged_array)
 
                 model_grids.append(grid)
-                model_pdps.append(predictions)
+                model_pdps['pred_observed'].append(predictions_observed)
+                model_pdps['pred_mean'].append(predictions_mean)
+                model_pdps['pred_sd'].append(predictions_sd)
 
             # Füge die Grids und PDPs für das aktuelle Modell hinzu
             grids.append(model_grids)
@@ -109,8 +118,15 @@ class PlotterService:
 
         # Konvertiere die Listen in NumPy-Arrays mit der gewünschten Form
         grids_array = np.array(grids)  # Form: (Anzahl der Modelle, Anzahl der Features, Grid-Resolution)
-        pdps_array = np.array(pdps)    # Form: (Anzahl der Modelle, Anzahl der Features, Grid-Resolution)
+        pdps_structured = []
+        for model_pdps in pdps:
+            model_structured = {
+                'pred_observed': np.array(model_pdps['pred_observed']),
+                'pred_mean': np.array(model_pdps['pred_mean']),
+                'pred_sd': np.array(model_pdps['pred_sd'])
+            }
+            pdps_structured.append(model_structured)
 
-        return grids_array, pdps_array
+        return grids_array, pdps_structured
 
 plotter_service = PlotterService()

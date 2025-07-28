@@ -1,11 +1,35 @@
-<div class="plot-container" *ngIf="plotData && plotData.data">
+
+<div class="container py-4">
+  <div class="plot-container" *ngIf="preparedPlotData && preparedPlotData.data">
+    <div class="form-check form-switch">
+      <input 
+        class="form-check-input" 
+        type="checkbox" 
+        id="toggleSD" 
+        [checked]="showSD"
+        (change)="toggleSD($event)">
+      <label class="form-check-label" for="toggleSD">
+        <i class="fas fa-chart-area me-2"></i>Standardabweichung anzeigen
+      </label>
+    </div>
+    <div class="form-check form-switch">
+      <input 
+        class="form-check-input" 
+        type="checkbox" 
+        id="toggleObserved" 
+        [checked]="showObserved"
+        (change)="toggleObserved($event)">
+      <label class="form-check-label" for="toggleObserved">
+        <i class="fas fa-chart-area me-2"></i>Beobachtete Daten anzeigen
+      </label>
+    </div>
   <plotly-plot 
-    [data]="plotData.data" 
-    [layout]="plotData.layout"
+    [data]="preparedPlotData.data" 
+    [layout]="preparedPlotData.layout"
     [config]="{ responsive: true, displayModeBar: true }">
   </plotly-plot>
 </div>
-
+</div>
 
 <!-- Optional: Zeige eine Nachricht, wenn keine Daten vorhanden sind -->
 <div *ngIf="!plotData || !plotData.models">
