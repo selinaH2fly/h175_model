@@ -103,7 +103,7 @@ class Compressor:
         Returns:
         - Tuple of (efficiency, [pressure_ratio, corrected_mass_flow])
         """
-        # Handle special cases for FL120 (commented out as per original)
+        # # Handle special cases for FL120 (commented out as per original)
         # if hasattr(self, 'stack_current'):
         #     if self.stack_current == 38.68:
         #         return 0.20, [self.pressure_out_Pa / self.pressure_in_Pa,
@@ -214,6 +214,8 @@ class Compressor:
         plt.title('Compressor Map Visualization')
         plt.grid(True)
         plt.legend()
+        plt.tight_layout()
+        plt.show()
 
     def plot_compressor_map(self):
         """
@@ -257,8 +259,8 @@ class Compressor:
         plt.legend(loc='upper left')
 
         # Display the plot
-        # plt.show()
-        plt.savefig('compressor_map_operating_point.png', bbox_inches='tight')
+        plt.show()
+        # plt.savefig('compressor_map_operating_point.png', bbox_inches='tight')
 
     def _map_to_convex_hull(self):
 
