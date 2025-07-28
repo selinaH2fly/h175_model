@@ -1,13 +1,19 @@
 import CoolProp.CoolProp as CP
 from scipy.interpolate import griddata
+from CoolProp.HumidAirProp import HAPropsSI
+
 import matplotlib.pyplot as plt
+import basic_physics
 from scipy.spatial import ConvexHull
 from scipy.interpolate import RegularGridInterpolator
-
 from scipy.interpolate import griddata
 import numpy as np
-
+import cathode_model_run
 from parameters import Mass_Parameters
+
+_mass_estimator = cathode_model_run.Mass_Parameters()
+
+
 class Turbine:
 
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.85,
@@ -287,3 +293,22 @@ class Turbine:
 
         return temperature_out_K
 #
+    def check_condensation(self, rh):
+        dew_point = HAPropsSI('DewPoint', 'T', self.temperature_out_K,
+                              'P', self.pressure_out_Pa, 'R', rh)
+        return self.temperature_out_K <= dew_point
+
+turbine = Turbine(
+    mass_estimator=_mass_estimator,
+    isentropic_efficiency=0.75,
+    temperature_in_K=273 + 172,
+    pressure_in_Pa=2.3e5,
+    pressure_out_Pa=0.64e5,
+    air_mass_flow_kg_s=0.152,
+    temperature_out_K=300  # Explicitly set outlet temperature (example)
+)
+
+if turbine.check_condensation(rh=0.99):
+    print("⚠️ Condensation detected!")
+else:
+    print("✅ No condensation.")
