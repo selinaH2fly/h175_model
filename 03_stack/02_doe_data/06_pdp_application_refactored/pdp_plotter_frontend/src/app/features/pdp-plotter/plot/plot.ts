@@ -166,12 +166,7 @@ export class Plot implements  OnInit, OnDestroy {
 
   private createLayout(featureArray: string[], targetName: string, rows: number, cols: number, allData: any[]): any {
     return {
-      title: {
-        text: 'Partial Dependence Plots',
-        font: { size: 18 }, 
-        y: 0.98, // Titel weiter nach oben
-      yanchor: 'top'
-      },
+
       showlegend: true,
       legend: {
         x: 0.5,
