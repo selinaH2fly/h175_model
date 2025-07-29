@@ -2,9 +2,8 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV PYTHONPATH=/code
+ENV PYTHONPATH=/code:/code/gpr
 ENV MODELS_DIRECTORY=/code/models
-
 WORKDIR /code
 
 # Install system dependencies
@@ -29,6 +28,9 @@ COPY 02_doe_data/06_pdp_application_refactored/backend/app /code/app
 
 # Copy trained models from build context
 COPY 05_trained_models/ /code/models/
+
+# Copy GPR module
+COPY 02_doe_data/05_p10_doe_gaussian_regression/ /code/gpr/
 
 # Create non-root user
 RUN useradd --create-home --shell /bin/bash app \

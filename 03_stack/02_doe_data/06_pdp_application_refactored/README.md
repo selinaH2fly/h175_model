@@ -9,6 +9,8 @@ docker build -f 02_doe_data/06_pdp_application_refactored/backend/Dockerfile -t 
 # tag Backend Image for lokale Registry
 docker tag pdp_plotter_backend 10.10.71.6:8080/pdp_plotter_backend:latest
 
+docker build --no-cache -f 02_doe_data/06_pdp_application_refactored/backend/Dockerfile -t 10.10.71.6:8080/pdp_plotter_backend:latest .
+
 # push Backend Image in lokale Registry 
 docker push 10.10.71.6:8080/pdp_plotter_backend:latest
 
