@@ -1,46 +1,53 @@
 version: '3.8'
 
 services:
+  # Backend FastAPI Service
   backend:
     image: 10.10.71.6:8080/pdp_plotter_backend:latest
-    ports:
-      - "8001:8000"
+    # ✅ ENTFERNT: Keine direkte Port-Exposition
+    # ports:
+    #   - "8001:8000"
     environment:
       - PYTHONPATH=/code
       - ENV=production
-      - MODELS_DIRECTORY=/code/models  # Container models directory
+      - MODELS_DIRECTORY=/code/models
     volumes:
-      # Option 1: Mount from VM host directory (if models are copied to VM)
-      # - /data/models:/code/models:ro
-      
-      # Option 2: Mount from network share (if VM has access to your dev machine)
-      # - /mnt/network/models:/code/models:ro
-      
-      # Option 3: Use bind mount to local directory on VM
-      - ./models:/code/models:ro
-      
-      # Option 4: Named volume for uploading models via API
-      # - models_data:/code/models
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 1
-      start_period: 60s
+      - ./05_trained_models:/code/models:ro
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '2.0'
+        reservations:
+          memory: 2G
+          cpus: '1.0'
+    # ✅ Internes Netzwerk - nur über Frontend erreichbar
+    networks:
+      - app-network
 
+  # Frontend Angular + Nginx Service
   frontend:
     image: 10.10.71.6:8080/pdp_plotter_frontend:latest
     ports:
-      - "3000:80"
+      - "3000:80"  # ✅ Nur Frontend Port nach außen
     environment:
       - NODE_ENV=production
-      - API_URL=http://10.10.71.30:8001
+      # ✅ API_URL zeigt auf sich selbst (über Nginx Proxy)
+      - API_URL=http://10.10.71.30:3000
     depends_on:
       - backend
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    networks:
+      - app-network
 
-
+# ✅ Explizites Netzwerk definieren
 networks:
-  default:
-    name: pdp-network
+  app-network:
+    driver: bridge
