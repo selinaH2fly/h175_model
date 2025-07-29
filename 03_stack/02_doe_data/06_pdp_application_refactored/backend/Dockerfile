@@ -1,10 +1,8 @@
 FROM python:3.11-slim
 
-# Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/code
-# Set models directory environment variable for container
 ENV MODELS_DIRECTORY=/code/models
 
 WORKDIR /code
@@ -37,12 +35,8 @@ RUN useradd --create-home --shell /bin/bash app \
     && chown -R app:app /code
 USER app
 
-# Health check - use curl instead of wget and longer start period
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
-
 # Expose port
 EXPOSE 8000
 
-# Start server with uvicorn (more reliable than fastapi CLI)
+# Start server
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
