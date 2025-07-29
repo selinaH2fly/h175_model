@@ -108,7 +108,7 @@ class ModelService:
             #####TODO TARGET NOCHMAL ANSCHAUEN NUR SO LARI FARI ####
             # Target-Name extrahieren (mit verschiedenen möglichen Keys)
             target_name = None
-            possible_target_keys = ['target', 'target_name', 'target_column', 'y_name', 'output_name']
+            possible_target_keys = ['Target', 'target', 'target_name', 'target_column', 'y_name', 'output_name']
             for key in possible_target_keys:
                 if key in save_dict:
                     target_name = save_dict[key]
