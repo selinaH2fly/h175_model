@@ -37,6 +37,24 @@ export class ModelList implements OnInit {
         this.toastr.error('Error loading models', 'Error');
       }
     });
+    this.modelService.getLoadedModels().subscribe({
+      next: (response) => { 
+        console.log('Loaded models:', response.loaded_models);
+        if (response.loaded_models && response.loaded_models.length > 0) {
+          this.modelService.unloadModel(response.loaded_models.map(model => model.model_id)).subscribe({
+            next: (unloadResponse) => {
+              
+            },
+            error: (err) => {
+              this.toastr.error('Error unloading models', 'Error');
+            }
+          });
+        }
+      },
+      error: (err) => {
+        this.toastr.error('Error getting loaded models', 'Error');
+      }
+    });
   }
 
   isSelected(model: any): boolean {
