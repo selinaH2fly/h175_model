@@ -23,18 +23,20 @@ RUN pip install --no-cache-dir --upgrade pip \
 # Create models directory for trained models
 RUN mkdir -p /code/models
 
+# Create non-root user FIRST
+RUN useradd --create-home --shell /bin/bash app
+
 # Copy application code
 COPY 02_doe_data/06_pdp_application_refactored/backend/app /code/app
 
-# Copy trained models from build context
+# Copy trained models from build context (correct path)
 COPY 05_trained_models/ /code/models/
 
 # Copy GPR module
 COPY 02_doe_data/05_p10_doe_gaussian_regression/ /code/gpr/
 
-# Create non-root user
-RUN useradd --create-home --shell /bin/bash app \
-    && chown -R app:app /code
+# Fix ownership for all copied files
+RUN chown -R app:app /code
 USER app
 
 # Expose port
