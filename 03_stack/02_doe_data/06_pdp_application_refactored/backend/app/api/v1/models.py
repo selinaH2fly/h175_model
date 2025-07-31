@@ -13,7 +13,7 @@ from app.services.model_service import model_service
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# Pydantic Models für Request/Response
+# Pydantic Models for Request/Response
 class LoadModelRequest(BaseModel):
     file_path: str
 
@@ -46,12 +46,12 @@ class LoadMultipleModelsResponse(BaseModel):
     success_count: int
     error_count: int
     message: str
-    joint_feature_ranges: Optional[Dict[str, Any]] = None  # <--- hinzufügen
+    joint_feature_ranges: Optional[Dict[str, Any]] = None  
 # Endpoints
 @router.get("/available", response_model=AvailableModelsResponse)
 async def get_available_models():
     """
-    Gibt alle verfügbaren Model-Dateien zurück
+    Returns all available model files
     """
     try:
         available_models = model_service.get_available_models()
@@ -70,18 +70,18 @@ async def get_available_models():
 @router.post("/load", response_model=LoadModelResponse)
 async def load_selected_model(request: LoadModelRequest):
     """
-    Lädt ein ausgewähltes Model und gibt Feature-Informationen zurück
+    Loads a selected model and returns feature information
     """
     try:
         logger.info(f"Loading model from: {request.file_path}")
         
-        # Model laden
+        # Load model
         model_id = model_service.load_selected_model(request.file_path)
         
-        # Feature-Informationen abrufen
+        # Get feature information
         feature_info = model_service.get_model_features(model_id)
         
-        # Model-Informationen für Response
+        # Model information for response
         model_container = model_service.models[model_id]
         model_info = {
             "model_id": model_id,
@@ -112,7 +112,7 @@ async def load_selected_model(request: LoadModelRequest):
 
 @router.post("/load-multiple", response_model=LoadMultipleModelsResponse)
 async def load_multiple_models(request: LoadMultipleModelsRequest):
-    """Lädt mehrere Models auf einmal"""
+    """Loads multiple models at once"""
     results = []
     success_count = 0
     error_count = 0
@@ -143,15 +143,15 @@ async def load_multiple_models(request: LoadMultipleModelsRequest):
                 feature_info={}
             ))
             error_count += 1
-    # Phase 2: Kompatibilitätsprüfung (nur wenn Models geladen wurden)
+    # Phase 2: Compatibility check (only if models were loaded)
     if model_ids:
         compatibility_result = model_service.validate_model_compatibility(model_ids)
         
         if not compatibility_result["compatible"]:
-            # Models sind NICHT kompatibel -> alle entladen
+            # Models are NOT compatible -> unload all
             logger.warning(f"Models are incompatible: {compatibility_result['message']}")
             
-            # Alle geladenen Models entladen
+            # Unload all loaded models
             for model_id in model_ids:
                 try:
                     model_service.unload_model(model_id)
@@ -159,7 +159,7 @@ async def load_multiple_models(request: LoadMultipleModelsRequest):
                 except Exception as unload_error:
                     logger.error(f"Error unloading model {model_id}: {unload_error}")
             
-            # Alle Results als Fehler markieren
+            # Mark all results as errors
             for result in results:
                 if result.success:
                     result.success = False
@@ -175,13 +175,13 @@ async def load_multiple_models(request: LoadMultipleModelsRequest):
             )
         
         else:
-            # Models sind kompatibel
+            # Models are compatible
             joint_ranges = model_service._calculate_joint_feature_ranges(results)
             print(f"Joint feature ranges: {joint_ranges}")
             message = "All models loaded successfully and are compatible."
     
     else:
-        # Keine Models erfolgreich geladen
+        # No models successfully loaded
         message = "No models could be loaded."
 
     return LoadMultipleModelsResponse(
@@ -194,7 +194,7 @@ async def load_multiple_models(request: LoadMultipleModelsRequest):
 @router.get("/loaded", response_model=LoadedModelsResponse)
 async def get_loaded_models():
     """
-    Gibt alle aktuell geladenen Models zurück
+    Returns all currently loaded models
     """
     try:
         loaded_models = model_service.get_loaded_models()
@@ -213,7 +213,7 @@ async def get_loaded_models():
 @router.get("/features/{model_id}")
 async def get_model_features(model_id: str):
     """
-    Gibt Feature-Informationen für ein spezifisches Model zurück
+    Returns feature information for a specific model
     """
     try:
         feature_info = model_service.get_model_features(model_id)
@@ -232,7 +232,7 @@ async def get_model_features(model_id: str):
 @router.post("/validate-compatibility", response_model=ModelCompatibilityResponse)
 async def validate_model_compatibility(request: ModelCompatibilityRequest):
     """
-    Prüft ob die ausgewählten Models kompatibel sind
+    Checks if the selected models are compatible
     """
     try:
         result = model_service.validate_model_compatibility(request.model_ids)
@@ -251,12 +251,12 @@ from pydantic import BaseModel
 from typing import List
 
 class UnloadModelsRequest(BaseModel):
-    model_ids: List[str]  # Liste von Model-IDs, die entladen werden sollen
+    model_ids: List[str]  # List of model IDs to be unloaded
 
 @router.delete("/unload")
 async def unload_models(request: UnloadModelsRequest):
     """
-    Entlädt mehrere Modelle aus dem Speicher
+    Unloads multiple models from memory
     """
     try:
         unloaded_models = []

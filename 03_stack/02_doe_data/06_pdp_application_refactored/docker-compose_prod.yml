@@ -8,7 +8,7 @@ services:
     # ports:
     #   - "8001:8000"
     environment:
-      - PYTHONPATH=/code
+      - PYTHONPATH=/code:/code/gpr
       - ENV=production
       - MODELS_DIRECTORY=/code/models
     volumes:

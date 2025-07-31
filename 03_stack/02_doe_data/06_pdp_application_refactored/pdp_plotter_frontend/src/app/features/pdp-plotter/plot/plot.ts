@@ -145,8 +145,8 @@ export class Plot implements  OnInit, OnDestroy {
 
   private createObservedPoints(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any): any {
     return {
-    x: feature.grid,                    // X-Werte aus dem Grid
-    y: feature.pdp_observed,           // Y-Werte aus pdp_observed
+    x: feature.train_x,                    // X-Werte aus dem Grid
+    y: feature.train_y,           // Y-Werte aus pdp_observed
     type: 'scatter',
     mode: 'markers',                   // Nur Punkte, keine Linie
     name: `${model.model_id} – Observed`,
@@ -237,7 +237,7 @@ export class Plot implements  OnInit, OnDestroy {
               } 
             }
             // draw observed
-            if (this.showObserved && feature.pdp_observed && Array.isArray(feature.pdp_observed)) {
+            if (this.showObserved && feature.train_x && feature.train_y && Array.isArray(feature.train_x) && Array.isArray(feature.train_y)) {
               const observedPoints = this.createObservedPoints(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData);
               if (observedPoints) {
                 allData.push(observedPoints);

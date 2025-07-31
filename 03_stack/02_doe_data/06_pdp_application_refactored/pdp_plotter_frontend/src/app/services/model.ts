@@ -6,8 +6,8 @@ import { Observable } from 'rxjs';
   providedIn: 'root'
 })
 export class Model {
-  //private apiUrl = 'http://localhost:8000/api/v1/models';
-  private apiUrl = 'http://10.10.71.30:8001/api/v1/models';
+  private apiUrl = 'http://localhost:8000/api/v1/models';
+  //private apiUrl = 'http://10.10.71.30:8001/api/v1/models';
   constructor(private http: HttpClient) {}
 
   getAvailableModels(): Observable<{ available_models: AvailableModel[], total_count: number }> {

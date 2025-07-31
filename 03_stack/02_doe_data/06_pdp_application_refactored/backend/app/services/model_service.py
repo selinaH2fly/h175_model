@@ -22,10 +22,10 @@ class ModelService:
         
     def _get_trained_models_path(self) -> Path:
         """
-        Bestimmt den Pfad zu den trainierten Models.
-        Priorität:
-        1. Environment Variable MODELS_DIRECTORY (für Container)
-        2. Relative Pfad zum lokalen 05_trained_models Ordner (für lokale Entwicklung)
+        Determines the path to the trained models.
+        Priority:
+        1. Environment Variable MODELS_DIRECTORY (for containers)
+        2. Relative path to local 05_trained_models folder (for local development)
         """
         # Container/VM: Environment Variable
         models_dir_env = os.getenv("MODELS_DIRECTORY")
@@ -34,7 +34,7 @@ class ModelService:
             print(f"Using models directory from environment: {models_dir}")
             return models_dir.resolve()
         
-        # Lokale Entwicklung: Relative Pfad zu 05_trained_models
+        # Local development: Relative path to 05_trained_models
         current_dir = Path(__file__).parent  # backend/app/services/
         local_models_dir = current_dir.parent.parent.parent.parent.parent / "05_trained_models"
         
@@ -44,22 +44,22 @@ class ModelService:
 
     
     def get_available_models(self):
-        """Gibt alle verfügbaren .pth/.pkl Model-Dateien MIT Feature-Informationen zurück"""
+        """Returns all available .pth/.pkl model files WITH feature information"""
         if not self.trained_models_path.exists():
             print(f"Models directory not found: {self.trained_models_path}")
             return []
         
-        # Rekursiv nach .pth und .pkl Dateien suchen (** = rekursiv)
+        # Search recursively for .pth and .pkl files (** = recursive)
         model_files = list(self.trained_models_path.glob("**/*.pth"))
         model_files.extend(list(self.trained_models_path.glob("**/*.pkl")))
         
         print(f"Found {len(model_files)} model files in {self.trained_models_path}")
         
-        # Liste mit Model-Informationen UND Features erstellen
+        # Create list with model information AND features
         available_models = []
         for model_file in model_files:
             try:
-                # Relative path für bessere Anzeige
+                # Relative path for better display
                 relative_path = model_file.relative_to(self.trained_models_path)
                 
                 model_info = {
@@ -70,7 +70,7 @@ class ModelService:
                     "file_size": model_file.stat().st_size if model_file.exists() else 0
                 }
                 
-                # Features aus Model extrahieren (ohne vollständiges Laden)
+                # Extract features from model (without full loading)
                 try:
                     feature_info = self._extract_features_from_file(str(model_file))
                     model_info.update(feature_info)
@@ -94,46 +94,32 @@ class ModelService:
         return available_models
 
     def _extract_features_from_file(self, file_path: str) -> Dict:
-        """Extrahiert nur die Feature-Informationen aus einer Model-Datei ohne vollständiges Laden"""
+        """Extracts only the feature information from a model file without full loading"""
         try:
             import torch
             
-            # Nur das save_dict laden, nicht das komplette Model
+            # Only load the save_dict, not the complete model
             save_dict = torch.load(file_path, map_location='cpu')
             
-            # Feature-Namen extrahieren
+            # Extract feature names
             feature_names = save_dict.get('feature_names', [])
             
 
-            #####TODO TARGET NOCHMAL ANSCHAUEN NUR SO LARI FARI ####
-            # Target-Name extrahieren (mit verschiedenen möglichen Keys)
+            # Extract target name (with various possible keys)
             target_name = None
-            possible_target_keys = ['Target', 'target', 'target_name', 'target_column', 'y_name', 'output_name']
+            possible_target_keys = ['target']
             for key in possible_target_keys:
                 if key in save_dict:
                     target_name = save_dict[key]
                     break
             
             if target_name is None:
-                # Fallback: Aus Dateinamen ableiten
-                filename = Path(file_path).stem.lower()
-                if 'pressure' in filename:
-                    target_name = 'pressure_drop'
-                elif 'temperature' in filename:
-                    target_name = 'temperature'
-                elif 'voltage' in filename:
-                    target_name = 'cell_voltage'
-                elif 'anode' in filename and 'pressure' in filename:
-                    target_name = 'anode_pressure_drop'
-                elif 'cathode' in filename and 'pressure' in filename:
-                    target_name = 'cathode_pressure_drop'
-                else:
-                    target_name = 'Unknown'
+                target_name="target"
             
-            # Weitere Metadaten extrahieren
+            # Extract further metadata
             model_type = save_dict.get('model_type', 'Unknown')
             
-            # Zusätzliche Informationen
+            # Additional information
             input_data_mean = save_dict.get('input_data_mean')
             input_data_std = save_dict.get('input_data_std')
             target_data_mean = save_dict.get('target_data_mean')
@@ -166,7 +152,7 @@ class ModelService:
             }
     def load_selected_model(self, file_path: str) -> str:
             """
-            Lädt ein ausgewähltes GPR Model und gibt die Model-ID zurück
+            Loads a selected GPR model and returns the model ID
             """
             # Generate model ID from file path
             model_id = self._generate_model_id(file_path)
@@ -199,7 +185,7 @@ class ModelService:
                 raise ValueError(f"Failed to load model: {e}")
     def get_model_by_id(self, model_id: str) -> Any:
         """
-        Gibt das Modell mit der angegebenen model_id zurück.
+        Returns the model with the specified model_id.
         """
         try:
             model = self.models.get(model_id)
@@ -213,7 +199,7 @@ class ModelService:
             return None
         
     def get_loaded_models(self) -> List[Dict]:
-        """Gibt alle aktuell geladenen GPR Models zurück"""
+        """Returns all currently loaded GPR models"""
         loaded_models = []
         
         for model_id, gpr_container in self.models.items():
@@ -232,7 +218,7 @@ class ModelService:
         return loaded_models
     
     def unload_model(self, model_id: str) -> bool:
-        """Entlädt ein GPR Model aus dem Speicher"""
+        """Unloads a GPR model from memory"""
         if model_id in self.models:
             del self.models[model_id]
             print(f"Unloaded GPR model: {model_id}")
@@ -240,7 +226,7 @@ class ModelService:
         return False
     
     def _generate_model_id(self, file_path: str) -> str:
-        """Generiert eine eindeutige Model-ID basierend auf dem Dateipfad"""
+        """Generates a unique model ID based on the file path"""
         path = Path(file_path)
         
         # Try to create meaningful ID from path
@@ -260,8 +246,8 @@ class ModelService:
         return model_id
     def validate_model_compatibility(self, model_ids: List[str]) -> Dict:
         """
-        Prüft ob die ausgewählten GPR Models kompatibel sind
-        Basierend auf Feature-Namen Vergleich
+        Checks if the selected GPR models are compatible
+        Based on feature names comparison
         """
         if len(model_ids) < 2:
             return {"compatible": True, "message": "Single model selected"}
@@ -290,7 +276,7 @@ class ModelService:
     
     
     def get_model_features(self, model_id: str) -> Dict:
-        """Gibt Feature-Informationen für ein geladenes Model zurück"""
+        """Returns feature information for a loaded model"""
         if model_id not in self.models:
             raise ValueError(f"Model {model_id} not loaded")
         
@@ -314,17 +300,17 @@ class ModelService:
         }
     
     def _calculate_joint_feature_ranges(self, results):
-        """Berechnet gemeinsame Feature-Ranges für mehrere Models"""
+        """Calculates joint feature ranges for multiple models"""
         if not results or len(results) < 2:
             return {}
 
-        # Alle feature_ranges sammeln
+        # Collect all feature_ranges
         feature_ranges_list = [r.feature_info.get("feature_ranges", {}) for r in results if r.success]
         if not feature_ranges_list:
             return {}
 
         joint_ranges = {}
-        # Alle Feature-Namen (Annahme: gleich, da kompatibel)
+        # All feature names (assumption: same, as they are compatible)
         feature_names = feature_ranges_list[0].keys()
         for feature in feature_names:
             mins = [fr[feature][0] for fr in feature_ranges_list if feature in fr]
@@ -333,7 +319,7 @@ class ModelService:
         return joint_ranges
 
     def _calculate_feature_ranges(self, data, feature_names) -> Dict[str, tuple]:
-        """Berechnet Min/Max Ranges für Features aus den Daten"""
+        """Calculates Min/Max ranges for features from the data"""
         feature_ranges = {}
         
         for i, feature_name in enumerate(feature_names):
