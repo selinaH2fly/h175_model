@@ -83,7 +83,6 @@ export class FeatureSliderTextbox implements OnInit {
   const modelIds: string[] = modelResponse.joint_feature_ranges
     ? modelResponse.results.map((result: any) => result.model_id) // Extract all model_ids from results
     : [modelResponse?.model_id]
-      console.log('Model-ID zum Entladen:', modelIds);
   if (modelIds.length > 0) {
     this.model.unloadModel(modelIds).subscribe({
       next: (response) => {

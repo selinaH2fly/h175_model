@@ -31,10 +31,8 @@ export class Plot implements  OnInit, OnDestroy {
       this.saveAxisRanges();
       
       this.plotData = data; // Store the plot data
-      console.log('Received plot data:', this.plotData);
       this.preparedPlotData = this.preparePlotData(this.plotData.plot_data, this.plotData.feature_data, modelResponse);
     } else {
-      console.log('No valid plot data received:', data);
       this.preparedPlotData = null; // Optional: reset plot data
     }
   });
@@ -50,14 +48,11 @@ export class Plot implements  OnInit, OnDestroy {
  // Toggle Methods
   toggleSD(event: any): void {
     this.showSD = event.target.checked;
-    console.log('Show Standard Deviation:', this.showSD);
-    console.log(this.preparedPlotData)
     this.refreshPlot(); // Reload plot with new settings
   }
 
   toggleObserved(event: any): void {
     this.showObserved = event.target.checked;
-    console.log('Show Observed Data:', this.showObserved);
     this.refreshPlot(); // Reload plot with new settings
   }
 
@@ -281,7 +276,6 @@ export class Plot implements  OnInit, OnDestroy {
     }
     const featureArray= this.getFeatureArray(plotData);
     
-    console.log('Features:', featureArray);
     const numFeatures = featureArray.length;
   
     // Calculate grid layout (2 columns)

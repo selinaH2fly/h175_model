@@ -39,7 +39,6 @@ export class ModelList implements OnInit {
     });
     this.modelService.getLoadedModels().subscribe({
       next: (response) => { 
-        console.log('Loaded models:', response.loaded_models);
         if (response.loaded_models && response.loaded_models.length > 0) {
           this.modelService.unloadModel(response.loaded_models.map(model => model.model_id)).subscribe({
             next: (unloadResponse) => {

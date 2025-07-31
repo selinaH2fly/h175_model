@@ -74,8 +74,9 @@ class PlotterService:
         model.model.eval()
         model.likelihood.eval()
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            predictions_mean = model.model(merged_tensor).mean.numpy()
-            predictions_sd = model.model(merged_tensor).stddev.numpy()
+            model_output = model.model(merged_tensor)
+            predictions_mean = model.likelihood(model_output).mean.numpy()
+            predictions_sd = model.likelihood(model_output).stddev.numpy()
 
         predictions_mean = self.denormalize_preds(predictions_mean, model.target_data_mean, model.target_data_std)
         predictions_sd = self.denormalize_preds(predictions_sd, model.target_data_mean, model.target_data_std)

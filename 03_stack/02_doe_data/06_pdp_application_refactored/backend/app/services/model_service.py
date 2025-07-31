@@ -31,7 +31,6 @@ class ModelService:
         models_dir_env = os.getenv("MODELS_DIRECTORY")
         if models_dir_env:
             models_dir = Path(models_dir_env)
-            print(f"Using models directory from environment: {models_dir}")
             return models_dir.resolve()
         
         # Local development: Relative path to 05_trained_models
@@ -39,21 +38,18 @@ class ModelService:
         local_models_dir = current_dir.parent.parent.parent.parent.parent / "05_trained_models"
         
         if local_models_dir.exists():
-            print(f"Using local models directory: {local_models_dir}")
             return local_models_dir.resolve()
 
     
     def get_available_models(self):
         """Returns all available .pth/.pkl model files WITH feature information"""
         if not self.trained_models_path.exists():
-            print(f"Models directory not found: {self.trained_models_path}")
             return []
         
         # Search recursively for .pth and .pkl files (** = recursive)
         model_files = list(self.trained_models_path.glob("**/*.pth"))
         model_files.extend(list(self.trained_models_path.glob("**/*.pkl")))
         
-        print(f"Found {len(model_files)} model files in {self.trained_models_path}")
         
         # Create list with model information AND features
         available_models = []
@@ -74,7 +70,6 @@ class ModelService:
                 try:
                     feature_info = self._extract_features_from_file(str(model_file))
                     model_info.update(feature_info)
-                    print(f"Extracted features for {model_file.name}: {feature_info.get('feature_names', [])}")
                 except Exception as e:
                     print(f"Warning: Could not extract features from {model_file}: {e}")
                     model_info.update({
@@ -221,7 +216,6 @@ class ModelService:
         """Unloads a GPR model from memory"""
         if model_id in self.models:
             del self.models[model_id]
-            print(f"Unloaded GPR model: {model_id}")
             return True
         return False
     
@@ -284,9 +278,7 @@ class ModelService:
         # Get feature ranges from denormalized input (similar to original code)
         try:
             denormalized_data = self.denormalize_input(gpr_container.model.train_inputs, gpr_container.input_data_mean, gpr_container.input_data_std)
-            print(f"Denormalized data shape: {denormalized_data.shape}")
             feature_ranges = self._calculate_feature_ranges(denormalized_data, gpr_container.feature_names)
-            print(feature_ranges)
         except Exception as e:
             print(f"Warning: Could not calculate feature ranges: {e}")
             # Fallback to default ranges
