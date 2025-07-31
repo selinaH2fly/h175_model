@@ -14,6 +14,7 @@ export class Plot implements  OnInit, OnDestroy {
   plotData: any; // Stores the plot data
   private subscription!: Subscription;
   private modelVisibility: Map<string, boolean> = new Map(); // Store visibility state
+  private savedAxisRanges: { [key: string]: any } = {}; // Store zoom/pan states
   showSD: boolean = true;     // Standard Deviation
   showObserved: boolean = false;  // Observed Data Points
   constructor(private dataSharingService: DataSharingService) {}
@@ -25,6 +26,9 @@ export class Plot implements  OnInit, OnDestroy {
   // Subscribe to the Observable to react to changes
   this.subscription = this.dataSharingService.plotData$.subscribe(data => {
     if (data && data.plot_data && data.plot_data.models) {
+      
+      // Save current axis ranges before updating with new data
+      this.saveAxisRanges();
       
       this.plotData = data; // Store the plot data
       console.log('Received plot data:', this.plotData);
@@ -58,6 +62,9 @@ export class Plot implements  OnInit, OnDestroy {
   }
 
   private refreshPlot(): void {
+    // Save current axis ranges before refreshing
+    this.saveAxisRanges();
+    
     // Update plot based on toggle states
     if (this.preparedPlotData) {
       //const currentData = this.dataSharingService.getCurrentPlotData();
@@ -66,6 +73,17 @@ export class Plot implements  OnInit, OnDestroy {
       if (this.plotData && this.plotData.plot_data) {
         this.preparedPlotData = this.preparePlotData(this.plotData.plot_data, this.plotData.feature_data, modelResponse);
       }
+    }
+  }
+
+  private saveAxisRanges(): void {
+    // Save current axis ranges from the layout
+    if (this.preparedPlotData && this.preparedPlotData.layout) {
+      Object.keys(this.preparedPlotData.layout).forEach(key => {
+        if ((key.startsWith('xaxis') || key.startsWith('yaxis')) && this.preparedPlotData.layout[key].range) {
+          this.savedAxisRanges[key] = [...this.preparedPlotData.layout[key].range];
+        }
+      });
     }
   }
   private getFeatureArray(plotData: any): string[] {
@@ -308,10 +326,25 @@ export class Plot implements  OnInit, OnDestroy {
         fixedrange: false
       };
     });
+    
+    // Restore saved axis ranges (zoom/pan states)
+    this.restoreAxisRanges(layout);
+    
     return {
       data: allData,
       layout: layout
     };
+  }
+
+  private restoreAxisRanges(layout: any): void {
+    // Restore previously saved axis ranges
+    Object.keys(this.savedAxisRanges).forEach(key => {
+      if (layout[key] && this.savedAxisRanges[key]) {
+        layout[key].range = this.savedAxisRanges[key];
+        // Disable autorange when we have a saved range
+        layout[key].autorange = false;
+      }
+    });
   }
 
 // Helper method for interpolating Y-values
