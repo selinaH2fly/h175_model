@@ -15,6 +15,7 @@ export class Plot implements  OnInit, OnDestroy {
   private subscription!: Subscription;
   private modelVisibility: Map<string, boolean> = new Map(); // Store visibility state
   private savedAxisRanges: { [key: string]: any } = {}; // Store zoom/pan states
+  private savedLegendVisibility: { [key: string]: any } = {}; // Store legend visibility states
   showSD: boolean = true;     // Standard Deviation
   showObserved: boolean = false;  // Observed Data Points
   constructor(private dataSharingService: DataSharingService) {}
@@ -80,6 +81,15 @@ export class Plot implements  OnInit, OnDestroy {
         }
       });
     }
+    
+    // Save current legend visibility from the plot data
+    if (this.preparedPlotData && this.preparedPlotData.data) {
+      this.preparedPlotData.data.forEach((trace: any) => {
+        if (trace.legendgroup) {
+          this.savedLegendVisibility[trace.legendgroup] = trace.visible;
+        }
+      });
+    }
   }
   private getFeatureArray(plotData: any): string[] {
     const firstModel = plotData.models[0];
@@ -141,6 +151,10 @@ export class Plot implements  OnInit, OnDestroy {
       const upper = feature.pdp.map((y: number, i: number) => y + feature.pdp_std[i]);
       const lower = feature.pdp.map((y: number, i: number) => y - feature.pdp_std[i]);
 
+      const legendgroup = `std_deviation_${modelIndex}`;
+      const savedVisibility = this.savedLegendVisibility[legendgroup];
+      const traceVisible = savedVisibility !== undefined ? savedVisibility : (isVisible ? true : 'legendonly');
+
       return {
         x: [...feature.grid, ...feature.grid.slice().reverse()],
         y: [...upper, ...lower.slice().reverse()],
@@ -151,13 +165,17 @@ export class Plot implements  OnInit, OnDestroy {
         mode: 'lines',
         name: `${model.model_id} - Standard Deviation`, 
         showlegend: featureIndex === 0,            // only for first feature
-        legendgroup: `std_deviation_${modelIndex}`,     // Group all std deviations of this model
-        visible: isVisible ? true : 'legendonly',
+        legendgroup: legendgroup,     // Group all std deviations of this model
+        visible: traceVisible,
         xaxis: `x${featureIndex + 1}`,
         yaxis: `y${featureIndex + 1}`
       };
     }
   private createLineData(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any): any {
+    const legendgroup = `pdp_line_${modelIndex}`;
+    const savedVisibility = this.savedLegendVisibility[legendgroup];
+    const traceVisible = savedVisibility !== undefined ? savedVisibility : (isVisible ? true : 'legendonly');
+    
     return   {
         x: feature.grid,
         y: feature.pdp,
@@ -166,8 +184,8 @@ export class Plot implements  OnInit, OnDestroy {
         name: `${model.model_id} - PDP Line`,
         line: { width: 2, color: color },
         showlegend: featureIndex === 0, // Only show legend for first feature
-        legendgroup: `pdp_line_${modelIndex}`, // Group all PDP lines of this model
-        visible: isVisible ? true : 'legendonly',
+        legendgroup: legendgroup, // Group all PDP lines of this model
+        visible: traceVisible,
         xaxis: `x${featureIndex + 1}`,
         yaxis: `y${featureIndex + 1}`
             };
@@ -178,6 +196,10 @@ export class Plot implements  OnInit, OnDestroy {
       const interpolatedY = this.interpolateValue(feature.grid, feature.pdp, currentValue);
       
       if (interpolatedY !== null) {
+        const legendgroup = `current_point_${modelIndex}`;
+        const savedVisibility = this.savedLegendVisibility[legendgroup];
+        const traceVisible = savedVisibility !== undefined ? savedVisibility : (isVisible ? true : 'legendonly');
+        
         const pointData = {
           x: [currentValue],
           y: [interpolatedY],
@@ -191,8 +213,8 @@ export class Plot implements  OnInit, OnDestroy {
             line: { width: 2, color: '#ffffff' }
           },
           showlegend: featureIndex === 0, // Show legend for first feature
-          legendgroup: `current_point_${modelIndex}`, // Group all current points of this model
-          visible: isVisible ? true : 'legendonly',
+          legendgroup: legendgroup, // Group all current points of this model
+          visible: traceVisible,
           xaxis: `x${featureIndex + 1}`,
           yaxis: `y${featureIndex + 1}`
         };
@@ -202,6 +224,10 @@ export class Plot implements  OnInit, OnDestroy {
   }
 
   private createObservedPoints(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any): any {
+    const legendgroup = `observed_data_${modelIndex}`;
+    const savedVisibility = this.savedLegendVisibility[legendgroup];
+    const traceVisible = savedVisibility !== undefined ? savedVisibility : (isVisible ? true : 'legendonly');
+    
     return {
     x: feature.train_x,                    // X-values from training data
     y: feature.train_y,           // Y-values from training data
@@ -215,14 +241,18 @@ export class Plot implements  OnInit, OnDestroy {
       line: { width: 0.5, color: '#ffffff' }
     },
     showlegend: featureIndex === 0,    // Only show legend for first feature
-    legendgroup: `observed_data_${modelIndex}`, // Group all observed data of this model
-    visible: isVisible ? true : 'legendonly',
+    legendgroup: legendgroup, // Group all observed data of this model
+    visible: traceVisible,
     xaxis: `x${featureIndex + 1}`,
     yaxis: `y${featureIndex + 1}`
   };
   }
 
   private createFeatureRangeLine(featureName: string, rangeValue: number, rangeType: 'min' | 'max', featureIndex: number, modelIndex: number, color: string, isVisible: boolean): any {
+    const legendgroup = `feature_range_${modelIndex}`;
+    const savedVisibility = this.savedLegendVisibility[legendgroup];
+    const traceVisible = savedVisibility !== undefined ? savedVisibility : (isVisible ? true : 'legendonly');
+    
     return {
       x: [rangeValue, rangeValue],  // Vertical line at the range value
                       // From bottom to top of the plot
@@ -235,8 +265,8 @@ export class Plot implements  OnInit, OnDestroy {
         dash: 'dash'              // Dashed line to distinguish from other data
       },
       showlegend: featureIndex === 0 && rangeType === 'min', // Only show legend for first feature and min line
-      legendgroup: `feature_range_${modelIndex}`, // Group min and max lines together
-      visible: isVisible ? true : 'legendonly',
+      legendgroup: legendgroup, // Group min and max lines together
+      visible: traceVisible,
       xaxis: `x${featureIndex + 1}`,
       yaxis: `y${featureIndex + 1}`
     };
