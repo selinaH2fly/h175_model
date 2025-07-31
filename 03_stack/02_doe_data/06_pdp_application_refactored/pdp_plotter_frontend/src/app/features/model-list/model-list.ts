@@ -34,7 +34,7 @@ export class ModelList implements OnInit {
       },
       error: (err) => {
         // Fehlerbehandlung
-        this.toastr.error('Fehler beim Laden der Modelle', 'Fehler');
+        this.toastr.error('Error loading models', 'Error');
       }
     });
   }
@@ -60,7 +60,7 @@ export class ModelList implements OnInit {
           this.router.navigate(['/pdp-plotter']);
         },
         error: (err) => {
-          this.toastr.error('Fehler beim Laden des Models', 'Fehler');
+          this.toastr.error('Error loading model', 'Error');
           this.selectedModels = []; // Leeren der Auswahl bei Fehler
         }
       });
@@ -82,8 +82,8 @@ export class ModelList implements OnInit {
 
       },
       error: (err) => {
-        this.toastr.error('Fehler beim Laden der Modelle', 'Fehler');
-        this.selectedModels = []; // Leeren der Auswahl bei Fehler
+        this.toastr.error('Error loading models', 'Error');
+        this.selectedModels = []; // Clear selection on error
       }
     });
   }

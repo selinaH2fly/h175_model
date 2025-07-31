@@ -11,34 +11,34 @@ import { PlotlyModule } from 'angular-plotly.js';
 })
 export class Plot implements  OnInit, OnDestroy {
   preparedPlotData: any;
-  plotData: any; // Speichert die Plot-Daten
+  plotData: any; // Stores the plot data
   private subscription!: Subscription;
-  private modelVisibility: Map<string, boolean> = new Map(); // Speichere Sichtbarkeitszustand
+  private modelVisibility: Map<string, boolean> = new Map(); // Store visibility state
   showSD: boolean = true;     // Standard Deviation
-  showObserved: boolean = false;  // Confidence Interval
+  showObserved: boolean = false;  // Observed Data Points
   constructor(private dataSharingService: DataSharingService) {}
 
   ngOnInit(): void {
 
   const modelResponse = this.dataSharingService.getModelResponse();
 
-  // Abonnement auf das Observable, um auf Änderungen zu reagieren
+  // Subscribe to the Observable to react to changes
   this.subscription = this.dataSharingService.plotData$.subscribe(data => {
     if (data && data.plot_data && data.plot_data.models) {
       
-      this.plotData = data; // Speichere die Plot-Daten
-      console.log('Erhaltene Plot-Daten:', this.plotData);
+      this.plotData = data; // Store the plot data
+      console.log('Received plot data:', this.plotData);
       this.preparedPlotData = this.preparePlotData(this.plotData.plot_data, this.plotData.feature_data, modelResponse);
     } else {
-      console.log('Keine gültigen Plot-Daten erhalten:', data);
-      this.preparedPlotData = null; // Optional: Plot-Daten zurücksetzen
+      console.log('No valid plot data received:', data);
+      this.preparedPlotData = null; // Optional: reset plot data
     }
   });
 
   }
 
   ngOnDestroy(): void {
-    // Abonnement aufräumen, um Speicherlecks zu vermeiden
+    // Clean up subscription to avoid memory leaks
     if (this.subscription) {
       this.subscription.unsubscribe();
     }
@@ -48,17 +48,17 @@ export class Plot implements  OnInit, OnDestroy {
     this.showSD = event.target.checked;
     console.log('Show Standard Deviation:', this.showSD);
     console.log(this.preparedPlotData)
-    this.refreshPlot(); // Plot neu laden mit neuen Einstellungen
+    this.refreshPlot(); // Reload plot with new settings
   }
 
   toggleObserved(event: any): void {
     this.showObserved = event.target.checked;
-    console.log('Show Confidence Interval:', this.showObserved);
-    this.refreshPlot(); // Plot neu laden mit neuen Einstellungen
+    console.log('Show Observed Data:', this.showObserved);
+    this.refreshPlot(); // Reload plot with new settings
   }
 
   private refreshPlot(): void {
-    // Aktualisiere Plot basierend auf Toggle-Zuständen
+    // Update plot based on toggle states
     if (this.preparedPlotData) {
       //const currentData = this.dataSharingService.getCurrentPlotData();
       const modelResponse = this.dataSharingService.getModelResponse();
@@ -71,7 +71,7 @@ export class Plot implements  OnInit, OnDestroy {
   private getFeatureArray(plotData: any): string[] {
     const firstModel = plotData.models[0];
       if (!firstModel || !firstModel.features || !Array.isArray(firstModel.features)) {
-        console.error('Keine Features im ersten Modell gefunden');
+        console.error('No features found in first model');
         return [];
       }
   
@@ -87,12 +87,12 @@ export class Plot implements  OnInit, OnDestroy {
         x: [...feature.grid, ...feature.grid.slice().reverse()],
         y: [...upper, ...lower.slice().reverse()],
         fill: 'toself',
-        fillcolor: color + '33', // transparente Farbe
+        fillcolor: color + '33', // transparent color
         line: { width: 0 },
         type: 'scatter',
         mode: 'lines',
         name: `Standard deviation`, 
-        showlegend: featureIndex === 0,            // optional: nur bei erstem Feature
+        showlegend: featureIndex === 0,            // optional: only for first feature
         legendgroup: `model_${modelIndex}`,
         visible: isVisible ? true : 'legendonly',
         xaxis: `x${featureIndex + 1}`,
@@ -107,9 +107,9 @@ export class Plot implements  OnInit, OnDestroy {
         mode: 'lines',
         name: `${model.model_id}`,
         line: { width: 2, color: color },
-        showlegend: featureIndex === 0, // Nur beim ersten Feature Legende zeigen
-        legendgroup: `model_${modelIndex}`, // Alle Traces eines Modells gruppieren
-        visible: isVisible ? true : 'legendonly', // true oder 'legendonly' // Sichtbarkeit basierend auf dem Zustand
+        showlegend: featureIndex === 0, // Only show legend for first feature
+        legendgroup: `model_${modelIndex}`, // Group all traces of one model
+        visible: isVisible ? true : 'legendonly', // true or 'legendonly' // Visibility based on state
         xaxis: `x${featureIndex + 1}`,
         yaxis: `y${featureIndex + 1}`
             };
@@ -133,8 +133,8 @@ export class Plot implements  OnInit, OnDestroy {
             line: { width: 2, color: '#ffffff' }
           },
           showlegend: false,
-          legendgroup: `model_${modelIndex}`, // Gleiche Gruppe wie die Linie
-          visible: isVisible ? true : 'legendonly', // true oder 'legendonly'
+          legendgroup: `model_${modelIndex}`, // Same group as the line
+          visible: isVisible ? true : 'legendonly', // true or 'legendonly'
           xaxis: `x${featureIndex + 1}`,
           yaxis: `y${featureIndex + 1}`
         };
@@ -145,19 +145,19 @@ export class Plot implements  OnInit, OnDestroy {
 
   private createObservedPoints(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any): any {
     return {
-    x: feature.train_x,                    // X-Werte aus dem Grid
-    y: feature.train_y,           // Y-Werte aus pdp_observed
+    x: feature.train_x,                    // X-values from training data
+    y: feature.train_y,           // Y-values from training data
     type: 'scatter',
-    mode: 'markers',                   // Nur Punkte, keine Linie
+    mode: 'markers',                   // Only points, no line
     name: `${model.model_id} – Observed`,
     marker: {
-      size: 6,                         // Kleinere Punkte
+      size: 6,                         // Smaller points
       color: '#666666',                
       symbol: 'star',                  
       line: { width: 1, color: '#ffffff' }
     },
-    showlegend: featureIndex === 0,    // Nur beim ersten Feature in Legende
-    legendgroup: `observed points`, //Eigene Legendengruppe
+    showlegend: featureIndex === 0,    // Only show legend for first feature
+    legendgroup: `observed points`, // Own legend group
     visible: isVisible ? true : 'legendonly',
     xaxis: `x${featureIndex + 1}`,
     yaxis: `y${featureIndex + 1}`
@@ -186,14 +186,14 @@ export class Plot implements  OnInit, OnDestroy {
         roworder: 'top to bottom'
       }, 
         autosize: true,
-        margin: { l: 80, r: 40, t: 80, b: 60 }, // Minimale Margins
-        height: Math.max(600, rows * 300), // Dynamische Höhe basierend auf Anzahl Zeilen
+        margin: { l: 80, r: 40, t: 80, b: 60 }, // Minimal margins
+        height: Math.max(600, rows * 300), // Dynamic height based on number of rows
         width: null
     };
   }
   private preparePlotData(plotData: any, featureData: any, modelResponse: any): any {
     if (!plotData || !plotData.models || !Array.isArray(plotData.models)) {
-      console.error('Ungültige plotData-Struktur:', plotData);
+      console.error('Invalid plotData structure:', plotData);
       return null;
     }
     const featureArray= this.getFeatureArray(plotData);
@@ -201,24 +201,24 @@ export class Plot implements  OnInit, OnDestroy {
     console.log('Features:', featureArray);
     const numFeatures = featureArray.length;
   
-    // Berechne Grid-Layout (2 Spalten)
+    // Calculate grid layout (2 columns)
     const cols = 2;
     const rows = Math.ceil(numFeatures / cols);
     
-    // Alle Daten in einem Array sammeln
+    // Collect all data in one array
     const allData: any[] = [];
     
-    // Farben für verschiedene Modelle
+    // Colors for different models
     const colors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd'];
     const targetName = modelResponse?.model_info?.target_name || 'Target';
     
     
 
     
-// Initialisiere Sichtbarkeit für neue Modelle
+// Initialize visibility for new models
     plotData.models.forEach((model: any) => {
       if (!this.modelVisibility.has(model.model_id)) {
-        this.modelVisibility.set(model.model_id, true); // Initial sichtbar
+        this.modelVisibility.set(model.model_id, true); // Initially visible
       }
     });
     plotData.models.forEach((model: any, modelIndex: number) => {
@@ -229,7 +229,7 @@ export class Plot implements  OnInit, OnDestroy {
           if (feature && feature.grid && feature.pdp) {
             const featureName = feature.feature_name;
             const featureIndex = featureArray.indexOf(featureName);
-            // draw Standardabweichung
+            // draw standard deviation
             if (this.showSD && feature.pdp_std && Array.isArray(feature.pdp_std)) {
               const fillArea = this.createFillArea(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData);
               if (fillArea) {
@@ -258,15 +258,15 @@ export class Plot implements  OnInit, OnDestroy {
       }
     });
       
-    // create Layout for subplots
+    // create layout for subplots
     const layout = this.createLayout(featureArray, targetName, rows, cols, allData);
     
   
-   // Achsen für jedes Subplot konfigurieren
+   // Configure axes for each subplot
     featureArray.forEach((featureName, index) => {
         const axisIndex = index + 1;
 
-        // X-Achse -  Plotly scales automatically
+        // X-Axis - Plotly scales automatically
         layout[`xaxis${axisIndex}`] = {
           title: {
             text: featureName,
@@ -277,7 +277,7 @@ export class Plot implements  OnInit, OnDestroy {
           autorange: true 
         };
       
-      // Y-Achse - Synchronisiert und veränderbar
+      // Y-Axis - Synchronized and adjustable
       layout[`yaxis${axisIndex}`] = {
         title: {
           text: targetName,
@@ -294,16 +294,16 @@ export class Plot implements  OnInit, OnDestroy {
     };
   }
 
-// Hilfsmethode zur Interpolation des Y-Werts
+// Helper method for interpolating Y-values
 private interpolateValue(xArray: number[], yArray: number[], targetX: number): number | null {
   if (!xArray || !yArray || xArray.length !== yArray.length) {
     return null;
   }
 
-  // Finde die beiden nächsten Punkte
+  // Find the two nearest points
   for (let i = 0; i < xArray.length - 1; i++) {
     if (targetX >= xArray[i] && targetX <= xArray[i + 1]) {
-      // Lineare Interpolation
+      // Linear interpolation
       const x1 = xArray[i];
       const x2 = xArray[i + 1];
       const y1 = yArray[i];
@@ -314,7 +314,7 @@ private interpolateValue(xArray: number[], yArray: number[], targetX: number): n
     }
   }
 
-  // Falls targetX außerhalb des Bereichs liegt
+  // If targetX is outside the range
   if (targetX <= xArray[0]) {
     return yArray[0];
   } else if (targetX >= xArray[xArray.length - 1]) {

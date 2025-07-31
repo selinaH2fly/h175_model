@@ -13,7 +13,7 @@
               <h5 class="card-title text-break">{{ model.file_name }}</h5>
             </div>
             
-            <p class="mb-1"><strong>Pfad:</strong> {{ model.relative_path }}</p>
+            <p class="mb-1"><strong>Path:</strong> {{ model.relative_path }}</p>
             <p class="mb-1"><strong>Typ:</strong> {{ model.file_extension }}</p>
             <p class="mb-1"><strong>Target:</strong> {{ model.target_name }}</p>
             <p class="mb-1"><strong>Features ({{ model.num_features }}):</strong></p>
@@ -26,10 +26,10 @@
                 }
               </div>
             } @else {
-              <p class="text-muted mb-2">Features nicht verfügbar</p>
+              <p class="text-muted mb-2">Features arent available</p>
             }
 
-            <p class="mt-auto"><strong>Größe:</strong> {{ formatFileSize(model.file_size) }}</p>
+            <p class="mt-auto"><strong>Size:</strong> {{ formatFileSize(model.file_size) }}</p>
           </div>
         </div>
       </div>
@@ -41,7 +41,7 @@
     <button class="btn btn-success"
             [disabled]="selectedModels.length === 0"
             (click)="submitSelectedModels()">
-      Auswahl senden ({{ selectedModels.length }})
+      send Selection ({{ selectedModels.length }})
     </button>
   </div>
 </div>
