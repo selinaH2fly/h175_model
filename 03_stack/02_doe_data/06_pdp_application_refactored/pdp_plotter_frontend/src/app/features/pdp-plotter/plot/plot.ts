@@ -151,10 +151,10 @@ export class Plot implements  OnInit, OnDestroy {
     mode: 'markers',                   // Only points, no line
     name: `${model.model_id} – Observed`,
     marker: {
-      size: 6,                         // Smaller points
-      color: '#666666',                
-      symbol: 'star',                  
-      line: { width: 1, color: '#ffffff' }
+      size: 3,                         // Smaller points
+      color: '#979797ff',                
+                 
+      line: { width: 0.5, color: '#ffffff' }
     },
     showlegend: featureIndex === 0,    // Only show legend for first feature
     legendgroup: `observed points`, // Own legend group
