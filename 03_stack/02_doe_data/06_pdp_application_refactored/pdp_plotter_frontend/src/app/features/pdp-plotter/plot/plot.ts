@@ -97,6 +97,51 @@ export class Plot implements  OnInit, OnDestroy {
     return featureArray
   }
 
+  private isCurrentPointOutOfRange(featureName: string, currentValue: number, modelIndex: number, modelResponse: any): boolean {
+    if (!modelResponse || !modelResponse.results || !modelResponse.results[modelIndex]) {
+      return false;
+    }
+    
+    const modelResult = modelResponse.results[modelIndex];
+    if (!modelResult.feature_info || !modelResult.feature_info.feature_ranges || !modelResult.feature_info.feature_ranges[featureName]) {
+      return false;
+    }
+    
+    const featureRange = modelResult.feature_info.feature_ranges[featureName];
+    const minValue = featureRange[0];
+    const maxValue = featureRange[1];
+    
+    return currentValue < minValue || currentValue > maxValue;
+  }
+
+  private getModelColor(baseColor: string, modelIndex: number, featureData: any, modelResponse: any): string {
+    // This method is no longer needed since we check per feature
+    return baseColor;
+  }
+
+  private getFeatureColor(baseColor: string, featureName: string, modelIndex: number, featureData: any, modelResponse: any): string {
+    // Check if this specific feature's current value is out of range for this model
+    if (!modelResponse || !modelResponse.results || !modelResponse.results[modelIndex]) {
+      return baseColor;
+    }
+    
+    const modelResult = modelResponse.results[modelIndex];
+    if (!modelResult.feature_info || !modelResult.feature_info.feature_ranges || !modelResult.feature_info.feature_ranges[featureName]) {
+      return baseColor;
+    }
+    
+    const currentValue = featureData[featureName];
+    if (currentValue === undefined) {
+      return baseColor;
+    }
+    
+    if (this.isCurrentPointOutOfRange(featureName, currentValue, modelIndex, modelResponse)) {
+      return '#b8b8b8ff'; // Gray color when this feature is out of range
+    }
+    
+    return baseColor; // Original color when this feature is in range
+  }
+
   private createFillArea(feature: any, color: string, featureIndex: number, modelIndex: number, isVisible: boolean, allData: any[], model: any, featureData: any): any {
       const upper = feature.pdp.map((y: number, i: number) => y + feature.pdp_std[i]);
       const lower = feature.pdp.map((y: number, i: number) => y - feature.pdp_std[i]);
@@ -182,6 +227,26 @@ export class Plot implements  OnInit, OnDestroy {
   };
   }
 
+  private createFeatureRangeLine(featureName: string, rangeValue: number, rangeType: 'min' | 'max', featureIndex: number, modelIndex: number, color: string, isVisible: boolean): any {
+    return {
+      x: [rangeValue, rangeValue],  // Vertical line at the range value
+                      // From bottom to top of the plot
+      type: 'scatter',
+      mode: 'lines',
+      name: `Feature Range`,
+      line: { 
+        width: 2, 
+        color: color,
+        dash: 'dash'              // Dashed line to distinguish from other data
+      },
+      showlegend: featureIndex === 0 && rangeType === 'min', // Only show legend for first feature and min line
+      legendgroup: `feature_range_${modelIndex}`, // Group min and max lines together
+      visible: isVisible ? true : 'legendonly',
+      xaxis: `x${featureIndex + 1}`,
+      yaxis: `y${featureIndex + 1}`
+    };
+  }
+
   private createLayout(featureArray: string[], targetName: string, rows: number, cols: number, allData: any[]): any {
     return {
 
@@ -240,13 +305,22 @@ export class Plot implements  OnInit, OnDestroy {
       }
     });
     plotData.models.forEach((model: any, modelIndex: number) => {
-      const color = colors[modelIndex % colors.length];
+      const baseColor = colors[modelIndex % colors.length];
       const isVisible = this.modelVisibility.get(model.model_id) ?? true; 
       if (model && model.features && Array.isArray(model.features)) {
         model.features.forEach((feature: any) => {
           if (feature && feature.grid && feature.pdp) {
             const featureName = feature.feature_name;
             const featureIndex = featureArray.indexOf(featureName);
+            
+            // Get color for this specific feature (gray if current point is out of range for this feature)
+            const color = this.getFeatureColor(baseColor, featureName, modelIndex, featureData, modelResponse);
+            
+            // Calculate Y-range for this feature across all models (for feature range lines)
+            // const yMin = Math.min(...feature.pdp);
+            // const yMax = Math.max(...feature.pdp);
+            // const yRange: [number, number] = [yMin, yMax];
+            
             // draw standard deviation
             if (this.showSD && feature.pdp_std && Array.isArray(feature.pdp_std)) {
               const fillArea = this.createFillArea(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData);
@@ -261,6 +335,25 @@ export class Plot implements  OnInit, OnDestroy {
                 allData.push(observedPoints);
               } 
             }
+            
+            // Draw feature range lines (min and max) from modelResponse
+            if (modelResponse && modelResponse.results && modelResponse.results[modelIndex]) {
+              const modelResult = modelResponse.results[modelIndex];
+              if (modelResult.feature_info && modelResult.feature_info.feature_ranges && modelResult.feature_info.feature_ranges[featureName]) {
+                const featureRange = modelResult.feature_info.feature_ranges[featureName];
+                const minValue = featureRange[0];
+                const maxValue = featureRange[1];
+                
+                // Create min line
+                const minLine = this.createFeatureRangeLine(featureName, minValue, 'min', featureIndex, modelIndex, color, isVisible);
+                allData.push(minLine);
+                
+                // Create max line
+                const maxLine = this.createFeatureRangeLine(featureName, maxValue, 'max', featureIndex, modelIndex, color, isVisible);
+                allData.push(maxLine);
+              }
+            }
+            
             // draw mean PDP line
             const lineData = this.createLineData(feature, color, featureIndex, modelIndex, isVisible, allData, model, featureData);
             if (lineData) {
