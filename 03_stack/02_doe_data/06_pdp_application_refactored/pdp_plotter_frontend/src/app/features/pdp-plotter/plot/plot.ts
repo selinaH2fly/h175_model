@@ -266,16 +266,36 @@ export class Plot implements  OnInit, OnDestroy {
     featureArray.forEach((featureName, index) => {
         const axisIndex = index + 1;
 
-        // X-Axis - Plotly scales automatically
-        layout[`xaxis${axisIndex}`] = {
-          title: {
-            text: featureName,
-            font: { size: 12 }
-          },
-          tickfont: { size: 10 },
-          fixedrange: true,
-          autorange: true 
-        };
+        // Get the feature range for this feature
+        const firstModel = plotData.models[0];
+        const feature = firstModel?.features?.find((f: any) => f.feature_name === featureName);
+        const grid = feature?.grid;
+
+        // X-Axis - Show first and last values, with automatic intermediate values
+        if (grid && grid.length > 1) {
+          layout[`xaxis${axisIndex}`] = {
+            title: {
+              text: featureName,
+              font: { size: 12 }
+            },
+            tickfont: { size: 10 },
+            fixedrange: true,
+            autorange: true,
+            tick0: grid[0],
+            dtick: (grid[grid.length - 1] - grid[0]) / 4, // Create ~4 intervals
+            showticklabels: true
+          };
+        } else {
+          layout[`xaxis${axisIndex}`] = {
+            title: {
+              text: featureName,
+              font: { size: 12 }
+            },
+            tickfont: { size: 10 },
+            fixedrange: true,
+            autorange: true
+          };
+        }
       
       // Y-Axis - Synchronized and adjustable
       layout[`yaxis${axisIndex}`] = {
