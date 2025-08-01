@@ -2,6 +2,7 @@ import CoolProp.CoolProp as CP
 from scipy.interpolate import griddata
 from CoolProp.HumidAirProp import HAPropsSI
 
+
 import matplotlib.pyplot as plt
 import basic_physics
 from scipy.spatial import ConvexHull
@@ -296,7 +297,34 @@ class Turbine:
     def check_condensation(self, rh):
         dew_point = HAPropsSI('DewPoint', 'T', self.temperature_out_K,
                               'P', self.pressure_out_Pa, 'R', rh)
+
         return self.temperature_out_K <= dew_point
+
+    def calculate_fluid_parameters(self, X1, m_dry_air, m_vapor, m_water, m_total):
+        """
+        Calculate fluid properties at turbine inlet.
+        Returns: s1 (entropy), h1 (enthalpy), and other inlet parameters.
+        """
+        # Gas phase properties (assuming air + water vapor mixture)
+        gas_mass = m_dry_air + m_vapor
+        h_gas = CP.PropsSI('H', 'P', self.pressure_in_Pa, 'T', self.temperature_in_K, 'Air')  # Approximate as air
+        s_gas = CP.PropsSI('S', 'P', self.pressure_in_Pa, 'T', self.temperature_in_K, 'Air')
+
+        # Liquid phase properties (if any)
+        if m_water > 0:
+            h_liquid = CP.PropsSI('H', 'P', self.pressure_in_Pa, 'Q', 0, 'Water')
+            s_liquid = CP.PropsSI('S', 'P', self.pressure_in_Pa, 'Q', 0, 'Water')
+        else:
+            h_liquid = 0
+            s_liquid = 0
+
+        # Mixture properties
+        h1 = (X1 * h_gas + (1 - X1) * h_liquid)
+        s1 = (X1 * s_gas + (1 - X1) * s_liquid)
+
+        return s1, h1
+
+
 
 turbine = Turbine(
     mass_estimator=_mass_estimator,
