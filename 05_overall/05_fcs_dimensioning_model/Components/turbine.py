@@ -299,7 +299,7 @@ class Turbine:
 
         return self.temperature_out_K <= dew_point
 
-    def calculate_condensation_rate(self, X1, m_dry_air, m_vapor, m_water, m_total):
+    def calculate_condensation_rate(self):
         """
         Calculate fluid properties at turbine inlet.
         Returns: condensation rate
@@ -322,7 +322,7 @@ class Turbine:
         total_mass_flow_dry_in = m_dot_air_dry_in + m_dot_vap_dry_in
 
         # Gas phase fraction
-        X1 = (m_dry_air + m_vapor) / m_total
+        X1 = (m_dot_air_dry_in + m_dot_vap_dry_in ) / total_mass_flow_dry_in
 
         # Entropy of dry air at inlet (s_a1)
 
@@ -345,14 +345,29 @@ class Turbine:
 
 
         # Calculate X2 (gas mass fraction at outlet) using entropy balance
-        s_gas_P2 = CP.PropsSI('S', 'P', P2, 'Q', 1, 'Water')  # Saturated vapor entropy
-        s_liquid_P2 = CP.PropsSI('S', 'P', P2, 'Q', 0, 'Water')  # Saturated liquid entropy
+        s_gas_P2 = CP.PropsSI('S', 'P', self.pressure_out_Pa , 'Q', 1, 'Water')  # Saturated vapor entropy
+        s_liquid_P2 = CP.PropsSI('S', 'P', self.pressure_out_Pa , 'Q', 0, 'Water')  # Saturated liquid entropy
 
         X2 = (s1 - s_liquid_P2) / (s_gas_P2 - s_liquid_P2)
 
         m_dot_condensation = 1 - X2
 
         return m_dot_condensation
+
+    def calculate_actual_efficiency(self):
+        """Calculate actual efficiency degradation due to condensation."""
+        alpha = 0.2
+        # Get efficiency (from map or fixed)
+        if self.turbine_map is not None:
+            efficiency = self._interpolate_efficiency()  # Single value returned
+        else:
+            efficiency = self.isentropic_efficiency
+
+        y = self.calculate_condensation_rate()
+
+        efficiency_condensation = efficiency * (1 - alpha * y)
+
+        return efficiency_condensation
 
 
 
