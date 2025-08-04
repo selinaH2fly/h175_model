@@ -32,6 +32,8 @@ from plot_specific_power_weighting import plot_spec_power_vs_weighting
 from plot_eff_weighting import plot_eff_vs_weighting
 from get_compressor_map_of_all_operating_points import plot_compressor_map_of_all_operating_points
 from plot_flex_xy import plot_flex_xy_graphs
+from nearest_neighbors_search import nearest_neighbors_search, formate_batch_run_data
+
 #%%  
 
 # Sort and prefilter and calc median of data
@@ -80,7 +82,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     # Load the CSV file into a DataFrame
     df1 = pd.read_csv(_file_path1)
     #df1 = df1.loc[df1['cell_count_(-)'] != 455]
-
+    
     # Replace missing values in the 'radiator_variant_(str)' column with the string 'None'
     df1.fillna({"radiator_variant_(str)": "None"}, inplace=True)   
 
@@ -95,7 +97,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     # Change the working directory to the directory containing the .csv file
     file_dir = os.path.dirname(_file_path1)
     os.chdir(file_dir)
-
+    
     # reduce DoE-Data to optimized parameters
     #Optimized_DoE_data_variables = data_processing.voltage_input_data_dict(DoE_data,parameters.Physical_Parameters())
     #Optimized_DoE_data_variables = pd.DataFrame(Optimized_DoE_data_variables)
@@ -117,6 +119,15 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
         print("df is empty after prefilter, skip plotting")
         return
 
+    # Perform nearest neighbors search
+    input_dict_list = formate_batch_run_data(df1, stack_model="high_temp")
+    for input_dict in input_dict_list:
+        nearest_neighbors_search(input_dict, 3, saving=True, silent=True)
+    
+    # Load nearest neighbors data
+    _file_path2 = os.path.join(file_dir, "nearest_neighbors.csv")
+    dNN = pd.read_csv(_file_path2)
+    
     # get flight level, weighting, cellcounts from csv
     fl_set              = get_unique_values(df1, 'flight_level_(100ft)')
     weighting           = get_unique_values(df1, 'weighting_(-)')

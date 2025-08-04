@@ -123,6 +123,8 @@ class VariableContainer:
     # Define the named tuple as a class attribute
     ResultModels = namedtuple('ResultModels', [
         'optimized_input', 
+        'dew_point_anode_degC',
+        'dew_point_cathode_degC',
         'optimized_cell_voltage_V', 
         'compressor_shaft_power_W',
         #'compressor_electrical_power_W',

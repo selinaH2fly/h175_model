@@ -12,7 +12,7 @@ class SimulationSetup:
         self.dir_prefix = "batch_run_75degC"
         #Simulation parameters:
         self.param_grid = {
-            "power":        [120, 130, 140, 150]*4,
+            "power":        [120, 130, 140, 150]*2,
             "cellcount":    [455],
             "modulecount":  [1],
             "flightlevel":  [120],

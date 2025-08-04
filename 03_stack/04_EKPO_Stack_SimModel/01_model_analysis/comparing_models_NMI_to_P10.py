@@ -273,7 +273,7 @@ def evaluate_pytorch_model(cell_voltage_model, doe_df):
 # 4. POST-PROCESSING / PLOTTING
 # ===========================
 
-def plot_model_comparison(results, color_by='T_Co_in', save_plot=True):
+def plot_model_comparison(results, color_by='T_Co_in', cmin=None, cmax=None, save_plot=True):
 
     sklearn_df = results['sklearn']
     pytorch_df = results['pytorch']
@@ -287,13 +287,17 @@ def plot_model_comparison(results, color_by='T_Co_in', save_plot=True):
     all_u_pytorch = pytorch_df['U_pytorch']
     all_color_vals = list(sklearn_df[color_by]) + list(pytorch_df[color_by])
     
-    color_range = [min(all_color_vals), max(all_color_vals)]
+    # Use specified cmin/cmax or calculate from data
+    if cmin is None:
+        cmin = min(all_color_vals)
+    if cmax is None:
+        cmax = max(all_color_vals)
     
     # Plot 1: Sklearn model
     sklearn_current_A = sklearn_df['j']*307
     scatter1 = ax1.scatter(sklearn_current_A, sklearn_df['U_sklearn'], 
                           c=sklearn_df[color_by], cmap='viridis',
-                          vmin=color_range[0], vmax=color_range[1],
+                          vmin=cmin, vmax=cmax,
                           alpha=0.7, s=40, edgecolors='black', linewidth=0.3,
                           label='ANN Model by EKPO')
     ax1.vlines(x=801, ymin=0,ymax=1,colors='black', alpha=1, linewidth=0.7, label="max current: 801 A")
@@ -309,7 +313,7 @@ def plot_model_comparison(results, color_by='T_Co_in', save_plot=True):
     torch_current_A = pytorch_df['j']*300
     scatter2 = ax2.scatter(torch_current_A, pytorch_df['U_pytorch'], 
                           c=pytorch_df[color_by], cmap='viridis',
-                          vmin=color_range[0], vmax=color_range[1],
+                          vmin=cmin, vmax=cmax,
                           alpha=0.7, s=40, edgecolors='black', linewidth=0.3,
                           label='PyTorch Model with P10 High Amp Data')
     ax2.vlines(x=600, ymin=0,ymax=1,colors='black', alpha=1, linewidth=0.7, label="max current: 600 A")
@@ -350,7 +354,7 @@ def plot_model_comparison(results, color_by='T_Co_in', save_plot=True):
     # Save plot
     if save_plot:
         script_dir = os.path.dirname(os.path.abspath(__file__))
-        plot_path = os.path.join(script_dir, 'model_comparison_professional.png')
+        plot_path = os.path.join(script_dir, f'{color_by}_model_comparison.png')
         plt.savefig(plot_path, dpi=300, bbox_inches='tight')
         print(f"  plot saved")
         
@@ -613,6 +617,18 @@ def main():
         "stack": (1, 1)               # Stack number (fixed for sklearn Model)
     }
     
+    # param_ranges = {
+    # "j": (0.1, 3.0),              # Current density [A/cm²]
+    # "T_Co_in": (65, 65),          # Coolant inlet temp [°C]
+    # "T_Co_out": (86, 86),         # Coolant outlet temp [°C]
+    # "T_DP_AN_in": (50, 50),       # Anode dewpoint temp [°C]
+    # "c_H2_out": (85, 85),        # H2 concentration [%]
+    # "lambda_ca": (1.6, 1.6),      # Cathode stoichiometry [-]
+    # "RH_Ca_in": (95, 95),         # Cathode RH [%]
+    # "p_ca": (2.72, 2.72),           # Cathode pressure [barA]
+    # "stack": (1, 1)               # Stack number (fixed for sklearn Model)
+    # }
+    
     n_samples = int(1e5)  # Number of samples for DOE
     doe_df = create_doe_dataset(param_ranges, n_samples=n_samples, doe_type='lhs')
     
@@ -641,11 +657,12 @@ def main():
 
     # Step 4: Generate plots if both models are available
     print("\nStep 4: Generate visuals")
-    plot_model_comparison(results, color_by='T_Co_out')
+    key = 'p_ca' 
+    #plot_model_comparison(results, color_by=key, cmin=param_ranges[key][0], cmax=param_ranges[key][1], save_plot=True)
     plot_pytorch_cell_voltage_std(pytorch_results, save_plot=False)
     plot_pytorch_cell_voltage_std_scatter(pytorch_results, save_plot=False)
-    plot_sklearn_3d(results['sklearn'], variable_param='c_H2_out', save_plot=True)
-    plot_pytorch_3d(results['pytorch'], variable_param='c_H2_out', save_plot=True)
+    #plot_sklearn_3d(results['sklearn'], variable_param='c_H2_out', save_plot=False)
+    #plot_pytorch_3d(results['pytorch'], variable_param='c_H2_out', save_plot=False)
     
     return results
 

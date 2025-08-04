@@ -80,7 +80,9 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
             'recirculation_pump_power_(kW)',
             'coolant_pump_power_(kW)',
             'stack_power_(kW)',
-
+            'dew_point_anode_degC',
+            'dew_point_cathode_degC',
+            
             'compressor_corrected_airflow_(g_s)',
             'compressor_pressure_ratio_(-)',
             'compressor_pressure_out_(bara)',
@@ -134,33 +136,61 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
             f'{results.cell_voltage_V:.4f}', 
             f'{results.system_net_power_W / 1000:.2f}',
             f'{results.module_net_power_W / 1000:.2f}',
-            f'{results.radiator_drag_power_W / 1000:.2f}', 
+            f'{results.radiator_drag_power_W / 1000:.2f}',
+            
             f'{results.compressor_shaft_power_W / 1000:.2f}',
             #f'{results.compressor_electrical_power_W / 1000:.2f}',
             f'{results.turbine_shaft_power_W / 1000:.2f}',
             #f'{results.turbine_electrical_power_W / 1000:.2f}', 
             f'{results.compressor_single_assembly_shaft_power_W / 1000:.2f}', 
             f'{results.compressor_single_assembly_electrical_power_W / 1000:.2f}', 
-            f'{results.compressor_total_assemblies_electrical_power_W / 1000:.2f}', 
+            f'{results.compressor_total_assemblies_electrical_power_W / 1000:.2f}',
+            
             f'{results.reci_pump_power_W / 1000:.2f}',
-            f'{results.coolant_pump_power_W / 1000:.2f}', f'{results.stack_power_W / 1000:.2f}',
-            f'{results.compressor_cor_mass_flow_g_s:.2f}', f'{results.compressor_pressure_ratio:.2f}',
-            f'{results.compressor_pressure_out_bara:.2f}', f'{results.cathode_airflow_g_s:.2f}',
+            f'{results.coolant_pump_power_W / 1000:.2f}', 
+            f'{results.stack_power_W / 1000:.2f}',
+            f'{results.dew_point_anode_degC:.2f}',
+            f'{results.dew_point_cathode_degC:.2f}',
+            
+            f'{results.compressor_cor_mass_flow_g_s:.2f}', 
+            f'{results.compressor_pressure_ratio:.2f}',
+            f'{results.compressor_pressure_out_bara:.2f}', 
+            f'{results.cathode_airflow_g_s:.2f}',
+            
             f'{results.anode_flow_g_s:.2f}',
             f'{results.compressor_torque_Nm:.4f}',
             f'{results.compressor_RPM:.2f}',
             f'{results.stack_out_pressure_bara:.2f}',
-            f'{results.stack_heat_flux_W / 1000:.2f}', f'{results.intercooler_heat_flux_W / 1000:.2f}',
+            
+            f'{results.stack_heat_flux_W / 1000:.2f}', 
+            f'{results.intercooler_heat_flux_W / 1000:.2f}',
             f'{results.recuperator_heat_flux_W / 1000:.2f}',
-            f'{results.evaporator_heat_flux_W / 1000:.2f}', f'{results.radiator_heat_flux_W / 1000:.2f}', 
-            f'{results.system_mass_kg:.2f}',  f'{results.module_mass_kg:.2f}',
+            f'{results.evaporator_heat_flux_W / 1000:.2f}', 
+            f'{results.radiator_heat_flux_W / 1000:.2f}', 
+            
+            f'{results.system_mass_kg:.2f}',  
+            f'{results.module_mass_kg:.2f}',
             f'{results.fixed_mass:.2f}', #f'{results.power_dependent_mass:.2f}',
-            f'{results.cellcount_dependent_mass:.2f}',f'{results.H2_dependend_mass:.2f}', f'{results.system_efficiency}',
-            f"{results.cathode_pressure_drop_bar:.4f}",f"{results.anode_pressure_drop_bar:.4f}", f"{results.thermal_pressure_drop_bar:.4f}",
+            f'{results.cellcount_dependent_mass:.2f}',
+            f'{results.H2_dependend_mass:.2f}', 
+            
+            f'{results.system_efficiency}',
+            
+            f"{results.cathode_pressure_drop_bar:.4f}",
+            f"{results.anode_pressure_drop_bar:.4f}", 
+            f"{results.thermal_pressure_drop_bar:.4f}",
             f'{results.system_specific_power_kW_kg:.2f}',
-            f'{results.ambient_pressure_Pa:.2f}', f'{results.ambient_temperature_K:.2f}',
-            f'{consider_turbine}',f'{consider_recup}', f'{radiator_variant}', f'{end_of_life}', 
-            f'{multiobjective_weighting}', f'{results.runtime_s:.0f}'  
+            
+            f'{results.ambient_pressure_Pa:.2f}', 
+            f'{results.ambient_temperature_K:.2f}',
+            
+            f'{consider_turbine}',
+            f'{consider_recup}', 
+            f'{radiator_variant}', 
+            f'{end_of_life}', 
+            
+            f'{multiobjective_weighting}', 
+            f'{results.runtime_s:.0f}'  
         ])
         
         # Write the data row to the CSV
