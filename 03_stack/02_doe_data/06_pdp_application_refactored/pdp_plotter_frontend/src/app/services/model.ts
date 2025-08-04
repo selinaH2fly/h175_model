@@ -6,7 +6,7 @@ import { Observable } from 'rxjs';
   providedIn: 'root'
 })
 export class Model {
-  //private apiUrl = 'http://localhost:8000/api/v1/models';  // Use relative URL to go through Nginx proxy
+//  private apiUrl = 'http://localhost:8000/api/v1/models';  // Use relative URL to go through Nginx proxy
   private apiUrl = '/api/v1/models';
   constructor(private http: HttpClient) {}
 

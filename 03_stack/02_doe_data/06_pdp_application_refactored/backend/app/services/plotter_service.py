@@ -65,9 +65,10 @@ class PlotterService:
             array[index] = (value - normalization_mean.numpy()) / normalization_std.numpy()
         return array
     
-    def denormalize_preds(self, predictions, mean, std): 
-        predictions_denormalized = predictions * std.numpy() + mean.numpy()
-        return predictions_denormalized
+    def denormalize_preds(self, predictions, mean, std, sd=False): 
+        return predictions * std.numpy() + (0 if sd else mean.numpy())
+
+
     def _predict(self, model, merged_array, feature_index):
         merged_array_normalized = self.normalize_tensor(merged_array, model.input_data_mean, model.input_data_std)
         merged_tensor = torch.tensor(merged_array_normalized, dtype=torch.float)
@@ -79,7 +80,7 @@ class PlotterService:
             predictions_sd = model.likelihood(model_output).stddev.numpy()
 
         predictions_mean = self.denormalize_preds(predictions_mean, model.target_data_mean, model.target_data_std)
-        predictions_sd = self.denormalize_preds(predictions_sd, model.target_data_mean, model.target_data_std)
+        predictions_sd = self.denormalize_preds(predictions_sd, model.target_data_mean, model.target_data_std, True)
         
         # Get training data for the current feature only
         train_x_full = self.denormalize_preds(model.model.train_inputs[0].numpy(), model.input_data_mean, model.input_data_std)
