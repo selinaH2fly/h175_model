@@ -310,39 +310,49 @@ class Turbine:
         partial_pressure_vapor_Pa = basic_physics.calculate_partial_vapor_pressure(self.temperature_in_K, dry_air_rh_in)
 
         #  Calculate specific humidity (Y)
-        specific_humidity_Y = 0.622 * partial_pressure_vapor_Pa / (self.pressure_in_Pa  - partial_pressure_vapor_Pa)
+        specific_humidity_Y_inlet = 0.622 * partial_pressure_vapor_Pa / (self.pressure_in_Pa  - partial_pressure_vapor_Pa)
 
-        # Calculate vapor mass flow rate (in g/s)
-        m_dot_vap_dry_in = (specific_humidity_Y / (1 + specific_humidity_Y)) * self.air_mass_flow_kg_s
+        # Calculate vapor mass flow rate (in kg/s)
+        m_dot_vap_dry_in = (specific_humidity_Y_inlet / (1 + specific_humidity_Y_inlet)) * self.air_mass_flow_kg_s
 
-        #  Calculate dry air mass flow rate (in g/s)
+        #  Calculate dry air mass flow rate (in kg/s)
         m_dot_air_dry_in = self.air_mass_flow_kg_s - m_dot_vap_dry_in
 
         # Calculate total dry inlet mass flow
         total_mass_flow_dry_in = m_dot_air_dry_in + m_dot_vap_dry_in
 
         # Gas phase fraction
-        x1 = (m_dry_air + m_vapor) / m_total
+        X1 = (m_dry_air + m_vapor) / m_total
+
+        # Entropy of dry air at inlet (s_a1)
+
+        s_a1 = CP.PropsSI('S', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa - partial_pressure_vapor_Pa, 'Air')
+
+        # Entropy of water vapor at inlet (s_v1)
+        s_v1 = CP.PropsSI('S', 'T', self.temperature_in_K, 'P', partial_pressure_vapor_Pa, 'Water')
+
+        # Total entropy at inlet (per kg dry air)
+        #s1 = (s_a1 + specific_humidity_Y_inlet  * s_v1) / (1 + specific_humidity_Y_inlet )  # Specific entropy per total mass
+
+        s1 = s_a1 + specific_humidity_Y_inlet * s_v1
+
 
         h_gas = CP.PropsSI('H', 'P', self.pressure_in_Pa, 'T', self.temperature_in_K, 'Air')  # Approximate as air
         s_gas = CP.PropsSI('S', 'P', self.pressure_in_Pa, 'T', self.temperature_in_K, 'Air')
 
         # Liquid phase properties (if any)
-        if m_water > 0:
-            h_liquid = CP.PropsSI('H', 'P', self.pressure_in_Pa, 'Q', 0, 'Water')
-            s_liquid = CP.PropsSI('S', 'P', self.pressure_in_Pa, 'Q', 0, 'Water')
-        else:
-            h_liquid = 0
-            s_liquid = 0
+        s_liquid = CP.PropsSI('S', 'P', self.pressure_in_Pa, 'Q', 0, 'Water')
 
-        # Mixture properties
-        h1 = (X1 * h_gas + (1 - X1) * h_liquid)
-        s1 = (X1 * s_gas + (1 - X1) * s_liquid)
 
-        x2 = (s1 - s_liquid_P2) / (s_gas_P2 - s_liquid_P2)
-        y = 1 - x2
+        # Calculate X2 (gas mass fraction at outlet) using entropy balance
+        s_gas_P2 = CP.PropsSI('S', 'P', P2, 'Q', 1, 'Water')  # Saturated vapor entropy
+        s_liquid_P2 = CP.PropsSI('S', 'P', P2, 'Q', 0, 'Water')  # Saturated liquid entropy
 
-        return y
+        X2 = (s1 - s_liquid_P2) / (s_gas_P2 - s_liquid_P2)
+
+        m_dot_condensation = 1 - X2
+
+        return m_dot_condensation
 
 
 
