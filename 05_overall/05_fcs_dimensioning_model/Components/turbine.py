@@ -1,8 +1,7 @@
 import CoolProp.CoolProp as CP
 from scipy.interpolate import griddata
 from CoolProp.HumidAirProp import HAPropsSI
-
-
+import basic_physics
 import matplotlib.pyplot as plt
 import basic_physics
 from scipy.spatial import ConvexHull
@@ -303,11 +302,28 @@ class Turbine:
     def calculate_condensation_rate(self, X1, m_dry_air, m_vapor, m_water, m_total):
         """
         Calculate fluid properties at turbine inlet.
-        Returns: s1 (entropy), h1 (enthalpy) and other inlet parameters.
+        Returns: condensation rate
         """
+        # Calculate partial vapor pressure (in Pa)
+        dry_air_rh_in = 0.99  #todo: use a parameter rather thand hard code value
 
-        # Gas phase properties (assuming air + water vapor mixture)
-        gas_mass = m_dry_air + m_vapor
+        partial_pressure_vapor_Pa = basic_physics.calculate_partial_vapor_pressure(self.temperature_in_K, dry_air_rh_in)
+
+        #  Calculate specific humidity (Y)
+        specific_humidity_Y = 0.622 * partial_pressure_vapor_Pa / (self.pressure_in_Pa  - partial_pressure_vapor_Pa)
+
+        # Calculate vapor mass flow rate (in g/s)
+        m_dot_vap_dry_in = (specific_humidity_Y / (1 + specific_humidity_Y)) * self.air_mass_flow_kg_s
+
+        #  Calculate dry air mass flow rate (in g/s)
+        m_dot_air_dry_in = self.air_mass_flow_kg_s - m_dot_vap_dry_in
+
+        # Calculate total dry inlet mass flow
+        total_mass_flow_dry_in = m_dot_air_dry_in + m_dot_vap_dry_in
+
+        # Gas phase fraction
+        x1 = (m_dry_air + m_vapor) / m_total
+
         h_gas = CP.PropsSI('H', 'P', self.pressure_in_Pa, 'T', self.temperature_in_K, 'Air')  # Approximate as air
         s_gas = CP.PropsSI('S', 'P', self.pressure_in_Pa, 'T', self.temperature_in_K, 'Air')
 
@@ -323,7 +339,10 @@ class Turbine:
         h1 = (X1 * h_gas + (1 - X1) * h_liquid)
         s1 = (X1 * s_gas + (1 - X1) * s_liquid)
 
-        return s1, h1
+        x2 = (s1 - s_liquid_P2) / (s_gas_P2 - s_liquid_P2)
+        y = 1 - x2
+
+        return y
 
 
 
