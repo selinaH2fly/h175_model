@@ -120,9 +120,9 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
         return
 
     # Perform nearest neighbors search
-    input_dict_list = formate_batch_run_data(df1, stack_model="high_temp")
-    for input_dict in input_dict_list:
-        nearest_neighbors_search(input_dict, 3, saving=True, silent=True)
+    #input_dict_list = formate_batch_run_data(df1, stack_model="high_temp")
+    #for input_dict in input_dict_list:
+    #    nearest_neighbors_search(input_dict, 3, saving=True, silent=True)
     
     # Load nearest neighbors data
     _file_path2 = os.path.join(file_dir, "nearest_neighbors.csv")
@@ -510,7 +510,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_105degC_consolidated_1\batch_run_105degC_optimized_parameters.csv"
+    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\likelihood_consolidated_1"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
