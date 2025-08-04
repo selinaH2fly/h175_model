@@ -300,11 +300,12 @@ class Turbine:
 
         return self.temperature_out_K <= dew_point
 
-    def calculate_fluid_parameters(self, X1, m_dry_air, m_vapor, m_water, m_total):
+    def calculate_condensation_rate(self, X1, m_dry_air, m_vapor, m_water, m_total):
         """
         Calculate fluid properties at turbine inlet.
-        Returns: s1 (entropy), h1 (enthalpy), and other inlet parameters.
+        Returns: s1 (entropy), h1 (enthalpy) and other inlet parameters.
         """
+
         # Gas phase properties (assuming air + water vapor mixture)
         gas_mass = m_dry_air + m_vapor
         h_gas = CP.PropsSI('H', 'P', self.pressure_in_Pa, 'T', self.temperature_in_K, 'Air')  # Approximate as air
