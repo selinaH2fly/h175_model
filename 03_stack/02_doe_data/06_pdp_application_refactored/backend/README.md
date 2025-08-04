@@ -1,153 +1,145 @@
-# FastAPI Backend - PDP Model Comparison Tool
+# PDP Application Backend
 
-## Übersicht
+This is the backend service for the Partial Dependence Plot (PDP) application, built with FastAPI. The backend provides REST API endpoints for loading machine learning models (specifically Gaussian Process Regression models) and generating partial dependence plots for feature analysis.
 
-Diese FastAPI-Anwendung stellt ein Backend für den Vergleich von Partial Dependence Plots (PDP) zwischen mehreren ML-Modellen bereit.
+## Architecture Overview
 
-## Projektstruktur
+The backend follows a clean architecture pattern with separation of concerns:
 
 ```
 backend/
 ├── app/
-│   ├── __init__.py
-│   ├── api/
-│   │   ├── __init__.py
-│   │   └── endpoints/
-│   │       ├── __init__.py
-│   │       ├── models.py      # Model management endpoints
-│   │       └── pdp.py         # PDP calculation endpoints
-│   ├── cache/
-│   │   ├── __init__.py
-│   │   └── cache_manager.py   # Caching system
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── config.py          # Application configuration
-│   │   └── exceptions.py      # Custom exceptions
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── database.py        # Data models and registry
-│   ├── schemas/
-│   │   └── __init__.py        # Pydantic schemas
-│   ├── services/
-│   │   ├── __init__.py
-│   │   ├── model_service.py   # Model management logic
-│   │   └── pdp_service.py     # PDP calculation logic
-│   └── utils/
-│       ├── __init__.py
-│       └── helpers.py         # Utility functions
-├── tests/
-│   ├── __init__.py
-│   └── conftest.py           # Test configuration
-├── main.py                   # FastAPI application entry point
-├── requirements.txt          # Python dependencies
-├── .env.example             # Environment variables template
-└── README.md               # This file
+│   ├── main.py              # FastAPI application entry point
+│   ├── api/                 # API layer - REST endpoints
+│   └── services/            # Business logic layer
+├── tests/                   # Unit tests
+├── Dockerfile              # Container configuration
+├── requirements.txt        # Python dependencies
+└── .dockerignore           # Docker build exclusions
 ```
 
-## Features
+## API Directory (`app/api/`)
 
-### Model Management
-- Model Upload (`.pkl`, `.joblib`, `.pt`, `.pth`)
-- Model Validation und Metadata Extraction
-- Model Listing und Information
-- Model Deletion
+The API directory contains the REST API endpoints organized by version and functionality:
 
-### PDP Calculations
-- Single Model PDP Calculation
-- Multi-Model PDP Comparison
-- Feature Range Analysis
-- Configurable Grid Resolution
-- Background Task Processing
+### `api/v1/models.py`
+Handles all model-related operations:
+- **GET `/api/v1/models/available`** - Lists all available model files from the trained models directory
+- **POST `/api/v1/models/load`** - Loads a single model into memory and returns feature information
+- **POST `/api/v1/models/load-multiple`** - Loads multiple models at once with compatibility validation
+- **GET `/api/v1/models/loaded`** - Returns all currently loaded models
+- **GET `/api/v1/models/features/{model_id}`** - Returns feature information for a specific model
+- **POST `/api/v1/models/validate-compatibility`** - Checks if selected models have compatible features
+- **DELETE `/api/v1/models/unload`** - Unloads specified models from memory
 
-### Caching System
-- In-Memory Caching mit TTL
-- Cache Statistics
-- Manual Cache Management
-- Performance Optimization
+Key features:
+- Automatic feature extraction from model files without full loading
+- Model compatibility validation based on feature names
+- Memory management with model loading/unloading
+- Comprehensive error handling and logging
 
-### API Endpoints
+### `api/v1/plotter.py`
+Handles plot generation requests:
+- **POST `/api/v1/plotter/features`** - Processes feature data and generates partial dependence plot data
 
-#### Models (`/api/v1/models`)
-- `POST /upload` - Model hochladen
-- `GET /` - Alle Models auflisten
-- `GET /{model_id}` - Model Information
-- `DELETE /{model_id}` - Model löschen
-- `GET /{model_id}/features` - Feature Information
-- `GET /{model_id}/validate` - Model validieren
+Takes feature values and ranges as input and returns plot data including:
+- Grid points for x-axis
+- Partial dependence predictions
+- Training data points
+- Prediction uncertainties (standard deviations)
 
-#### PDP (`/api/v1/pdp`)
-- `POST /calculate` - PDP für ein Model berechnen
-- `POST /compare` - PDP für mehrere Models vergleichen
-- `GET /features/{model_id}` - Feature Ranges
-- `POST /batch-calculate` - Batch PDP Calculation
-- `GET /cache/stats` - Cache Statistiken
-- `DELETE /cache/clear` - Cache leeren
+## Services Directory (`app/services/`)
 
-## Installation und Setup
+The services directory contains the business logic and core functionality:
 
-### 1. Python Environment
+### `model_service.py`
+Core service for model management:
 
-```bash
-# Erstelle virtual environment
-python -m venv venv
+**Key Responsibilities:**
+- **Model Discovery**: Recursively scans for `.pth` and `.pkl` files in the trained models directory
+- **Model Loading**: Uses the GPR (Gaussian Process Regression) framework to load PyTorch-based models
+- **Feature Extraction**: Extracts feature names, target names, and normalization parameters from model files
+- **Compatibility Validation**: Ensures loaded models have matching feature sets for joint analysis
+- **Memory Management**: Tracks loaded models and provides unloading capabilities
+- **Path Resolution**: Supports both containerized deployment (via `MODELS_DIRECTORY` env var) and local development
 
-# Aktiviere environment (Windows)
-venv\Scripts\activate
+**Key Methods:**
+- `get_available_models()`: Returns model files with metadata and feature information
+- `load_selected_model()`: Loads a GPR model using the custom GPR framework
+- `validate_model_compatibility()`: Checks feature compatibility across multiple models
+- `get_model_features()`: Calculates feature ranges from denormalized training data
+- `_calculate_joint_feature_ranges()`: Computes overlapping ranges for multiple models
 
-# Aktiviere environment (Linux/Mac)
-source venv/bin/activate
-```
+### `plotter_service.py`
+Service for generating partial dependence plot data:
 
-### 2. Dependencies installieren
+**Key Responsibilities:**
+- **Grid Generation**: Creates uniform grids across feature ranges for PDP calculation
+- **Prediction Generation**: Uses loaded GPR models to predict across feature grids
+- **Data Normalization**: Handles input normalization and output denormalization
+- **Training Data Extraction**: Provides training data points for overlay on plots
+- **Uncertainty Quantification**: Calculates prediction standard deviations
 
-```bash
-pip install -r requirements.txt
-```
+**Key Methods:**
+- `calculate_plot()`: Main orchestrator that generates plot data for all loaded models
+- `get_grid_and_pdp()`: Generates grids and partial dependence predictions
+- `_create_grid()`: Creates linear grids across feature ranges
+- `_predict()`: Makes normalized predictions using GPR models
+- `normalize_tensor()` / `denormalize_preds()`: Handle data transformations
 
-### 3. Environment Variables
+## Dockerfile
 
-```bash
-# Kopiere .env.example zu .env
-cp .env.example .env
+The Dockerfile configures a production-ready container for the backend service:
 
-# Bearbeite .env nach Bedarf
-```
+**What it does:**
 
-### 4. Shared Module Setup
+1. **Base Image**: Uses `python:3.11-slim` for a lightweight Python environment
 
-Stelle sicher, dass der Pfad zu `05_p10_doe_gaussian_regression` in der `.env` Datei korrekt gesetzt ist:
+2. **Environment Setup**:
+   - Sets Python environment variables for optimal container behavior
+   - Configures `PYTHONPATH` to include GPR modules
+   - Sets `MODELS_DIRECTORY` for model file location in container
 
-```bash
-SHARED_MODULE_PATH=../../05_p10_doe_gaussian_regression
-```
+3. **System Dependencies**: Installs essential build tools (gcc, g++) for compiling Python packages
 
-### 5. Application starten
+4. **Python Dependencies**: Installs all required packages from `requirements.txt` including:
+   - FastAPI and Uvicorn for the web framework
+   - PyTorch and GPyTorch for machine learning
+   - NumPy, SciPy, Pandas for data processing
 
-```bash
-# Development server
-python main.py
+5. **Application Setup**:
+   - Creates a non-root user for security
+   - Copies application code to `/code/app`
+   - Copies trained models to `/code/models`
+   - Copies GPR modules to `/code/gpr`
 
-# Oder mit uvicorn
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
+6. **Security**: Runs the application as a non-root user
 
-## API Dokumentation
+7. **Service Configuration**: 
+   - Exposes port 8000
+   - Starts Uvicorn server with proper proxy headers for load balancer compatibility
 
-Sobald die Anwendung läuft, ist die API-Dokumentation verfügbar unter:
+**Key Features:**
+- Multi-stage approach with dependency caching
+- Security-focused with non-root user
+- Production-ready with proper environment variables
+- Includes all necessary ML dependencies and model files
 
-- **Swagger UI**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
+## Dependencies
 
-## Konfiguration
+### Core Framework
+- **FastAPI**: Modern web framework for building APIs
+- **Uvicorn**: ASGI server for running FastAPI applications
 
-### Environment Variables
+### Machine Learning
+- **PyTorch**: Deep learning framework for model loading
+- **GPyTorch**: Gaussian Process library for probabilistic modeling
+- **NumPy/SciPy**: Numerical computing libraries
 
-| Variable | Default | Beschreibung |
-|----------|---------|-------------|
-| `HOST` | 0.0.0.0 | Server Host |
-| `PORT` | 8000 | Server Port |
-| `DEBUG` | True | Debug Mode |
-| `MAX_FILE_SIZE` | 52428800 | Max Upload Größe (50MB) |
-| `MAX_MODELS` | 20 | Maximum Anzahl Models |
-| `CACHE_TTL` | 3600 | Cache TTL in Sekunden |
-| `DEFAULT_GRID_RESOLUTION` | 50 | Standard Grid Resolution |
+### Data Processing
+- **Pandas**: Data manipulation and analysis
+- **Joblib**: For model serialization/deserialization
+
+## Usage
+
+The backend is designed to work with Gaussian Process Regression models trained using the custom GPR framework located in the `05_p10_doe_gaussian_regression` directory. It provides a RESTful API for loading these models and generating partial dependence plots for interpretable machine learning analysis.
