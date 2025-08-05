@@ -449,6 +449,10 @@ class AirFilterParameters:
             "mass_flow_lpm": np.array([4.256,5.05,5.5,6.06,6.58,7.04,7.55,8.003,8.5,8.94,9.36,9.93,10.41,10.9,11.41,11.89,12.489]),  # Example values
 
         }
+        self.Hengst= {
+            "pressure_loss_pa": np.array([0, 56, 114, 180, 252, 332, 422]),
+            "mass_flow_lpm": np.array([0, 1.57, 3.139, 4.709, 6.278, 7.848, 9.418]),
+
 
         # Set initial configuration
         self.set_filter_type(filter_type)
