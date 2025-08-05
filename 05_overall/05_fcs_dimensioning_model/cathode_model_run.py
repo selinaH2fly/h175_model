@@ -438,21 +438,24 @@ class AirFilterParameters:
         self.dry_air_rh_in = 0.3
 
         # Filter configurations (directly defined)
-        self.FCF_0530N= {
+        self.FCF_0530N = {
             "pressure_loss_pa": np.array([84.5, 99.46, 115.57, 128.34, 148.66, 169, 176.47, 191.44]),
             "mass_flow_lpm": np.array([0.54, 0.71, 0.89, 1.0, 1.22, 1.39, 1.5, 1.64]),
-
         }
 
         self.FCF_0630N = {
-            "pressure_loss_pa": np.array([133.57,171.7,203.5,222.6,245.9,269.26,290.5,313.78,343.46,364,66,385.66,411.307,426.148,451.6,479.15,504.59,519.435]),  # Example values
-            "mass_flow_lpm": np.array([4.256,5.05,5.5,6.06,6.58,7.04,7.55,8.003,8.5,8.94,9.36,9.93,10.41,10.9,11.41,11.89,12.489]),  # Example values
-
+            "pressure_loss_pa": np.array(
+                [133.57, 171.7, 203.5, 222.6, 245.9, 269.26, 290.5, 313.78, 343.46, 364.66, 385.66, 411.307, 426.148,
+                 451.6, 479.15, 504.59, 519.435]),
+            "mass_flow_lpm": np.array(
+                [4.256, 5.05, 5.5, 6.06, 6.58, 7.04, 7.55, 8.003, 8.5, 8.94, 9.36, 9.93, 10.41, 10.9, 11.41, 11.89,
+                 12.489]),
         }
-        self.Hengst= {
+
+        self.Hengst = {
             "pressure_loss_pa": np.array([0, 56, 114, 180, 252, 332, 422]),
             "mass_flow_lpm": np.array([0, 1.57, 3.139, 4.709, 6.278, 7.848, 9.418]),
-
+        }
 
         # Set initial configuration
         self.set_filter_type(filter_type)
@@ -463,8 +466,11 @@ class AirFilterParameters:
             self.current_config = self.FCF_0530N
         elif filter_type == "FCF_0630N":
             self.current_config = self.FCF_0630N
+        elif filter_type == "Hengst":
+            self.current_config = self.Hengst
         else:
-            raise ValueError(f"Unknown filter type: {filter_type}. Available: ['airfilter_small', 'airfilter_large']")
+            available_filters = ["FCF_0530N", "FCF_0630N", "Hengst"]
+            raise ValueError(f"Unknown filter type: {filter_type}. Available: {available_filters}")
 
         # Set direct access attributes
         self.pressure_loss_map_pa = self.current_config["pressure_loss_pa"]
