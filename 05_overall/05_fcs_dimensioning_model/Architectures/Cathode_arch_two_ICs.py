@@ -342,9 +342,10 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     intercooler_air_liquid.mechanical_power = intercooler_air_liquid.calculate_mechanical_power(temperature_K=intercooler_air_liquid.primary_Temperature_in_K, pressure_Pa=intercooler_air_liquid.primary_pressure_in_Pa, side="hot")
 
-    intercooler_air_liquid.RH = basic_physics.calculate_relative_humidity(intercooler_air_liquid.primary_Temperature_out_K,
+    intercooler_air_liquid.RH = (basic_physics.
+                                 calculate_relative_humidity(intercooler_air_liquid.primary_Temperature_out_K,
                                                             intercooler_air_liquid.primary_pressure_out_Pa,
-                                                            compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
+                                                            compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s))
 
     # Instantiate the air filter with an initial guess for pressure_out_Pa
     air_filter = FuelCellAirFilter(
@@ -657,7 +658,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     valve_VC320.pressure_drop_pa =valve_VC320.get_pressure_drop()
     valve_VC320.opening = valve_VC320.get_valve_opening_from_map()
 
-
+    humidifier.dry_air_temperature_out_K = humidifier.calculate_dry_out_temp(humidifier.dry_air_mass_flow_kg_s, valve_VC320.total_air_mass_flow_kg_s ,inputs.temperatures_K[current_idx]["TTC7"])
 
     # Instantiate the valve VC520
 
@@ -826,9 +827,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         "Humidifier  Air Inlet Dry Mass Flow (g/s)": f"{humidifier.m_dot_air_dry_in * 1000:.2f}",
         "Humidifier  Vapor Inlet Dry Mass Flow (g/s)": f"{humidifier.m_dot_vap_dry_in * 1000:.2f}",
 
+        "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_dry_out * 1000:.2f}",
         "Humidifier  Dry Air Outlet Mass Flow (g/s)": f"{humidifier.m_dot_air_dry_in * 1000:.2f}",
         "Humidifier  Vapor Outlet Mass Flow (g/s)": f"{humidifier.m_dot_vap_dry_out * 1000:.2f}",
-        "Humidifier Total Dry Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_dry_out* 1000:.2f}",
+
+        "Humidifier  Dry Air Outlet Temperature": f"{humidifier.dry_air_temperature_out_K- 273.15:.2f} °C",
 
         "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
         "Humidifier Efficiency (%)": f"{humidifier.efficiency * 100:.2f}",
@@ -909,7 +912,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "HTEkpo_FL120_.xlsx"
+    output_file = "HTEkpo_5aug_.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
