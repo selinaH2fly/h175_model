@@ -19,7 +19,7 @@ import argparse
 import parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale
-from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, load_455_cell_DOE_data, preprocess_data
+from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, load_455_cell_DOE_data, preprocess_data, load_EKPO_ANN_DOE_data
 from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance#, create_prediction_performance_video
 from partial_dependence_analysis import plot_partial_dependence
 
@@ -45,6 +45,8 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         pd_dataframe, _ = load_high_temp_doe_data()
     elif data == '455_cells':
         pd_dataframe = load_455_cell_DOE_data()
+    elif data == 'EKPO_ANN':
+        pd_dataframe = load_EKPO_ANN_DOE_data()
     else:
         raise ValueError('Invalid data selection!')
     
@@ -181,8 +183,8 @@ if __name__ == '__main__':
     parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
     parser.add_argument("-c", "--cutoff", type=float, help="Datapoints below cutoff current are removed from training data", default=20.0)
     parser.add_argument("-m", "--model", type=str, help="Load a pretrained GPR model", default=None)
-    parser.add_argument("--data", type=str, choices=["high_amp","high_temp","455_cells"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="high_amp")
-    parser.add_argument("-k", "--kernel", type=str, choices=["rbf_simple", "rbf_multilenscale"], help="Select the kernel type", default="rbf_multilenscale")
+    parser.add_argument("--data", type=str, choices=["high_amp","high_temp","455_cells","EKPO_ANN"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="EKPO_ANN")
+    parser.add_argument("-k", "--kernel", type=str, choices=["rbf_simple", "rbf_multilenscale"], help="Select the kernel type", default="rbf_simple")
 
     args = parser.parse_args()
 
@@ -191,5 +193,5 @@ if __name__ == '__main__':
 
 
     ## load model to test if target works:
-    model = load_gpr_model('33_experiment_gpr_doe_model_high_amp/gpr_model_cell_voltage_high_amp.pth')
-    print(f"Model target: {model.target}")
+    #model = load_gpr_model('33_experiment_gpdr_doe_model_high_amp/gpr_model_cell_voltage_high_amp.pth')
+    #print(f"Model target: {model.target}")
