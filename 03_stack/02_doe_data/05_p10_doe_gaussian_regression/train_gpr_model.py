@@ -188,8 +188,3 @@ if __name__ == '__main__':
 
     # Call the train_gpr_model function                        
     train_gpr_model(args.target, args.cutoff, args.model, args.data, args.kernel)
-
-
-    ## load model to test if target works:
-    model = load_gpr_model('33_experiment_gpr_doe_model_high_amp/gpr_model_cell_voltage_high_amp.pth')
-    print(f"Model target: {model.target}")
