@@ -17,7 +17,7 @@ import argparse
 
 # Import custom classes and functions
 import parameters
-from file_handling import create_experiment_folder
+from file_handling import create_experiment_folder, load_gpr_model
 from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale
 from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, load_455_cell_DOE_data, preprocess_data
 from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance#, create_prediction_performance_video
@@ -132,7 +132,8 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         'feature_names': feature_names,
         'train_input_tensor': train_input_tensor,
         'train_target_tensor': train_target_tensor,
-        'model_type': kernel                            
+        'model_type': kernel, 
+        'target': target                    
     }
 
     torch.save(model_dict, f'gpr_model_{target}_{data}.pth')   
@@ -187,3 +188,8 @@ if __name__ == '__main__':
 
     # Call the train_gpr_model function                        
     train_gpr_model(args.target, args.cutoff, args.model, args.data, args.kernel)
+
+
+    ## load model to test if target works:
+    model = load_gpr_model('33_experiment_gpr_doe_model_high_amp/gpr_model_cell_voltage_high_amp.pth')
+    print(f"Model target: {model.target}")
