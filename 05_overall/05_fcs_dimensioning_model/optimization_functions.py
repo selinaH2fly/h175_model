@@ -146,13 +146,15 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # %% Cell Voltage Model
 
-        # Evaluate the cell voltage model
+        # Evaluate the cell voltage model using likelihood
         x_tensor = torch.tensor(cell_voltage_features, dtype=torch.float).unsqueeze(0)
 
         cell_voltage_model.model.eval()
+        cell_voltage_model.likelihood.eval()
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            cell_voltage = cell_voltage_model.model(x_tensor).mean.item()
-            cell_voltage_std = cell_voltage_model.model(x_tensor).stddev.item()
+            output = cell_voltage_model.likelihood(cell_voltage_model.model(x_tensor))
+            cell_voltage = output.mean.item()
+            cell_voltage_std = output.stddev.item()
             
         # Denormalize
         optimized_input = _params_GPR.denormalize_features(cell_voltage_features, cell_voltage_model)
