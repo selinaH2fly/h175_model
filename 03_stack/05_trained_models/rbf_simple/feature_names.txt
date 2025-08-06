@@ -1,0 +1,10 @@
+current_A
+h2_concentration_perc
+stoich_anode_
+stoich_cathode_
+pressure_anode_in_bara
+pressure_cathode_in_bara
+dew_point_anode_degC
+dew_point_cathode_degC
+temp_coolant_inlet_degC
+temp_coolant_outlet_degC

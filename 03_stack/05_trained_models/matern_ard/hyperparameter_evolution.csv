@@ -1,0 +1,2 @@
+iteration,outputscale,noise,lengthscale_current_A,lengthscale_h2_concentration_perc,lengthscale_stoich_anode_,lengthscale_stoich_cathode_,lengthscale_pressure_anode_in_bara,lengthscale_pressure_cathode_in_bara,lengthscale_dew_point_anode_degC,lengthscale_dew_point_cathode_degC,lengthscale_temp_coolant_inlet_degC,lengthscale_temp_coolant_outlet_degC
+10000,28.722620010375977,0.006085955537855625,8.323126,98.87958,99.8475,10.595735,27.579433,6.4750395,99.917305,13.745226,21.543161,12.289878
