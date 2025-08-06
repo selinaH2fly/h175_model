@@ -3,7 +3,7 @@ import shutil
 
 import torch
 import gpytorch
-from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, GPRModelContainer
+from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, ExactGPModel_RBF_ARD, ExactGPModel_Matern_ARD, GPRModelContainer
 
 # Create and browse to folder for storing experiment results
 def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp'):
@@ -75,6 +75,10 @@ def load_gpr_model(file_path):
         model = ExactGPModel_RBF(train_input_tensor, train_target_tensor, likelihood)
     elif model_type == 'rbf_multilenscale':
         model = ExactGPModel_RBF_MultiLenscale(train_input_tensor, train_target_tensor, likelihood)
+    elif model_type == 'rbf_ard':
+        model = ExactGPModel_RBF_ARD(train_input_tensor, train_target_tensor, likelihood)
+    elif model_type == 'matern_ard':
+        model = ExactGPModel_Matern_ARD(train_input_tensor, train_target_tensor, likelihood)
     else:
         raise ValueError('Invalid model type in saved file!')
     

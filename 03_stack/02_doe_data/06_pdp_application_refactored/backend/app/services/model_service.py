@@ -11,7 +11,7 @@ gpr_module_path = current_dir.parent.parent.parent.parent.parent / "02_doe_data"
 sys.path.append(str(gpr_module_path))
 
 # Import GPR classes
-from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, GPRModelContainer
+from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, ExactGPModel_RBF_ARD, ExactGPModel_Matern_ARD, GPRModelContainer
 from file_handling import load_gpr_model
 
 
