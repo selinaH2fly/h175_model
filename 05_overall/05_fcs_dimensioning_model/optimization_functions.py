@@ -429,7 +429,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W) * fuel_cell_module_count # Note that evaporator_heat_flux_W is negative, already: rad = stack + ic - |evap|
         radiator_heat_flux_W = radiator.thermal_power_W
         radiator.coolant_temperature_in_K = stack.temp_coolant_out_K
-        radiator_mass_kg = radiator.calculate_mass() * 2 # Suggestion from Chris as safety factor for mass TODO: remove this asapissimo
+        radiator_mass_dict = radiator.calculate_mass(ambient_temperature_K=ambient_temperature_K)
         radiator_drag_power_W = radiator.calculate_drag_power(true_airspeed_m_s=convert(true_airspeed_kn, 'kn', 'm_s'), ambient_temperature_K=ambient_temperature_K, air_density_kg_m3=ambient_density_kg_m3)
 
         # %% Tank:
@@ -461,7 +461,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         H2_dependend_mass = tank_mass_wet_kg
         #incluce_tank_and_radiator_mass is set in parameters file to ex\include Tank and Radiator into system_mass_kg
         module_mass_kg = fixed_mass + cellcount_dependent_mass #+ sum([compressor_mass_kg, rezi_pump_mass_kg, coolant_pump_mass_kg])
-        system_mass_kg = module_mass_kg * fuel_cell_module_count + (H2_dependend_mass if _params_assumptions.incluce_tank_and_radiator_mass else 0) #+ power_dependent_mass 
+        system_mass_kg = module_mass_kg * fuel_cell_module_count + ((H2_dependend_mass + radiator_mass_dict["core_wet_mass_kg"]) if _params_assumptions.include_tank_and_radiator_mass else 0) #+ power_dependent_mass 
         
         thermal_pressure_drop_Pa = stack_coolant_pressure_drop_Pa #+ radiator_pressure_drop_Pa
         thermal_pressure_drop_bar = convert(thermal_pressure_drop_Pa, "Pa", "bar")
@@ -504,7 +504,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 #compressor_mass_kg=compressor_mass_kg, 
                                 #rezi_pump_mass_kg=rezi_pump_mass_kg, 
                                 #coolant_pump_mass_kg=coolant_pump_mass_kg, 
-                                radiator_mass_kg=radiator_mass_kg,
+                                radiator_mass_kg=radiator_mass_dict["core_wet_mass_kg"],
                                 cellcount_dependent_mass=cellcount_dependent_mass, 
                                 H2_dependend_mass=H2_dependend_mass,
                                 # pressure drops
