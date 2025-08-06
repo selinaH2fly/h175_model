@@ -31,14 +31,18 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
     
     # Check if the file already exists to determine if we need to write the header
     file_exists = os.path.isfile(filename)
+
+    # Convert feature names to meet the convention used for post-processing
+    converted_feature_names = convert_feature_names(feature_names)
     
+    # Write the data to the CSV file
     with open(filename, 'a', newline='') as file:
         writer = csv.writer(file)
         
         # Write the header if the file does not exist
         if not file_exists:
             header = ['idx', 'converged_(bool)', 'iteration_(-)', 'power_constraint_(kW)', 'module_count_(-)', 'cell_count_(-)', 'flight_level_(100ft)', 'tas_(kn)']
-            header.extend(feature_names)
+            header.extend(converted_feature_names)
             
             # header.extend(['Hydrogen Supply Rate (g/s)', 'hydrogen_supply_by_lambda', 'Cell Voltage (V)', 
             #                'System Power (kW)', 
@@ -76,7 +80,9 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
             'recirculation_pump_power_(kW)',
             'coolant_pump_power_(kW)',
             'stack_power_(kW)',
-
+            'dew_point_anode_degC',
+            'dew_point_cathode_degC',
+            
             'compressor_corrected_airflow_(g_s)',
             'compressor_pressure_ratio_(-)',
             'compressor_pressure_out_(bara)',
@@ -130,33 +136,61 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
             f'{results.cell_voltage_V:.4f}', 
             f'{results.system_net_power_W / 1000:.2f}',
             f'{results.module_net_power_W / 1000:.2f}',
-            f'{results.radiator_drag_power_W / 1000:.2f}', 
+            f'{results.radiator_drag_power_W / 1000:.2f}',
+            
             f'{results.compressor_shaft_power_W / 1000:.2f}',
             #f'{results.compressor_electrical_power_W / 1000:.2f}',
             f'{results.turbine_shaft_power_W / 1000:.2f}',
             #f'{results.turbine_electrical_power_W / 1000:.2f}', 
             f'{results.compressor_single_assembly_shaft_power_W / 1000:.2f}', 
             f'{results.compressor_single_assembly_electrical_power_W / 1000:.2f}', 
-            f'{results.compressor_total_assemblies_electrical_power_W / 1000:.2f}', 
+            f'{results.compressor_total_assemblies_electrical_power_W / 1000:.2f}',
+            
             f'{results.reci_pump_power_W / 1000:.2f}',
-            f'{results.coolant_pump_power_W / 1000:.2f}', f'{results.stack_power_W / 1000:.2f}',
-            f'{results.compressor_cor_mass_flow_g_s:.2f}', f'{results.compressor_pressure_ratio:.2f}',
-            f'{results.compressor_pressure_out_bara:.2f}', f'{results.cathode_airflow_g_s:.2f}',
+            f'{results.coolant_pump_power_W / 1000:.2f}', 
+            f'{results.stack_power_W / 1000:.2f}',
+            f'{results.dew_point_anode_degC:.2f}',
+            f'{results.dew_point_cathode_degC:.2f}',
+            
+            f'{results.compressor_cor_mass_flow_g_s:.2f}', 
+            f'{results.compressor_pressure_ratio:.2f}',
+            f'{results.compressor_pressure_out_bara:.2f}', 
+            f'{results.cathode_airflow_g_s:.2f}',
+            
             f'{results.anode_flow_g_s:.2f}',
             f'{results.compressor_torque_Nm:.4f}',
             f'{results.compressor_RPM:.2f}',
             f'{results.stack_out_pressure_bara:.2f}',
-            f'{results.stack_heat_flux_W / 1000:.2f}', f'{results.intercooler_heat_flux_W / 1000:.2f}',
+            
+            f'{results.stack_heat_flux_W / 1000:.2f}', 
+            f'{results.intercooler_heat_flux_W / 1000:.2f}',
             f'{results.recuperator_heat_flux_W / 1000:.2f}',
-            f'{results.evaporator_heat_flux_W / 1000:.2f}', f'{results.radiator_heat_flux_W / 1000:.2f}', 
-            f'{results.system_mass_kg:.2f}',  f'{results.module_mass_kg:.2f}',
+            f'{results.evaporator_heat_flux_W / 1000:.2f}', 
+            f'{results.radiator_heat_flux_W / 1000:.2f}', 
+            
+            f'{results.system_mass_kg:.2f}',  
+            f'{results.module_mass_kg:.2f}',
             f'{results.fixed_mass:.2f}', #f'{results.power_dependent_mass:.2f}',
-            f'{results.cellcount_dependent_mass:.2f}',f'{results.H2_dependend_mass:.2f}', f'{results.system_efficiency}',
-            f"{results.cathode_pressure_drop_bar:.4f}",f"{results.anode_pressure_drop_bar:.4f}", f"{results.thermal_pressure_drop_bar:.4f}",
+            f'{results.cellcount_dependent_mass:.2f}',
+            f'{results.H2_dependend_mass:.2f}', 
+            
+            f'{results.system_efficiency}',
+            
+            f"{results.cathode_pressure_drop_bar:.4f}",
+            f"{results.anode_pressure_drop_bar:.4f}", 
+            f"{results.thermal_pressure_drop_bar:.4f}",
             f'{results.system_specific_power_kW_kg:.2f}',
-            f'{results.ambient_pressure_Pa:.2f}', f'{results.ambient_temperature_K:.2f}',
-            f'{consider_turbine}',f'{consider_recup}', f'{radiator_variant}', f'{end_of_life}', 
-            f'{multiobjective_weighting}', f'{results.runtime_s:.0f}'  
+            
+            f'{results.ambient_pressure_Pa:.2f}', 
+            f'{results.ambient_temperature_K:.2f}',
+            
+            f'{consider_turbine}',
+            f'{consider_recup}', 
+            f'{radiator_variant}', 
+            f'{end_of_life}', 
+            
+            f'{multiobjective_weighting}', 
+            f'{results.runtime_s:.0f}'  
         ])
         
         # Write the data row to the CSV
@@ -393,13 +427,46 @@ def plot_components(consider_recup):
         plt.savefig('TOS_PnID_Overview_Recup.png', bbox_inches='tight')
     else:
         plt.savefig('TOS_PnID_Overview.png', bbox_inches='tight')
-        
- 
 
 
+def convert_feature_names(feature_names):
+    """
+    Convert feature names to meet the convention used for post-processing.
+    Moves units from after the last underscore to brackets.
     
-
-
-
-
+    Parameters:
+    - feature_names: List of feature names to convert
     
+    Returns:
+    - List of converted feature names
+    
+    Examples:
+    - "pressure_anode_in_bara" -> "pressure_anode_in_(bara)"
+    - "some_feature_123" -> "some_feature_123_(-)"
+    """
+    converted_feature_names = []
+    for name in feature_names:
+        parts = name.split('_')
+        if len(parts) > 1:
+            # Check if the last part looks like a unit (contains letters)
+            last_part = parts[-1]
+            if last_part and any(c.isalpha() for c in last_part):
+                # Has a unit - convert it to brackets
+                base_name = '_'.join(parts[:-1])
+                converted_name = f"{base_name}_({last_part})"
+            else:
+                # No unit - add (-)
+                converted_name = f"{name}(-)"
+        else:
+            # Single word, no underscore - add (-)
+            converted_name = f"{name}_(-)"
+        converted_feature_names.append(converted_name)
+    
+    return converted_feature_names
+
+
+
+
+
+
+

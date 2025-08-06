@@ -6,21 +6,38 @@ from collections import namedtuple # Used to create a datacontainer for evaluate
 
 class Optimization_Parameters:
     def __init__(self):
-        # Bounds for the optimization problem TODO: make these a dictionary
-        self.bounds = [ (400,  1e3),     # current_A
-                        (1.6, 5.0),     # stoich_cathode (lambda_min = 1.6 according to P10 manual)
-                        (0.0, 2.3),     # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (60,  95),      # temp_coolant_inlet_degC
-                        (60,  105),     # temp_coolant_outlet_degC
-                        (1.5, 10),      # stoich_anode
-                        (0.0, 2.3)]     # pressure_anode_in_barg
+
+        self.bounds = [ (400, 1e3),         # current_A
+                        (85,  85),          # h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
+                        (1.5, 1.5),         # stoich_anode_
+                        (1.6, 1.6),         # stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
+                        (0.0, 2.3),         # pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (0.0, 2.3),         # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (30,  95),          # dew_point_anode_degC
+                        (30,  95),          # dew_point_cathode_degC
+                        (60,  95),          # temp_coolant_inlet_degC
+                        (75,  75),         # temp_coolant_outlet_degC
+                        ]
+        
+        self.optimization_variables_names = ["current_A",
+                             "h2_concentration_perc",
+                             "stoich_anode_",
+                             "stoich_cathode_",
+                             "pressure_anode_in_bara",      # bounds are given in barg but converted to bara during runtime
+                             "pressure_cathode_in_bara",    # bounds are given in barg but converted to bara during runtime
+                             "dew_point_anode_degC",
+                             "dew_point_cathode_degC",
+                             "temp_coolant_inlet_degC",
+                             "temp_coolant_outlet_degC"
+                             ]
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
-        self.tol = 1e-3                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))
-        self.maxiter = 700              # maximum number of iterations
-        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values)
-        self.recombination = 0.8        # recombination rate \in [0, 1];
-        self.strategy = 'best1bin'      # default:'best1bin'
+        self.tol = 0.01                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies)); default: 0.01
+        self.maxiter = int(1e3)         # maximum number of iterations; default: 1000
+        self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values); default: 15
+        self.recombination = 0.8        # recombination rate \in [0, 1]; default: 0.7
+        self.strategy = 'best1bin'      # default:'best1bin'; default: 'best1bin'
+        
         self.seed = None                # set random seed for reproducibility
         self.init_cell_voltage = 0.7    # cell voltage for init population
         self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
@@ -30,10 +47,84 @@ class Optimization_Parameters:
         if maxiter_env is not None:
             self.maxiter = int(maxiter_env)
 
+class GPR_Parameters:
+    def __init__(self):
+        self.gpr_model = "None"  # Placeholder for the GPR model, can be set to a specific model later
+        self.gpr_model_path = "../GPR_Models/"  # Path to the GPR models directory
+        self.gpr_model_name = "GPR_Model"  # Name of the GPR model file
+        self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")  # Full path to the GPR model file
+        
+    def extract_model_features(self, x, model="CellVoltage"):
+        """
+        Extracts the model features from the vector x based on the specified model.
+        Parameters:
+            x (list or np.array): Input vector containing the parameters.
+            model (str): The model type for which features are to be extracted. Default is "CellVoltage".
+        
+        """
+        if model == "CellVoltage":
+            # Extract features for CellVoltage model from x as a list 
+            # Refere to bounds in Optimization_Parameters for order of features
+            return [x[0], # Feature 0: current_A
+                    x[1], # Feature 1: h2_concentration_perc
+                    x[2], # Feature 2: stoich_anode_
+                    x[3], # Feature 3: stoich_cathode_
+                    x[4], # Feature 4: pressure_anode_in_bara
+                    x[5], # Feature 5: pressure_cathode_in_bara
+                    x[6], # Feature 6: dew_point_anode_degC
+                    x[7], # Feature 7: dew_point_cathode_degC
+                    x[8], # Feature 8: temp_coolant_inlet_degC
+                    x[9]  # Feature 9: temp_coolant_outlet_degC
+                    ]   
+            
+        elif model == "PressureDropCathode":
+            return [x[0],  # Feature 0: current_A
+                    x[3],  # Feature 1: stoich_cathode_
+                    x[8],  # Feature 2: temp_coolant_inlet_degC
+                    x[9],  # Feature 3: temp_coolant_outlet_degC
+                    x[5]   # Feature 4: pressure_cathode_in_bara
+                    ]
+        
+        elif model == "PressureDropAnode":
+
+            return [x[0],                   # Feature 0: current_A
+                    x[1]*1e-2,              # Feature 1: h2_concentration_
+                    x[8],                   # Feature 2: temp_coolant_inlet_degC
+                    x[9],                   # Feature 3: temp_coolant_outlet_degC
+                    x[4],                   # Feature 3: pressure_anode_in_bara
+                    x[2]                    # Feature 4: stoich_anode_
+                    ]
+
+    def denormalize_features(self, x_features, gpr_model):
+        """
+        Denormalizes the features from the vector x_features based on the input data mean and standard deviation
+        Parameters:
+            x_features (list or np.array): Input vector containing the normalized features.
+            mode (object): An object containing input_data_mean and input_data_std attributes.
+        
+        """
+
+        x_denormalized = np.array([x_features[index]*np.array(gpr_model.input_data_std[index]) + np.array(gpr_model.input_data_mean[index]) for index in range(len(x_features))])
+        return x_denormalized
+    
+    def normalize_features(self, x_features, gpr_model):
+        """
+        Normalizes the features from the vector x_features based on the input data mean and standard deviation
+        Parameters:
+            x_features (list or np.array): Input vector containing the features to be normalized.
+            mode (object): An object containing input_data_mean and input_data_std attributes.
+        
+        """
+        x_normalized = np.array([(x_features[index] - gpr_model.input_data_mean[index]) / gpr_model.input_data_std[index] for index in range(len(x_features))])
+        return x_normalized
+
+
 class VariableContainer:
     # Define the named tuple as a class attribute
     ResultModels = namedtuple('ResultModels', [
         'optimized_input', 
+        'dew_point_anode_degC',
+        'dew_point_cathode_degC',
         'optimized_cell_voltage_V', 
         'compressor_shaft_power_W',
         #'compressor_electrical_power_W',
@@ -288,12 +379,12 @@ class Stack_Parameters:
 
      def __init__(self):
         
-        self.stack_model = "HT"    
+        self.stack_model = "testing"    
         self.cell_area_m2 = 300 / (100 * 100)
 
         #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
         self.cooling_pressure_drop_coefficients = [6.5e-3, 0.477, 0]        # cf. PowerLayout, DoE Evaluation
-        self.H2_concentration_fix = 70      #fix H2 concentration in percent default = 70 
+        self.H2_concentration_fix_perc = 85      #fix H2 concentration in percent default = 70 
 
 class Intercooler_Parameters:
 

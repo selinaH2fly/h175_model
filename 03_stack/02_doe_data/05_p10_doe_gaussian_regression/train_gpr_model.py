@@ -17,9 +17,9 @@ import argparse
 
 # Import custom classes and functions
 import parameters
-from file_handling import create_experiment_folder
+from file_handling import create_experiment_folder, load_gpr_model
 from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale
-from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, load_455_cell_DOE_data, preprocess_data
+from data_processing import load_high_amp_doe_data, load_high_temp_doe_data, load_455_cell_DOE_data, preprocess_data, load_EKPO_ANN_DOE_data
 from prediction_performance_evaluation import eval_prediction_performance, plot_prediction_performance#, create_prediction_performance_video
 from partial_dependence_analysis import plot_partial_dependence
 
@@ -45,20 +45,27 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         pd_dataframe, _ = load_high_temp_doe_data()
     elif data == '455_cells':
         pd_dataframe = load_455_cell_DOE_data()
+    elif data == 'EKPO_ANN':
+        pd_dataframe = load_EKPO_ANN_DOE_data()
     else:
         raise ValueError('Invalid data selection!')
-            
+    
     train_input_tensor, train_target_tensor, test_input_tensor, test_target_tensor, (input_data_mean, input_data_std), (target_data_mean, target_data_std), feature_names = \
         preprocess_data(pd_dataframe, target, cutoff_current, params_pyhsics=_params_pyhsics, data=data)
-
+    
+    # print the names of the features used for training
+    print(f'\nTraining the Gaussian process regression model for target variable {target} with the following features:')
+    for i, feature in enumerate(feature_names):
+        print(f'{i}: {feature}')
+        
     # Likelihood and model
     likelihood = gpytorch.likelihoods.GaussianLikelihood()
     if kernel == 'rbf_simple':
         model = ExactGPModel_RBF(train_input_tensor, train_target_tensor, likelihood)
-        print("Using Simple RBF Kernel...\n")
+        print("\nUsing Simple RBF Kernel...\n")
     elif kernel == 'rbf_multilenscale':
         model = ExactGPModel_RBF_MultiLenscale(train_input_tensor, train_target_tensor, likelihood)
-        print("Using Multi Length Scale RBF Kernel. This is a new kernel. Please verify model performance with snapshots!\n")
+        print("\nUsing Multi Length Scale RBF Kernel. This is a new kernel. Please verify model performance with snapshots!\n")
     else:
         raise ValueError('Invalid kernel selection!')
     
@@ -127,10 +134,11 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
         'feature_names': feature_names,
         'train_input_tensor': train_input_tensor,
         'train_target_tensor': train_target_tensor,
-        'model_type': kernel                            
+        'model_type': kernel, 
+        'target': target                    
     }
 
-    torch.save(model_dict, f'gpr_model_{target}.pth')   
+    torch.save(model_dict, f'gpr_model_{target}_{data}.pth')   
 
     # Save the loss values and the corresponding iteration values to a dat file
     with open('loss_values.dat', 'w', newline='') as file:
@@ -172,13 +180,18 @@ def train_gpr_model(target='voltage', cutoff_current=0, pretrained_model=None, d
 if __name__ == '__main__':
     # Create an ArgumentParser object
     parser = argparse.ArgumentParser(description="Train a Gaussian process regression model on Powercell DoE data")
-    parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cathode_pressure_drop")
+    parser.add_argument("-t", "--target", type=str, help="Target variable for Gaussian process regression", default="cell_voltage")
     parser.add_argument("-c", "--cutoff", type=float, help="Datapoints below cutoff current are removed from training data", default=20.0)
     parser.add_argument("-m", "--model", type=str, help="Load a pretrained GPR model", default=None)
-    parser.add_argument("--data", type=str, choices=["high_amp","high_temp","455_cells"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="455_cells")
-    parser.add_argument("-k", "--kernel", type=str, choices=["rbf_simple", "rbf_multilenscale"], help="Select the kernel type", default="rbf_multilenscale")
+    parser.add_argument("--data", type=str, choices=["high_amp","high_temp","455_cells","EKPO_ANN"], help="Select the DoE dataset (data s.t. std. MEA is default)", default="EKPO_ANN")
+    parser.add_argument("-k", "--kernel", type=str, choices=["rbf_simple", "rbf_multilenscale"], help="Select the kernel type", default="rbf_simple")
 
     args = parser.parse_args()
 
     # Call the train_gpr_model function                        
     train_gpr_model(args.target, args.cutoff, args.model, args.data, args.kernel)
+
+
+    ## load model to test if target works:
+    #model = load_gpr_model('33_experiment_gpdr_doe_model_high_amp/gpr_model_cell_voltage_high_amp.pth')
+    #print(f"Model target: {model.target}")

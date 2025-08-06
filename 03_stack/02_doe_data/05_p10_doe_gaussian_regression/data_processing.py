@@ -2,6 +2,15 @@ import os
 from pathlib import Path
 import pandas as pd
 import torch
+#for corr matric plot:
+import seaborn as sns
+import matplotlib.pyplot as plt
+import sys
+
+# Add path to the transform_ANN_to_GPR module
+transform_path = os.path.join(Path(__file__).parents[2], '04_EKPO_Stack_SimModel', '02_transform_ANN_to_GPR')
+sys.path.append(transform_path)
+from DOE_data_from_ANN import generate_transformed_sklearn_df
 
 # Load the high amp DoE data
 def load_high_amp_doe_data():
@@ -76,13 +85,24 @@ def load_455_cell_DOE_data():
     df = pd.read_excel(path, sheet_name=first_sheet_name)
     
     return df
-    
+
+def load_EKPO_ANN_DOE_data():
+    df = generate_transformed_sklearn_df(n_samples=int(1e3))
+    return df
+
 # Preprocess the data
 def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None, data='high_amp'):
 
-    # Drop data points from the dataframe with current values below the cutoff value
-    df = df[df['current'] >= cutoff_current]
-    df = df[df['cathode_stoich'] <= 5.0]
+    # - only apply filters for columns that exist
+    mask = pd.Series(True, index=df.index)  # Start with all True
+    
+    if 'current' in df.columns:
+        mask &= (df['current'] >= cutoff_current)
+    if 'cathode_stoich' in df.columns:
+        mask &= (df['cathode_stoich'] <= 5.0)
+    if 'anode_stoich' in df.columns:
+        mask &= (df['anode_stoich'] <= 5.0)
+    df = df[mask]
     
     # Assign target data and input data
     target_data, input_data_dict, feature_names = assign_input_and_target_data(df, target, params_pyhsics, data)
@@ -91,6 +111,19 @@ def preprocess_data(df, target='eta_lhv', cutoff_current=0, params_pyhsics=None,
     input_data_tensor = torch.tensor(list(input_data_dict.values()), dtype=torch.float32).T
     target_data_tensor = torch.tensor(target_data, dtype=torch.float32)
 
+    #convert tensor to dataframe
+    
+    # Use the extracted data to visualize the correlation between features and save the plot
+    pd_dataframe = pd.DataFrame(input_data_tensor.numpy(), columns=feature_names)
+    corr_matrix = pd_dataframe.corr().abs()
+    #heatmap plot using seaborn showing absolute values of the correlation coefficients
+    
+    sns.heatmap(corr_matrix, annot=True, cmap='coolwarm')
+    plt.title('Abs. Correlation Matrix of Features')
+    plt.savefig('correlation_matrix.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    
+    
     # Randomly split the data into training and testing sets
     train_size = int(0.8 * len(input_data_tensor))
     indices = torch.randperm(len(input_data_tensor))
@@ -139,10 +172,15 @@ def assign_input_and_target_data(dataframe, target, params_pyhsics, data):
             input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
         elif target == 'cell_voltage' and data == 'high_amp':
             target_data = df_dict['metis_CVM_Cell_Voltage_Mean']
-            input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
+            # input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
+            input_data_dict = voltage_input_data_dict_complete(df_dict, params_pyhsics)
         elif target == 'cell_voltage' and data == 'high_temp':
             target_data = df_dict['cell_voltage_mean']
-            input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
+            # input_data_dict = voltage_input_data_dict(df_dict, params_pyhsics)
+            input_data_dict = voltage_input_data_dict_complete(df_dict, params_pyhsics)
+        elif target == 'cell_voltage' and data == 'EKPO_ANN':
+            target_data = df_dict['cell_voltage_V']
+            input_data_dict = voltage_input_data_dict_EKPO(df_dict)
         elif target == 'cathode_pressure_drop':
             target_data = [pressure_in - pressure_out for pressure_in, pressure_out in zip(df_dict['pressure_cathode_inlet'], df_dict['pressure_cathode_outlet'])]
             input_data_dict = cathode_dp_input_data_dict(df_dict, params_pyhsics)        
@@ -185,17 +223,62 @@ def voltage_input_data_dict(df_dict, params_pyhsics):
 
     input_data_dict = {}
 
-    # "Best" features from the feature selection process for the voltage prediction (in consultation with Steffen P.)
+    # "Best" features from the feature selection process for the voltage prediction (in consultation with Steffen P. and Steffen F.)
     input_data_dict['current_A'] = df_dict['current']
-    input_data_dict['cathode_rh_in_perc'] = [calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])]
-    input_data_dict['stoich_cathode'] = df_dict['cathode_stoich']
+    #input_data_dict['cathode_rh_in_perc'] = [calculate_relative_humidity(dewpoint, temp) for dewpoint, temp in zip(df_dict['temp_cathode_dewpoint_gas'], df_dict['temp_cathode_inlet'])]
+    input_data_dict['stoich_cathode_'] = df_dict['cathode_stoich']
+    # input_data_dict['stoich_anode_'] = df_dict['anode_stoich']
+    # input_data_dict['temperature_coolant_inlet_degC'] = df_dict['temp_coolant_inlet']
+    # input_data_dict['temperature_coolant_diff_degC'] = [outlet - inlet for inlet, outlet in zip(df_dict['temp_coolant_inlet'], df_dict['temp_coolant_outlet'])]
+    input_data_dict['temp_coolant_outlet_degC'] = df_dict['temp_coolant_outlet']
+    #input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
+    #Only testing ... dew point temp
+    input_data_dict['dew_point_cathode_degC'] = df_dict['temp_cathode_dewpoint_gas']
+    # input_data_dict['dew_point_anode_degC'] = df_dict['temp_anode_dewpoint_gas']
+    #input_data_dict['temp_cathode_inlet_degC'] = df_dict['temp_cathode_inlet']
     input_data_dict['pressure_cathode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
+    
+    return input_data_dict
+
+# Voltage modeling input data dict
+def voltage_input_data_dict_complete(df_dict, params_pyhsics):
+
+    input_data_dict = {}
+
+    # SteNo's choice of features for a complete information set for the voltage prediction
+    input_data_dict['current_A'] = df_dict['current']
+    input_data_dict['h2_concentration_perc'] = df_dict['Anode_H2_Concentration'] if 'Anode_H2_Concentration' in df_dict else df_dict['concentration_anode_h2_set']
+    input_data_dict['stoich_anode_'] = df_dict['anode_stoich']
+    input_data_dict['stoich_cathode_'] = df_dict['cathode_stoich']
+    input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
+    input_data_dict['pressure_cathode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_cathode_inlet']]
+    input_data_dict['dew_point_anode_degC'] = df_dict['temp_anode_dewpoint_gas']
+    input_data_dict['dew_point_cathode_degC'] = df_dict['temp_cathode_dewpoint_gas']
     input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet']
     input_data_dict['temp_coolant_outlet_degC'] = df_dict['temp_coolant_outlet']
-    input_data_dict['stoich_anode'] = df_dict['anode_stoich']
-    input_data_dict['pressure_anode_in_bara'] = [pressure_barg + params_pyhsics.sea_level_ambient_pressure_bar for pressure_barg in df_dict['pressure_anode_inlet']]
 
     return input_data_dict
+
+# Voltage modeling input data dict
+def voltage_input_data_dict_EKPO(df_dict):
+
+    input_data_dict = {}
+
+    # SteNo's choice of features for a complete information set for the voltage prediction
+    input_data_dict['current_A'] = df_dict['current_A']
+    input_data_dict['h2_concentration_perc'] = df_dict['h2_concentration_perc']
+    # no anode stoich in EKPO data
+    input_data_dict['stoich_cathode_'] = df_dict['stoich_cathode_']
+    # no anode pressure in EKPO data
+    input_data_dict['pressure_cathode_in_bara'] = df_dict['pressure_cathode_in_bara']
+    input_data_dict['dew_point_anode_degC'] = df_dict['dewpoint_anode_degC']
+    input_data_dict['cathode_rh_in_perc'] = df_dict['cathode_rh_in_perc'] # only cathode RH point in EKPO data
+    input_data_dict['temp_coolant_inlet_degC'] = df_dict['temp_coolant_inlet_degC']
+    input_data_dict['temp_coolant_outlet_degC'] = df_dict['temp_coolant_outlet_degC']
+
+    return input_data_dict
+
+
 
 # Cathode pressure drop modeling input data dict
 # def cathode_dp_input_data_dict(df_dict, params_physics):

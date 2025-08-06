@@ -4,9 +4,10 @@ import matplotlib.pyplot as plt
 import time
 from basic_physics import convert
 from Components.stack import calculate_pressure_drop_cathode, calculate_pressure_drop_anode
-from parameters import Stack_Parameters, Assumptions
+from parameters import Stack_Parameters, Assumptions, GPR_Parameters
 params_Assumptions = Assumptions()
 params_physics = Stack_Parameters()
+GPR = GPR_Parameters()
 
 ########################## Constraints ####################################### 
   
@@ -38,16 +39,7 @@ def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_k
     # Evaluate the power balance on system level
     power_balance_offset_W = module_net_power_W * fuel_cell_module_count - result_models.radiator_drag_power_W - equivalent_power_constraint_kW * 1000        
 
-    return power_balance_offset_W        
-
-# %% Constraint to ensure that the coolant outlet temperature is higher than the inlet temperature
-def nonlinear_constraint_Temperature(x, cell_voltage_model):
-    """
-    Calculates the difference between the coolant outlet temperature and the coolant inlet temperature.
-    """
-
-    return (x[4]*np.array(cell_voltage_model.input_data_std[4]) + np.array(cell_voltage_model.input_data_mean[4])) \
-        - (x[3]*np.array(cell_voltage_model.input_data_std[3]) + np.array(cell_voltage_model.input_data_mean[3]))
+    return power_balance_offset_W   
         
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
 def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, cell_voltage_model):
@@ -56,17 +48,17 @@ def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model, cell_v
     This function calculates the pressure drop across the cathode (dp-GPR model look up)
     and returns the difference between the cathode outlet pressure and the anode inlet pressure.
     """
-    x_denormalized = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    cathode_pressure_drop_features = [x_denormalized[0],                            # current_A,
-                                      x_denormalized[1],                            # stoich_cathode
-                                      x_denormalized[3],                            # temp_coolant_inlet_degC
-                                      x_denormalized[4],                            # temp_coolant_outlet_degC
-                                      convert(x_denormalized[2], "bara", "barg")]   # pressure_cathode_in_bara
+
+    # Features: current_A, stoich_cathode, temp_coolant_inlet_degC, temp_coolant_outlet_degC, pressure_cathode_in_bara
+    extracted_model_features = GPR.extract_model_features(x, model="CellVoltage")
+    x_denormed = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
+    cathode_pressure_drop_features = GPR.extract_model_features(x_denormed, model="PressureDropCathode")
     
     cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
     
-    pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
-    pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
+    # Assigning the features to variables for clarity
+    pressure_anode_in_bara = x_denormed[4]
+    pressure_cathode_in_bara = x_denormed[5]
     pressure_cathode_out_bara = pressure_cathode_in_bara - cathode_pressure_drop_bar
     
     pressure_delta_anodeIN_cathodeOUT_bara = pressure_anode_in_bara - pressure_cathode_out_bara
@@ -79,37 +71,24 @@ def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model, cell_vol
     This function calculates the pressure drop across the anode (dp-GPR model look up)
     and returns the difference between the anode outlet pressure and the cathode inlet pressure.
     """
-    x_denormalized = np.array([x[index]*np.array(cell_voltage_model.input_data_std[index]) + np.array(cell_voltage_model.input_data_mean[index]) for index in range(len(x))])
-    anode_pressure_drop_features = [x_denormalized[0],                              # current_A
-                                    params_physics.H2_concentration_fix*1e-2,       # H2_concentration
-                                    x_denormalized[3],                              # temp_coolant_inlet_degC           
-                                    x_denormalized[4],                              # temp_coolant_outlet_degC
-                                    convert(x_denormalized[6], "bara", "barg"),     # pressure_anode_in_bara
-                                    x_denormalized[5]]                              # stoich_anode        
+    extracted_model_features = GPR.extract_model_features(x, model="CellVoltage")
+    x_denormed = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
+    anode_pressure_drop_features = GPR.extract_model_features(x_denormed, model="PressureDropAnode")
     
     anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
     
-    pressure_anode_in_bara = (x[6]*np.array(cell_voltage_model.input_data_std[6]) + np.array(cell_voltage_model.input_data_mean[6]))
+    pressure_anode_in_bara = x_denormed[4]
     pressure_anode_out_bara = pressure_anode_in_bara - anode_pressure_drop_bar
-    pressure_cathode_in_bara = (x[2]*np.array(cell_voltage_model.input_data_std[2]) + np.array(cell_voltage_model.input_data_mean[2]))
+    pressure_cathode_in_bara = x_denormed[5]
     
     pressure_delta_anodeOUT_cathodeIN_bara = pressure_anode_out_bara - pressure_cathode_in_bara
     
-    return pressure_delta_anodeOUT_cathodeIN_bara  
+    return pressure_delta_anodeOUT_cathodeIN_bara
 
-def callback_fn(xk, convergence):
+def nonlinear_constraint_Temperature(x, cell_voltage_model):
     """
-    Callback function to monitor the optimization process.
-    This function is called at each iteration of the optimization algorithm.
-    It can be used to log information of the optimization.
+    Calculates the difference between the coolant outlet temperature and the coolant inlet temperature.
     """
-    global current_iteration, last_time
-    
-    # Calculate time taken for the last iteration
-    current_time = time.time()
-    iteration_time = current_time - last_time
-    last_time = current_time  # Update last_time for the next iteration
-    
-    #print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
-    
-    current_iteration += 1
+
+    return (x[9]*np.array(cell_voltage_model.input_data_std[9]) + np.array(cell_voltage_model.input_data_mean[9])) \
+        - (x[8]*np.array(cell_voltage_model.input_data_std[8]) + np.array(cell_voltage_model.input_data_mean[8]))

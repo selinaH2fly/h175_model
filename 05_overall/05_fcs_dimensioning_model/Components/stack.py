@@ -12,8 +12,7 @@ class Stack:
 
     def __init__(self, cellcount=455, current_A=400, cell_voltage_V = 0.7, 
                  coolant_flow_m3_s=0.0,# anode_pressure_drop_coefficients=[0, 0, 0],
-                 cooling_pressure_drop_coefficients=[0, 0, 0], 
-                 temp_coolant_in_K=338.15, temp_coolant_out_K= 343.15):
+                 cooling_pressure_drop_coefficients=[0, 0, 0]):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
@@ -40,6 +39,9 @@ class Stack:
         self.temp_coolant_out_K         = None
         self.temp_coolant_inlet_degC    = None
         self.temp_coolant_outlet_degC   = None
+        self.dew_point_anode_degC       = None
+        self.dew_point_cathode_degC     = None
+        self.h2_concentration_perc      = None
         # further variables:
         self.pressure_cathode_out_bara  = None #pressure in - pressuredrop
         self.pressure_anode_out_bara    = None #pressure in - pressuredrop
@@ -117,11 +119,12 @@ class Stack:
         # Calculate the heat capacity of the coolant
         #TODO: maybe move this to a component coolant in the future and use it in all cooled components...?
         coolant = "INCOMP::MEG-50%" # 50% Ethylene Glycol (MEG) and 50% Water, i.e., Glysantin
-        coolant_cp_J_kgK = CP.PropsSI('C', 'T', (self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 'P', pressure_ambient_Pa, coolant)
+        # The temperatur is clipped to a minimum of 173.15 K (0 °C) and maximum of 373.15 (100 °C) to avoid issues with CoolProp at very low temperatures
+        coolant_cp_J_kgK = CP.PropsSI('C', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
 
         # Calculate the coolant flow rate
         coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
-        coolant_flow_m3_s = coolant_flow_kg_s / CP.PropsSI('D', 'T', (self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 'P', pressure_ambient_Pa, coolant)
+        coolant_flow_m3_s = coolant_flow_kg_s / CP.PropsSI('D', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
 
      
         return coolant_flow_m3_s

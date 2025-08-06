@@ -11,13 +11,38 @@ import parameters
 from file_handling import create_experiment_folder, load_gpr_model
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
-from basic_physics import  convert
+from basic_physics import convert, icao_atmosphere
+from Postprocessing.nearest_neighbors_search import nearest_neighbors_search
 
 def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
                              consider_turbine=True, consider_recup=True, compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Start the clock
     runtime_start = time.time()
+
+    #%% Terminal output for checking the setup
+    
+    # Define the label and value widths for formatting
+    label_width = 45
+    value_width = 10
+    total_width = label_width + value_width + 3
+
+    # Print the header for input variables
+    print("=" * total_width)
+    print(f"{'Design Analysis and Optimization Setup':^{total_width}}")
+    print("=" * total_width)
+
+    # Print specified high-level input variables
+    print(f"\nSpecified Parameters:")
+    print(f"  {'Equivalent System Net Power Demand (kW):':<{label_width}}{f'{equivalent_power_kW:.0f}':>{value_width}}")
+    print(f"  {'Flight Level (100x ft):':<{label_width}}{f'{flight_level_100ft}':>{value_width}}")
+    print(f"  {'A/C True Airspeed (kn):':<{label_width}}{f'{true_airspeed_kn}':>{value_width}}")
+    print(f"  {'No. of FCMs in FCS:':<{label_width}}{f'{fuel_cell_module_count}':>{value_width}}")
+    print(f"  {'FCM Cell Count:':<{label_width}}{f'{specified_cell_count}':>{value_width}}")
+    print(f"  {'Radiator Variant:':<{label_width}}{radiator_variant if radiator_variant is not None else 'None':>{value_width}}")
+    print(f"  {'Operation Mode:':<{label_width}}{'End of Life' if end_of_life else 'Nominal':>{value_width}}")
+
+    #%% Actual optimization program
 
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
@@ -30,13 +55,34 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         np.random.seed(_params_optimization.seed)
         torch.manual_seed(_params_optimization.seed)
 
+    # Compute the ambient pressure at the specified flight level
+    _, ambient_pressure_Pa, _ = icao_atmosphere(flight_level_100ft)
+    
+    # Update the bounds for pressure variables to convert from barg to bara
+    _params_optimization.bounds[4] = (np.array(_params_optimization.bounds[4]) + round(convert(ambient_pressure_Pa, 'Pa','bar'), 2)).tolist()
+    _params_optimization.bounds[5] = (np.array(_params_optimization.bounds[5]) + round(convert(ambient_pressure_Pa, 'Pa','bar'), 2)).tolist()
+
     # Load the trained cell voltage model from the "Trained_Models" folder
     if _params_stack.stack_model == 'LT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
+        model = "high_amp" 
         print("\n----------Using LT Stack Model----------")
     elif _params_stack.stack_model == 'HT':
         gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
-        print("\n----------Using HT Stack Model----------")
+        model = "high_temp"
+        print("----------Using HT Stack Model----------")
+    elif _params_stack.stack_model == 'testing':
+        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"))
+        print("----------Using Fully Informed Stack Model----------")
+        feature_names = list(gpr_model_cell_voltage.feature_names)
+        model = "high_temp"
+        print("\nFeature Names:")
+        for i, feature in enumerate(feature_names):
+            print(f"  Feature {i}: {feature}")
+        print("\nOptimization Variables:")
+        for i, optimized_var in enumerate(zip(_params_optimization.optimization_variables_names,_params_optimization.bounds)):
+            print(f"  Variable {i}: {optimized_var}")
+        
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
     
@@ -83,26 +129,6 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 
     # %% Terminal output for checking the optimization results
 
-    # Define the label and value widths for formatting
-    label_width = 45
-    value_width = 10
-    total_width = label_width + value_width + 3
-
-    # Print the header for input variables
-    print("=" * total_width)
-    print(f"{'Design Analysis and Optimization Setup':^{total_width}}")
-    print("=" * total_width)
-
-    # Print specified high-level input variables
-    print(f"\nSpecified Parameters:")
-    print(f"  {'Equivalent System Net Power Demand (kW):':<{label_width}}{f'{equivalent_power_kW:.0f}':>{value_width}}")
-    print(f"  {'Flight Level (100x ft):':<{label_width}}{f'{flight_level_100ft}':>{value_width}}")
-    print(f"  {'A/C True Airspeed (kn):':<{label_width}}{f'{true_airspeed_kn}':>{value_width}}")
-    print(f"  {'No. of FCMs in FCS:':<{label_width}}{f'{fuel_cell_module_count}':>{value_width}}")
-    print(f"  {'FCM Cell Count:':<{label_width}}{f'{specified_cell_count}':>{value_width}}")
-    print(f"  {'Radiator Variant:':<{label_width}}{radiator_variant if radiator_variant is not None else 'None':>{value_width}}")
-    print(f"  {'Operation Mode:':<{label_width}}{'End of Life' if end_of_life else 'Nominal':>{value_width}}")
-
     # Print a header for results
     print("\n" + "=" * total_width)
     print(f"{'Design Analysis and Optimization Results':^{total_width}}")
@@ -145,12 +171,12 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     runtime_str = f"Execution Time: {minutes} min {seconds:.1f} sec"
     print(f"\n{runtime_str:^{total_width}}")
 
-    # %% Data export
+    # %% Data export  
 
     # Save results to a .csv file 
     export_to_csv(
         results=results,  # Pass the fully populated named tuple
-        feature_names=['current_(A)','stoich_cathode_(-)','pressure_cathode_in_(bara)','temp_coolant_inlet_(C)','temp_coolant_outlet_(C)','stoich_anode_(-)','pressure_anode_in_(bara)',], 
+        feature_names=_params_optimization.optimization_variables_names, 
         power_constraint_kW=equivalent_power_kW, 
         specified_module_count = fuel_cell_module_count,
         specified_cell_count=specified_cell_count, 
@@ -170,17 +196,36 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     # Plot component data:
     plot_components(consider_recup)
     
+    # Find nearest neighbors in the dataset
+    input_dict = {
+    "model": "high_temp",  # or "high_amp"
+    "converged": results.optimization_converged,  
+    "features": {
+        "current_A": results.optimized_input[0],
+        "h2_concentration_perc": results.optimized_input[1],
+        "stoich_anode_": results.optimized_input[2],
+        "stoich_cathode_": results.optimized_input[3],
+        "pressure_anode_in_bara": results.optimized_input[4],
+        "pressure_cathode_in_bara": results.optimized_input[5],
+        "dew_point_anode_degC": results.optimized_input[6],
+        "dew_point_cathode_degC": results.optimized_input[7],
+        "temp_coolant_inlet_degC": results.optimized_input[8],
+        "temp_coolant_outlet_degC": results.optimized_input[9]
+    }
+}
+    nearest_neighbors_search(input_dict, 1, saving=True, silent=True)
+    
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-p", "--power", type=float, default=280, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
-    parser.add_argument("-m", "--modulecount", type=int, default=2, help="Number of parallel FCM modules in the FCS (default: 2).")
+    parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
+    parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=120, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
     parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
-    parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="High dp - Small Size", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
+    parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="None", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
     #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")

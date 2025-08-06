@@ -78,14 +78,15 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_tank = parameters.Tank_Parameters()
     _params_mass = parameters.Mass_Parameters()
     _params_assumptions = parameters.Assumptions()
+    _params_GPR = parameters.GPR_Parameters()
     
     # Evaluate ambient conditions
     ambient_temperature_K, ambient_pressure_Pa, ambient_density_kg_m3 = icao_atmosphere(flight_level_100ft)
     
-    # Adjust pressures of bounds to altitude
-    _params_optimization.bounds[2] = (np.array(_params_optimization.bounds[2]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Cathode pressure bound
-    _params_optimization.bounds[6] = (np.array(_params_optimization.bounds[6]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist() # Anode pressure bound
-    
+    # Update the bounds for pressure variables to convert from barg to bara TODO: ugly copy-paste from model_run.py
+    _params_optimization.bounds[4] = (np.array(_params_optimization.bounds[4]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()
+    _params_optimization.bounds[5] = (np.array(_params_optimization.bounds[5]) + convert(ambient_pressure_Pa, 'Pa','bar')).tolist()
+        
     # Consider the compressor map if provided
     compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
 
@@ -141,30 +142,39 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Directly use the namedtuple to create instances
         ResultModels = VariableContainer()
         
+        cell_voltage_features = _params_GPR.extract_model_features(x, model = "CellVoltage")
+        
         # %% Cell Voltage Model
 
-        # Evaluate the cell voltage model
-        x_tensor = torch.tensor(x, dtype=torch.float).unsqueeze(0)
+        # Evaluate the cell voltage model using likelihood
+        x_tensor = torch.tensor(cell_voltage_features, dtype=torch.float).unsqueeze(0)
 
         cell_voltage_model.model.eval()
+        cell_voltage_model.likelihood.eval()
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            cell_voltage = cell_voltage_model.model(x_tensor).mean.item()
-            cell_voltage_std = cell_voltage_model.model(x_tensor).stddev.item()
-
+            output = cell_voltage_model.likelihood(cell_voltage_model.model(x_tensor))
+            cell_voltage = output.mean.item()
+            cell_voltage_std = output.stddev.item()
+            
         # Denormalize
-        optimized_input = x * np.array(cell_voltage_model.input_data_std) + np.array(cell_voltage_model.input_data_mean)
+        optimized_input = _params_GPR.denormalize_features(cell_voltage_features, cell_voltage_model)
+        # optimized_input = list(optimized_input) + [x[7]]  # Append anode pressure as a new entry        
+        
         optimized_cell_voltage_V = (cell_voltage * cell_voltage_model.target_data_std + cell_voltage_model.target_data_mean).numpy()
         optimized_cell_voltage_std_V = (cell_voltage_std * cell_voltage_model.target_data_std).numpy()
         
         # %% Stack
         
-        stack.current_A = optimized_input[0]
-        stack.stoich_cathode = optimized_input[1]
-        stack.pressure_cathode_in_bara = optimized_input[2]
-        stack.temp_coolant_inlet_degC = optimized_input[3]
-        stack.temp_coolant_outlet_degC = optimized_input[4]
-        stack.stoich_anode = optimized_input[5]
-        stack.pressure_anode_in_bara = optimized_input[6]
+        stack.current_A                 = optimized_input[0]
+        stack.h2_concentration_perc     = optimized_input[1] 
+        stack.stoich_anode              = optimized_input[2]
+        stack.stoich_cathode            = optimized_input[3]
+        stack.pressure_anode_in_bara    = optimized_input[4]
+        stack.pressure_cathode_in_bara  = optimized_input[5]
+        stack.dew_point_anode_degC      = optimized_input[6]
+        stack.dew_point_cathode_degC    = optimized_input[7]   
+        stack.temp_coolant_inlet_degC   = optimized_input[8]
+        stack.temp_coolant_outlet_degC  = optimized_input[9]
 
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
@@ -343,7 +353,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Compute the anode pressure drop 
         # Assign input features, sequence is important:
         anode_pressure_drop_features = [stack.current_A, 
-                                        _params_stack.H2_concentration_fix*1e-2, #H2_concentration_fix
+                                        _params_stack.H2_concentration_fix_perc*1e-2, #H2_concentration_fix
                                         stack.temp_coolant_inlet_degC, 
                                         stack.temp_coolant_outlet_degC, 
                                         convert(stack.pressure_anode_in_bara, "bara", "barg"),
@@ -459,6 +469,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # %% Return
         if final_bool:
             ResultModels.update(optimized_input=optimized_input,
+                                dew_point_anode_degC=stack.dew_point_anode_degC,
+                                dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
                                 system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
@@ -508,6 +520,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 )
         else:
             ResultModels.update(optimized_input=optimized_input,
+                                dew_point_anode_degC=stack.dew_point_anode_degC,
+                                dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
                                 system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
@@ -559,12 +573,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     
     # Basic constraints
-    nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
+    nlc = [nlc_power, nlc_temp, 
+           nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
     
-    # Normalize the bounds
+    # Normalize the bounds where needed (extract_model_features will extract tupels of (min, max) values!)
+    feature_bounds = _params_GPR.extract_model_features(_params_optimization.bounds, model="CellVoltage")
     normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
-                         zip(_params_optimization.bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]    
-
+                         zip(feature_bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]
+    
     # Define the objective function for optimization
     def objective_function(x):
 
