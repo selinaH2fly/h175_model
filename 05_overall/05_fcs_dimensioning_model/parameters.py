@@ -220,7 +220,7 @@ class Assumptions:
 
         self.hydrogen_loss_factor = 0.05    # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
-        self.incluce_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
+        self.include_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
         self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage.
         
@@ -481,7 +481,7 @@ class Mass_Parameters:
                         'TCV': 0.5, 'Particle filter': 0.1, 'Ionic exchanger': 1.0,'Sensors': 0.2 + 0.20,
                         'Silicone hoses': 0.5 + 0.5, 'Hose clamps': 0.12 + 0.12, 'Connectors': 0.80 + 0.80,
                         'Screws': 0.09 + 0.09, 'HV+LV Cable': 0.34 + 0, 'Expansion tank': 0.20, 'Volume flow control valve': 0.5,
-                        'Other coolant': 5.0},#other coolant = Coolantother than in stack
+                        'Other coolant': 5.0},#other coolant = Coolant other than in stack
             
             'Other': {'FCCU': 0.3, 'Electrical connectors': 0.4, 'HDPU': 5.0, 'Frame': 2.0, 'Connectors': 1.0,
                       'Screws': 0.27,
