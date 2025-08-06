@@ -53,19 +53,6 @@ class Radiator:
         self.dry_mass_kg = None
         self.wet_mass_kg = None
         self.drag_power_W = None
-
-        # # Set default for mass_by_power_kg_kW using Herve_Radiator_Model
-        # if mass_by_power_kg_kW == "Herve_Radiator_Model":
-        #     mass_by_power_kg_kW = params.mass_by_power_kg_kW #["Herve_Radiator_Model"]
-        #     self.mass_by_power_kg_kW = mass_by_power_kg_kW
-        
-        # # Create an interpolation function using scipy's interp1d
-        # self.interpolation_function = UnivariateSpline(
-        #     self.mass_by_power_kg_kW["Herve_Radiator_Model"]["T_stack_out"],
-        #     self.mass_by_power_kg_kW["Herve_Radiator_Model"]["mass_by_power"],
-        #     s=0,  # Smooth factor; adjust to prevent overfitting
-        #     ext=0  # Set external values to 0 for extrapolated values
-        #     )
         
     def calculate_coolant_pressure_drop(self)->float:
         """
@@ -79,14 +66,6 @@ class Radiator:
         pressure_drop_Pa = pressure_drop_coefficient * self.coolant_flow_m3_s**2
 
         return pressure_drop_Pa
-    
-    # def get_mass_by_power(self):
-            
-    #         # Use the interpolation function to return the corresponding mass_by_power value
-    #         mass_by_power_kg_kW = self.interpolation_function(self.coolant_temperature_in_K - 273.15)
-    #         self.mass_by_power_kg_kW = mass_by_power_kg_kW
-            
-    #         return mass_by_power_kg_kW
         
     def calculate_mass(self, ambient_temperature_K)->dict:
         """
@@ -98,6 +77,9 @@ class Radiator:
         :return: A dictionary containing the dry and wet mass of the radiator in [kg]
 
         """
+
+        if self.variant is None:
+            return {"core_dry_mass_kg": 0.0, "core_wet_mass_kg": 0.0}
 
         core_massflow_rate_kg_s = self.calculate_core_massflow_rate(ambient_temperature_K) # H27
         core_face_area_m2 = self.calculate_core_face_area(core_massflow_rate_kg_s) # H28
