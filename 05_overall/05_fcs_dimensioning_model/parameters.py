@@ -344,12 +344,17 @@ class Radiator_Parameters:
 
         # Mass estimate given radiator cooling demand and coolant temperature
         # TODO: Update to latest version of Herve's radiator model
-        self.mass_by_power_kg_kW = {"Herve_Radiator_Model": {"T_stack_out": [60.0,65.0,70.0,75.0,80.0,85.0,90.0,95.0,100.0],
-                                                             "mass_by_power": [0.1483,0.0854,0.0625,0.0501,0.0420,0.0358,0.0316,0.0279,0.0253]},
-                                    #"mean": 1.0, 
-                                    #"sd": 0.1
-                                    }
-        
+        # self.mass_by_power_kg_kW = {"Herve_Radiator_Model": {"T_stack_out": [60.0,65.0,70.0,75.0,80.0,85.0,90.0,95.0,100.0],
+        #                                                      "mass_by_power": [0.1483,0.0854,0.0625,0.0501,0.0420,0.0358,0.0316,0.0279,0.0253]},
+        #                             #"mean": 1.0, 
+        #                             #"sd": 0.1
+        #                             }
+
+        # Sizing parameter for radiator mass estimation (cf. Herve's SHy4 radiator model)
+        self.channel_thickness_m = 32e-3  # B26
+        self.density_dry_kg_m3 = 412  # B28
+        self.density_wet_kg_m3 = 625  # B29
+
         # Aero parameters for radiator drag power calculation (cf. Hervé SHy4 radiator model)
         self.inclination_pressure_loss_factor_ = 1.02  # B32
         self.inlet_losses_ = 0.05 # B18
