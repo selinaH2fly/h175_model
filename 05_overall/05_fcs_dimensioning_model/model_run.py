@@ -82,7 +82,11 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         print("\nOptimization Variables:")
         for i, optimized_var in enumerate(zip(_params_optimization.optimization_variables_names,_params_optimization.bounds)):
             print(f"  Variable {i}: {optimized_var}")
-        
+    elif _params_stack.stack_model == 'EKPO':
+        # Load EKPO ANN model using relative path
+        gpr_model_cell_voltage = load_gpr_model(os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "02_transform_ANN_to_GPR", "2_experiment_gpr_doe_model_EKPO_ANN_kernal_multiscale", "gpr_model_cell_voltage_EKPO_ANN.pth"))
+        model = "high_temp"
+        print("\n----------Using EKPO Stack Model----------")       
     else:
         raise ValueError('Invalid stack model selection! Check parameters.py!')
     
@@ -220,7 +224,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
     parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
-    parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
+    parser.add_argument("-n", "--cellcount", type=int, default=298, help="FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=120, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model

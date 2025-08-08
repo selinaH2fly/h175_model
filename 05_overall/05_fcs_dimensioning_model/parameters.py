@@ -16,7 +16,7 @@ class Optimization_Parameters:
                         (30,  95),          # dew_point_anode_degC
                         (30,  95),          # dew_point_cathode_degC
                         (60,  95),          # temp_coolant_inlet_degC
-                        (75,  75),         # temp_coolant_outlet_degC
+                        (75,  75),          # temp_coolant_outlet_degC
                         ]
         
         self.optimization_variables_names = ["current_A",
@@ -67,7 +67,7 @@ class GPR_Parameters:
             # Refere to bounds in Optimization_Parameters for order of features
             return [x[0], # Feature 0: current_A
                     x[1], # Feature 1: h2_concentration_perc
-                    x[2], # Feature 2: stoich_anode_
+                    #x[2], # Feature 2: stoich_anode_
                     x[3], # Feature 3: stoich_cathode_
                     x[4], # Feature 4: pressure_anode_in_bara
                     x[5], # Feature 5: pressure_cathode_in_bara
@@ -94,7 +94,38 @@ class GPR_Parameters:
                     x[4],                   # Feature 3: pressure_anode_in_bara
                     x[2]                    # Feature 4: stoich_anode_
                     ]
+            
+        elif model == "EKPO_Cell_Voltage":
+            # Extract features for EKPO Cell Voltage model from x as a list
+            return [x[0],  # Feature 0: current_A
+                    x[1],  # Feature 1: h2_concentration_perc
+                    x[2],  # Feature 3: stoich_cathode_
+                    x[3],  # Feature 5: pressure_cathode_in_bara
+                    x[4],  # Feature 6: dew_point_anode_degC
+                    x[5],  # Feature 7: dew_point_cathode_degC
+                    x[6],  # Feature 8: temp_coolant_inlet_degC
+                    x[7]   # Feature 9: temp_coolant_outlet_degC
+                    ]
+            
+        elif model == "PressureDropCathode_EKPO":
+            return [x[0],  # Feature 0: current_A
+                    x[2],  # Feature 1: stoich_cathode_
+                    x[6],  # Feature 2: temp_coolant_inlet_degC
+                    x[7],  # Feature 3: temp_coolant_outlet_degC
+                    x[3]   # Feature 4: pressure_cathode_in_bara
+                    ]
+        
+        elif model == "PressureDropAnode_EKPO":
 
+            return [x[0],                   # Feature 0: current_A
+                    x[1]*1e-2,              # Feature 1: h2_concentration_
+                    x[6],                   # Feature 2: temp_coolant_inlet_degC
+                    x[7],                   # Feature 3: temp_coolant_outlet_degC
+                    x[9],                   # Feature 3: pressure_anode_in_bara
+                    x[2]                    # Feature 4: stoich_anode_
+                    ]
+            
+            
     def denormalize_features(self, x_features, gpr_model):
         """
         Denormalizes the features from the vector x_features based on the input data mean and standard deviation
@@ -384,8 +415,8 @@ class Stack_Parameters:
 
      def __init__(self):
         
-        self.stack_model = "testing"    
-        self.cell_area_m2 = 300 / (100 * 100)
+        self.stack_model = "EKPO"    
+        self.cell_area_m2 = 307 / (100 * 100)
 
         #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
         self.cooling_pressure_drop_coefficients = [6.5e-3, 0.477, 0]        # cf. PowerLayout, DoE Evaluation

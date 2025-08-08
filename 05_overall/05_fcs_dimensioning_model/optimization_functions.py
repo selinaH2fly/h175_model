@@ -142,12 +142,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Directly use the namedtuple to create instances
         ResultModels = VariableContainer()
         
-        cell_voltage_features = _params_GPR.extract_model_features(x, model = "CellVoltage")
-        
+        cell_voltage_features = _params_GPR.extract_model_features(x, model = "EKPO_Cell_Voltage")
+        # TODO: normalize Features here cell_voltage_features_normalized
+        _cell_voltage_features_normalized = _params_GPR.normalize_features(cell_voltage_features, cell_voltage_model)
         # %% Cell Voltage Model
 
         # Evaluate the cell voltage model using likelihood
-        x_tensor = torch.tensor(cell_voltage_features, dtype=torch.float).unsqueeze(0)
+        x_tensor = torch.tensor(_cell_voltage_features_normalized, dtype=torch.float).unsqueeze(0)
 
         cell_voltage_model.model.eval()
         cell_voltage_model.likelihood.eval()
@@ -155,26 +156,22 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             output = cell_voltage_model.likelihood(cell_voltage_model.model(x_tensor))
             cell_voltage = output.mean.item()
             cell_voltage_std = output.stddev.item()
-            
-        # Denormalize
-        optimized_input = _params_GPR.denormalize_features(cell_voltage_features, cell_voltage_model)
-        # optimized_input = list(optimized_input) + [x[7]]  # Append anode pressure as a new entry        
-        
+
         optimized_cell_voltage_V = (cell_voltage * cell_voltage_model.target_data_std + cell_voltage_model.target_data_mean).numpy()
         optimized_cell_voltage_std_V = (cell_voltage_std * cell_voltage_model.target_data_std).numpy()
         
         # %% Stack
-        
-        stack.current_A                 = optimized_input[0]
-        stack.h2_concentration_perc     = optimized_input[1] 
-        stack.stoich_anode              = optimized_input[2]
-        stack.stoich_cathode            = optimized_input[3]
-        stack.pressure_anode_in_bara    = optimized_input[4]
-        stack.pressure_cathode_in_bara  = optimized_input[5]
-        stack.dew_point_anode_degC      = optimized_input[6]
-        stack.dew_point_cathode_degC    = optimized_input[7]   
-        stack.temp_coolant_inlet_degC   = optimized_input[8]
-        stack.temp_coolant_outlet_degC  = optimized_input[9]
+        # This part wasted X hours dont touch try to fix it!
+        stack.current_A                 = x[0]
+        stack.h2_concentration_perc     = x[1] 
+        stack.stoich_anode              = x[2]
+        stack.stoich_cathode            = x[2]
+        stack.pressure_anode_in_bara    = x[3]
+        stack.pressure_cathode_in_bara  = x[4]
+        stack.dew_point_anode_degC      = x[5]
+        stack.dew_point_cathode_degC    = x[6]   
+        stack.temp_coolant_inlet_degC   = x[7]
+        stack.temp_coolant_outlet_degC  = x[8]
 
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
@@ -352,6 +349,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Compute the anode pressure drop 
         # Assign input features, sequence is important:
+        #TODO condens this into mapping function?
         anode_pressure_drop_features = [stack.current_A, 
                                         _params_stack.H2_concentration_fix_perc*1e-2, #H2_concentration_fix
                                         stack.temp_coolant_inlet_degC, 
@@ -468,7 +466,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # %% Return
         if final_bool:
-            ResultModels.update(optimized_input=optimized_input,
+            ResultModels.update(optimized_input=x,
                                 dew_point_anode_degC=stack.dew_point_anode_degC,
                                 dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
@@ -519,7 +517,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 compressor_RPM = compressor.RPM
                                 )
         else:
-            ResultModels.update(optimized_input=optimized_input,
+            ResultModels.update(optimized_input=x,
                                 dew_point_anode_degC=stack.dew_point_anode_degC,
                                 dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
@@ -562,9 +560,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     
     # Define constraint wrapper functions
     wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, equivalent_power_constraint_kW = equivalent_power_kW, fuel_cell_module_count = fuel_cell_module_count) 
-    wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature, cell_voltage_model = cell_voltage_model)
-    wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
-    wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model, cell_voltage_model = cell_voltage_model)
+    wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature)
+    wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model)
+    wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model)
     
     # Define the nonlinear constraints via wrapper functions
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
@@ -577,9 +575,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
            nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
     
     # Normalize the bounds where needed (extract_model_features will extract tupels of (min, max) values!)
-    feature_bounds = _params_GPR.extract_model_features(_params_optimization.bounds, model="CellVoltage")
-    normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
-                         zip(feature_bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]
+    #feature_bounds = _params_GPR.extract_model_features(_params_optimization.bounds, model="EKPO_Cell_Voltage")
+    #normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
+    #                     zip(feature_bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]
+    
+    #bounds_all = normalized_bounds + other # do we need to norm non features. 
     
     # Define the objective function for optimization
     def objective_function(x):
@@ -611,7 +611,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         current_iteration += 1
     
     # Perform the optimization using differential evolution
-    result = differential_evolution(objective_function, normalized_bounds, constraints=nlc, callback=callback_fn,
+    result = differential_evolution(objective_function, _params_optimization.bounds, constraints=nlc, callback=callback_fn,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
                                     seed=_params_optimization.seed, recombination=_params_optimization.recombination, strategy=_params_optimization.strategy, 
                                     tol=_params_optimization.tol, polish=False, init="sobol", disp=False)
