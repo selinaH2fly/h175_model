@@ -224,7 +224,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
     parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
-    parser.add_argument("-n", "--cellcount", type=int, default=298, help="FCM stack cell number for optimizing subject to power constraint")
+    parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model

@@ -10,14 +10,14 @@ class Optimization_Parameters:
 
         self.bounds = [ (400, 1e3),         # 0: current_A
                         (85,  85),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
-                        (1.5, 1.5),         # 2: stoich_anode_
-                        (1.6, 1.6),         # 3: stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
+                        (1.5, 5),         # 2: stoich_anode_
+                        (1.6, 5),         # 3: stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
                         (0.0, 2.3),         # 4: pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
                         (0.0, 2.3),         # 5: pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
                         (30,  95),          # 6: dew_point_anode_degC
-                        (50,  95),          # 7: dew_point_cathode_degC
-                        (60,  100),         # 8: temp_coolant_inlet_degC
-                        (75,  110),         # 9: temp_coolant_outlet_degC
+                        (30,  95),          # 7: dew_point_cathode_degC
+                        (60,  90),         # 8: temp_coolant_inlet_degC
+                        (60,  100),         # 9: temp_coolant_outlet_degC
                         ]
         
         self.optimization_variables_names = [
@@ -239,11 +239,8 @@ class Assumptions:
         
     def __init__(self):
 
-        self.hydrogen_loss_factor = 0.05    # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
-        self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
-        self.include_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
-        # self.electric_efficiency = 0.95
-        self.stack_voltage_deviation_V = 0.03 # Maximal standard deviation of the cell voltage.
+        self.hydrogen_loss_factor = 0.05     # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
+        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage. 0.01 
         
         # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
         # Regular:   0.05 to 0.45 bar (g)
@@ -252,6 +249,11 @@ class Assumptions:
         # Hard:     -1    to 1    bar (g)
         self.min_stack_pressure_delta_bar = 0.05
         self.max_stack_pressure_delta_bar = 0.45
+        
+                
+        self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
+        self.include_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
+        # self.electric_efficiency = 0.95
 
 class Compressor_Parameters:
 
@@ -405,7 +407,22 @@ class Stack_Parameters:
 
      def __init__(self):
         
-        self.stack_model = "PC_Fully_Informed"    
+        self.stack_model = "PC_Fully_Informed"
+        
+        stack_dict_P10 = { "stack": "PC_Fully_Informed",
+                      "cell_count": 455, 
+                       "cell_area_m2": 300 / (100 * 100),
+                       "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                        "H2_concentration_fix_perc": 85,  # fix H2 concentration in percent default = 70
+        }
+        
+        stack_dict_NMI = { "stack": "PC_Fully_Informed",
+                      "cell_count": 298, 
+                       "cell_area_m2": 307 / (100 * 100),
+                       "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                        "H2_concentration_fix_perc": 85,  # fix H2 concentration in percent default = 70
+        }    
+                          
         self.cell_area_m2 = 307 / (100 * 100)
 
         #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
