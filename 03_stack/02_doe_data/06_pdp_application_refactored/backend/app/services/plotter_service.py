@@ -61,9 +61,7 @@ class PlotterService:
         """
         Normalizes a tensor using the provided mean and standard deviation.
         """
-        for index, value in enumerate(array):
-            array[index] = (value - normalization_mean.numpy()) / normalization_std.numpy()
-        return array
+        return (array - normalization_mean.numpy()) / normalization_std.numpy()
     
     def denormalize_preds(self, predictions, mean, std, sd=False): 
         return predictions * std.numpy() + (0 if sd else mean.numpy())
