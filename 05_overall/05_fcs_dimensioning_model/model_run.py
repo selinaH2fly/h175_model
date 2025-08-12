@@ -15,7 +15,7 @@ from basic_physics import convert, icao_atmosphere
 from Postprocessing.nearest_neighbors_search import nearest_neighbors_search
 
 def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
-                             consider_turbine=True, consider_recup=True, compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
+                             compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Start the clock
     runtime_start = time.time()
@@ -74,7 +74,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     # Optimize the input variables
     results, components = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
                                             flight_level_100ft, cellcount=specified_cell_count, true_airspeed_kn=true_airspeed_kn, fuel_cell_module_count=fuel_cell_module_count,
-                                            equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant, consider_turbine=consider_turbine, consider_recup=consider_recup,
+                                            equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant,
                                             compressor_map=compressor_map, end_of_life=end_of_life
                                             )
     
@@ -198,8 +198,8 @@ if __name__ == '__main__':
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
-    parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
-    parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
+    #parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
+    #parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
     parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="None", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
@@ -208,8 +208,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     # Convert string inputs
-    consider_turbine = args.turbine == "True"
-    consider_recup = args.recup == "True"
+    #consider_turbine = args.turbine == "True"
+    #consider_recup = args.recup == "True"
     end_of_life = args.eol == "True"
     compressor_map = args.map if args.map != "None" else None
     radiator_variant = args.rad if args.rad != "None" else None
@@ -220,8 +220,8 @@ if __name__ == '__main__':
     # Call the optimize_with_trained_model function
     optimize_input_variables(equivalent_power_kW=args.power, fuel_cell_module_count=args.modulecount, specified_cell_count=args.cellcount,
                              flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
-                             consider_turbine=consider_turbine, consider_recup=consider_recup, radiator_variant=radiator_variant,
-                             compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
+                              radiator_variant=radiator_variant, compressor_map=compressor_map, 
+                              end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     
     profiler.disable()
     stats = pstats.Stats(profiler).sort_stats("cumulative")
