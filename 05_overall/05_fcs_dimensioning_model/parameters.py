@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import os
 from collections import namedtuple # Used to create a datacontainer for evaluate_models(x) return
+#from basic_physics import convert_DPT_to_RH
 
 class Optimization_Parameters:
     def __init__(self):
@@ -96,35 +97,19 @@ class GPR_Parameters:
                     ]
             
         elif model == "EKPO_Cell_Voltage":
-            # Extract features for EKPO Cell Voltage model from x as a list
-            return [x[0],  # Feature 0: current_A
-                    x[1],  # Feature 1: h2_concentration_perc
-                    x[2],  # Feature 3: stoich_cathode_
-                    x[3],  # Feature 5: pressure_cathode_in_bara
-                    x[4],  # Feature 6: dew_point_anode_degC
-                    x[5],  # Feature 7: dew_point_cathode_degC
-                    x[6],  # Feature 8: temp_coolant_inlet_degC
-                    x[7]   # Feature 9: temp_coolant_outlet_degC
-                    ]
-            
-        elif model == "PressureDropCathode_EKPO":
-            return [x[0],  # Feature 0: current_A
-                    x[2],  # Feature 1: stoich_cathode_
-                    x[6],  # Feature 2: temp_coolant_inlet_degC
-                    x[7],  # Feature 3: temp_coolant_outlet_degC
-                    x[3]   # Feature 4: pressure_cathode_in_bara
-                    ]
-        
-        elif model == "PressureDropAnode_EKPO":
+            # Extract features for EKPO Cell Voltage model from x as a list, matching the order of the model's input features
+            from basic_physics import convert_DPT_to_RH  # Import only when needed
+            return [
+                x[0],  # 0: current_A
+                x[1],  # 1: h2_concentration_perc
+                x[3],  # 2: stoich_cathode_
+                x[5],  # 3: pressure_cathode_in_bara
+                x[6],  # 4: dew_point_anode_degC
+                convert_DPT_to_RH(x[7], x[8]),  # 5: cathode_rh_in_perc
+                x[8],  # 6: temp_coolant_inlet_degC
+                x[9],  # 7: temp_coolant_outlet_degC
+            ]
 
-            return [x[0],                   # Feature 0: current_A
-                    x[1]*1e-2,              # Feature 1: h2_concentration_
-                    x[6],                   # Feature 2: temp_coolant_inlet_degC
-                    x[7],                   # Feature 3: temp_coolant_outlet_degC
-                    x[9],                   # Feature 3: pressure_anode_in_bara
-                    x[2]                    # Feature 4: stoich_anode_
-                    ]
-            
             
     def denormalize_features(self, x_features, gpr_model):
         """
