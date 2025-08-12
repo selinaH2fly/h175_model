@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import os
 from collections import namedtuple # Used to create a datacontainer for evaluate_models(x) return
-#from basic_physics import convert_DPT_to_RH
+from file_handling import load_gpr_model
 
 class Optimization_Parameters:
     def __init__(self):
@@ -56,7 +56,7 @@ class GPR_Parameters:
         self.gpr_model_name = "GPR_Model"  # Name of the GPR model file
         self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")  # Full path to the GPR model file
         
-    def extract_model_features(self, x, model="PC_Fully_Informed"):
+    def extract_model_features(self, x, model="P10_fully_informed"):
         """
         Extracts the model features from the vector x based on the specified model.
         Parameters:
@@ -64,7 +64,7 @@ class GPR_Parameters:
             model (str): The model type for which features are to be extracted. Default is "CellVoltage".
         
         """
-        if model == "PC_Fully_Informed":
+        if model == "P10_fully_informed":
             # Extract features for CellVoltage model from x as a list 
             # Refere to bounds in Optimization_Parameters for order of features
             return [x[0], # Feature 0: current_A
@@ -79,7 +79,7 @@ class GPR_Parameters:
                     x[9]  # Feature 9: temp_coolant_outlet_degC
                     ] 
               
-        elif model == "EKPO_Cell_Voltage":
+        elif model == "NMI":
             # Extract features for EKPO Cell Voltage model from x as a list, matching the order of the model's input features
             from basic_physics import convert_DPT_to_RH  # Import only when needed
             return [
@@ -112,10 +112,7 @@ class GPR_Parameters:
                     ]
             
         else:
-            raise ValueError(f"Unknown model type: {model}. Supported models are 'PC_Fully_Informed', 'EKPO_Cell_Voltage', 'PressureDropCathode', and 'PressureDropAnode'.")
-            
-        
-
+            raise ValueError(f"Unknown model type: {model}. Supported models are 'P10_fully_informed', 'NMI', 'PressureDropCathode', and 'PressureDropAnode'.")
             
     def denormalize_features(self, x_features, gpr_model):
         """
@@ -404,24 +401,47 @@ class Radiator_Parameters:
         }
 
 class Stack_Parameters:
-
-    def __init__(self, stack_model="PC_Fully_Informed"):
+    def __init__(self, stack_model="P10_fully_informed"):
         
         # Define all stack configurations
         self.stack_configurations = {
-            "PC_Fully_Informed": {
+            "P10_fully_informed": {
                 "cell_count": 455,
                 "cell_area_m2": 300 / (100 * 100),
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
                 "H2_concentration_fix_perc": 85,
+                "voltage_model_path": os.path.join("Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "P10 Cell Voltage Model (Fully Informed),\n based on P10 high temperature DOE data set.\n"
             },
             "NMI": {
                 "cell_count": 298,
                 "cell_area_m2": 307 / (100 * 100),
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
                 "H2_concentration_fix_perc": 85,
-            }
+                "voltage_model_path": os.path.join("Trained_Models", "gpr_model_cell_voltage_without_RH.pth"),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "NMI Cell Voltage Model,\n based on EKPO NMI ANN Stack Model\n evaluated via DOE approach and used to tran a GPR model.\n"
+            },
+            "LT": {
+                "cell_count": 455,
+                "cell_area_m2": 300 / (100 * 100),
+                "H2_concentration_fix_perc": 85,
+                "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "P10 Cell Voltage Model,\n based on P10 high amp DOE data set. \n (Legacy model without RH.)"
+            },
+            "HT": {
+                "cell_count": 455,
+                "cell_area_m2": 300 / (100 * 100),
+                "H2_concentration_fix_perc": 85,
+                "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "P10 Cell Voltage Model,\n based on P10 high temp DOE data set. \n (Legacy model without RH.)"
+            },
         }
+        
+        # Common pressure drop model paths (same for all stacks)
+        self.cathode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
+        self.anode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
         
         # Set the active configuration
         self.set_stack_model(stack_model)
@@ -438,6 +458,42 @@ class Stack_Parameters:
         for key, value in config.items():
             setattr(self, key, value)
     
+    def load_voltage_model(self):
+        """Load the GPR voltage model for the current stack configuration"""
+        try:
+            model = load_gpr_model(self.voltage_model_path)
+            print(f"\n----------Using {self.description}----------")
+            
+            # Print feature information if available
+            if hasattr(model, 'feature_names'):
+                feature_names = list(model.feature_names)
+                print("\nFeature Names:")
+                for i, feature in enumerate(feature_names):
+                    print(f"  Feature {i}: {feature}")
+            
+            return model
+        except FileNotFoundError:
+            raise FileNotFoundError(f"Voltage model file not found: {self.voltage_model_path}")
+        except Exception as e:
+            raise RuntimeError(f"Failed to load voltage model for {self.stack_model}: {str(e)}")
+    
+    def load_pressure_drop_models(self):
+        """Load both cathode and anode pressure drop models (common for all stacks)"""
+        try:
+            cathode_pressure_drop_model = load_gpr_model(self.cathode_pressure_drop_model_path)
+            anode_pressure_drop_model = load_gpr_model(self.anode_pressure_drop_model_path)
+            return cathode_pressure_drop_model, anode_pressure_drop_model
+        except FileNotFoundError as e:
+            raise FileNotFoundError(f"Pressure drop model file not found: {str(e)}")
+        except Exception as e:
+            raise RuntimeError(f"Failed to load pressure drop models: {str(e)}")
+    
+    def load_all_models(self):
+        """Load all three models (voltage, cathode pressure drop, anode pressure drop)"""
+        voltage_model = self.load_voltage_model()
+        cathode_model, anode_model = self.load_pressure_drop_models()
+        return voltage_model, cathode_model, anode_model
+    
     def get_available_models(self):
         """Return list of available stack models"""
         return list(self.stack_configurations.keys())
@@ -448,8 +504,9 @@ class Stack_Parameters:
     
     def switch_to(self, stack_model):
         """Switch to a different stack configuration"""
-        self.set_stack_model(stack_model) 
-
+        self.set_stack_model(stack_model)
+        print(f"Switched to {self.description}")
+        
 class Intercooler_Parameters:
 
     def __init__(self):
