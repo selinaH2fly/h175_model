@@ -8,6 +8,7 @@ import numpy as np
 import CoolProp.CoolProp as CP
 import pandas as pd
 import os
+from CoolProp.CoolProp import PropsSI
 from scipy.interpolate import interp1d
 
 class Input:
@@ -239,8 +240,8 @@ class Input:
 
 class PhysicalParameters:
     def __init__(self):
-        # Retrieve standard pressure using CoolProp (Pa)
-        self.P_std = CP.PropsSI("P", "T", 273.15, "Q", 0, "Water")  # Standard pressure in Pa
+        # Standard pressure in Pa
+        self.P_std = 101325
 
         # Standard temperature in Kelvin (273.15 K)
         self.T_std = 273.15
@@ -266,6 +267,7 @@ class PhysicalParameters:
         # Retrieve the specific gas constant for water vapor (J/(kg·K))
         self.R_water_vapor = CP.PropsSI('GAS_CONSTANT', 'Water') / CP.PropsSI('M',
                                                                       'Water')  # Specific gas constant of water vapor
+        self.hydrogen_mol_fraction = 1
 
         # Constants for water evaporation
         self.h_fg = 2.257e6  # Latent heat of vaporization of water (J/kg)
