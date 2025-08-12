@@ -50,7 +50,7 @@ def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model):
     """
 
     # Features: current_A, stoich_cathode, temp_coolant_inlet_degC, temp_coolant_outlet_degC, pressure_cathode_in_bara
-    cathode_pressure_drop_features = GPR.extract_model_features(x, model="PressureDropCathode_EKPO")
+    cathode_pressure_drop_features = GPR.extract_model_features(x, model="PressureDropCathode")
     cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
     
     # Assigning the features to variables for clarity
@@ -68,7 +68,7 @@ def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model):
     This function calculates the pressure drop across the anode (dp-GPR model look up)
     and returns the difference between the anode outlet pressure and the cathode inlet pressure.
     """
-    anode_pressure_drop_features = GPR.extract_model_features(x, model="PressureDropAnode_EKPO")
+    anode_pressure_drop_features = GPR.extract_model_features(x, model="PressureDropAnode")
     #x_denormed = GPR.denormalize_features(extracted_model_features, cell_voltage_model)
     #anode_pressure_drop_features = GPR.extract_model_features(x_denormed, model="PressureDropAnode_EKPO")
     
