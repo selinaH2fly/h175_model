@@ -1,4 +1,5 @@
 import numpy as np
+import math
 from scipy.interpolate import interp1d
 from cathode_model_run import ValveParameters
 
@@ -193,6 +194,36 @@ class PressureRegulatedValve(Valve):
         )
         self.last_error = error
         return self.valve_position_percent
+
+    def calculate_min_kv(self, normal_volumetric_flow_m3h: float,
+                         gas_temp_c: float, upstream_pressure_kpa: float,
+                         gas_type: str = "hydrogen") -> float:
+        """
+        Calculate minimum required Kv value for the PRV (pressure regulating valve).
+
+        Args:
+            normal_volumetric_flow_m3h: Volumetric flow rate at normal conditions [m³/h]
+            gas_temp_c: Gas temperature [°C]
+            upstream_pressure_kpa: Upstream pressure [kPa]
+            gas_type: Gas type for density calculation
+
+        Returns:
+            Minimum required Kv value
+        """
+        # Convert pressures from kPa to bar for calculations
+        upstream_pressure_bar = upstream_pressure_kpa / 100
+        setpoint_bar = self.setpoint_pa / 100000  # Pa to bar
+
+        # Get gas density at normal conditions (0°C, 101.3 kPa)
+        gas_density = self._get_gas_density(gas_type, 0, 101.3)  # kg/m³
+
+        if setpoint_bar > upstream_pressure_bar / 2:
+            numerator = gas_density * (gas_temp_c + 273.15)  # Convert °C to K
+            denominator = (upstream_pressure_bar - setpoint_bar) * setpoint_bar
+            return normal_volumetric_flow_m3h / 514 * math.sqrt(numerator / denominator)
+        else:
+            return (normal_volumetric_flow_m3h / (257 * upstream_pressure_bar) *
+                    math.sqrt(gas_density * (gas_temp_c + 273.15)))
 
     def get_pressure_drop(self):
         """Approximate pressure drop based on current position."""
