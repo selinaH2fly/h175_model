@@ -83,6 +83,7 @@ class Physical_Parameters:
         self.sea_level_ambient_temperature_K = 288.15
         self.temperature_lapse_rate_K_m = 0.0065
         self.oxygen_mol_fraction = 0.2095
+        self.hydrogen_mol_fraction = 1
 
         #self.air_molar_mass = 28.97 * 1e-3              # kg/mol
         

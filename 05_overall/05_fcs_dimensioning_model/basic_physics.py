@@ -39,6 +39,26 @@ def compute_air_mass_flow(stoichiometry, current_A, cellcount):
     air_flow_kg_s = air_flow_mol_s * CP.PropsSI('M','Air')
     return air_flow_kg_s
 
+
+def compute_h2_mass_flow(stoichiometry, current_A, cellcount):
+    """
+    Calculate required hydrogen mass flow based on stack current
+    Args:
+        current_A: Stack current [A]
+        cellcount: Number of cells in stack
+    Returns:
+        H2 mass flow rate [g/s]
+    """
+    # Load the physical parameters
+    params_physics = Physical_Parameters()
+
+
+    # Calculate the air flow rates
+    H2_flow_mol_s = current_A * cellcount * stoichiometry / (2 * physical_constants['Faraday constant'][0] * params_physics.hydrogen_mol_fraction )
+    H2_flow_kg_s = H2_flow_mol_s *  CP.PropsSI('M','Hydrogen')
+
+    return H2_flow_kg_s
+
 def compute_reacted_o2_mass_flow_kg_s(current_A, cellcount):
     """
     Calculate the reacted O2 mass flow rate in a fuel cell stack.
@@ -70,7 +90,7 @@ def calculate_stack_water_mass_flow(current_A, cellcount):
         cellcount (int): Number of fuel cells in the stack.
 
     Returns:
-        float: Mass flow rate of liquid water in kg/s.
+        float: Mass flow rate of  water in kg/s.
     """
 
     # Load Faraday's constant (C/mol)
@@ -280,4 +300,3 @@ def convert(value, target_unit):
 # print(f"At FL{flight_level}:")
 # print(f"Temperature: {temperature_FL120-273.15:.2f} K")
 # print(f"Pressure: {pressure_FL120:.2f} Pa")
-
