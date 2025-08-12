@@ -12,13 +12,13 @@ class Stack:
 
     def __init__(self, cellcount=455, current_A=400, cell_voltage_V = 0.7, 
                  coolant_flow_m3_s=0.0,# anode_pressure_drop_coefficients=[0, 0, 0],
-                 cooling_pressure_drop_coefficients=[0, 0, 0]):
+                 cooling_pressure_drop_coefficients=[0, 0, 0], stack_model='PC_Fully_Informed'):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
         :param current_A: Current in Amperes (default is 400)
         """
-
+        self.stack_model = stack_model
         self.cellcount = cellcount
         self.current_A = current_A
         self.cell_voltage_V = cell_voltage_V

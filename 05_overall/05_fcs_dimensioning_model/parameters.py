@@ -8,19 +8,20 @@ from collections import namedtuple # Used to create a datacontainer for evaluate
 class Optimization_Parameters:
     def __init__(self):
 
-        self.bounds = [ (400, 1e3),         # current_A
-                        (85,  85),          # h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
-                        (1.5, 1.5),         # stoich_anode_
-                        (1.6, 1.6),         # stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
-                        (0.0, 2.3),         # pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (0.0, 2.3),         # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (30,  95),          # dew_point_anode_degC
-                        (30,  95),          # dew_point_cathode_degC
-                        (60,  95),          # temp_coolant_inlet_degC
-                        (75,  75),          # temp_coolant_outlet_degC
+        self.bounds = [ (400, 1e3),         # 0: current_A
+                        (85,  85),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
+                        (1.5, 1.5),         # 2: stoich_anode_
+                        (1.6, 1.6),         # 3: stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
+                        (0.0, 2.3),         # 4: pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (0.0, 2.3),         # 5: pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (30,  95),          # 6: dew_point_anode_degC
+                        (50,  95),          # 7: dew_point_cathode_degC
+                        (60,  100),         # 8: temp_coolant_inlet_degC
+                        (75,  110),         # 9: temp_coolant_outlet_degC
                         ]
         
-        self.optimization_variables_names = ["current_A",
+        self.optimization_variables_names = [
+                             "current_A",
                              "h2_concentration_perc",
                              "stoich_anode_",
                              "stoich_cathode_",
@@ -55,7 +56,7 @@ class GPR_Parameters:
         self.gpr_model_name = "GPR_Model"  # Name of the GPR model file
         self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")  # Full path to the GPR model file
         
-    def extract_model_features(self, x, model="CellVoltage"):
+    def extract_model_features(self, x, model="PC_Fully_Informed"):
         """
         Extracts the model features from the vector x based on the specified model.
         Parameters:
@@ -63,12 +64,12 @@ class GPR_Parameters:
             model (str): The model type for which features are to be extracted. Default is "CellVoltage".
         
         """
-        if model == "CellVoltage":
+        if model == "PC_Fully_Informed":
             # Extract features for CellVoltage model from x as a list 
             # Refere to bounds in Optimization_Parameters for order of features
             return [x[0], # Feature 0: current_A
                     x[1], # Feature 1: h2_concentration_perc
-                    #x[2], # Feature 2: stoich_anode_
+                    x[2], # Feature 2: stoich_anode_
                     x[3], # Feature 3: stoich_cathode_
                     x[4], # Feature 4: pressure_anode_in_bara
                     x[5], # Feature 5: pressure_cathode_in_bara
@@ -76,8 +77,22 @@ class GPR_Parameters:
                     x[7], # Feature 7: dew_point_cathode_degC
                     x[8], # Feature 8: temp_coolant_inlet_degC
                     x[9]  # Feature 9: temp_coolant_outlet_degC
-                    ]   
-            
+                    ] 
+              
+        elif model == "EKPO_Cell_Voltage":
+            # Extract features for EKPO Cell Voltage model from x as a list, matching the order of the model's input features
+            from basic_physics import convert_DPT_to_RH  # Import only when needed
+            return [
+                x[0],  # 0: current_A
+                x[1],  # 1: h2_concentration_perc
+                x[3],  # 2: stoich_cathode_
+                x[5],  # 3: pressure_cathode_in_bara
+                x[6],  # 4: dew_point_anode_degC
+                convert_DPT_to_RH(x[7], x[8]),  # 5: cathode_rh_in_perc
+                x[8],  # 6: temp_coolant_inlet_degC
+                x[9],  # 7: temp_coolant_outlet_degC
+            ]
+                
         elif model == "PressureDropCathode":
             return [x[0],  # Feature 0: current_A
                     x[3],  # Feature 1: stoich_cathode_
@@ -96,19 +111,10 @@ class GPR_Parameters:
                     x[2]                    # Feature 4: stoich_anode_
                     ]
             
-        elif model == "EKPO_Cell_Voltage":
-            # Extract features for EKPO Cell Voltage model from x as a list, matching the order of the model's input features
-            from basic_physics import convert_DPT_to_RH  # Import only when needed
-            return [
-                x[0],  # 0: current_A
-                x[1],  # 1: h2_concentration_perc
-                x[3],  # 2: stoich_cathode_
-                x[5],  # 3: pressure_cathode_in_bara
-                x[6],  # 4: dew_point_anode_degC
-                convert_DPT_to_RH(x[7], x[8]),  # 5: cathode_rh_in_perc
-                x[8],  # 6: temp_coolant_inlet_degC
-                x[9],  # 7: temp_coolant_outlet_degC
-            ]
+        else:
+            raise ValueError(f"Unknown model type: {model}. Supported models are 'PC_Fully_Informed', 'EKPO_Cell_Voltage', 'PressureDropCathode', and 'PressureDropAnode'.")
+            
+        
 
             
     def denormalize_features(self, x_features, gpr_model):
@@ -133,7 +139,6 @@ class GPR_Parameters:
         """
         x_normalized = np.array([(x_features[index] - gpr_model.input_data_mean[index]) / gpr_model.input_data_std[index] for index in range(len(x_features))])
         return x_normalized
-
 
 class VariableContainer:
     # Define the named tuple as a class attribute
@@ -238,7 +243,7 @@ class Assumptions:
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.include_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
-        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage.
+        self.stack_voltage_deviation_V = 0.03 # Maximal standard deviation of the cell voltage.
         
         # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
         # Regular:   0.05 to 0.45 bar (g)
@@ -400,7 +405,7 @@ class Stack_Parameters:
 
      def __init__(self):
         
-        self.stack_model = "EKPO"    
+        self.stack_model = "PC_Fully_Informed"    
         self.cell_area_m2 = 307 / (100 * 100)
 
         #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation

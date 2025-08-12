@@ -106,7 +106,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     coolant_pump_lt =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency) # virtual LT coolant pump for straight-forward power computation
     radiator        =   Radiator(params=_params_radiator, variant=radiator_variant)
-    stack           =   Stack(cellcount=cellcount, cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients)
+    stack           =   Stack(cellcount=cellcount, cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients, stack_model = _params_stack.stack_model)
     intercooler     =   Intercooler(effectiveness=_params_intercooler.effectiveness, primary_fluid = _params_intercooler.primary_fluid,
                                     coolant_fluid=_params_intercooler.primary_fluid , ALLOWED_FLUIDS=_params_intercooler.ALLOWED_FLUIDS)
     evaporator      =   Evaporator(effectiveness=_params_evaporator.effectiveness, primary_p_in_Pa = _params_evaporator.primary_p_in_Pa,
@@ -142,7 +142,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Directly use the namedtuple to create instances
         ResultModels = VariableContainer()
         
-        cell_voltage_features = _params_GPR.extract_model_features(x, model = "EKPO_Cell_Voltage")
+        cell_voltage_features = _params_GPR.extract_model_features(x, model = stack.stack_model)
         _cell_voltage_features_normalized = _params_GPR.normalize_features(cell_voltage_features, cell_voltage_model)
         
         # %% Cell Voltage Model
@@ -598,23 +598,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        # Define variable names based on the optimization bounds
-        variable_names = [
-            "current_A",
-            "h2_concentration_perc", 
-            "stoich_anode_",
-            "stoich_cathode_",
-            "pressure_anode_in_barg",
-            "pressure_cathode_in_barg", 
-            "dew_point_anode_degC",
-            "dew_point_cathode_degC",
-            "temp_coolant_inlet_degC",
-            "temp_coolant_outlet_degC"
-        ]
-        
         print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
         print("Current optimization variables (x):")
-        for i, (name, value) in enumerate(zip(variable_names, xk)):
+        for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
             print(f"  x[{i}] {name}: {value:.4f}")
         print("-" * 60)
         
