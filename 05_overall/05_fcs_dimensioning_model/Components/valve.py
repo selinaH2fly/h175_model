@@ -2,6 +2,7 @@ import numpy as np
 import math
 from scipy.interpolate import interp1d
 from cathode_model_run import ValveParameters
+from CoolProp.CoolProp import PropsSI
 
 
 class Valve:
@@ -229,6 +230,104 @@ class PressureRegulatedValve(Valve):
         """Approximate pressure drop based on current position."""
         # Simplified model: Linear drop from max (closed) to min (open)
         max_drop = self.pressure_input_pa  # Worst case
+
+
+class PressureReducerValve:
+    """Model for a pressure reducing valve with flow calculations using CoolProp"""
+
+    def __init__(self, total_air_mass_flow_kg_s, pressure_input_pa=0, pressure_output_pa=0):
+        """
+        Initialize pressure reducer valve
+
+        Args:
+            total_air_mass_flow_kg_s: Total air mass flow rate through the system [kg/s]
+            pressure_input_pa: Input pressure [Pa] (can be set later)
+            pressure_output_pa: Target output pressure [Pa] (can be set later)
+        """
+        self.total_air_mass_flow = total_air_mass_flow_kg_s
+        self.p_in = pressure_input_pa
+        self.p_out_set = pressure_output_pa
+        self.current_opening = 0  # 0-100%
+
+        # Valve characteristics
+        self.Kv = 0.5  # Valve coefficient [m³/h]
+        self.fluid = 'Hydrogen'
+        self.P_std = 101325  # Standard pressure [Pa]
+        self.T_std = 273.15  # Standard temperature [K]
+        self.rho_std = PropsSI('D', 'P', self.P_std , 'T', self.T_std, self.fluid)
+
+
+    def set_pressures(self, input_pa, output_pa):
+        """Update the pressure settings"""
+        self.p_in = input_pa
+        self.p_out_set = output_pa
+
+    def calculate_flow(self, T_in_K):
+        """
+        Calculate flow through the valve
+
+        Args:
+            T_in_K: Inlet temperature [K]
+
+        Returns:
+            dict: {
+                'volumetric_flow_lpm': Volumetric flow rate [LPM],
+                'mass_flow_g_s': Mass flow rate [g/s],
+                'opening_percent': Required valve opening [%],
+                'actual_output_pressure': Achieved output pressure [Pa],
+                'pressure_drop': Actual pressure drop [Pa]
+            }
+        """
+        if self.p_in <= 0 or self.p_out_set <= 0:
+            raise ValueError("Input and output pressures must be set before calculation")
+
+        dp = self.p_in - self.p_out_set
+
+        # Get hydrogen density at inlet conditions [kg/m³]
+        rho_in = PropsSI('D', 'T', T_in_K, 'P', self.p_in, self.fluid)
+
+        # Determine flow characteristics based on pressure ratio
+        if self.p_out_set / self.p_in > 0.5:
+            # Subsonic flow
+            V_dot_std_cmph = self.Kv * 514 * np.sqrt((self.p_out_set * dp) / (T_in_K * self.rho_std))
+        else:
+            # Sonic flow (choked flow)
+            V_dot_std_cmph = self.Kv * 257 * self.p_in * np.sqrt(1 / (T_in_K * self.rho_std))
+
+        # Mass flow calculation [g/s]
+        m_dot = V_dot_std_cmph * self.rho_std * (1000 / 3600)
+
+        # Calculate actual volumetric flow at outlet conditions [LPM]
+        rho_out = PropsSI('D', 'T', T_in_K, 'P', self.p_out_set, self.fluid)
+        V_dot = (m_dot / 1000) / rho_out * 1000 * 60
+
+        # Calculate required opening percentage
+        max_flow_at_full_open = self.Kv * 257 * self.p_in * np.sqrt(1 / (T_in_K * self.rho_std)) * self.rho_std * (
+                    1000 / 3600)
+        opening = min(100, max(0, (m_dot / max_flow_at_full_open) * 100)) if max_flow_at_full_open > 0 else 0
+
+        # Calculate actual achieved pressure (accounts for valve characteristics)
+        actual_p_out = self.p_in - (dp * (opening / 100))
+
+        return {
+            'volumetric_flow_lpm': V_dot,
+            'mass_flow_g_s': m_dot,
+            'opening_percent': opening,
+            'actual_output_pressure': actual_p_out,
+            'pressure_drop': self.p_in - actual_p_out,
+            'valve_coefficient': self.Kv,
+            'fluid': self.fluid
+        }
+
+    def get_current_state(self):
+        """Return current valve state"""
+        return {
+            'input_pressure_pa': self.p_in,
+            'set_output_pressure_pa': self.p_out_set,
+            'current_opening_percent': self.current_opening,
+            'valve_coefficient_kv': self.Kv,
+            'total_air_mass_flow_kg_s': self.total_air_mass_flow
+        }
 
 
 # if __name__ == "__main__":
