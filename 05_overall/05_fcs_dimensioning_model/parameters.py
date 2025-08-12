@@ -405,29 +405,50 @@ class Radiator_Parameters:
 
 class Stack_Parameters:
 
-     def __init__(self):
+    def __init__(self, stack_model="PC_Fully_Informed"):
         
-        self.stack_model = "PC_Fully_Informed"
-        
-        stack_dict_P10 = { "stack": "PC_Fully_Informed",
-                      "cell_count": 455, 
-                       "cell_area_m2": 300 / (100 * 100),
-                       "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                        "H2_concentration_fix_perc": 85,  # fix H2 concentration in percent default = 70
+        # Define all stack configurations
+        self.stack_configurations = {
+            "PC_Fully_Informed": {
+                "cell_count": 455,
+                "cell_area_m2": 300 / (100 * 100),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "H2_concentration_fix_perc": 85,
+            },
+            "NMI": {
+                "cell_count": 298,
+                "cell_area_m2": 307 / (100 * 100),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "H2_concentration_fix_perc": 85,
+            }
         }
         
-        stack_dict_NMI = { "stack": "PC_Fully_Informed",
-                      "cell_count": 298, 
-                       "cell_area_m2": 307 / (100 * 100),
-                       "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                        "H2_concentration_fix_perc": 85,  # fix H2 concentration in percent default = 70
-        }    
-                          
-        self.cell_area_m2 = 307 / (100 * 100)
-
-        #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
-        self.cooling_pressure_drop_coefficients = [6.5e-3, 0.477, 0]        # cf. PowerLayout, DoE Evaluation
-        self.H2_concentration_fix_perc = 85      #fix H2 concentration in percent default = 70 
+        # Set the active configuration
+        self.set_stack_model(stack_model)
+    
+    def set_stack_model(self, stack_model):
+        """Set the active stack model and load its configuration"""
+        if stack_model not in self.stack_configurations:
+            raise ValueError(f"Unknown stack model: {stack_model}. Available: {list(self.stack_configurations.keys())}")
+        
+        self.stack_model = stack_model
+        config = self.stack_configurations[stack_model]
+        
+        # Load configuration into instance attributes
+        for key, value in config.items():
+            setattr(self, key, value)
+    
+    def get_available_models(self):
+        """Return list of available stack models"""
+        return list(self.stack_configurations.keys())
+    
+    def get_current_config(self):
+        """Return current configuration as dictionary"""
+        return self.stack_configurations[self.stack_model].copy()
+    
+    def switch_to(self, stack_model):
+        """Switch to a different stack configuration"""
+        self.set_stack_model(stack_model) 
 
 class Intercooler_Parameters:
 
