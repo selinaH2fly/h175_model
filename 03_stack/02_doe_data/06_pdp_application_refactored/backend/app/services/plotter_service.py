@@ -57,11 +57,20 @@ class PlotterService:
 
         tiled_fixed_values = np.tile(fixed_values, (100, 1))
         return np.hstack([tiled_fixed_values[:, :index], grid[:, None], tiled_fixed_values[:, index:]])
+
     def normalize_tensor(self, array, normalization_mean, normalization_std):
+
         """
+
         Normalizes a tensor using the provided mean and standard deviation.
+
         """
-        return (array - normalization_mean.numpy()) / normalization_std.numpy()
+
+        for index, value in enumerate(array):
+
+            array[index] = (value - normalization_mean.numpy()) / normalization_std.numpy()
+
+        return array
     
     def denormalize_preds(self, predictions, mean, std, sd=False): 
         return predictions * std.numpy() + (0 if sd else mean.numpy())
