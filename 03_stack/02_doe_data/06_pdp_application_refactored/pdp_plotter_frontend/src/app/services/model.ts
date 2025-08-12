@@ -2,12 +2,14 @@ import { Injectable } from '@angular/core';
 import { AvailableModel, FeatureInfo, LoadModelResponse, LoadMultipleModelsResponse } from './model.interfaces';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+
 @Injectable({
   providedIn: 'root'
 })
 export class Model {
-//  private apiUrl = 'http://localhost:8000/api/v1/models';  // Use relative URL to go through Nginx proxy
-  private apiUrl = '/api/v1/models';
+  private apiUrl = `${environment.apiBaseUrl}/models`;
+  
   constructor(private http: HttpClient) {}
 
   getAvailableModels(): Observable<{ available_models: AvailableModel[], total_count: number }> {
