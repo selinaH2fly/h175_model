@@ -29,3 +29,11 @@ docker compose -f docker-compose_prod.yml up -d
 
 ### local Docker files 
 docker compose -f docker-compose_local.yml up -d
+
+
+#### abkürzung
+docker build -f 02_doe_data/06_pdp_application_refactored/backend/Dockerfile -t 10.10.71.6:8080/pdp_plotter_backend:latest .   ##--> ohne no cache
+
+docker pull 10.10.71.6:8080/pdp_plotter_backend:latest
+
+docker compose up -d
