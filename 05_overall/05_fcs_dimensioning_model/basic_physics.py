@@ -4,6 +4,7 @@
 from parameters import Physical_Parameters
 import CoolProp.CoolProp as CP
 import CoolProp.HumidAirProp as HAP
+from CoolProp.HumidAirProp import HAPropsSI
 from scipy.constants import physical_constants
 import numpy as np
 import psychro.lib as lib
@@ -158,10 +159,8 @@ def get_variable_type(input_unit):
     else:
         raise ValueError(f"Unrecognized unit in variable: {input_unit}")
 
-
 def checkHumidity(relative_humidity):
     return relative_humidity * 100 if 0 <= relative_humidity <= 1 else relative_humidity
-
 
 def convert(value, input_unit , target_unit, fluid="Air", temperature=20, pressure=1, relative_humidity=0.3):
     """
@@ -200,7 +199,6 @@ def convert(value, input_unit , target_unit, fluid="Air", temperature=20, pressu
     # Perform the conversion using the fetched function
     return conversion_function(value)
 
-
 def convert_DPT_to_RH(dew_point_degC, temperature_degC):
     """
     Convert dew point temperature to relative humidity using the Magnus formula.
@@ -225,6 +223,30 @@ def convert_DPT_to_RH(dew_point_degC, temperature_degC):
     p_w = saturation_vapor_pressure(dew_point_degC)
 
     rh = (p_w / p_ws) * 100
+    return rh
+
+def get_rh_from_dewpoint_degC_coolprop(air_temp_degC, dewpoint_temp_degC , pressure_bara):
+    """
+    Calculate relative humidity from air temperature and dew point temperature using CoolProp.
+
+    Parameters:
+    air_temp_K (float): Air temperature in Kelvin
+    dewpoint_temp_K (float): Dew point temperature in Kelvin
+    pressure_pa (float):  pressure in Pascal
+
+    Returns:
+    float: Relative humidity as a fraction (0-1)
+    """
+    # convert temperatures to K pressure into Pa
+    air_temp_K = convert(air_temp_degC, "degC", "K")
+    dewpoint_temp_K = convert(dewpoint_temp_degC, "degC", "K")
+    pressure_pa = convert(pressure_bara, "bara", "Pa")
+
+    if air_temp_K < dewpoint_temp_K:raise ValueError(f"Air temperature ({air_temp_degC}) cannot be less than dew point temperature ({air_temp_degC})")
+    
+    # Calculate relative humidity using CoolProp's humid air properties
+    rh = HAPropsSI('R', 'T', air_temp_K, 'D', dewpoint_temp_K, 'P', pressure_pa)
+
     return rh
 
 #Basic example:
