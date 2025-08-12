@@ -417,7 +417,7 @@ class Stack_Parameters:
                 "cell_count": 298,
                 "cell_area_m2": 307 / (100 * 100),
                 "H2_concentration_fix_perc": 85,
-                "voltage_model_path": os.path.join("Trained_Models", "gpr_model_cell_voltage_without_RH.pth"),
+                "voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "02_transform_ANN_to_GPR", "2_experiment_gpr_doe_model_EKPO_ANN_kernal_multiscale", "gpr_model_cell_voltage_EKPO_ANN.pth"),
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
                 "description": "NMI Cell Voltage Model,\n based on EKPO NMI ANN Stack Model\n evaluated via DOE approach and used to tran a GPR model.\n"
             },
