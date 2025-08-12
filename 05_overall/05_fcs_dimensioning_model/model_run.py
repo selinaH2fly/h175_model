@@ -157,8 +157,6 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         specified_cell_count=specified_cell_count, 
         flight_level_100ft=flight_level_100ft,
         true_airspeed_kn=true_airspeed_kn, 
-        consider_turbine=consider_turbine,
-        consider_recup=consider_recup,
         radiator_variant=radiator_variant if radiator_variant != None else 'None',
         end_of_life=end_of_life, 
         multiobjective_weighting=multiobjective_weighting, 
@@ -169,7 +167,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     export_objects_to_csv(components)
     
     # Plot component data:
-    plot_components(consider_recup)
+    plot_components()
     
     # Find nearest neighbors in the dataset
     input_dict = {
@@ -208,8 +206,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     # Convert string inputs
-    #consider_turbine = args.turbine == "True"
-    #consider_recup = args.recup == "True"
     end_of_life = args.eol == "True"
     compressor_map = args.map if args.map != "None" else None
     radiator_variant = args.rad if args.rad != "None" else None
