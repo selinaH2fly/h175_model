@@ -87,4 +87,4 @@ def nonlinear_constraint_Temperature(x):# TODO THIS IS LINEAR
     Calculates the difference between the coolant outlet temperature and the coolant inlet temperature.
     """
 
-    return x[7] - x[6]
+    return x[9] - x[8]
