@@ -143,8 +143,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         ResultModels = VariableContainer()
         
         cell_voltage_features = _params_GPR.extract_model_features(x, model = "EKPO_Cell_Voltage")
-        # TODO: normalize Features here cell_voltage_features_normalized
         _cell_voltage_features_normalized = _params_GPR.normalize_features(cell_voltage_features, cell_voltage_model)
+        
         # %% Cell Voltage Model
 
         # Evaluate the cell voltage model using likelihood
@@ -161,7 +161,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         optimized_cell_voltage_std_V = (cell_voltage_std * cell_voltage_model.target_data_std).numpy()
         
         # %% Stack
-        # This part wasted X hours dont touch try to fix it!
+        # Here >24 h were wasted trying to convert from list to dict structure, dont try to fix it...!(Add working hours to here if you tried)
         stack.current_A                 = x[0]
         stack.h2_concentration_perc     = x[1] 
         stack.stoich_anode              = x[2]
@@ -571,15 +571,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
     
     # Basic constraints
-    nlc = [nlc_power, nlc_temp, 
-           nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
-    
-    # Normalize the bounds where needed (extract_model_features will extract tupels of (min, max) values!)
-    #feature_bounds = _params_GPR.extract_model_features(_params_optimization.bounds, model="EKPO_Cell_Voltage")
-    #normalized_bounds = [((min_val - mean) / std, (max_val - mean) / std ) for (min_val, max_val), mean, std in \
-    #                     zip(feature_bounds, cell_voltage_model.input_data_mean.numpy(), cell_voltage_model.input_data_std.numpy())]
-    
-    #bounds_all = normalized_bounds + other # do we need to norm non features. 
+    nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn] 
     
     # Define the objective function for optimization
     def objective_function(x):
@@ -606,7 +598,25 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
+        # Define variable names based on the optimization bounds
+        variable_names = [
+            "current_A",
+            "h2_concentration_perc", 
+            "stoich_anode_",
+            "stoich_cathode_",
+            "pressure_anode_in_barg",
+            "pressure_cathode_in_barg", 
+            "dew_point_anode_degC",
+            "dew_point_cathode_degC",
+            "temp_coolant_inlet_degC",
+            "temp_coolant_outlet_degC"
+        ]
+        
         print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence}")
+        print("Current optimization variables (x):")
+        for i, (name, value) in enumerate(zip(variable_names, xk)):
+            print(f"  x[{i}] {name}: {value:.4f}")
+        print("-" * 60)
         
         current_iteration += 1
     
