@@ -117,7 +117,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     
     # Print the optimized input variables
     print(f"\nOptimized Inputs:")
-    for name, value in zip(gpr_model_cell_voltage.feature_names, results.optimized_input):
+    for name, value in zip(_params_optimization.optimization_variables_names, results.optimized_input):
         print(f"  {name:<{label_width}} {value:>{value_width}.4g}")
     print("=" * total_width)
 
