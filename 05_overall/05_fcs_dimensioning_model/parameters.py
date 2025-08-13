@@ -8,16 +8,16 @@ from file_handling import load_gpr_model
 class Optimization_Parameters:
     def __init__(self):
 
-        self.bounds = [ (20, 1e3),         # 0: current_A
+        self.bounds = [ (20, 1e3),          # 0: current_A
                         (85,  85),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
-                        (1.5, 5),         # 2: stoich_anode_
-                        (1.6, 5),         # 3: stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
-                        (0.0, 2),         # 4: pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (0.0, 1.8),         # 5: pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (1.5, 5),           # 2: stoich_anode_
+                        (1.6, 5),           # 3: stoich_cathode_
+                        (0.0, 2),           # 4: pressure_anode_in_barg
+                        (0.0, 1.8),         # 5: pressure_cathode_in_barg
                         (50,  60),          # 6: dew_point_anode_degC
                         (30,  60),          # 7: dew_point_cathode_degC
-                        (60,  75),         # 8: temp_coolant_inlet_degC
-                        (60,  85),         # 9: temp_coolant_outlet_degC
+                        (60,  75),          # 8: temp_coolant_inlet_degC
+                        (60,  85),          # 9: temp_coolant_outlet_degC
                         ]
         
         self.optimization_variables_names = [
