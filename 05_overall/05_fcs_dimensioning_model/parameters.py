@@ -235,19 +235,8 @@ class Physical_Parameters:
 class Assumptions:
         
     def __init__(self):
-
-        self.hydrogen_loss_factor = 0.05     # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
-        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage. 0.01 
-        
-        # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
-        # Regular:   0.05 to 0.45 bar (g)
-        # Accepted: -0.55 to 0.55 bar (g)
-        # Soft:     -1    to 1    bar (g)
-        # Hard:     -1    to 1    bar (g)
-        self.min_stack_pressure_delta_bar = 0.05
-        self.max_stack_pressure_delta_bar = 0.45
-        
-                
+        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage. 0.01 V
+        self.hydrogen_loss_factor = 0.05     # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen      
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.include_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
@@ -401,13 +390,19 @@ class Radiator_Parameters:
         }
 
 class Stack_Parameters:
-    def __init__(self, stack_model="P10_fully_informed"):
-        
+    def __init__(self, stack_model="NMI"):
         # Define all stack configurations
         self.stack_configurations = {
             "P10_fully_informed": {
                 "cell_count": 455,
                 "cell_area_m2": 300 / (100 * 100),
+                # Constraint Bounds
+                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
+                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
+                "AoutCin_max_stack_pressure_delta_bar": 0.45,
+                "deltaT_coolant_max_degC": 15, 
+                
                 "H2_concentration_fix_perc": 85,
                 "voltage_model_path": os.path.join("Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
@@ -416,6 +411,11 @@ class Stack_Parameters:
             "NMI": {
                 "cell_count": 298,
                 "cell_area_m2": 307 / (100 * 100),
+                "AinCout_min_stack_pressure_delta_bar": 0.15,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "AinCout_max_stack_pressure_delta_bar": 0.9,
+                "AoutCin_min_stack_pressure_delta_bar": -0.356,
+                "AoutCin_max_stack_pressure_delta_bar": 0.82,
+                "deltaT_coolant_max_degC": 18,                  # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
                 "H2_concentration_fix_perc": 85,
                 "voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "02_transform_ANN_to_GPR", "2_experiment_gpr_doe_model_EKPO_ANN_kernal_multiscale", "gpr_model_cell_voltage_EKPO_ANN.pth"),
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
@@ -425,6 +425,11 @@ class Stack_Parameters:
                 "cell_count": 455,
                 "cell_area_m2": 300 / (100 * 100),
                 "H2_concentration_fix_perc": 85,
+                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
+                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
+                "AoutCin_max_stack_pressure_delta_bar": 0.45,
+                "deltaT_coolant_max_degC": 15, 
                 "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"),
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
                 "description": "P10 Cell Voltage Model,\n based on P10 high amp DOE data set. \n (Legacy model without RH.)"
@@ -433,6 +438,11 @@ class Stack_Parameters:
                 "cell_count": 455,
                 "cell_area_m2": 300 / (100 * 100),
                 "H2_concentration_fix_perc": 85,
+                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
+                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
+                "AoutCin_max_stack_pressure_delta_bar": 0.45,
+                "deltaT_coolant_max_degC": 15, 
                 "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"),
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
                 "description": "P10 Cell Voltage Model,\n based on P10 high temp DOE data set. \n (Legacy model without RH.)"

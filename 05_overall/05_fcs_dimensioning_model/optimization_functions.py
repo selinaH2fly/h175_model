@@ -535,12 +535,19 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model)
     
+    #Extract Constraint Bounds min and max values from Stack parameters:
+    AinCout_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AinCout_min_stack_pressure_delta_bar"]
+    AinCout_max_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AinCout_max_stack_pressure_delta_bar"]
+    AoutCin_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AoutCin_min_stack_pressure_delta_bar"]
+    AoutCin_max_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AoutCin_max_stack_pressure_delta_bar"]
+    deltaT_coolant_max_degC = _params_stack.stack_configurations[ _params_stack.stack_model]["deltaT_coolant_max_degC"]
+    
     # Define the nonlinear constraints via wrapper functions
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
-    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
-    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-    
+    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, deltaT_coolant_max_degC)
+    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, AinCout_min_stack_pressure_delta_bar, AinCout_max_stack_pressure_delta_bar)
+    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, AoutCin_min_stack_pressure_delta_bar, AoutCin_max_stack_pressure_delta_bar)
+
     # Basic constraints
     nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn] 
     
