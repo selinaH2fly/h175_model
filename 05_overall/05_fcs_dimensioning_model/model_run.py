@@ -197,7 +197,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-p", "--power", type=float, default=80, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
+    parser.add_argument("-p", "--power", type=float, default=150, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=0, help="0 if physical stack cell count shall be used, else int: FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
