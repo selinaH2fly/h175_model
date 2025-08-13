@@ -67,48 +67,50 @@ class GPR_Parameters:
         if model == "P10_fully_informed":
             # Extract features for CellVoltage model from x as a list 
             # Refere to bounds in Optimization_Parameters for order of features
-            return [x[0], # Feature 0: current_A
-                    x[1], # Feature 1: h2_concentration_perc
-                    x[2], # Feature 2: stoich_anode_
-                    x[3], # Feature 3: stoich_cathode_
-                    x[4], # Feature 4: pressure_anode_in_bara
-                    x[5], # Feature 5: pressure_cathode_in_bara
-                    x[6], # Feature 6: dew_point_anode_degC
-                    x[7], # Feature 7: dew_point_cathode_degC
-                    x[8], # Feature 8: temp_coolant_inlet_degC
-                    x[9]  # Feature 9: temp_coolant_outlet_degC
+            
+            return [x[0],                       # Feature 0: current_A
+                    x[1],                       # Feature 1: h2_concentration_perc
+                    x[2],                       # Feature 2: stoich_anode_
+                    x[3],                       # Feature 3: stoich_cathode_
+                    x[4],                       # Feature 4: pressure_anode_in_bara
+                    x[5],                       # Feature 5: pressure_cathode_in_bara
+                    x[6],                       # Feature 6: dew_point_anode_degC
+                    x[7],                       # Feature 7: dew_point_cathode_degC
+                    x[8],                       # Feature 8: temp_coolant_inlet_degC
+                    x[9]                        # Feature 9: temp_coolant_outlet_degC
                     ] 
               
         elif model == "NMI":
             # Extract features for EKPO Cell Voltage model from x as a list, matching the order of the model's input features
             from basic_physics import convert_DPT_to_RH  # Import only when needed
+            
             return [
-                x[0],  # 0: current_A
-                x[1],  # 1: h2_concentration_perc
-                x[3],  # 2: stoich_cathode_
-                x[5],  # 3: pressure_cathode_in_bara
-                x[6],  # 4: dew_point_anode_degC
-                convert_DPT_to_RH(x[7], x[8]),  # 5: cathode_rh_in_perc
-                x[8],  # 6: temp_coolant_inlet_degC
-                x[9],  # 7: temp_coolant_outlet_degC
+                x[0],                           # Feature 0: current_A
+                x[1],                           # Feature 1: h2_concentration_perc
+                x[3],                           # Feature 2: stoich_cathode_
+                x[5],                           # Feature 3: pressure_cathode_in_bara
+                x[6],                           # Feature 4: dew_point_anode_degC
+                convert_DPT_to_RH(x[7], x[8]),  # Feature 5: cathode_rh_in_perc
+                x[8],                           # Feature 6: temp_coolant_inlet_degC
+                x[9]                            # Feature 7: temp_coolant_outlet_degC
             ]
                 
         elif model == "PressureDropCathode":
-            return [x[0],  # Feature 0: current_A
-                    x[3],  # Feature 1: stoich_cathode_
-                    x[8],  # Feature 2: temp_coolant_inlet_degC
-                    x[9],  # Feature 3: temp_coolant_outlet_degC
-                    x[5]   # Feature 4: pressure_cathode_in_bara
+            return [x[0],                       # Feature 0: current_A
+                    x[3],                       # Feature 1: stoich_cathode_
+                    x[8],                       # Feature 2: temp_coolant_inlet_degC
+                    x[9],                       # Feature 3: temp_coolant_outlet_degC
+                    x[5]                        # Feature 4: pressure_cathode_in_bara
                     ]
         
         elif model == "PressureDropAnode":
 
-            return [x[0],                   # Feature 0: current_A
-                    x[1]*1e-2,              # Feature 1: h2_concentration_
-                    x[8],                   # Feature 2: temp_coolant_inlet_degC
-                    x[9],                   # Feature 3: temp_coolant_outlet_degC
-                    x[4],                   # Feature 3: pressure_anode_in_bara
-                    x[2]                    # Feature 4: stoich_anode_
+            return [x[0],                       # Feature 0: current_A
+                    x[1]*1e-2,                  # Feature 1: h2_concentration_
+                    x[8],                       # Feature 2: temp_coolant_inlet_degC
+                    x[9],                       # Feature 3: temp_coolant_outlet_degC
+                    x[4],                       # Feature 4: pressure_anode_in_bara
+                    x[2]                        # Feature 5: stoich_anode_
                     ]
             
         else:
@@ -136,6 +138,134 @@ class GPR_Parameters:
         """
         x_normalized = np.array([(x_features[index] - gpr_model.input_data_mean[index]) / gpr_model.input_data_std[index] for index in range(len(x_features))])
         return x_normalized
+
+class Stack_Parameters:
+    def __init__(self, stack_model="NMI"):
+        # Define all stack configurations
+        self.stack_configurations = {
+            "P10_fully_informed": {
+                "cell_count": 455,
+                "cell_area_m2": 300 / (100 * 100),
+                # Constraint Bounds
+                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
+                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
+                "AoutCin_max_stack_pressure_delta_bar": 0.45,
+                "deltaT_coolant_max_degC": 15, 
+                
+                "H2_concentration_fix_perc": 85,
+                "voltage_model_path": os.path.join("Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "P10 Cell Voltage Model (Fully Informed),\n based on P10 high temperature DOE data set.\n"
+            },
+            "NMI": {
+                "cell_count": 298,
+                "cell_area_m2": 307 / (100 * 100),
+                "AinCout_min_stack_pressure_delta_bar": 0.15,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "AinCout_max_stack_pressure_delta_bar": 0.9,    # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "AoutCin_min_stack_pressure_delta_bar": -0.356, # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "AoutCin_max_stack_pressure_delta_bar": 0.82,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "deltaT_coolant_max_degC": 18,                  # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "H2_concentration_fix_perc": 85,
+                "voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "02_transform_ANN_to_GPR", "2_experiment_gpr_doe_model_EKPO_ANN_kernal_multiscale", "gpr_model_cell_voltage_EKPO_ANN.pth"),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0], # P10 data!
+                "description": "NMI Cell Voltage Model,\n based on EKPO NMI ANN Stack Model\n evaluated via DOE approach and used to tran a GPR model.\n"
+            },
+            "LT": {
+                "cell_count": 455,
+                "cell_area_m2": 300 / (100 * 100),
+                "H2_concentration_fix_perc": 85,
+                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
+                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
+                "AoutCin_max_stack_pressure_delta_bar": 0.45,
+                "deltaT_coolant_max_degC": 15, 
+                "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "P10 Cell Voltage Model,\n based on P10 high amp DOE data set. \n (Legacy model without RH.)"
+            },
+            "HT": {
+                "cell_count": 455,
+                "cell_area_m2": 300 / (100 * 100),
+                "H2_concentration_fix_perc": 85,
+                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
+                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
+                "AoutCin_max_stack_pressure_delta_bar": 0.45,
+                "deltaT_coolant_max_degC": 15, 
+                "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"),
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "P10 Cell Voltage Model,\n based on P10 high temp DOE data set. \n (Legacy model without RH.)"
+            },
+        }
+        
+        # Common pressure drop model paths (same for all stacks)
+        self.cathode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
+        self.anode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
+        
+        # Set the active configuration
+        self.set_stack_model(stack_model)
+    
+    def set_stack_model(self, stack_model):
+        """Set the active stack model and load its configuration"""
+        if stack_model not in self.stack_configurations:
+            raise ValueError(f"Unknown stack model: {stack_model}. Available: {list(self.stack_configurations.keys())}")
+        
+        self.stack_model = stack_model
+        config = self.stack_configurations[stack_model]
+        
+        # Load configuration into instance attributes
+        for key, value in config.items():
+            setattr(self, key, value)
+    
+    def load_voltage_model(self):
+        """Load the GPR voltage model for the current stack configuration"""
+        try:
+            model = load_gpr_model(self.voltage_model_path)
+            print(f"\n----------Using {self.description}----------")
+            
+            # Print feature information if available
+            if hasattr(model, 'feature_names'):
+                feature_names = list(model.feature_names)
+                print("\nFeature Names:")
+                for i, feature in enumerate(feature_names):
+                    print(f"  Feature {i}: {feature}")
+            
+            return model
+        except FileNotFoundError:
+            raise FileNotFoundError(f"Voltage model file not found: {self.voltage_model_path}")
+        except Exception as e:
+            raise RuntimeError(f"Failed to load voltage model for {self.stack_model}: {str(e)}")
+    
+    def load_pressure_drop_models(self):
+        """Load both cathode and anode pressure drop models (common for all stacks)"""
+        try:
+            cathode_pressure_drop_model = load_gpr_model(self.cathode_pressure_drop_model_path)
+            anode_pressure_drop_model = load_gpr_model(self.anode_pressure_drop_model_path)
+            return cathode_pressure_drop_model, anode_pressure_drop_model
+        except FileNotFoundError as e:
+            raise FileNotFoundError(f"Pressure drop model file not found: {str(e)}")
+        except Exception as e:
+            raise RuntimeError(f"Failed to load pressure drop models: {str(e)}")
+    
+    def load_all_models(self):
+        """Load all three models (voltage, cathode pressure drop, anode pressure drop)"""
+        voltage_model = self.load_voltage_model()
+        cathode_model, anode_model = self.load_pressure_drop_models()
+        return voltage_model, cathode_model, anode_model
+    
+    def get_available_models(self):
+        """Return list of available stack models"""
+        return list(self.stack_configurations.keys())
+    
+    def get_current_config(self):
+        """Return current configuration as dictionary"""
+        return self.stack_configurations[self.stack_model].copy()
+    
+    def switch_to(self, stack_model):
+        """Switch to a different stack configuration"""
+        self.set_stack_model(stack_model)
+        print(f"Switched to {self.description}")
 
 class VariableContainer:
     # Define the named tuple as a class attribute
@@ -388,135 +518,7 @@ class Radiator_Parameters:
             "core_air_pressure_drop_coefficient_": 10.39, # D37
             "coolant_pressure_drop_coefficient_": 5.671, # D38
         }
-
-class Stack_Parameters:
-    def __init__(self, stack_model="NMI"):
-        # Define all stack configurations
-        self.stack_configurations = {
-            "P10_fully_informed": {
-                "cell_count": 455,
-                "cell_area_m2": 300 / (100 * 100),
-                # Constraint Bounds
-                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
-                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
-                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
-                "AoutCin_max_stack_pressure_delta_bar": 0.45,
-                "deltaT_coolant_max_degC": 15, 
-                
-                "H2_concentration_fix_perc": 85,
-                "voltage_model_path": os.path.join("Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "P10 Cell Voltage Model (Fully Informed),\n based on P10 high temperature DOE data set.\n"
-            },
-            "NMI": {
-                "cell_count": 298,
-                "cell_area_m2": 307 / (100 * 100),
-                "AinCout_min_stack_pressure_delta_bar": 0.15,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                "AinCout_max_stack_pressure_delta_bar": 0.9,
-                "AoutCin_min_stack_pressure_delta_bar": -0.356,
-                "AoutCin_max_stack_pressure_delta_bar": 0.82,
-                "deltaT_coolant_max_degC": 18,                  # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                "H2_concentration_fix_perc": 85,
-                "voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "02_transform_ANN_to_GPR", "2_experiment_gpr_doe_model_EKPO_ANN_kernal_multiscale", "gpr_model_cell_voltage_EKPO_ANN.pth"),
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "NMI Cell Voltage Model,\n based on EKPO NMI ANN Stack Model\n evaluated via DOE approach and used to tran a GPR model.\n"
-            },
-            "LT": {
-                "cell_count": 455,
-                "cell_area_m2": 300 / (100 * 100),
-                "H2_concentration_fix_perc": 85,
-                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
-                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
-                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
-                "AoutCin_max_stack_pressure_delta_bar": 0.45,
-                "deltaT_coolant_max_degC": 15, 
-                "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"),
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "P10 Cell Voltage Model,\n based on P10 high amp DOE data set. \n (Legacy model without RH.)"
-            },
-            "HT": {
-                "cell_count": 455,
-                "cell_area_m2": 300 / (100 * 100),
-                "H2_concentration_fix_perc": 85,
-                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
-                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
-                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
-                "AoutCin_max_stack_pressure_delta_bar": 0.45,
-                "deltaT_coolant_max_degC": 15, 
-                "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"),
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "P10 Cell Voltage Model,\n based on P10 high temp DOE data set. \n (Legacy model without RH.)"
-            },
-        }
-        
-        # Common pressure drop model paths (same for all stacks)
-        self.cathode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
-        self.anode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
-        
-        # Set the active configuration
-        self.set_stack_model(stack_model)
-    
-    def set_stack_model(self, stack_model):
-        """Set the active stack model and load its configuration"""
-        if stack_model not in self.stack_configurations:
-            raise ValueError(f"Unknown stack model: {stack_model}. Available: {list(self.stack_configurations.keys())}")
-        
-        self.stack_model = stack_model
-        config = self.stack_configurations[stack_model]
-        
-        # Load configuration into instance attributes
-        for key, value in config.items():
-            setattr(self, key, value)
-    
-    def load_voltage_model(self):
-        """Load the GPR voltage model for the current stack configuration"""
-        try:
-            model = load_gpr_model(self.voltage_model_path)
-            print(f"\n----------Using {self.description}----------")
-            
-            # Print feature information if available
-            if hasattr(model, 'feature_names'):
-                feature_names = list(model.feature_names)
-                print("\nFeature Names:")
-                for i, feature in enumerate(feature_names):
-                    print(f"  Feature {i}: {feature}")
-            
-            return model
-        except FileNotFoundError:
-            raise FileNotFoundError(f"Voltage model file not found: {self.voltage_model_path}")
-        except Exception as e:
-            raise RuntimeError(f"Failed to load voltage model for {self.stack_model}: {str(e)}")
-    
-    def load_pressure_drop_models(self):
-        """Load both cathode and anode pressure drop models (common for all stacks)"""
-        try:
-            cathode_pressure_drop_model = load_gpr_model(self.cathode_pressure_drop_model_path)
-            anode_pressure_drop_model = load_gpr_model(self.anode_pressure_drop_model_path)
-            return cathode_pressure_drop_model, anode_pressure_drop_model
-        except FileNotFoundError as e:
-            raise FileNotFoundError(f"Pressure drop model file not found: {str(e)}")
-        except Exception as e:
-            raise RuntimeError(f"Failed to load pressure drop models: {str(e)}")
-    
-    def load_all_models(self):
-        """Load all three models (voltage, cathode pressure drop, anode pressure drop)"""
-        voltage_model = self.load_voltage_model()
-        cathode_model, anode_model = self.load_pressure_drop_models()
-        return voltage_model, cathode_model, anode_model
-    
-    def get_available_models(self):
-        """Return list of available stack models"""
-        return list(self.stack_configurations.keys())
-    
-    def get_current_config(self):
-        """Return current configuration as dictionary"""
-        return self.stack_configurations[self.stack_model].copy()
-    
-    def switch_to(self, stack_model):
-        """Switch to a different stack configuration"""
-        self.set_stack_model(stack_model)
-        print(f"Switched to {self.description}")
-        
+   
 class Intercooler_Parameters:
 
     def __init__(self):
