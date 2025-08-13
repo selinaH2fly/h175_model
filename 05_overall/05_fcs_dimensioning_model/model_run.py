@@ -17,10 +17,21 @@ from Postprocessing.nearest_neighbors_search import nearest_neighbors_search
 def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
                              compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
+    # Load parameters
+    _params_optimization = parameters.Optimization_Parameters()  
+    _params_stack        = parameters.Stack_Parameters()
+    _params_physics      = parameters.Physical_Parameters()
+    
+    # Check if a custom cell count is specified
+    # If not, use the default cell count from the stack configuration
+    if specified_cell_count == 0:
+        specified_cell_count = _params_stack.stack_configurations[ _params_stack.stack_model]["cell_count"]
+    
     # Start the clock
     runtime_start = time.time()
 
     #%% Terminal output for checking the setup
+    
     
     # Define the label and value widths for formatting
     label_width = 45
@@ -42,12 +53,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     print(f"  {'Radiator Variant:':<{label_width}}{radiator_variant if radiator_variant is not None else 'None':>{value_width}}")
     print(f"  {'Operation Mode:':<{label_width}}{'End of Life' if end_of_life else 'Nominal':>{value_width}}")
 
-    #%% Actual optimization program
-
-    # Load parameters
-    _params_optimization = parameters.Optimization_Parameters()  
-    _params_stack        = parameters.Stack_Parameters()
-    _params_physics      = parameters.Physical_Parameters()  
+    #%% Actual optimization program 
     
     # Set the random seed for reproducibility
     if _params_optimization.seed is not None:
@@ -191,9 +197,9 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
+    parser.add_argument("-p", "--power", type=float, default=80, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
-    parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
+    parser.add_argument("-n", "--cellcount", type=int, default=0, help="0 if physical stack cell count shall be used, else int: FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     #parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
