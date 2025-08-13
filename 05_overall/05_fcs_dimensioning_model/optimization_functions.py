@@ -163,13 +163,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         stack.current_A                 = x[0]
         stack.h2_concentration_perc     = x[1] 
         stack.stoich_anode              = x[2]
-        stack.stoich_cathode            = x[2]
-        stack.pressure_anode_in_bara    = x[3]
-        stack.pressure_cathode_in_bara  = x[4]
-        stack.dew_point_anode_degC      = x[5]
-        stack.dew_point_cathode_degC    = x[6]   
-        stack.temp_coolant_inlet_degC   = x[7]
-        stack.temp_coolant_outlet_degC  = x[8]
+        stack.stoich_cathode            = x[3]
+        stack.pressure_anode_in_bara    = x[4]
+        stack.pressure_cathode_in_bara  = x[5]
+        stack.dew_point_anode_degC      = x[6]
+        stack.dew_point_cathode_degC    = x[7]   
+        stack.temp_coolant_inlet_degC   = x[8]
+        stack.temp_coolant_outlet_degC  = x[9]
 
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
