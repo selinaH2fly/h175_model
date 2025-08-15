@@ -181,4 +181,35 @@ def calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_d
         #pressure_drop_Pa = convert(anode_pressure_drop_bar, "bar", "Pa")
 
         return anode_pressure_drop_bar        
-        
+    
+def interpolate_dp_cathode_bar(I_A: float) -> float:
+	"""
+	Interpolate cathode pressure drop Δp in [bar] for a single current I_A [A].
+	Keeps the original data in a pandas DataFrame within the function.
+	Values outside the data range are clipped to endpoints.
+	"""
+	# Original data from EKPO Excel 15.08.25
+	df = pd.DataFrame({
+		"current_A": [0,30,60,90,120,150,180,240,300,360,420,480,560,620,650,680,710,740,770,800,810],
+		"dp_mbar":   [71,71,97,122,145,170,202,265,326,375,405,429,447,458,460,463,456,441,447,456,456],
+	})
+	I_A_val = float(I_A)
+	dp_mbar_val = float(np.interp(I_A_val, df["current_A"].to_numpy(), df["dp_mbar"].to_numpy()))
+	dp_bar_val = dp_mbar_val * 1e-3
+	return dp_bar_val
+
+def interpolate_dp_anode_bar(I_A: float) -> float:
+	"""
+	Interpolate anode pressure drop Δp in [bar] for a single current I_A [A].
+	Keeps the original data in a pandas DataFrame within the function.
+	Values outside the data range are clipped to endpoints.
+	"""
+	# Original data from EKPO Excel 15.08.25
+	df = pd.DataFrame({
+		"current_A": [0,30,60,90,120,150,180,240,300,360,420,480,560,620,650,680,710,740,770,800,810],
+		"dp_mbar":   [44,44,56,74,86,105,107,111,108,110,113,118,121,126,132,133,147,188,194,200,200],
+	})
+	I_A_val = float(I_A)
+	dp_mbar_val = float(np.interp(I_A_val, df["current_A"].to_numpy(), df["dp_mbar"].to_numpy()))
+	dp_bar_val = dp_mbar_val * 1e-3
+	return dp_bar_val

@@ -19,7 +19,7 @@ from Components.turbine import Turbine
 from Components.recirculation_pump import Recirculation_Pump
 from Components.coolant_pump import Coolant_Pump
 from Components.radiator import Radiator
-from Components.stack import Stack, calculate_pressure_drop_cathode, calculate_pressure_drop_anode
+from Components.stack import Stack, calculate_pressure_drop_cathode, calculate_pressure_drop_anode,interpolate_dp_cathode_bar, interpolate_dp_anode_bar
 from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator
 from Components.heat_exchanger_ntu import Recuperator
@@ -208,8 +208,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Compute the stack cathode pressure drop
         cathode_pressure_drop_features = [stack.current_A, stack.stoich_cathode, stack.temp_coolant_inlet_degC, stack.temp_coolant_outlet_degC,  convert(stack.pressure_cathode_in_bara, "bara", "barg")]
-        stack.cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
-        
+        #stack.cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
+        stack.cathode_pressure_drop_bar = interpolate_dp_cathode_bar(stack.current_A)
         # Compute the cathode stack outlet pressure        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - stack.cathode_pressure_drop_bar
         
@@ -337,7 +337,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                         convert(stack.pressure_anode_in_bara, "bara", "barg"),
                                         stack.stoich_anode]
              
-        stack.anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
+        #stack.anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
+        stack.anode_pressure_drop_bar = interpolate_dp_anode_bar(stack.current_A)
         #anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")  
         
         # Compute the anode pressure out
