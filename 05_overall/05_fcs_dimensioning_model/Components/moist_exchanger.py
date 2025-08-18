@@ -247,7 +247,7 @@ class MoistExchanger:
         cp_vapor = 1860  # Specific heat of water vapor [J/kg·K]
 
         h_vapor = h_fg_0 + cp_vapor * (T - 273.15)
-        
+
         # Total enthalpy per kg dry air
         h_total = h_air + omega * h_vapor
 
@@ -721,24 +721,46 @@ class MoistExchanger:
         omega_wet_out = m_dot_vap_wet_out / m_dot_air_wet_out
 
         # Calculate inlet enthalpy
-        h_wet_in = enthalpy_moist_air(T_wet_in, P_wet_in, RH_wet_in)
+        h_wet_in = self.enthalpy_moist_air(self.wet_air_temperature_in_K, self.wet_air_pressure_in_Pa , RH=self.wet_air_rh_in )
 
+        # Estimate transfer vapor enthalpy (assume it transfers at wet in conditions)
+        # Could be refined if dry stream conditions are known
+        if self.dry_air_temperature_in_K is not None:
+            # More accurate: vapor transfers at some intermediate condition
+            T_transfer = ( self.wet_air_temperature_in_K+ self.dry_air_temperature_in_K) / 2  # Simple approximation
+            h_vap_transfer = self.enthalpy_water_vapor(T_transfer, self.wet_air_pressure_in_Pa)
+        else:
+            h_vap_transfer = self.enthalpy_water_vapor( self.wet_air_temperature_in_K, self.wet_air_pressure_in_Pa)
 
-        # Energy balance function
-        def energy_balance(wet_air_temperature_out_K):
-            # Enthalpy of wet outlet
-            h_wet_out = m_dot_air_wet_out * Cp_air * wet_air_temperature_out_K + m_dot_vap_wet_out * (Cp_vapor * wet_air_temperature_out_K + Lv)
-            # Enthalpy of wet inlet minus vapor transferred
-            h_wet_in =  m_dot_total_wet_in  * Cp_air * self.wet_air_temperature_in_K+ m_dot_vap_wet_in * (Cp_vapor * self.wet_air_temperature_in_K+ Lv)
+        def energy_balance_residual(T_wet_out):
+            """Residual function for energy balance equation"""
+            try:
+                # Calculate outlet enthalpy
+                h_wet_out = self.enthalpy_moist_air(T_wet_out,  self.wet_air_pressure_out_Pa , omega=omega_wet_out)
 
-            h_vap_transferred = m_dot_vap_transferred * (Cp_vapor * self.wet_air_temperature_in_K + Lv)
-            return h_wet_out - (h_wet_in - h_vap_transferred)
+                # Energy balance: Ein = Eout
+                energy_in = m_dot_total_wet_in * h_wet_in
+                energy_out = (m_dot_total_wet_out * h_wet_out +
+                              m_dot_vap_transferred * h_vap_transfer)
 
-        # Step 5: Solve for T_wet_out iteratively
-        T_guess = self.wet_air_temperature_in_K - 5  # reasonable initial guess
-        T_wet_out = opt.fsolve(energy_balance, T_guess)[0]
+                return energy_in - energy_out
+            except:
+                return 1e6  # Return large value if calculation fails
 
-        return T_wet_out
+        # Initial guess for outlet temperature
+        T_guess = self.wet_air_temperature_in_K  - 10  # Assume some cooling due to evaporation
+
+        # Solve for outlet temperature
+        try:
+            T_wet_out = fsolve(energy_balance_residual, T_guess)[0]
+
+            # Sanity check
+            if T_wet_out < 200 or T_wet_out > 400:  # Reasonable range in K
+                raise ValueError("Solution outside reasonable temperature range")
+
+            return T_wet_out
+        except:
+            raise ValueError("Failed to converge to a solution")
 
     def mix_streams(self, dry_out, wet_out, bypass_out, m_dot_humid, m_dot_bypass):
         """
