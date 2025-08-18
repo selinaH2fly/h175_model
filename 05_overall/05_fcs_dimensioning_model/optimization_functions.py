@@ -339,8 +339,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
              
         #stack.anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
         stack.anode_pressure_drop_bar = interpolate_dp_anode_bar(stack.current_A)
-        #anode_pressure_drop_bar = convert(stack.anode_pressure_drop_Pa, "Pa", "bara")  
-        
+
         # Compute the anode pressure out
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - stack.anode_pressure_drop_bar
         
@@ -577,11 +576,11 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.4f}")
-        print("Current optimization variables (x):")
-        for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
-            print(f"  x[{i}] {name}: {value:.4f}")
-        print("-" * 60)
+        #print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.4f}")
+        #print("Current optimization variables (x):")
+        #for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
+        #    print(f"  x[{i}] {name}: {value:.4f}")
+        #print("-" * 60)
         
         current_iteration += 1
     
