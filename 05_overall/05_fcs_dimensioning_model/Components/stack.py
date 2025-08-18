@@ -1,5 +1,7 @@
 import CoolProp.CoolProp as CP
 import torch
+import pandas as pd
+import numpy as np
 import gpytorch
 from parameters import Physical_Parameters
 from basic_physics import convert
@@ -26,6 +28,7 @@ class Stack:
         self.coolant_flow_m3_s = coolant_flow_m3_s
         #self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
         self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
+        self.coolant_pressure_drop_Pa = None
         self.heat_flux_W                    = None
         self.power_W                        = None
         self.hydrogen_supply_rate_g_s       = None
@@ -64,7 +67,7 @@ class Stack:
         pressure_drop_Pa = (self.cooling_pressure_drop_coefficients[0]*coolant_flow_l_min**2 + 
                             self.cooling_pressure_drop_coefficients[1]*coolant_flow_l_min + 
                             self.cooling_pressure_drop_coefficients[2])*100
-
+        self.coolant_pressure_drop_Pa = pressure_drop_Pa
         return abs(pressure_drop_Pa)
 
     def calculate_stack_mass(self) -> float:
