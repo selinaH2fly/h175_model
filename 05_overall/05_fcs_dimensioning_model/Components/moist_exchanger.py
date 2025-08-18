@@ -193,6 +193,42 @@ class MoistExchanger:
 
         return partial_pressure_vapor
 
+    def enthalpy_moist_air_from_omega(self,t, p, omega):
+        """
+        Calculate enthalpy of moist air given T, P, and humidity ratio
+
+        Parameters:
+        -----------
+        t : float
+            Temperature [K]
+        p : float
+            Pressure [Pa]
+        omega : float
+            Humidity ratio [kg vapor/kg dry air]
+
+        Returns:
+        --------
+        h : float
+            Specific enthalpy [J/kg dry air]
+        """
+        # Specific heat of dry air
+        cp_air = 1005  # J/kg·K
+        # h = hfg @ 0°C + cp_vapor * (T - 273.15)
+        h_fg_0 = 2501000  # Latent heat at 0°C [J/kg]
+        cp_vapor = 1860  # Specific heat of water vapor [J/kg·K]
+
+        # Enthalpy of dry air (reference at 0°C)
+        h_air = cp_air * (t - 273.15)
+
+        # Enthalpy of water vapor
+        h_vapor = h_fg_0 + cp_vapor * (t - 273.15)
+
+
+        # Total enthalpy per kg dry air
+        h_total = h_air + omega * h_vapor
+
+        return h_total
+
     def calculate_mdot_vapor_from_total(self, m_dot_air, p, t ):
         """
         Calculate water vapor mass flow rate from total mass flow rate, temperature, total pressure, and partial pressure.
@@ -308,7 +344,7 @@ class MoistExchanger:
         # print(f"self.wet_air_temperature: {self.wet_air_temperature_in_K-273.15:.2f} ")
 
         # Target partial pressure of vapor for 99% RH_out at the wet inlet
-        P_vapor = self.calculate_partial_pressure(self.wet_air_temperature_in_K, 0.99)
+        P_vapor = self.calculate_partial_pressure(self.wet_air_temperature_in_K, self.wet_air_rh_in)
         # print(f"partial pressure of water vapor : {P_vapor/ 1e5 :.2f} ")
 
         # Calculate partial pressure of dry air
