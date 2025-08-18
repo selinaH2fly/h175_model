@@ -503,17 +503,17 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
             # Update humidifier wet inlet flow (depends on m_dot_air_stack_in)
             wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
             humidifier.m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
+            #
+            # # Mass flow of liquid water from stack
+            # stack_generated_water_mass_flow_kg_s = basic_physics.calculate_stack_water_mass_flow(current_A,
+            #                                                                                      cellcount=360)
+            # # print(f"stack_generated_water_mass_flow_g_s: {stack_generated_water_mass_flow_kg_s * 1000:.2f} ")
+            #
+            # stack_outlet_water_vapor_mass_flow_kg_s =  humidifier.m_dot_vap_dry_out +stack_generated_water_mass_flow_kg_s - 0.2 * stack_generated_water_mass_flow_kg_s
+            # # print(f"stack_outlet_water_vapor_mass_flow_g_s: {stack_outlet_water_vapor_mass_flow_kg_s * 1000:.2f} ")
 
-            # Mass flow of liquid water from stack
-            stack_generated_water_mass_flow_kg_s = basic_physics.calculate_stack_water_mass_flow(current_A,
-                                                                                                 cellcount=360)
-            # print(f"stack_generated_water_mass_flow_g_s: {stack_generated_water_mass_flow_kg_s * 1000:.2f} ")
-
-            stack_outlet_water_vapor_mass_flow_kg_s =  humidifier.m_dot_vap_dry_out +stack_generated_water_mass_flow_kg_s - 0.2 * stack_generated_water_mass_flow_kg_s
-            # print(f"stack_outlet_water_vapor_mass_flow_g_s: {stack_outlet_water_vapor_mass_flow_kg_s * 1000:.2f} ")
-
-            humidifier.m_dot_vap_wet_in = stack_outlet_water_vapor_mass_flow_kg_s
-            # print(f"humidifier.m_dot_vap_wet_in: {humidifier.m_dot_vap_wet_in * 1000:.2f} ")
+            humidifier.m_dot_vap_wet_in =  wet_inlet_flows["m_dot_air_wet_in"]
+            print(f"humidifier.m_dot_vap_wet_in: {humidifier.m_dot_vap_wet_in * 1000:.2f} ")
 
             humidifier.m_dot_total_wet_in = humidifier.m_dot_vap_wet_in + humidifier.m_dot_air_wet_in
             # print(f"humidifier.m_dot_total_wet_in: {humidifier.m_dot_total_wet_in * 1000:.2f} ")
