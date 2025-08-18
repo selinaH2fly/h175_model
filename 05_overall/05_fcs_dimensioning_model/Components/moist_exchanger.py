@@ -5,6 +5,8 @@ from scipy.interpolate import interp1d
 from cathode_model_run import PhysicalParameters, HumidifierParameters
 import math
 import basic_physics
+from scipy.optimize import fsolve
+import scipy.optimize as opt
 
 
 class MoistExchanger:
@@ -660,6 +662,53 @@ class MoistExchanger:
 
         return condensed_water_kg_s
 
+    import scipy.optimize as opt
+
+    def calculate_wet_outlet_temp(self ):
+        """
+        Calculates the wet side outlet temperature of a humidifier.
+        """
+        # Constants
+        Cp_air = 1005  # J/kg.K
+        Cp_vapor = 1850  # J/kg.K
+        Lv = 2.26e6  # J/kg (latent heat of vaporization)
+
+        efficiency = self.get_efficiency() / 100
+
+        wet_inlet_flows = self.calculate_wet_inlet_mass_flows()
+
+        m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
+
+        m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
+
+        m_dot_total_wet_in = wet_inlet_flows["total_mass_flow_wet_in"]
+
+        wet_outlet_flows = self.calculate_wet_outlet_mass_flows(efficiency)
+
+        m_dot_air_wet_out = wet_outlet_flows["m_dot_air_wet_out"]
+
+        m_dot_vap_wet_out = wet_outlet_flows["m_dot_vap_wet_out"]
+
+
+
+        m_dot_vap_transferred= self.calculate_water_transfer_rate(efficiency )
+
+        # Energy balance function
+        def energy_balance(wet_air_temperature_out_K):
+            # Enthalpy of wet outlet
+            h_wet_out = m_dot_air_wet_out * Cp_air * wet_air_temperature_out_K + m_dot_vap_wet_out * (Cp_vapor * wet_air_temperature_out_K + Lv)
+            # Enthalpy of wet inlet minus vapor transferred
+            h_wet_in =  m_dot_total_wet_in  * Cp_air * self.wet_air_temperature_in_K+ m_dot_vap_wet_in * (Cp_vapor * self.wet_air_temperature_in_K+ Lv)
+
+            h_vap_transferred = m_dot_vap_transferred * (Cp_vapor * self.wet_air_temperature_in_K + Lv)
+            return h_wet_out - (h_wet_in - h_vap_transferred)
+
+        # Step 5: Solve for T_wet_out iteratively
+        T_guess = self.wet_air_temperature_in_K - 5  # reasonable initial guess
+        T_wet_out = opt.fsolve(energy_balance, T_guess)[0]
+
+        return T_wet_out
+
     def mix_streams(self, dry_out, wet_out, bypass_out, m_dot_humid, m_dot_bypass):
         """
         Mixes all three streams at point 8:
@@ -822,7 +871,6 @@ class MoistExchanger:
             print(f"Error in simulation: {str(e)}")
             return result
 
-
 class Humidifier(MoistExchanger):
     def __init__(self, **kwargs):
         """
@@ -831,37 +879,47 @@ class Humidifier(MoistExchanger):
         super().__init__(**kwargs)
 
 # # #TODO check the numerical value of heat transfer again!
-# #
-# #Initialize a Humidifier instance with specific parameters
-# humidifier = Humidifier(
-#     dry_air_mass_flow_kg_s= 160/1000,  # Dry air mass flow rate in kg/s
-#     o2_mass_flow_rate=23.92/1000,       # Oxygen mass flow rate in kg/s
-#     dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
-#     dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
-#     dry_air_rh_in=0.3,              # Dry air relative humidity at inlet
-#     dry_air_temperature_out_K=273+70,  # Dry air outlet temperature in Kelvin (78°C)
-#     dry_air_pressure_out_Pa=110000, # Dry air outlet pressure in Pa
-#     wet_air_temperature_in_K=115+273.15,   # Wet air inlet temperature in Kelvin (82°C)
-#     wet_air_pressure_in_Pa=234000,  # Wet air inlet pressure in Pa
-#     wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
-#     wet_air_temperature_out_K=350,  # Wet air outlet temperature in Kelvin (77°C)
-# )
 #
-# print(f"wet in pressure: {humidifier.wet_air_pressure_in_Pa/ 1e5:.2f} ")
-# print(f"wet in temperature: {humidifier.wet_air_temperature_in_K - 273.15:.2f} ")
-#
-#
-# humidifier.p_sat = humidifier.calculate_saturation_pressure(humidifier.wet_air_temperature_in_K)
-#
-# print(f"wet in saturation pressure: {humidifier.p_sat/ 1e5:.2f} ")
-#
-# P_vapor = humidifier.calculate_partial_pressure(humidifier.wet_air_temperature_in_K, 0.99)
-# print(f"partial pressure of water vapor : {P_vapor / 1e5 :.2f} ")
-#
-#
-# humidifier.inlet_flows = humidifier.calculate_dry_inlet_mass_flows()
-# humidifier.m_dot_air_dry_in = humidifier.inlet_flows['m_dot_air_dry_in']
-# wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
-# humidifier.m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
-# humidifier.m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
-# print(f"humidifier.m_dot_air_wet_in: {humidifier.m_dot_air_wet_in * 1000:.2f} ")
+#Initialize a Humidifier instance with specific parameters
+humidifier = Humidifier(
+    dry_air_mass_flow_kg_s= 160/1000,  # Dry air mass flow rate in kg/s
+    o2_mass_flow_rate=23.92/1000,       # Oxygen mass flow rate in kg/s
+    dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
+    dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
+    dry_air_rh_in=0.3,              # Dry air relative humidity at inlet
+    dry_air_temperature_out_K=273+70,  # Dry air outlet temperature in Kelvin (78°C)
+    dry_air_pressure_out_Pa=110000, # Dry air outlet pressure in Pa
+    wet_air_temperature_in_K=95+273.15,   # Wet air inlet temperature in Kelvin (82°C)
+    wet_air_pressure_in_Pa=234000,  # Wet air inlet pressure in Pa
+    wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
+)
+
+print(f"wet in pressure: {humidifier.wet_air_pressure_in_Pa/ 1e5:.2f} ")
+print(f"wet in temperature: {humidifier.wet_air_temperature_in_K - 273.15:.2f} ")
+
+wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
+humidifier.m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
+humidifier.m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
+print(f"humidifier.m_dot_air_wet_in: {humidifier.m_dot_air_wet_in * 1000:.2f} ")
+print(f"humidifier.m_dot_vap_wet_in : {humidifier.m_dot_vap_wet_in * 1000:.2f} ")
+
+efficiency = humidifier.get_efficiency() / 100
+print(f"efficiency: {efficiency * 100:.2f} ")
+
+wet_outlet_flows = humidifier.calculate_wet_outlet_mass_flows(efficiency )
+
+humidifier.m_dot_air_wet_out = wet_outlet_flows["m_dot_air_wet_out"]
+
+humidifier.m_dot_vap_wet_out = wet_outlet_flows["m_dot_vap_wet_out"]
+
+print(f"humidifier.m_dot_air_wet_out: {humidifier.m_dot_air_wet_out  * 1000:.2f} ")
+print(f"humidifier.m_dot_vap_wet_out : {humidifier.m_dot_vap_wet_out * 1000:.2f} ")
+
+
+
+m_dot_vap_transferred = humidifier.calculate_water_transfer_rate(efficiency)
+print(f"m_dot_vap_transferred: {m_dot_vap_transferred* 1000:.2f} ")
+
+humidifier.wet_temp = humidifier.calculate_wet_outlet_temp()
+
+print(f"wet out temperature: {humidifier.wet_temp - 273.15:.2f} ")
