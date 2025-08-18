@@ -1,4 +1,5 @@
 import CoolProp.HumidAirProp as HAP
+import CoolProp.CoolProp as CP
 import numpy as np
 from CoolProp.CoolProp import HAPropsSI
 from scipy.interpolate import interp1d
@@ -253,7 +254,31 @@ class MoistExchanger:
 
         return h_total
 
+    def enthalpy_water_vapor(self, T, P):
+        """
+        Calculate enthalpy of water vapor
 
+        Parameters:
+        -----------
+        T : float
+            Temperature [K]
+        P : float
+            Pressure [Pa]
+
+        Returns:
+        --------
+        h : float
+            Specific enthalpy [J/kg]
+        """
+        ##Todo : move it to physical parameters?
+        # Simplified correlation for water vapor enthalpy
+        # h = hfg @ 0°C + cp_vapor * (T - 273.15)
+        h_fg_0 = 2501000  # Latent heat at 0°C [J/kg]
+        cp_vapor = 1860  # Specific heat of water vapor [J/kg·K]
+
+        h = h_fg_0 + cp_vapor * (T - 273.15)
+
+        return h
 
     def calculate_mdot_vapor_from_total(self, m_dot_air, p, t ):
         """
@@ -686,7 +711,74 @@ class MoistExchanger:
 
         return condensed_water_kg_s
 
-    import scipy.optimize as opt
+    import CoolProp.CoolProp as CP
+
+    def calculate_wet_out_temp(self):
+        """
+        Calculate the wet outlet temperature of a humidifier using mass and energy balances.
+        Uses CoolProp for psychrometric properties.
+
+        Returns:
+            T_wet_out (K): Wet outlet temperature
+        """
+
+        efficiency = self.get_efficiency() / 100
+
+        m_dot_vap_transferred = self.calculate_water_transfer_rate(efficiency)
+
+        wet_inlet_flows = self.calculate_wet_inlet_mass_flows()
+
+        m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
+
+        m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
+
+        m_dot_total_wet_in = wet_inlet_flows["total_mass_flow_wet_in"]
+
+        wet_outlet_flows = self.calculate_wet_outlet_mass_flows(efficiency)
+
+        m_dot_air_wet_out = wet_outlet_flows["m_dot_air_wet_out"]
+
+        m_dot_vap_wet_out = wet_outlet_flows["m_dot_vap_wet_out"]
+
+        m_dot_total_wet_out = wet_outlet_flows["total_mass_flow_wet_out"]
+
+        # Calculate humidity ratios
+        omega_wet_in = m_dot_vap_wet_in / m_dot_air_wet_in
+
+        omega_wet_out = m_dot_vap_wet_out / m_dot_air_wet_out
+
+        #Energy balance (adiabatic)
+
+        # Enthalpy of dry inlet (pure air)
+        h_dry_in = CP.PropsSI('H', 'T', self.dry_air_temperature_in_K , 'P', self.dry_air_pressure_in_Pa , 'Air')
+
+        # Enthalpy of wet inlet (air + vapor)
+        h_air_wet_in = CP.PropsSI('H', 'T',  self.wet_air_temperature_in_K , 'P', P_wet_in - P_vap_wet_in, 'Air')
+        h_vap_wet_in = CP.PropsSI('H', 'T',  self.wet_air_temperature_in_K , 'Q', 1, 'Water')
+        h_wet_in = (h_air_wet_in + omega_wet_in * h_vap_wet_in) / (1 + omega_wet_in)
+
+        # Enthalpy of dry outlet (air + vapor)
+        h_dry_out = CP.PropsSI('H', 'T',  self.dry_air_temperature_out_K, 'P',  self.wet_air_pressure_out_Pa, 'Air')  # Approximate (needs ω_dry_out)
+
+        # Solve for wet outlet enthalpy (h_wet_out)
+        h_wet_out = (m_dot_dry_in * h_dry_in + m_dot_total_wet_in  * h_wet_in - m_dot_dry_out * h_dry_out) / m_dot_total_wet_out
+
+        # Step 5: Find T_wet_out using ω_wet_out and h_wet_out
+        # Iterative solution (since h_wet_out depends on T_wet_out and ω_wet_out)
+        def enthalpy_residual(T_guess):
+            P_vap_wet_out = omega_wet_out *  self.wet_air_pressure_out_Pa / (0.622 + omega_wet_out)
+            h_air = CP.PropsSI('H', 'T', T_guess, 'P', self.wet_air_pressure_out_Pa - P_vap_wet_out, 'Air')
+            h_vap = CP.PropsSI('H', 'T', T_guess, 'Q', 1, 'Water')
+            h_mix = (h_air + omega_wet_out * h_vap) / (1 + omega_wet_out)
+            return h_mix - h_wet_out
+
+        # Use a root-finding method (e.g., Newton-Raphson or Brentq)
+        from scipy.optimize import fsolve
+        T_wet_out_guess =  self.wet_air_temperature_in_K   # Initial guess (wet outlet close to wet inlet)
+        T_wet_out = fsolve(enthalpy_residual, T_wet_out_guess)[0]
+
+        return T_wet_out
+
 
     def calculate_wet_outlet_temp(self ):
         """
@@ -725,6 +817,7 @@ class MoistExchanger:
 
         # Estimate transfer vapor enthalpy (assume it transfers at wet in conditions)
         # Could be refined if dry stream conditions are known
+
         if self.dry_air_temperature_in_K is not None:
             # More accurate: vapor transfers at some intermediate condition
             T_transfer = ( self.wet_air_temperature_in_K+ self.dry_air_temperature_in_K) / 2  # Simple approximation
@@ -937,12 +1030,12 @@ class Humidifier(MoistExchanger):
 humidifier = Humidifier(
     dry_air_mass_flow_kg_s= 160/1000,  # Dry air mass flow rate in kg/s
     o2_mass_flow_rate=23.92/1000,       # Oxygen mass flow rate in kg/s
-    dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
-    dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
+    dry_air_temperature_in_K=273+97,   # Dry air inlet temperature in Kelvin (75°C)
+    dry_air_pressure_in_Pa=270000,  # Dry air inlet pressure in Pa
     dry_air_rh_in=0.3,              # Dry air relative humidity at inlet
-    dry_air_temperature_out_K=273+70,  # Dry air outlet temperature in Kelvin (78°C)
-    dry_air_pressure_out_Pa=110000, # Dry air outlet pressure in Pa
-    wet_air_temperature_in_K=85+273.15,   # Wet air inlet temperature in Kelvin (82°C)
+    dry_air_temperature_out_K=273+105,  # Dry air outlet temperature in Kelvin (78°C)
+    dry_air_pressure_out_Pa=280000, # Dry air outlet pressure in Pa
+    wet_air_temperature_in_K=115+273.15,   # Wet air inlet temperature in Kelvin (82°C)
     wet_air_pressure_in_Pa=234000,  # Wet air inlet pressure in Pa
     wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
 )
