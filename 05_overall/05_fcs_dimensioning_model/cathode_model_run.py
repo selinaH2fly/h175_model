@@ -107,7 +107,7 @@ class Input:
             ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
             self.pressures_bara.append({
-                "PTC1": 0.634,  # Ambient pressure for FL120
+                "PTC1": 0.644,  # Ambient pressure for FL120
                 # "PTC1": 0.687,  # Ambient pressure for FL100
                 # "PTC1": 0.743,  # Ambient pressure for FL80
                 # "PTC1": 0.865,  # Ambient pressure for FL40
@@ -203,11 +203,8 @@ class Input:
                 61.54
             ]  # FL120
 
-            ttc10_values = [60, 60, 60, 61, 61, 62, 61, 61, 60, 60, 60]  # FL120
-            # ttc10_values = [61, 61, 61, 60, 60, 60, 61, 61, 60, 61, 60, 61]  # FL100
-            # ttc10_values = [61, 60, 60, 60, 60, 61, 61, 60, 61, 61, 61, 61]  # FL80
-            # ttc10_values = [62, 60, 60, 60, 60, 60, 61, 61, 61, 62, 61, 61]  # FL40
-            # ttc10_values = [62, 62, 61, 61, 61, 61, 61, 61, 61, 61, 61, 61]  # FL0
+            # ttc10_values = [60, 60, 60, 61, 61, 62, 61, 61, 60, 60, 60]  # FL120
+
 
 
             # Initialize data series for temperatures
@@ -216,7 +213,7 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    "TTC1": 16.23,  # Ambient temperature for FL120
+                    "TTC1": 26.23,  # Ambient temperature for FL120
                     # "TTC1": -4.81+25,  # Ambient temperature for FL100
                     # "TTC1": -0.85+25,  # Ambient temperature for FL80
                     # "TTC1":7.08+25,  # Ambient temperature for FL40
@@ -227,7 +224,7 @@ class Input:
                     "TTC7": ttc7_values[idx],  # Derived value
                     "TTC8": ttc8_values[idx],  # Fixed value
                     "TTC9": ttc9_values[idx],  # Derived from the table
-                    "TTC10": ttc10_values[idx]  # Derived from the table
+                    "TTC10": ttc9_values[idx]  # Derived from the table
                 })
             # Predefined stoichiometry values based on stack current levels
 
@@ -327,17 +324,72 @@ class Input:
 
                 })
 
-            # # Predefined compressor isentropic efficiency values for different conditions
-            # compressor_eta_values = [30, 40, 50, 60, 65, 70, 75, 75]  # Efficiency in percentage
-            #
-            # # Initialize data series for compressor efficiency
-            # self.compressor_efficiency = []
-            #
-            # # Populate efficiency data dynamically for each stack current level
-            # for idx, current in enumerate(self.stack_current_levels):
-            #     self.compressor_efficiency.append({
-            #         "Compressor Efficiency (%)": compressor_eta_values[idx]
-            #     })
+            # Predefined compressor isentropic efficiency values for different conditions
+            compressor_eta_values = [
+                72,
+                62.07187535,
+                60.37918065,
+                58.84609934,
+                57.00637571,
+                55.77090377,
+                54.23785734,
+                52.70284197,
+                49.62923414,
+                46.56172143,
+                43.49002349,
+                40.41664165,
+                37.34593567,
+                34.27467329,
+                31.20076335,
+                29.6652759,
+                28.13381928,
+                26.59899327,
+                25.06429219,
+                23.83409293
+            ]  # Efficiency in percentage
+
+            # Initialize data series for compressor efficiency
+            self.compressor_efficiency = []
+
+            # Populate efficiency data dynamically for each stack current level
+            for idx, current in enumerate(self.stack_current_levels):
+                self.compressor_efficiency.append({
+                    "Compressor Efficiency (%)": compressor_eta_values[idx]
+                })
+
+        # Predefined compressor isentropic efficiency values for different conditions
+        turbine_eta_values = [
+            77,
+            71.04312521,
+            70.02750839,
+            69.1076596,
+            68.00382543,
+            67.26254226,
+            66.3427144,
+            65.42170518,
+            63.57754048,
+            61.73703286,
+            59.89401409,
+            58.04998499,
+            56.2075614,
+            54.36480397,
+            52.52045801,
+            51.59916554,
+            50.68029157,
+            49.75939596,
+            48.83857532,
+            48.10045576
+        ]  # Efficiency in percentage
+
+        # Initialize data series for compressor efficiency
+        self.turbine_efficiency = []
+
+        # Populate efficiency data dynamically for each stack current level
+        for idx, current in enumerate(self.stack_current_levels):
+            self.turbine_efficiency.append({
+                "Turbine Efficiency (%)": turbine_eta_values[idx]
+            })
+
 
         # Convert pressures and temperatures into standard units
         self.pressures_Pa = [
@@ -748,3 +800,5 @@ class Mass_Parameters:
 #     print("Temperatures (°C):", inputs.temperatures_degC[idx])
 #     print("Stoichiometry (g/s):", inputs.stoich_actual[idx])
 #     print("Humidity (% RH_out):", inputs.humidity_rh[idx])
+#     print("compressor efficiency:", inputs.compressor_efficiency[idx])
+#     print("turbine efficiency:", inputs.turbine_efficiency[idx])
