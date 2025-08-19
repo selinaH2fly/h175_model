@@ -270,14 +270,10 @@ class MoistExchanger:
         h : float
             Specific enthalpy [J/kg]
         """
-        ##Todo : move it to physical parameters?
-        # Simplified correlation for water vapor enthalpy
-        # h = hfg @ 0°C + cp_vapor * (T - 273.15)
-        h_fg_0 = 2501000  # Latent heat at 0°C [J/kg]
-        cp_vapor = 1860  # Specific heat of water vapor [J/kg·K]
-
-        h = h_fg_0 + cp_vapor * (T - 273.15)
-
+        # NIST-style approximation (valid for 273K < T < 500K)
+        h_fg = 2501000 - 2400 * (T - 273.15)  # Linear approximation of h_fg(T)
+        cp_vapor = 1880 + 0.53 * (T - 373.15)  # T-dependent cp
+        h = h_fg + cp_vapor * (T - 273.15)
         return h
 
     def calculate_mdot_vapor_from_total(self, m_dot_air, p, t ):
@@ -726,6 +722,15 @@ class MoistExchanger:
 
         m_dot_vap_transferred = self.calculate_water_transfer_rate(efficiency)
 
+        dry_inlet_flows= self.calculate_dry_inlet_mass_flows()
+
+        m_dot_total_dry_in = dry_inlet_flows["total_mass_flow_dry_in"]
+
+        dry_outlet_flows= self.calculate_dry_outlet_mass_flows()
+
+        m_dot_total_dry_out = dry_outlet_flows["total_mass_flow_dry_out"]
+
+
         wet_inlet_flows = self.calculate_wet_inlet_mass_flows()
 
         m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
@@ -747,13 +752,15 @@ class MoistExchanger:
 
         omega_wet_out = m_dot_vap_wet_out / m_dot_air_wet_out
 
+        P_vap_wet_in= self.calculate_partial_pressure(self.wet_air_temperature_in_K, self.wet_air_rh_in)
+
         #Energy balance (adiabatic)
 
         # Enthalpy of dry inlet (pure air)
         h_dry_in = CP.PropsSI('H', 'T', self.dry_air_temperature_in_K , 'P', self.dry_air_pressure_in_Pa , 'Air')
 
         # Enthalpy of wet inlet (air + vapor)
-        h_air_wet_in = CP.PropsSI('H', 'T',  self.wet_air_temperature_in_K , 'P', P_wet_in - P_vap_wet_in, 'Air')
+        h_air_wet_in = CP.PropsSI('H', 'T',  self.wet_air_temperature_in_K , 'P', self.wet_air_pressure_in_Pa  - P_vap_wet_in, 'Air')
         h_vap_wet_in = CP.PropsSI('H', 'T',  self.wet_air_temperature_in_K , 'Q', 1, 'Water')
         h_wet_in = (h_air_wet_in + omega_wet_in * h_vap_wet_in) / (1 + omega_wet_in)
 
@@ -761,7 +768,7 @@ class MoistExchanger:
         h_dry_out = CP.PropsSI('H', 'T',  self.dry_air_temperature_out_K, 'P',  self.wet_air_pressure_out_Pa, 'Air')  # Approximate (needs ω_dry_out)
 
         # Solve for wet outlet enthalpy (h_wet_out)
-        h_wet_out = (m_dot_dry_in * h_dry_in + m_dot_total_wet_in  * h_wet_in - m_dot_dry_out * h_dry_out) / m_dot_total_wet_out
+        h_wet_out = (m_dot_total_dry_in * h_dry_in + m_dot_total_wet_in  * h_wet_in - m_dot_total_dry_out * h_dry_out) / m_dot_total_wet_out
 
         # Step 5: Find T_wet_out using ω_wet_out and h_wet_out
         # Iterative solution (since h_wet_out depends on T_wet_out and ω_wet_out)
@@ -1066,6 +1073,11 @@ print(f"humidifier.m_dot_vap_wet_out : {humidifier.m_dot_vap_wet_out * 1000:.2f}
 m_dot_vap_transferred = humidifier.calculate_water_transfer_rate(efficiency)
 print(f"m_dot_vap_transferred: {m_dot_vap_transferred* 1000:.2f} ")
 
-humidifier.wet_temp = humidifier.calculate_wet_outlet_temp()
+# humidifier.wet_temp = humidifier.calculate_wet_outlet_temp()
+#
+# print(f"wet out temperature: {humidifier.wet_temp - 273.15:.2f} ")
 
-print(f"wet out temperature: {humidifier.wet_temp - 273.15:.2f} ")
+humidifier.wet_temp1 = humidifier.calculate_wet_out_temp()
+
+print(f"wet out temperature: {humidifier.wet_temp1 - 273.15:.2f} ")
+
