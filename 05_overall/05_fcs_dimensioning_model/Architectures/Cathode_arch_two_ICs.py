@@ -503,7 +503,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
             # # print(f"stack_outlet_water_vapor_mass_flow_g_s: {stack_outlet_water_vapor_mass_flow_kg_s * 1000:.2f} ")
 
             humidifier.m_dot_vap_wet_in =  wet_inlet_flows["m_dot_air_wet_in"]
-            print(f"humidifier.m_dot_vap_wet_in: {humidifier.m_dot_vap_wet_in * 1000:.2f} ")
+            # print(f"humidifier.m_dot_vap_wet_in: {humidifier.m_dot_vap_wet_in * 1000:.2f} ")
 
             humidifier.m_dot_total_wet_in = humidifier.m_dot_vap_wet_in + humidifier.m_dot_air_wet_in
             # print(f"humidifier.m_dot_total_wet_in: {humidifier.m_dot_total_wet_in * 1000:.2f} ")
@@ -649,7 +649,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     valve_VC320.opening = valve_VC320.get_valve_opening_from_map()
 
     humidifier.dry_air_temperature_out_K = humidifier.calculate_dry_out_temp(humidifier.dry_air_mass_flow_kg_s, valve_VC320.total_air_mass_flow_kg_s ,inputs.temperatures_K[current_idx]["TTC7"])
-
+    humidifier.wet_air_temperature_out_K = humidifier.solve_wet_out_temp()
     # Instantiate the valve VC520
 
     valve_VC520 = BypassValve(
@@ -670,7 +670,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     )
     water_separator.pressure_drop = water_separator.get_pressure_drop()
     water_separator.pressure_out = water_separator.pressure_in_Pa - water_separator.pressure_drop
-
 
     #Calculate mass flow of water vapor given temperature, pressure, RH_out, and total mass flow.
     water_separator.rh = inputs.humidity_rh[current_idx]["RH12"]/100
@@ -799,6 +798,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         "Humidifier  Dry Air Outlet Mass Flow (g/s)": f"{humidifier.m_dot_air_dry_in * 1000:.2f}",
         "Humidifier  Vapor Outlet Mass Flow (g/s)": f"{humidifier.m_dot_vap_dry_out * 1000:.2f}",
 
+        "Humidifier  Dry Air Inlet Temperature": f"{humidifier.dry_air_temperature_in_K - 273.15:.2f} °C",
         "Humidifier  Dry Air Outlet Temperature": f"{humidifier.dry_air_temperature_out_K- 273.15:.2f} °C",
 
         "Humidifier Water Transfer (g/s)": f"{humidifier.m_dot_water_trans * 1000:.2f}",
@@ -810,6 +810,9 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
         "Humidifier Wet Air Outlet Pressure (bara)": f"{humidifier.wet_air_pressure_out_Pa / 1e5:.4f}",
         "Humidifier Total Wet Outlet Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_out * 1000:.2f}",
+
+        "Humidifier  Wet Air Inlet Temperature": f"{humidifier.wet_air_temperature_in_K - 273.15:.2f} °C",
+        "Humidifier  Wet Air Outlet Temperature": f"{humidifier.wet_air_temperature_out_K - 273.15:.2f} °C",
 
         "Bypass Valve VC320 Mass Flow (g/s)": f"{valve_VC320.total_air_mass_flow_kg_s* 1000:.2f}",
         "Bypass Valve VC320 Pressure Drop (bara)": f"{valve_VC520.pressure_drop_pa / 1e5:.4f}",
@@ -906,7 +909,7 @@ if __name__ == "__main__":
     inputs = cathode_model_run.Input()
 
     # Specify the current level for the simulation (e.g., 50 A)
-    current_A =1000
+    current_A =184.015267
 # Change this value to simulate for a specific current
 
     # Run the simulation for the specified current level
