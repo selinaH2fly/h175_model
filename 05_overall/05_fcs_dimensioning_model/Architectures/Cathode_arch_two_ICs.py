@@ -69,24 +69,24 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     # Calculate the oxygen mass flow rate consumed in the stack
     depleted_o2 = basic_physics.compute_reacted_o2_mass_flow_kg_s(current_A=current_A, cellcount=cellcount)
     # print(f"Depleted O2 Mass Flow: {depleted_o2:.6f} kg/s")
+
     # Get the index of the current level
     current_idx = inputs.stack_current_levels.index(current_A)
 
-    compressor_map = "Iris"
-    # Consider the compressor map if provided
-    compressor_map = getattr(_params_compressor, "compressor_map_" + compressor_map) if compressor_map else None
-    factor_parallel_compressor = _params_compressor.factor_parallel_compressor
+    # Retrieve the dynamic isentropic efficiency for the current level
+    compressor_isentropic_efficiency = inputs.compressor_efficiency[current_idx][
+                                "Compressor Efficiency (%)"] / 100  # Convert to decimal
 
     # Initialize the compressor with dynamic efficiency
     compressor = Compressor(
         mass_estimator=_mass_estimator,
-        isentropic_efficiency=_params_compressor.isentropic_efficiency,  # Use dynamic efficiency
+        isentropic_efficiency=compressor_isentropic_efficiency,  # Use dynamic efficiency
         electric_efficiency=_params_compressor.electric_efficiency,
-        air_mass_flow_kg_s=stack_dry_air_mass_flow_kg_s /factor_parallel_compressor,
+        air_mass_flow_kg_s=stack_dry_air_mass_flow_kg_s ,
         temperature_in_K=inputs.temperatures_K[current_idx]["TTC1"],  # Use temperature for the current
         pressure_in_Pa=inputs.pressures_Pa[current_idx]["PTC1"],  # Use pressure for the current
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC2"],  # Use pressure for the current
-        compressor_map=compressor_map,
+        compressor_map=None,
         reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K)
     )
 
@@ -131,9 +131,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         iteration += 1
 
         # Calculate compressor outlet temperature based on current outlet pressure
-        compressor.isentropic_efficiency, _ = compressor._interpolate_efficiency()  # Unpack only efficiency
-
-        # Calculate compressor outlet temperature based on current outlet pressure
         compressor.temperature_out_K = compressor.calculate_T_out()
 
         compressor.RH_out = basic_physics.calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa,
@@ -146,7 +143,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
             primary_fluid="Air", coolant_fluid="Air",
             primary_p_in_Pa=compressor.pressure_out_Pa,  # Compressor outlet pressure
             primary_T_in_K=compressor.temperature_out_K,  # Compressor outlet temperature
-            primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s * factor_parallel_compressor,  # Mass flow from compressor
+            primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s,  # Mass flow from compressor
             coolant_T_in_K=inputs.temperatures_K[current_idx]["TTC10"]       )
 
         # Use the current estimate of pout to calculate mean pressure and temperature
@@ -259,19 +256,12 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     if not converged:
         print("Warning: Solution did not converge within the maximum number of iterations")
 
-    # Proceed with calculations using final conditions
-    compressor.stack_current =  current_A # Make current available to the efficiency calculation
-    compressor.isentropic_efficiency, _ = compressor._interpolate_efficiency()  # Unpack only efficiency
 
     compressor.temperature_out_K = compressor.calculate_T_out()
-    compressor.power_W = factor_parallel_compressor * compressor.calculate_power()
+    compressor.power_W = compressor.calculate_power()
     compressor.RH_out = basic_physics.calculate_relative_humidity(compressor.temperature_out_K, compressor.pressure_out_Pa, compressor.m_vapor_kg_s, dry_air_mass_flow_kg_s)
     compressor.cm = compressor.calculate_corrected_mass_flow()
     compressor.PR = compressor.pressure_out_Pa/compressor.pressure_in_Pa
-    # Get corrected RPM from map
-    compressor.corrected_rpm = compressor._interpolate_rpm()
-    # Convert to real RPM
-    compressor.real_rpm = compressor.calculate_real_rpm()
 
     # Re-instantiate the intercooler, air filter and humidifier with final compressor outlet conditions after convergence
     # Instantiate and update the air-air intercooler with the compressor's outlet conditions
@@ -281,7 +271,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         primary_fluid="Air", coolant_fluid="Air",
         primary_p_in_Pa=compressor.pressure_out_Pa,  # Compressor outlet pressure
         primary_T_in_K=compressor.temperature_out_K,  # Compressor outlet temperature
-        primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s * factor_parallel_compressor,  # Mass flow from compressor
+        primary_mdot_in_kg_s=compressor.air_mass_flow_kg_s,  # Mass flow from compressor
         coolant_T_in_K=inputs.temperatures_K[current_idx]["TTC10"]  )
 
     intercooler_air_air.primary_pressure_out_Pa = intercooler_air_air_primary_p_out_Pa
@@ -627,7 +617,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     humidifier.m_dot_vap_wet_in = humidifier.m_dot_vap_wet_in
     humidifier.m_dot_air_wet_in = humidifier.m_dot_air_wet_in
-    humidifier.m_dot_total_wet_in = humidifier.m_dot_air_wet_in+ humidifier.m_dot_vap_wet_in
+    humidifier.m_dot_total_wet_in = humidifier.m_dot_air_wet_in + humidifier.m_dot_vap_wet_in
 
     # Ensure wet pressure drop is not negative
     humidifier.wet_pressure_drop = max(0, humidifier.interpolate_wet_pressure_drop())
@@ -729,15 +719,21 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     # print(f"[DEBUG] Type: {type(intercooler_air_air.coolant_mdot_in_kg_s)}")
     humidifier.target_RH = inputs.humidity_rh[current_idx]["RH8"] / 100
     # Instantiate the turbine
+
+
+    # Retrieve the dynamic isentropic efficiency for the current level
+    turbine_isentropic_efficiency = inputs.turbine_efficiency[current_idx][
+                                "Turbine Efficiency (%)"] / 100  # Convert to decimal
+
     turbine = Turbine(
         mass_estimator=_mass_estimator,
-        isentropic_efficiency=_params_turbine.isentropic_efficiency,  # Turbine isentropic efficiency
+        isentropic_efficiency=turbine_isentropic_efficiency,  # Turbine isentropic efficiency
         temperature_in_K=intercooler_air_air.coolant_T_out_K,
         pressure_in_Pa=water_separator.pressure_out,  # Pressure from water separator outlet
         pressure_out_Pa=inputs.pressures_Pa[current_idx]["PTC14"],  # Turbine outlet pressure for current_A
-        air_mass_flow_kg_s=intercooler_air_air.coolant_mdot_in_kg_s/factor_parallel_compressor,
+        air_mass_flow_kg_s=intercooler_air_air.coolant_mdot_in_kg_s,
         real_rpm=compressor.real_rpm,
-        turbine_map=turbine_map,
+        turbine_map=None,
         reference_ambient_conditions=(_params_turbine.reference_pressure_Pa, _params_turbine.reference_temperature_K)
     )
 
@@ -748,39 +744,12 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     else:
         turbine.temperature_in_K = intercooler_air_air.coolant_T_out_K
 
-    # check if any bypass flow
-    # turbine.inlet_corrected_mass_flow = mass flow after water separator
 
-
-    turbine.inlet_corrected_mass_flow_g_s  = turbine.calculate_corrected_mass_flow() * 1000
-
-    max_flow_g_s = turbine.get_max_corrected_mass_flow()
-
-
-    if not turbine.is_operating_in_map():
-        print("Warning: Mass flow exceeds turbine map. Bypassing excess flow.")
-        turbine.bypass_corrected_mass_flow_g_s  = turbine.inlet_corrected_mass_flow_g_s  - turbine.turbine_map['corrected_massflow_g_s'].max()
-    else:
-        turbine.bypass_corrected_mass_flow_g_s  = 0
-
-    # turbine actual massflow
-
-    turbine.corrected_air_mass_flow_kg_s = (turbine.inlet_corrected_mass_flow_g_s -turbine.bypass_corrected_mass_flow_g_s)/1000
-
-    turbine.air_mass_flow_kg_s= turbine.calculate_physical_mass_flow(turbine.corrected_air_mass_flow_kg_s)
-
-    turbine.rpm= turbine.calculate_corrected_rpm()
-
-    turbine.bypass_mass_flow_kg_s= turbine.calculate_physical_mass_flow(turbine.bypass_corrected_mass_flow_g_s/1000)
-
-
-    # Calculate turbine output temperature, efficiency, and power
-    turbine.isentropic_efficiency = turbine._interpolate_efficiency()
     turbine.temperature_out_K = turbine.calculate_T_out()
 
-    turbine.power_W = factor_parallel_compressor * turbine.calculate_power()
-    # turbine.plot_turbine_map()
-    # compressor.plot_testcompressor_map()
+    turbine.power_W = turbine.calculate_power()
+
+
     compressor.DC_power_W = (compressor.power_W - turbine.power_W)/ compressor.electric_efficiency
 
     # Dictionary to store the results with converted units
@@ -791,12 +760,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         "Compressor Outlet Pressure (bara)": f"{compressor.pressure_out_Pa / 1e5:.4f}",
         "Compressor Inlet Relative Humidity (%)": f"{compressor.RH_in:.2f}",
         "Compressor Efficiency (%)": f"{compressor.isentropic_efficiency*100:.2f}",
-        "Compressor Speed (kRPM)": f"{compressor.real_rpm/1000:.2f}",
 
         "Compressor Outlet Relative Humidity (%)": f"{compressor.RH_out:.2f}",
         "Compressor Power (kW)": f"{compressor.power_W / 1000:.2f}",
         "DC  Input Power (kW)": f"{compressor.DC_power_W / 1000:.2f}",
-        "Each Compressor Air Mass Flow Rate (g/s)": f"{compressor.air_mass_flow_kg_s * 1000:.2f}",
+        "Compressor Air Mass Flow Rate (g/s)": f"{compressor.air_mass_flow_kg_s * 1000:.2f}",
 
         "Intercooler Air-Air Primary(Warm) Outlet Temperature": f"{intercooler_air_air.primary_temperature_out_K - 273.15:.2f} °C",
         "Intercooler Air-Air Primary(Warm) Temperature Difference": f"{intercooler_air_air.primary_deltaT:.2f} K",  # No conversion needed
@@ -861,15 +829,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         "Water Separator Outlet Pressure (bara)": f"{water_separator.pressure_out / 1e5:.4f}",
         "Water Separator Mass Flow Rate (g/s)": f"{intercooler_air_air.coolant_mdot_in_kg_s * 1000:.2f}",
 
-        "Turbine Mass Flow Rate (g/s)": f"{factor_parallel_compressor *turbine.air_mass_flow_kg_s* 1000:.2f}",
-        "Turbine Bypass Valve Mass Flow Rate (g/s)": f"{factor_parallel_compressor *turbine.bypass_mass_flow_kg_s* 1000:.2f}",
-
         "Turbine Inlet Temperature (°C)": f"{turbine.temperature_in_K - 273.15:.2f}",
         "Turbine Outlet Temperature (°C)": f"{turbine.temperature_out_K - 273.15:.2f}",
         "Turbine Inlet Pressure (bara)": f"{turbine.pressure_in_Pa / 1e5:.4f}",
         "Turbine Outlet Pressure (bara)": f"{turbine.pressure_out_Pa / 1e5:.4f}",
         "Turbine Efficiency (%)": f"{turbine.isentropic_efficiency * 100:.2f}",
-        "Turbine Corrected Speed (kRPM)": f"{turbine.rpm/1000:.2f}",
         "Turbine Power (kW)": f"{turbine.power_W / 1000:.6f}",
         "Net Power (kW)": f"{(compressor.power_W - turbine.power_W) / 1000:.2f}",
 
@@ -881,81 +845,81 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     # Code to run the simulation and save results to Excel in column format
 
-
+#
+#
+# if __name__ == "__main__":
+#     # Load inputs from cathode_model_run
+#     inputs = cathode_model_run.Input()
+#
+#     # Initialize a dictionary to store results for all current levels
+#     all_results = {}
+#
+#     # Loop over each stack current level
+#     for idx, current_A in enumerate(inputs.stack_current_levels):
+#         # Run the simulation for the current level
+#         results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+#         for key, value in results.items():
+#             # Convert numerical part of the value to a float
+#             numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
+#             if key not in all_results:
+#                 all_results[key] = []
+#             all_results[key].append(numerical_value)
+#
+#     # Convert results to a DataFrame with variables as rows
+#     df = pd.DataFrame.from_dict(all_results, orient="index")
+#
+#     # Set the column headers to the current values
+#     df.columns = inputs.stack_current_levels
+#
+#     # Drop the "Current (A)" row if it exists (just in case it was added previously)
+#     if "Current (A)" in df.index:
+#         df = df.drop("Current (A)")
+#
+#     # Save results to Excel
+#     output_file = "HTEkpo_5aug_.xlsx"
+#     df.to_excel(output_file, index=True, header=True)
+#
+#     # Adjust column widths using openpyxl
+#     wb = load_workbook(output_file)
+#     ws = wb.active
+#
+#     # Set column widths based on the maximum length of data in each column
+#     for col in ws.columns:
+#         max_length = 0
+#         col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
+#         for cell in col:
+#             try:
+#                 if cell.value:
+#                     max_length = max(max_length, len(str(cell.value)))
+#             except Exception:
+#                 pass
+#         adjusted_width = max_length + 2  # Add some padding
+#         ws.column_dimensions[col_letter].width = adjusted_width
+#
+#     # Save the adjusted Excel file
+#     wb.save(output_file)
+#
+#     print(f"Simulation results have been saved to '{output_file}'")
 
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
 
-    # Initialize a dictionary to store results for all current levels
-    all_results = {}
+    # Specify the current level for the simulation (e.g., 50 A)
+    current_A =1000
+# Change this value to simulate for a specific current
 
-    # Loop over each stack current level
-    for idx, current_A in enumerate(inputs.stack_current_levels):
-        # Run the simulation for the current level
-        results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
-        for key, value in results.items():
-            # Convert numerical part of the value to a float
-            numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
-            if key not in all_results:
-                all_results[key] = []
-            all_results[key].append(numerical_value)
+    # Run the simulation for the specified current level
+    results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
 
-    # Convert results to a DataFrame with variables as rows
-    df = pd.DataFrame.from_dict(all_results, orient="index")
+    # Add current_A to the results dictionary
+    results = {"Current (A)": f"{current_A} A", **results}
 
-    # Set the column headers to the current values
-    df.columns = inputs.stack_current_levels
-
-    # Drop the "Current (A)" row if it exists (just in case it was added previously)
-    if "Current (A)" in df.index:
-        df = df.drop("Current (A)")
-
-    # Save results to Excel
-    output_file = "HTEkpo_5aug_.xlsx"
-    df.to_excel(output_file, index=True, header=True)
-
-    # Adjust column widths using openpyxl
-    wb = load_workbook(output_file)
-    ws = wb.active
-
-    # Set column widths based on the maximum length of data in each column
-    for col in ws.columns:
-        max_length = 0
-        col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
-        for cell in col:
-            try:
-                if cell.value:
-                    max_length = max(max_length, len(str(cell.value)))
-            except Exception:
-                pass
-        adjusted_width = max_length + 2  # Add some padding
-        ws.column_dimensions[col_letter].width = adjusted_width
-
-    # Save the adjusted Excel file
-    wb.save(output_file)
-
-    print(f"Simulation results have been saved to '{output_file}'")
-
-# if __name__ == "__main__":
-#     # Load inputs from cathode_model_run
-#     inputs = cathode_model_run.Input()
+    # Display results in column format
+    print("\nSimulation Results :")
+    print("-" * 50)
+    for key, value in results.items():
+        print(f"{key:<40}: {value}")
+    print("-" * 50)
 #
-#     # Specify the current level for the simulation (e.g., 50 A)
-#     current_A =801.27
-# # Change this value to simulate for a specific current
-#
-#     # Run the simulation for the specified current level
-#     results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
-#
-#     # Add current_A to the results dictionary
-#     results = {"Current (A)": f"{current_A} A", **results}
-#
-#     # Display results in column format
-#     print("\nSimulation Results :")
-#     print("-" * 50)
-#     for key, value in results.items():
-#         print(f"{key:<40}: {value}")
-#     print("-" * 50)
-# #
 
