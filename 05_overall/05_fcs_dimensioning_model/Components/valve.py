@@ -1,6 +1,7 @@
 import numpy as np
 from scipy.interpolate import interp1d
 from cathode_model_run import ValveParameters
+from scipy import interpolate
 
 
 class Valve:
@@ -40,6 +41,7 @@ class BypassValve(Valve):
             pressure_input_pa: The input pressure to the valve in Pa.
             pressure_output_pa: The output pressure from the valve in Pa.
         """
+        super().__init__(total_air_mass_flow_kg_s, pressure_input_pa, pressure_output_pa)
         self.total_air_mass_flow_kg_s = total_air_mass_flow_kg_s
         self.valve_position_percent = valve_position_percent
         self.valve_parameters = ValveParameters()  # Access valve map data
@@ -48,36 +50,110 @@ class BypassValve(Valve):
       # shut-off feature flag
         self.shut_off_enabled = False
 
-    def get_valve_position(self):
-        """Returns the current valve position in percentage."""
-        return self.valve_position_percent
-
-    def set_valve_position(self, new_valve_position):
-        """Update the valve position."""
-        if not 0 <= new_valve_position <= 100:
-            raise ValueError("Valve position must be between 0-100%")
-        self.valve_position_percent = new_valve_position
+        # Pre-create interpolation functions for each pressure drop
+        self._create_interpolation_functions()
 
     def get_pressure_drop(self):
-        """
-        Calculate pressure drop (Pa) given mass flow (kg/s).
-        Returns:
-            float: Pressure drop in Pascals
-        Raises:
-            ValueError: If flow rate is outside measurable range
-        """
-        mass_flow_g_s  = self.total_air_mass_flow_kg_s * 1000
+        """Implement the required method from parent class"""
+        return self.pressure_input_pa - self.pressure_output_pa
 
-        flows = np.array(list(self.valve_parameters.flow_to_t50.keys()))
-        pressure_drops = np.array(list(self.valve_parameters.flow_to_t50.values()))
+    def _create_interpolation_functions(self):
+        """Create interpolation functions for all pressure ranges"""
+        self.flow_to_opening_funcs = {}
+        self.opening_to_flow_funcs = {}
 
-        # Create an interpolation function inside the method
-        interpolate_pressure_drop = interp1d(flows, pressure_drops, kind='linear', fill_value="extrapolate")
+        pressure_data = {
+            1: self.valve_parameters.pressure_1kpa,
+            2: self.valve_parameters.pressure_2kpa,
+            5: self.valve_parameters.pressure_5kpa,
+            10: self.valve_parameters.pressure_10kpa,
+            20: self.valve_parameters.pressure_20kpa,
+            30: self.valve_parameters.pressure_30kpa
+        }
 
-        # Get the pressure drop using the interpolation function
-        pressure_drop = interpolate_pressure_drop(mass_flow_g_s)
+        pwm = self.valve_parameters.pwm
 
-        return pressure_drop*1000
+        for pressure_kpa, flow_data in pressure_data.items():
+            # Convert to numpy arrays and remove NaN values
+            flow_array = np.array(flow_data)
+            pwm_array = np.array(pwm)
+
+            # Find valid (non-NaN) indices
+            valid_indices = ~np.isnan(flow_array)
+
+            if np.sum(valid_indices) < 2:
+                print(f"Warning: Not enough valid data points for {pressure_kpa}kpa pressure range")
+                continue
+
+            valid_flow = flow_array[valid_indices]
+            valid_pwm = pwm_array[valid_indices]
+
+            try:
+                # Flow → Opening interpolation
+                self.flow_to_opening_funcs[pressure_kpa] = interpolate.interp1d(
+                    valid_flow, valid_pwm,
+                    bounds_error=False,
+                    fill_value=(valid_pwm[0], valid_pwm[-1])
+                )
+
+                # Opening → Flow interpolation
+                self.opening_to_flow_funcs[pressure_kpa] = interpolate.interp1d(
+                    valid_pwm, valid_flow,
+                    bounds_error=False,
+                    fill_value=(valid_flow[0], valid_flow[-1])
+                )
+
+            except Exception as e:
+                print(f"Error creating interpolation functions for {pressure_kpa}kpa: {e}")
+
+    def get_pressure_range(self, pressure_drop_kpa):
+        """Determine which pressure range to use"""
+        if pressure_drop_kpa <= 1:
+            return 1
+        elif pressure_drop_kpa <= 2:
+            return 2
+        elif pressure_drop_kpa <= 5:
+            return 5
+        elif pressure_drop_kpa <= 10:
+            return 10
+        elif pressure_drop_kpa <= 20:
+            return 20
+        else:
+            return 30
+
+    def flow_to_opening(self, mass_flow_kg_s):
+        """Calculate opening percentage needed for given flow"""
+        mass_flow_g_s = mass_flow_kg_s * 1000
+        pressure_drop_kpa = (self.pressure_input_pa - self.pressure_output_pa) / 1000
+        pressure_range = self.get_pressure_range(pressure_drop_kpa)
+
+        if pressure_range in self.flow_to_opening_funcs:
+            opening = float(self.flow_to_opening_funcs[pressure_range](mass_flow_g_s))
+            return max(0, min(100, opening))  # Clamp to 0-100%
+        else:
+            # Fallback: linear approximation
+            return (mass_flow_g_s / self.valve_parameters.pressure_30kpa[-1]) * 100
+
+    def opening_to_flow(self, opening_percentage):
+        """Calculate flow for given opening percentage"""
+        pressure_drop_kpa = (self.pressure_input_pa - self.pressure_output_pa) / 1000
+        pressure_range = self.get_pressure_range(pressure_drop_kpa)
+
+        if pressure_range in self.opening_to_flow_funcs:
+            flow_g_s = float(self.opening_to_flow_funcs[pressure_range](opening_percentage))
+            return max(0, flow_g_s / 1000)  # Convert to kg/s and ensure non-negative
+        else:
+            # Fallback: linear approximation
+            return (opening_percentage / 100) * (self.valve_parameters.pressure_30kpa[-1] / 1000)
+
+    def set_opening(self, opening_percent):
+        """Set the valve opening percentage"""
+        self.valve_position_percent = max(0, min(100, opening_percent))
+
+    def get_opening(self):
+        """Get the current valve opening percentage"""
+        return self.valve_position_percent
+
 
     def get_valve_opening_from_map(self):
         """
