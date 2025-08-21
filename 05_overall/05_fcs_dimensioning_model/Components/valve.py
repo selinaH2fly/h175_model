@@ -54,8 +54,31 @@ class BypassValve(Valve):
         self._create_interpolation_functions()
 
     def get_pressure_drop(self):
-        """Implement the required method from parent class"""
-        return self.pressure_input_pa - self.pressure_output_pa
+        """
+        Calculate pressure drop (Pa) given mass flow (kg/s).
+        Returns minimum pressure drop for low flows, maximum for high flows.
+        """
+        mass_flow_g_s = self.total_air_mass_flow_kg_s * 1000
+
+        flows = np.array(list(self.valve_parameters.flow_to_t50.keys()))
+        pressure_drops = np.array(list(self.valve_parameters.flow_to_t50.values()))
+
+        # Get min and max values
+        min_flow, max_flow = min(flows), max(flows)
+        min_pressure = pressure_drops[np.argmin(flows)]
+        max_pressure = pressure_drops[np.argmax(flows)]
+
+        # Handle out-of-range flows
+        if mass_flow_g_s < min_flow:
+            return min_pressure * 1000
+        elif mass_flow_g_s > max_flow:
+            return max_pressure * 1000
+
+        # Interpolate for flows within range
+        interpolate_pressure_drop = interp1d(flows, pressure_drops, kind='linear')
+        pressure_drop = interpolate_pressure_drop(mass_flow_g_s)
+
+        return pressure_drop * 1000
 
     def _create_interpolation_functions(self):
         """Create interpolation functions for all pressure ranges"""
