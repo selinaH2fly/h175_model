@@ -49,49 +49,49 @@ class Input:
 
         # Predefined values for Pressure before stack PTC8 and Pressure after stack PTC9 pressures
         ptc8_values = [
-            3.01,
-            2.80,
-            2.70,
-            2.60,
-            2.50,
+            2.77,
+            2.58,
+            2.49,
             2.40,
-            2.28,
-            2.17,
-            1.96,
-            1.77,
-            1.61,
-            1.46,
-            1.36,
-            1.28,
-            1.20,
-            1.16,
-            1.13,
-            1.11,
+            2.30,
+            2.21,
+            2.10,
+            2.00,
+            1.81,
+            1.63,
+            1.48,
+            1.35,
+            1.26,
+            1.18,
             1.10,
-            1.09
+            1.07,
+            1.04,
+            1.02,
+            1.01,
+            1.00
         ]  # FL120
 
         ptc9_values = [
-            2.278234039,
-            2.249300501,
-            2.160978607,
-            2.064947985,
-            1.973317054,
-            1.868867032,
-            1.744197707,
-            1.633162964,
-            1.422272378,
-            1.246516938,
-            1.110617976,
-            0.999435654,
-            0.966059176,
-            0.95737234,
-            0.95570354,
-            0.956151453,
-            0.956532164,
-            0.965880865,
-            0.986775734,
-            1.002231177
+            1.844768363,
+            1.881211683,
+            1.803923656,
+            1.716919603,
+            1.635348995,
+            1.537530051,
+            1.420975157,
+            1.318180593,
+            1.123516072,
+            0.966689678,
+            0.84981217,
+            0.760441197,
+            0.752292398,
+            0.770397037,
+            0.79607948,
+            0.80951014,
+            0.821668704,
+            0.839875836,
+            0.869978976,
+            0.893020628
         ]  # FL120
 
         ptc10_values = ptc9_values
@@ -107,11 +107,10 @@ class Input:
             ptc2 = ptc3 + 0.0375  # Pressure after compressor
 
             self.pressures_bara.append({
-                "PTC1": 0.644,  # Ambient pressure for FL120
-                # "PTC1": 0.687,  # Ambient pressure for FL100
+                # "PTC1": 0.644,  # Ambient pressure for FL120
                 # "PTC1": 0.743,  # Ambient pressure for FL80
                 # "PTC1": 0.865,  # Ambient pressure for FL40
-                # "PTC1": 1.003,  # Ambient pressure for sea level
+                "PTC1": 1.003,  # Ambient pressure for sea level
                 "PTC2": ptc2,  # Pressure after compressor
                 "PTC3": ptc3,  # Pressure after intercooler, air-air
                 "PTC4": ptc4,  # Pressure after intercooler, air-liquid
@@ -121,86 +120,83 @@ class Input:
                 "PTC9": ptc9_values[idx],  # Pressure after stack
                 "PTC10": ptc10_values[idx],  # Pressure after stack
 
-                "PTC14": 0.644, # Pressure after turbine exhaust FL120
-                # "PTC14": 0.697,  # Pressure after turbine exhaust,FL100
+                # "PTC14": 0.644, # Pressure after turbine exhaust FL120
                 # "PTC14": 0.753,  # Pressure after turbine exhaust,FL80
                 # "PTC14": 0.875,  # Pressure after turbine exhaust,FL40
-                # "PTC14": 1.013 # Pressure after turbine exhaust,sea level
+                "PTC14": 1.013 # Pressure after turbine exhaust,sea level
             })
 
             ttc8_values = [
-                76.00,
-                77.73,
-                74.90,
-                74.24,
-                74.20,
-                73.35,
-                73.49,
-                72.92,
-                72.69,
-                72.57,
-                72.01,
-                71.82,
-                71.28,
-                70.80,
-                70.44,
-                70.04,
-                69.58,
-                66.08,
-                65.86,
-                65.39
+                92.38,
+                94.11,
+                91.28,
+                90.62,
+                90.58,
+                89.74,
+                89.87,
+                89.30,
+                89.07,
+                88.95,
+                88.39,
+                88.21,
+                87.66,
+                87.19,
+                86.83,
+                86.42,
+                85.96,
+                82.46,
+                82.25,
+                81.78
             ]  # FL120
 
             ttc7_values = ttc8_values
             #
-
             ttc4_values = [
-                68.00,
-                71.31,
-                68.76,
-                68.34,
-                68.60,
-                67.95,
-                68.33,
-                68.01,
-                68.26,
-                68.64,
-                68.57,
-                68.88,
-                68.83,
-                68.84,
-                68.97,
-                68.81,
-                68.60,
-                65.34,
-                65.37,
-                65.10
+                84.38371406,
+                87.69771994,
+                85.14001829,
+                84.7261474,
+                84.98234552,
+                84.33274706,
+                84.71438689,
+                84.39250184,
+                84.64866201,
+                85.02440275,
+                84.9555203,
+                85.26168328,
+                85.20923274,
+                85.22318433,
+                85.35344129,
+                85.19389992,
+                84.9828304,
+                81.72724414,
+                81.757055,
+                81.48315048
             ]  # FL120
 
             ttc5_values = ttc4_values
             #
-
             ttc9_values = [
-                83.00,
-                82.15,
-                81.14,
-                80.24,
-                79.51,
-                78.70,
-                78.09,
-                77.05,
-                75.64,
-                74.31,
-                73.56,
-                73.01,
-                72.20,
-                70.44,
-                69.88,
-                69.77,
-                68.29,
-                66.74,
-                64.12,
-                61.54
+                105.00,
+                105.04,
+                104.03,
+                103.13,
+                102.40,
+                101.59,
+                100.98,
+                99.94,
+                98.53,
+                97.20,
+                96.46,
+                95.90,
+                95.10,
+                93.33,
+                92.77,
+                92.66,
+                91.18,
+                89.63,
+                87.01,
+                84.43
             ]  # FL120
 
             # ttc10_values = [60, 60, 60, 61, 61, 62, 61, 61, 60, 60, 60]  # FL120
@@ -213,11 +209,10 @@ class Input:
             # Populate temperature data dynamically for each stack current level
             for idx, current in enumerate(self.stack_current_levels):
                 self.temperatures_degC.append({
-                    "TTC1": 26.23,  # Ambient temperature for FL120
-                    # "TTC1": -4.81+25,  # Ambient temperature for FL100
-                    # "TTC1": -0.85+25,  # Ambient temperature for FL80
-                    # "TTC1":7.08+25,  # Ambient temperature for FL40
-                    # "TTC1": 15+25,  # Ambient temperature for sea level
+                    # "TTC1": 26.23,  # Ambient temperature for FL120
+                    # "TTC1": 34.15,  # Ambient temperature for FL80
+                    # "TTC1":42.08,  # Ambient temperature for FL40
+                    "TTC1": 50,  # Ambient temperature for sea level
 
                     "TTC4": ttc4_values[idx],  # Derived value
                     "TTC5": ttc5_values[idx],  # Fixed value
@@ -229,26 +224,26 @@ class Input:
             # Predefined stoichiometry values based on stack current levels
 
             stoich_values = [
-                1.5463191,
-                1.5511027,
-                1.5503886,
-                1.5502088,
-                1.5480177,
-                1.5502551,
-                1.5507308,
-                1.5499365,
-                1.5493172,
-                1.5480869,
-                1.5463089,
-                1.5452589,
-                1.5451066,
-                1.5409627,
-                1.5369009,
-                1.5314563,
-                1.5754205,
-                1.7214118,
-                1.9478922,
-                2.2209152
+                1.4,
+                1.3988585,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.4,
+                1.39,
+                1.42,
+                1.6,
+                1.78,
+                2.05
             ]  # FL120
 
             # Initialize data series for stoichiometry
@@ -263,51 +258,50 @@ class Input:
             # Predefined values for RH_out based on the relationships in the image
 
             rh8_values = [
-                37.03,
-                16.53,
-                24.79,
-                33.35,
-                45.28,
-                52.15,
-                60.38,
-                66.21,
-                76.81,
-                82.51,
-                87.71,
-                90.76,
-                91.53,
-                92.12,
-                86.06,
-                85.14,
-                82.99,
-                80.89,
-                82.03,
-                85.82
+                37.02919142,
+                32.7,
+                24.79277854,
+                33.35202241,
+                45.27842866,
+                52.14572806,
+                60.38385043,
+                66.20638308,
+                76.80737573,
+                82.50816492,
+                87.71385985,
+                90.75500979,
+                91.52677585,
+                92.12469701,
+                86.06362832,
+                85.14460119,
+                82.99061016,
+                80.89243931,
+                82.02785487,
+                85.82374497
             ]  # FL120
 
             rh9_values = [
-                92.00,
-                90.44,
-                83.88,
-                88.10,
-                88.98,
-                88.92,
-                88.11,
-                88.03,
-                86.42,
-                84.71,
-                83.84,
-                82.99,
-                84.32,
-                86.29,
-                88.13,
-                88.50,
-                90.86,
-                93.35,
-                96.06,
-                98.38
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00,
+                90.00
             ]  # FL120
-
 
             # Initialize data series for humidity
             self.humidity_rh = []
@@ -326,27 +320,27 @@ class Input:
 
             # Predefined compressor isentropic efficiency values for different conditions
             compressor_eta_values = [
-                72,
-                62.07187535,
-                60.37918065,
-                58.84609934,
-                57.00637571,
-                55.77090377,
-                54.23785734,
-                52.70284197,
-                49.62923414,
-                46.56172143,
-                43.49002349,
-                40.41664165,
-                37.34593567,
-                34.27467329,
-                31.20076335,
-                29.6652759,
-                28.13381928,
-                26.59899327,
-                25.06429219,
-                23.83409293
-            ]  # Efficiency in percentage
+                75,
+                65.07187535,
+                63.37918065,
+                61.84609934,
+                60.00637571,
+                58.77090377,
+                57.23785734,
+                55.70284197,
+                52.62923414,
+                49.56172143,
+                46.49002349,
+                43.41664165,
+                40.34593567,
+                37.27467329,
+                34.20076335,
+                32.6652759,
+                31.13381928,
+                29.59899327,
+                28.06429219,
+                26.83409293
+            ]  # Efficiency in percentage, FL120
 
             # Initialize data series for compressor efficiency
             self.compressor_efficiency = []
@@ -359,27 +353,27 @@ class Input:
 
         # Predefined compressor isentropic efficiency values for different conditions
         turbine_eta_values = [
-            77,
-            71.04312521,
-            70.02750839,
-            69.1076596,
-            68.00382543,
-            67.26254226,
-            66.3427144,
-            65.42170518,
-            63.57754048,
-            61.73703286,
-            59.89401409,
-            58.04998499,
-            56.2075614,
-            54.36480397,
-            52.52045801,
-            51.59916554,
-            50.68029157,
-            49.75939596,
-            48.83857532,
-            48.10045576
-        ]  # Efficiency in percentage
+            80,
+            74.04312521,
+            73.02750839,
+            72.1076596,
+            71.00382543,
+            70.26254226,
+            69.3427144,
+            68.42170518,
+            66.57754048,
+            64.73703286,
+            62.89401409,
+            61.04998499,
+            59.2075614,
+            57.36480397,
+            55.52045801,
+            54.59916554,
+            53.68029157,
+            52.75939596,
+            51.83857532,
+            51.10045576
+        ]  # Efficiency in percentage, FL120
 
         # Initialize data series for compressor efficiency
         self.turbine_efficiency = []
