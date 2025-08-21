@@ -97,7 +97,7 @@ def calculate_relative_humidity(T_K, P_Pa, m_vapor_kg_s, m_total_kg_s):
     - m_total_kg_s (float): Total mass flow (dry air + vapor) in kg/s.
 
     Returns:
-    - RH_out (float): Relative humidity as a percentage.
+    - RH_out (float): Relative humidity as a percentage, example: 70%
     """
     # Convert temperature to Celsius
     T_C = T_K - 273.15
