@@ -424,9 +424,11 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     # Calculate wet inlet flows
     wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
-    humidifier.m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
+    # humidifier.m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
     humidifier.m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
-    humidifier.m_dot_total_wet_in = wet_inlet_flows["total_mass_flow_wet_in"]
+    # humidifier.m_dot_total_wet_in = wet_inlet_flows["total_mass_flow_wet_in"]
+
+
 
     humidifier.target_RH = inputs.humidity_rh[current_idx]["RH8"] / 100
 
@@ -434,10 +436,6 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     humidifier.target_vapor_kg_s = humidifier.calculate_target_vapor_transfer(
         humidifier.dry_air_temperature_out_K, humidifier.target_RH)
     # print(f"humidifier.target_vapor_g_s: {humidifier.target_vapor_kg_s * 1000:.6f}")
-
-    humidifier.efficiency = humidifier.target_vapor_kg_s / humidifier.m_dot_vap_wet_in
-    # print(f"humidifier.efficiency : {humidifier.efficiency *100 :.6f}")
-
 
     # humidifier.m_dot_vap_dry_out = humidifier.m_dot_vap_dry_in
     # Calculate dry outlet flows
@@ -449,74 +447,83 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     # print(f"humidifier.m_dot_vap_dry_out: {humidifier.m_dot_vap_dry_out * 1000:.6f}")
     # print(f"humidifier.m_dot_total_dry_out: {humidifier.m_dot_total_dry_out*1000:.6f}")
 
-    humidifier.m_dot_water_trans = humidifier.calculate_water_transfer_rate(humidifier.efficiency)
-    #
-    print(f"humidifier.m_dot_water_trans : {humidifier.m_dot_water_trans *1000:.6f}")
-
-
     #
     # # Mass flow of liquid water from stack
-    # stack_generated_water_mass_flow_kg_s  = basic_physics.calculate_stack_water_mass_flow(current_A, cellcount=360)
-    # # print(f"stack_generated_water_mass_flow_g_s: {stack_generated_water_mass_flow_kg_s*1000:.2f} ")
+    stack_generated_water_mass_flow_kg_s  = basic_physics.calculate_stack_water_mass_flow(current_A, cellcount=360)
+    # print(f"stack_generated_water_mass_flow_g_s: {stack_generated_water_mass_flow_kg_s*1000:.2f} ")
+
+    stack_outlet_water_vapor_mass_flow_kg_s  = humidifier.m_dot_vap_dry_out + stack_generated_water_mass_flow_kg_s -0.2 *stack_generated_water_mass_flow_kg_s
+    # print(f"stack_outlet_water_vapor_mass_flow_g_s: {stack_outlet_water_vapor_mass_flow_kg_s *1000:.2f} ")
     #
-    # stack_outlet_water_vapor_mass_flow_kg_s  = humidifier.m_dot_vap_dry_out + stack_generated_water_mass_flow_kg_s -0.2 *stack_generated_water_mass_flow_kg_s
-    # # print(f"stack_outlet_water_vapor_mass_flow_g_s: {stack_outlet_water_vapor_mass_flow_kg_s *1000:.2f} ")
-    #
-    # stack_outlet_m_dot_air_kg_s = humidifier.m_dot_air_dry_in - depleted_o2
-    # # print(f"stack_outlet_m_dot_air_kg_s: {stack_outlet_m_dot_air_kg_s*1000:.2f} ")
+    stack_outlet_m_dot_air_kg_s = humidifier.m_dot_air_dry_in - depleted_o2
+    # print(f"stack_outlet_m_dot_air_kg_s: {stack_outlet_m_dot_air_kg_s*1000:.2f} ")
 
     #
     # stack_outlet_m_dot_vapor_kg_s = humidifier.calculate_mdot_vapor_from_total( stack_outlet_m_dot_air_kg_s, humidifier.wet_air_pressure_in_Pa, humidifier.wet_air_temperature_in_K )
     # print(f"stack_outlet_m_dot_vapor_kg_s: {stack_outlet_m_dot_vapor_kg_s*1000:.2f} ")
 
-    # humidifier.m_dot_vap_wet_in = stack_outlet_water_vapor_mass_flow_kg_s
-    # print(f"pre_humidifier.m_dot_vap_wet_in: {humidifier.m_dot_vap_wet_in*1000:.2f} ")
+    humidifier.m_dot_vap_wet_in = stack_outlet_water_vapor_mass_flow_kg_s
 
-    humidifier.m_dot_total_wet_in = humidifier.m_dot_vap_wet_in+ humidifier.m_dot_air_wet_in
-    # print(f"pre_DEBUG: humidifier.m_dot_vap_wet_in = {humidifier.m_dot_vap_wet_in * 1000:.2f} g/s")
-    # print(f"pre_DEBUG: humidifier.m_dot_air_wet_in = {humidifier.m_dot_air_wet_in * 1000:.2f} g/s")
-    # print(f"pre_DEBUG: humidifier.m_dot_total_wet_in = {humidifier.m_dot_total_wet_in * 1000:.2f} g/s")
-    #
-    # def check_humidifier_parameters_detailed(humidifier):
-    #     """
-    #     Detailed check of humidifier parameters with tolerance for floating point comparisons.
-    #     """
-    #     results = {
-    #         'check1': {'passed': False, 'message': ''},
-    #         'check2': {'passed': False, 'message': ''}
-    #     }
-    #
-    #     # Check 1: m_dot_vap_wet_in >= target_vapor_kg_s
-    #     check1_passed = humidifier.m_dot_vap_wet_in >= humidifier.target_vapor_kg_s
-    #     results['check1']['passed'] = check1_passed
-    #     results['check1']['message'] = (
-    #         f"m_dot_vap_wet_in ({humidifier.m_dot_vap_wet_in}) {'>=' if check1_passed else '<'} "
-    #         f"target_vapor_kg_s ({humidifier.target_vapor_kg_s})"
-    #     )
-    #
-    #     # Check 2: m_dot_vap_dry_out - m_dot_vap_dry_in ≈ m_dot_water_trans
-    #     if hasattr(humidifier, 'm_dot_vap_dry_in'):
-    #         vapor_difference = humidifier.m_dot_vap_dry_out - humidifier.m_dot_vap_dry_in
-    #         tolerance = 1e-6
-    #         check2_passed = abs(vapor_difference - humidifier.m_dot_water_trans) < tolerance
-    #         results['check2']['passed'] = check2_passed
-    #         results['check2']['message'] = (
-    #             f"m_dot_vap_dry_out ({humidifier.m_dot_vap_dry_out}) - "
-    #             f"m_dot_vap_dry_in ({humidifier.m_dot_vap_dry_in}) = {vapor_difference} "
-    #             f"{'≈' if check2_passed else '≠'} m_dot_water_trans ({humidifier.m_dot_water_trans})"
-    #         )
-    #     else:
-    #         results['check2']['passed'] = False
-    #         results['check2']['message'] = "m_dot_vap_dry_in attribute not found"
-    #
-    #     all_passed = all(check['passed'] for check in results.values())
-    #
-    #     return all_passed, results
-    #
-    # passed, detailed_results = check_humidifier_parameters_detailed(humidifier)
-    # for check_name, result in detailed_results.items():
-    #     status = "PASS" if result['passed'] else "FAIL"
-    #     print(f"{check_name}: {status} - {result['message']}")
+    humidifier.m_dot_total_wet_in = humidifier.m_dot_vap_wet_in + humidifier.m_dot_air_wet_in
+    # print(f"DEBUG: humidifier.m_dot_vap_wet_in = {humidifier.m_dot_vap_wet_in * 1000:.2f} g/s")
+    # print(f"DEBUG: humidifier.m_dot_air_wet_in = {humidifier.m_dot_air_wet_in * 1000:.2f} g/s")
+    # print(f"DEBUG: humidifier.m_dot_total_wet_in = {humidifier.m_dot_total_wet_in * 1000:.2f} g/s")
+
+    humidifier.efficiency = humidifier.target_vapor_kg_s / humidifier.m_dot_vap_wet_in
+    # print(f"DEBUG:humidifier.efficiency : {humidifier.efficiency *100 :.6f}")
+
+
+    humidifier.wet_air_rh_in = basic_physics.calculate_relative_humidity(humidifier.wet_air_temperature_in_K,
+                                                         humidifier.wet_air_pressure_in_Pa,
+                                                         humidifier.m_dot_vap_wet_in, humidifier.m_dot_total_wet_in )
+
+
+    # print(f"DEBUG:humidifier.wet_air_rh_in : {humidifier.wet_air_rh_in  :.6f}")
+    humidifier.m_dot_water_trans = humidifier.m_dot_vap_dry_out - humidifier.m_dot_vap_dry_in
+
+    print(f"DEBUG: humidifier.m_dot_water_trans : {humidifier.m_dot_water_trans*1000:.2f}")
+
+
+    def check_humidifier_parameters_detailed(humidifier):
+        """
+        Detailed check of humidifier parameters with tolerance for floating point comparisons.
+        """
+        results = {
+            'check1': {'passed': False, 'message': ''},
+            'check2': {'passed': False, 'message': ''}
+        }
+
+        # Check 1: m_dot_vap_wet_in >= target_vapor_kg_s
+        check1_passed = humidifier.m_dot_vap_wet_in >= humidifier.target_vapor_kg_s
+        results['check1']['passed'] = check1_passed
+        results['check1']['message'] = (
+            f"m_dot_vap_wet_in ({humidifier.m_dot_vap_wet_in}) {'>=' if check1_passed else '<'} "
+            f"target_vapor_kg_s ({humidifier.target_vapor_kg_s})"
+        )
+
+        # Check 2: m_dot_vap_dry_out - m_dot_vap_dry_in ≈ m_dot_water_trans
+        if hasattr(humidifier, 'm_dot_vap_dry_in'):
+            vapor_difference = humidifier.m_dot_vap_dry_out - humidifier.m_dot_vap_dry_in
+            tolerance = 1e-6
+            check2_passed = abs(vapor_difference - humidifier.m_dot_water_trans) < tolerance
+            results['check2']['passed'] = check2_passed
+            results['check2']['message'] = (
+                f"m_dot_vap_dry_out ({humidifier.m_dot_vap_dry_out}) - "
+                f"m_dot_vap_dry_in ({humidifier.m_dot_vap_dry_in}) = {vapor_difference} "
+                f"{'≈' if check2_passed else '≠'} m_dot_water_trans ({humidifier.m_dot_water_trans})"
+            )
+        else:
+            results['check2']['passed'] = False
+            results['check2']['message'] = "m_dot_vap_dry_in attribute not found"
+
+        all_passed = all(check['passed'] for check in results.values())
+
+        return all_passed, results
+
+    passed, detailed_results = check_humidifier_parameters_detailed(humidifier)
+    for check_name, result in detailed_results.items():
+        status = "PASS" if result['passed'] else "FAIL"
+        print(f"{check_name}: {status} - {result['message']}")
 
 
 
@@ -897,13 +904,13 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
     # # calculate wet out mass flows
     #
     # humidifier.m_dot_air_wet_out = humidifier.m_dot_air_wet_in
-    humidifier.m_dot_water_trans = humidifier.m_dot_vap_dry_out - humidifier.m_dot_vap_dry_in
-    #
+
+
     humidifier.m_dot_vap_wet_out = humidifier.m_dot_vap_wet_in - humidifier.m_dot_water_trans
-    # print(f"DEBUG: humidifier.m_dot_vap_wet_out : {humidifier.m_dot_vap_wet_out*1000:.2f}")
+    print(f"DEBUG: humidifier.m_dot_vap_wet_out : {humidifier.m_dot_vap_wet_out*1000:.2f}")
 
     humidifier.m_dot_total_wet_out = humidifier.m_dot_air_wet_in+ humidifier.m_dot_vap_wet_out
-    # print(f"DEBUG:  humidifier.m_dot_total_wet_out : { humidifier.m_dot_total_wet_out*1000:.2f}")
+    print(f"DEBUG:  humidifier.m_dot_total_wet_out : { humidifier.m_dot_total_wet_out*1000:.2f}")
 
     # Ensure wet pressure drop is not negative
     humidifier.wet_pressure_drop = max(0, humidifier.interpolate_wet_pressure_drop())
@@ -1122,6 +1129,8 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
         "Stack Outlet Total Mass Flow (g/s)": f"{humidifier.m_dot_total_wet_in * 1000:.2f}",
 
+        "Stack Outlet RH (%)": f"{humidifier.wet_air_rh_in:.2f}",
+
         # "Valve VC520 Pressure Drop (bara)": f"{valve_VC520.pressure_drop_pa / 1e5:.4f}",
         # "Valve VC520  Outlet Pressure (bara)": f"{valve_VC520.pressure_output_pa / 1e5:.4f}",
         #
@@ -1148,81 +1157,82 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
 
     # Code to run the simulation and save results to Excel in column format
 
-# #
 #
-# if __name__ == "__main__":
-#     # Load inputs from cathode_model_run
-#     inputs = cathode_model_run.Input()
-#
-#     # Initialize a dictionary to store results for all current levels
-#     all_results = {}
-#
-#     # Loop over each stack current level
-#     for idx, current_A in enumerate(inputs.stack_current_levels):
-#         # Run the simulation for the current level
-#         results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
-#         for key, value in results.items():
-#             # Convert numerical part of the value to a float
-#             numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
-#             if key not in all_results:
-#                 all_results[key] = []
-#             all_results[key].append(numerical_value)
-#
-#     # Convert results to a DataFrame with variables as rows
-#     df = pd.DataFrame.from_dict(all_results, orient="index")
-#
-#     # Set the column headers to the current values
-#     df.columns = inputs.stack_current_levels
-#
-#     # Drop the "Current (A)" row if it exists (just in case it was added previously)
-#     if "Current (A)" in df.index:
-#         df = df.drop("Current (A)")
-#
-#     # Save results to Excel
-#     output_file = "LTEkpo_FL0_20Aug.xlsx"
-#     df.to_excel(output_file, index=True, header=True)
-#
-#     # Adjust column widths using openpyxl
-#     wb = load_workbook(output_file)
-#     ws = wb.active
-#
-#     # Set column widths based on the maximum length of data in each column
-#     for col in ws.columns:
-#         max_length = 0
-#         col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
-#         for cell in col:
-#             try:
-#                 if cell.value:
-#                     max_length = max(max_length, len(str(cell.value)))
-#             except Exception:
-#                 pass
-#         adjusted_width = max_length + 2  # Add some padding
-#         ws.column_dimensions[col_letter].width = adjusted_width
-#
-#     # Save the adjusted Excel file
-#     wb.save(output_file)
-#
-#     print(f"Simulation results have been saved to '{output_file}'")
 
 if __name__ == "__main__":
     # Load inputs from cathode_model_run
     inputs = cathode_model_run.Input()
 
-    # Specify the current level for the simulation (e.g., 50 A)
-    current_A =36.68185855
-# Change this value to simulate for a specific current
+    # Initialize a dictionary to store results for all current levels
+    all_results = {}
 
-    # Run the simulation for the specified current level
-    results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+    # Loop over each stack current level
+    for idx, current_A in enumerate(inputs.stack_current_levels):
+        # Run the simulation for the current level
+        results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+        for key, value in results.items():
+            # Convert numerical part of the value to a float
+            numerical_value = float(value.split()[0])  # Extract and convert only the numerical part
+            if key not in all_results:
+                all_results[key] = []
+            all_results[key].append(numerical_value)
 
-    # Add current_A to the results dictionary
-    results = {"Current (A)": f"{current_A} A", **results}
+    # Convert results to a DataFrame with variables as rows
+    df = pd.DataFrame.from_dict(all_results, orient="index")
 
-    # Display results in column format
-    print("\nSimulation Results :")
-    print("-" * 50)
-    for key, value in results.items():
-        print(f"{key:<40}: {value}")
-    print("-" * 50)
+    # Set the column headers to the current values
+    df.columns = inputs.stack_current_levels
+
+    # Drop the "Current (A)" row if it exists (just in case it was added previously)
+    if "Current (A)" in df.index:
+        df = df.drop("Current (A)")
+
+    # Save results to Excel
+    output_file = "HTEkpo_FL0_21Aug.xlsx"
+    df.to_excel(output_file, index=True, header=True)
+
+    # Adjust column widths using openpyxl
+    wb = load_workbook(output_file)
+    ws = wb.active
+
+    # Set column widths based on the maximum length of data in each column
+    for col in ws.columns:
+        max_length = 0
+        col_letter = get_column_letter(col[0].column)  # Get column letter (e.g., A, B)
+        for cell in col:
+            try:
+                if cell.value:
+                    max_length = max(max_length, len(str(cell.value)))
+            except Exception:
+                pass
+        adjusted_width = max_length + 2  # Add some padding
+        ws.column_dimensions[col_letter].width = adjusted_width
+
+    # Save the adjusted Excel file
+    wb.save(output_file)
+
+    print(f"Simulation results have been saved to '{output_file}'")
+
+# if __name__ == "__main__":
+#     # Load inputs from cathode_model_run
+#     inputs = cathode_model_run.Input()
+#
+#     # Specify the current level for the simulation (e.g., 50 A)
+#     current_A =1000
+#
+# # Change this value to simulate for a specific current
+#
+#     # Run the simulation for the specified current level
+#     results = simulate_cathode_architecture(flight_level=120, inputs=inputs, current_A=current_A)
+#
+#     # Add current_A to the results dictionary
+#     results = {"Current (A)": f"{current_A} A", **results}
+#
+#     # Display results in column format
+#     print("\nSimulation Results :")
+#     print("-" * 50)
+#     for key, value in results.items():
+#         print(f"{key:<40}: {value}")
+#     print("-" * 50)
 
 
