@@ -164,8 +164,8 @@ def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pres
 def calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)->float:
         """
         Calculate the pressure drop across the anode for a given:
-        current (A), stoich (-), H2 concentration (-), 
-        pressure_anode_in (barg), Tcoolant_in (°C), Tcoolant_out (°C)
+        current (A), H2 concentration (-), Tcoolant_in (°C), Tcoolant_out (°C)
+        pressure_anode_in (barg), stoich_anode (-)
         """
         
         #Normalize input variables and generate tensor:
