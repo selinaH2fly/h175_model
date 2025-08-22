@@ -8,16 +8,16 @@ from file_handling import load_gpr_model
 class Optimization_Parameters:
     def __init__(self):
 
-        self.bounds = [ (20, 1e3),          # 0: current_A
-                        (85,  85),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
+        self.bounds = [ (20, 810),          # 0: current_A
+                        (50,  70),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
                         (1.5, 5),           # 2: stoich_anode_
-                        (1.6, 5),           # 3: stoich_cathode_
+                        (1.55, 5),           # 3: stoich_cathode_
                         (0.0, 2),           # 4: pressure_anode_in_barg
                         (0.0, 1.8),         # 5: pressure_cathode_in_barg
                         (50,  60),          # 6: dew_point_anode_degC
                         (30,  60),          # 7: dew_point_cathode_degC
-                        (60,  75),          # 8: temp_coolant_inlet_degC
-                        (60,  85),          # 9: temp_coolant_outlet_degC
+                        (60,  90),          # 8: temp_coolant_inlet_degC
+                        (60,  90),          # 9: temp_coolant_outlet_degC
                         ]
         
         self.optimization_variables_names = [
@@ -90,7 +90,8 @@ class GPR_Parameters:
                 x[3],                           # Feature 2: stoich_cathode_
                 x[5],                           # Feature 3: pressure_cathode_in_bara
                 x[6],                           # Feature 4: dew_point_anode_degC
-                convert_DPT_to_RH(x[7], x[8]),  # Feature 5: cathode_rh_in_perc
+                #convert_DPT_to_RH(x[7], x[8]),  # Feature 5: cathode_rh_in_perc
+                x[7],                           # Feature 5: dew_point_cathode_degC
                 x[8],                           # Feature 6: temp_coolant_inlet_degC
                 x[9]                            # Feature 7: temp_coolant_outlet_degC
             ]
@@ -167,9 +168,10 @@ class Stack_Parameters:
                 "AoutCin_max_stack_pressure_delta_bar": 0.82,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
                 "deltaT_coolant_max_degC": 18,                  # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
                 "H2_concentration_fix_perc": 85,
-                "voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "02_transform_ANN_to_GPR", "2_experiment_gpr_doe_model_EKPO_ANN_kernal_multiscale", "gpr_model_cell_voltage_EKPO_ANN.pth"),
+                #"voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "02_transform_ANN_to_GPR", "2_experiment_gpr_doe_model_EKPO_ANN_kernal_multiscale", "gpr_model_cell_voltage_EKPO_ANN.pth"), # with cathode RH
+                "voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "01_model_analysis", "2_experiment_gpr_doe_model_EKPO_ANN_multiscale_cathode_dpt", "gpr_model_cell_voltage_EKPO_ANN.pth"), # with cathode DPT
                 "cooling_pressure_drop_coefficients": [0.0205519, 0.87729, 0], # Parameters derived from NMi data, discussion Jira: SB-120, 14.08.2025 (WG)
-                "description": "NMI Cell Voltage Model,\n based on EKPO NMI ANN Stack Model\n evaluated via DOE approach and used to tran a GPR model.\n"
+                "description": "NMI Cell Voltage Model,\n based on EKPO NMI ANN Stack Model\n evaluated via DOE approach and used to train a GPR model.\n"
             },
             "LT": {
                 "cell_count": 455,
@@ -365,7 +367,7 @@ class Physical_Parameters:
 class Assumptions:
         
     def __init__(self):
-        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage. 0.01 V
+        self.stack_voltage_deviation_V = 0.013 # Maximal standard deviation of the cell voltage. 0.01 V
         self.hydrogen_loss_factor = 0.05     # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen      
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.include_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
