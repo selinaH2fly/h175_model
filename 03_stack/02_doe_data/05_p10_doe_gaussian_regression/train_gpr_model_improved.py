@@ -454,6 +454,8 @@ if __name__ == '__main__':
     # Create argument parser
     parser = argparse.ArgumentParser(description="Train a GPR model using improved data processing pipeline")
     
+    parser.add_argument("--debug", action='store_true', help="Enable debug mode for detailed output")
+    
     parser.add_argument("-t", "--target", type=str, default="cell_voltage_V", help="Target variable (standardized name, e.g., 'cell_voltage_V')")
 
     parser.add_argument("-c", "--cutoff", type=float, default=20.0, help="Minimum current threshold for data filtering (A)")
@@ -479,9 +481,6 @@ if __name__ == '__main__':
                                 "temperature_coolant_outlet_degC",
                                  ])
     
-    parser.add_argument("--debug", action='store_true',
-                        help="Enable debug mode for detailed output")
-
     args = parser.parse_args()
     
     # Set debug mode if requested
