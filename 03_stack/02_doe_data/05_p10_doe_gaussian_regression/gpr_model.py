@@ -79,7 +79,7 @@ class ExactGPModel_RBF_ARD(gpytorch.models.ExactGP):
 class ExactGPModel_Matern_ARD(gpytorch.models.ExactGP):
     """Matérn kernel with ARD - less smooth than RBF, better for engineering applications"""
     
-    def __init__(self, train_x, train_y, likelihood, nu=2.5):
+    def __init__(self, train_x, train_y, likelihood, nu=1.5):
         super(ExactGPModel_Matern_ARD, self).__init__(train_x, train_y, likelihood=likelihood)
         
         self.mean_module = gpytorch.means.ConstantMean()

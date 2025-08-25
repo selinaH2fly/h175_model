@@ -177,7 +177,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
         torch.manual_seed(_params_training.seed)
 
     # Create a folder to store the training results
-    create_experiment_folder(_params_training=_params_training, _params_logging=_params_logging, data=data)
+    create_experiment_folder(_params_training=_params_training, _params_logging=_params_logging, data=data, target=target, kernel=kernel)
 
     info_print(f"=" * 80)
     info_print(f"TRAINING GPR MODEL")
@@ -544,7 +544,7 @@ if __name__ == '__main__':
 
     parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
 
-    parser.add_argument("-k", "--kernel", default="rbf_ard", type=str, choices=["rbf_simple", "rbf_multilenscale", "rbf_ard", "matern_ard"], help="Kernel type")
+    parser.add_argument("-k", "--kernel", default="matern_ard", type=str, choices=["rbf_simple", "rbf_multilenscale", "rbf_ard", "matern_ard"], help="Kernel type")
 
     parser.add_argument("--features", type=str, nargs='*',
                         help="Custom feature list (standardized names). Leave empty to see available features.",
