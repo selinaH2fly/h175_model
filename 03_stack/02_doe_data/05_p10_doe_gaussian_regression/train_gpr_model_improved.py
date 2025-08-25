@@ -22,8 +22,10 @@ import argparse
 
 # Import custom classes and functions
 import parameters
-from file_handling import create_experiment_folder, load_gpr_model
-from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale
+from file_handling import create_experiment_folder
+from gpr_model import (ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, 
+                      ExactGPModel_RBF_ARD, ExactGPModel_Matern_ARD,
+                      analyze_learned_hyperparameters, setup_enhanced_likelihood)
 
 # Import improved data processing functions
 from data_processing_improved import (
@@ -178,7 +180,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     create_experiment_folder(_params_training=_params_training, _params_logging=_params_logging, data=data)
 
     info_print(f"=" * 80)
-    info_print(f"TRAINING GPR MODEL - IMPROVED VERSION")
+    info_print(f"TRAINING GPR MODEL")
     info_print(f"=" * 80)
     info_print(f"Target: {target}")
     info_print(f"Dataset: {data}")
@@ -266,29 +268,45 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     info_print("STEP 4: Setting up and training model...")
     info_print("-" * 50)
     
-    # Likelihood and model setup
-    likelihood = gpytorch.likelihoods.GaussianLikelihood()
+    # Enhanced likelihood with better uncertainty quantification
+    likelihood = setup_enhanced_likelihood(target_data=train_target_tensor, noise_level='auto')
+    
+    # Enhanced kernel selection with ARD capabilities
     if kernel == 'rbf_simple':
         model = ExactGPModel_RBF(train_input_tensor, train_target_tensor, likelihood)
-        info_print("Using Simple RBF Kernel...")
+        print("\nUsing Simple RBF Kernel.\n")
     elif kernel == 'rbf_multilenscale':
         model = ExactGPModel_RBF_MultiLenscale(train_input_tensor, train_target_tensor, likelihood)
-        info_print("Using Multi Length Scale RBF Kernel...")
+        print("\nUsing Multi Length Scale RBF Kernel. This is a new kernel. Please verify model performance with snapshots!\n")
+    elif kernel == 'rbf_ard':
+        model = ExactGPModel_RBF_ARD(train_input_tensor, train_target_tensor, likelihood)
+        print("\nUsing RBF with Automatic Relevance Determination (ARD).")
+        print("This kernel learns individual feature importance and provides better uncertainty quantification.\n")
+    elif kernel == 'matern_ard':
+        model = ExactGPModel_Matern_ARD(train_input_tensor, train_target_tensor, likelihood)
+        print("\nUsing Matérn kernel with ARD.")
+        print("Less smooth than RBF, learns feature importance, good for fuel cell applications.\n")
     else:
-        raise ValueError(f'Invalid kernel selection: {kernel}')
+        raise ValueError('Invalid kernel selection!')
+        
+    print(f"Model uses ARD: {hasattr(model.covar_module.base_kernel, 'ard_num_dims') if hasattr(model.covar_module, 'base_kernel') else False}")
     
-    # Load pretrained model if provided
+    # Load the pretrained model if provided
     if pretrained_model is not None:
         my_dir = os.getcwd()
         pretrained_model_path = os.path.join(Path(my_dir).parents[0], pretrained_model)
         model.load_state_dict(torch.load(pretrained_model_path))
-        info_print(f"Loaded pretrained model: {pretrained_model}")
 
-    # Setup optimizer and loss
+    # Standard optimizer setup - works reliably with all GPyTorch models
     optimizer = torch.optim.Adam(model.parameters(), lr=_params_training.learning_rate)
+    
+    # Add learning rate scheduler for better convergence
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=int(_params_training.iterations)//4, eta_min=_params_training.learning_rate * 0.01
+    )
     mll = gpytorch.mlls.ExactMarginalLogLikelihood(likelihood, model)
 
-    # Training tracking
+    # List to store the loss values and iterations
     loss_list = []
     test_loss_list = []
     iterations = []
@@ -297,11 +315,25 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     # STEP 5: TRAINING LOOP
     # =====================================================================================
     
-    info_print(f"\nStarting training for {_params_training.iterations} iterations...")
+    info_print(f"\nStarting training for {_params_training.iterations:.0f} iterations...")
     info_print(f"Logging every {_params_logging.log_interval} iterations")
     
+    # Initialize hyperparameter logging CSV file with proper headers
+    hyperparameter_file = 'hyperparameter_evolution.csv'
+    with open(hyperparameter_file, 'w', newline='') as f:
+        writer = csv.writer(f)
+        # Write header with feature-specific column names
+        if hasattr(model.covar_module, 'base_kernel') and hasattr(model.covar_module.base_kernel, 'lengthscale'):
+            lengthscale_names = [f'lengthscale_{name}' for name in feature_names]
+            header = ['iteration', 'outputscale', 'noise'] + lengthscale_names
+        else:
+            header = ['iteration', 'outputscale', 'noise', 'lengthscales']
+        writer.writerow(header)
+
+    # Training loop
     training_iterations = int(_params_training.iterations)
     for i in range(training_iterations):
+
         model.train()
         likelihood.train()
 
@@ -310,37 +342,77 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
         loss = -mll(output, train_target_tensor)
 
         if i % _params_logging.log_interval == 0:
-            # Plot model performance snapshots
-            plot_prediction_performance(model, likelihood, test_input_tensor, test_target_tensor, 
-                                      i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
-            plot_prediction_performance(model, likelihood, train_input_tensor, train_target_tensor, 
-                                      i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
 
-            # Compute test loss and log progress
+            # Plot the model performance
+            plot_prediction_performance(model, likelihood, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
+            plot_prediction_performance(model, likelihood, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
+
+            # Compute the test loss
             test_loss = eval_prediction_performance(model, likelihood, mll, test_input_tensor, test_target_tensor)
-            info_print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}')
-            
+            print(f'Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}')
             loss_list.append(loss.item())
             test_loss_list.append(test_loss.item())
             iterations.append(i)
+            
+            # Log hyperparameter evolution (append to CSV during training)
+            try:
+                with open(hyperparameter_file, 'a', newline='') as f:
+                    writer = csv.writer(f)
+                    outputscale = model.covar_module.outputscale.detach().item() if hasattr(model.covar_module, 'outputscale') else 0.0
+                    noise = likelihood.noise.detach().item() if hasattr(likelihood, 'noise') else 0.0
+                    
+                    if hasattr(model.covar_module, 'base_kernel') and hasattr(model.covar_module.base_kernel, 'lengthscale'):
+                        lengthscales = model.covar_module.base_kernel.lengthscale.detach().cpu().numpy().flatten()
+                        row = [i, outputscale, noise] + list(lengthscales)
+                    else:
+                        lengthscale_str = "N/A"
+                        row = [i, outputscale, noise, lengthscale_str]
+                    writer.writerow(row)
+            except Exception as e:
+                debug_print(f"Warning: Hyperparameter logging failed at iteration {i}: {e}")
 
         loss.backward()
-        optimizer.step()
+        optimizer.step()  # the actual update step!
+        scheduler.step()  # Update learning rates
 
-    # Final evaluation
+    # Print and save the final loss values
     i = i + 1
-    if i % _params_logging.log_interval == 0:
-        plot_prediction_performance(model, likelihood, test_input_tensor, test_target_tensor, 
-                                  i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
-        plot_prediction_performance(model, likelihood, train_input_tensor, train_target_tensor, 
-                                  i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
+    if i % _params_logging.log_interval != 0:  # Only log final if not already logged
+
+        plot_prediction_performance(model, likelihood, test_input_tensor, test_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=True)
+        plot_prediction_performance(model, likelihood, train_input_tensor, train_target_tensor, i, target=target, target_normalization=(target_data_mean, target_data_std), test=False)
 
         test_loss = eval_prediction_performance(model, likelihood, mll, test_input_tensor, test_target_tensor)
-        info_print(f'Final - Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}')
-        
+        print(f'Final - Iteration {i:04d}/{training_iterations} - Training Loss: {loss.item():02.4f} - Test Loss: {test_loss.item():02.4f}\n')
         loss_list.append(loss.item())
         test_loss_list.append(test_loss.item())
         iterations.append(i)
+        
+        # Log final hyperparameter values (append to existing CSV)
+        try:
+            with open(hyperparameter_file, 'a', newline='') as f:
+                writer = csv.writer(f)
+                outputscale = model.covar_module.outputscale.detach().item() if hasattr(model.covar_module, 'outputscale') else 0.0
+                noise = likelihood.noise.detach().item() if hasattr(likelihood, 'noise') else 0.0
+                
+                if hasattr(model.covar_module, 'base_kernel') and hasattr(model.covar_module.base_kernel, 'lengthscale'):
+                    lengthscales = model.covar_module.base_kernel.lengthscale.detach().cpu().numpy().flatten()
+                    row = [i, outputscale, noise] + list(lengthscales)
+                else:
+                    lengthscale_str = "N/A"
+                    row = [i, outputscale, noise, lengthscale_str]
+                writer.writerow(row)
+        except Exception as e:
+            debug_print(f"Warning: Final hyperparameter logging failed: {e}")
+    
+    info_print(f"Hyperparameter evolution saved: {hyperparameter_file}")
+    
+    # Analyze learned hyperparameters (works for all kernel types)
+    try:
+        hyperparameter_results = analyze_learned_hyperparameters(model, feature_names, target, save_to_file=True)
+    except Exception as e:
+        print(f"Warning: Hyperparameter analysis failed: {e}")
+        hyperparameter_results = {}
 
     # =====================================================================================
     # STEP 6: SAVE MODEL AND RESULTS
@@ -414,19 +486,27 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
                                   target_normalization=(target_data_mean, target_data_std), 
                                   fixed_feature='current_A', fixed_value=current_value)
 
-    # Plot training loss evolution
-    fig = plt.figure(figsize=(10, 6))
-    plt.plot(iterations, loss_list, label='Training Loss', linewidth=2)
-    plt.plot(iterations, test_loss_list, label='Validation Loss', linewidth=2)
+    # Plot the loss to a new figure with smart log scale handling
+    fig = plt.figure(figsize=(8, 6))
+    plt.plot(iterations, loss_list, label='Training Loss')
+    plt.plot(iterations, test_loss_list, label='Validation Loss')    
     plt.xlabel('Iterations')
-    plt.ylabel('MLL Loss')
-    plt.yscale('log')
+    
+    # Smart log scale handling
+    all_losses = loss_list + test_loss_list
+    if min(all_losses) > 0:
+        plt.yscale('log')
+        plt.ylabel('Negative MLL (Loss) - Log Scale')
+    else:
+        plt.ylabel('Negative MLL (Loss) - Linear Scale')
+        print(f"Note: Using linear scale because minimum loss is {min(all_losses):.4f}")
+        print("      Negative MLL indicates very good model fit!")
+    
     plt.legend()
-    plt.grid(True, alpha=0.3)
-    plt.title(f'Training Loss Evolution - {target} ({data})')
+    plt.grid(True, zorder=1)
+    plt.title('Loss During Training')
     plt.savefig('loss_evolution.png', dpi=300, bbox_inches='tight')
     plt.close()
-    info_print("Loss evolution plot saved: loss_evolution.png")
 
     # =====================================================================================
     # TRAINING COMPLETED
@@ -464,7 +544,7 @@ if __name__ == '__main__':
 
     parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
 
-    parser.add_argument("-k", "--kernel", default="rbf_simple", type=str, choices=["rbf_simple", "rbf_multilenscale"], help="Kernel type")
+    parser.add_argument("-k", "--kernel", default="rbf_ard", type=str, choices=["rbf_simple", "rbf_multilenscale", "rbf_ard", "matern_ard"], help="Kernel type")
 
     parser.add_argument("--features", type=str, nargs='*',
                         help="Custom feature list (standardized names). Leave empty to see available features.",
