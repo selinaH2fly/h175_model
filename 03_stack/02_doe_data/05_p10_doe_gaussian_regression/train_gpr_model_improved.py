@@ -34,7 +34,8 @@ from data_processing_improved import (
     show_available_features,
     set_debug_mode,
     info_print,
-    debug_print
+    debug_print,
+    _validate_all_mappings
 )
 
 # Import existing evaluation and analysis functions
@@ -207,9 +208,10 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     info_print(f"Loaded dataset: {len(df)} rows, {len(df.columns)} columns")
     
     #Show actual columns available in the processed dataframe
-    info_print(f"\nActual columns available in processed dataset ({len(df.columns)} total):")
+
+    debug_print(f"\nActual columns available in processed dataset ({len(df.columns)} total):")
     for i, col in enumerate(sorted(df.columns)):
-        info_print(f"  {i+1:2d}: {col}")
+        debug_print(f"  {i+1:2d}: {col}")
     
     # Show available features for user reference
     if custom_features is None or (isinstance(custom_features, list) and len(custom_features) == 1 and custom_features[0] is None):
@@ -219,6 +221,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
         info_print(f'python train_gpr_model_improved.py --data {data} --features "current_A" "stoich_cathode_" "temperature_coolant_inlet_degC"')
         return None
 
+    _validate_all_mappings()
     # =====================================================================================
     # STEP 2: FEATURE SELECTION
     # =====================================================================================
@@ -229,7 +232,6 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     
     # Select features for modeling
     features_df = select_features(df, features=custom_features)
-    #info_print(f"Selected features ({len(features_df.columns)}): {list(features_df.columns)}")
     
     # Check if target exists in the loaded dataframe
     if target not in df.columns:
@@ -277,15 +279,17 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
         print("\nUsing Simple RBF Kernel.\n")
     elif kernel == 'rbf_multilenscale':
         model = ExactGPModel_RBF_MultiLenscale(train_input_tensor, train_target_tensor, likelihood)
-        print("\nUsing Multi Length Scale RBF Kernel. This is a new kernel. Please verify model performance with snapshots!\n")
+        print("\nUsing Multi Length Scale RBF Kernel.")
+        debug_print("This is a new kernel. Please verify model performance with snapshots!\n")
     elif kernel == 'rbf_ard':
         model = ExactGPModel_RBF_ARD(train_input_tensor, train_target_tensor, likelihood)
         print("\nUsing RBF with Automatic Relevance Determination (ARD).")
-        print("This kernel learns individual feature importance and provides better uncertainty quantification.\n")
+        debug_print("This kernel learns individual feature importance and provides better uncertainty quantification.\n")
     elif kernel == 'matern_ard':
         model = ExactGPModel_Matern_ARD(train_input_tensor, train_target_tensor, likelihood)
-        print("\nUsing Matérn kernel with ARD.")
-        print("Less smooth than RBF, learns feature importance, good for fuel cell applications.\n")
+        nu_value = model.covar_module.base_kernel.nu
+        info_print(f"Using Nu={nu_value}, rough->1.5->2.5->smooth")
+        debug_print("Less smooth than RBF, learns feature importance, good for fuel cell applications.\n")
     else:
         raise ValueError('Invalid kernel selection!')
         
@@ -544,7 +548,7 @@ if __name__ == '__main__':
 
     parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
 
-    parser.add_argument("-k", "--kernel", default="matern_ard", type=str, choices=["rbf_simple", "rbf_multilenscale", "rbf_ard", "matern_ard"], help="Kernel type")
+    parser.add_argument("-k", "--kernel", default="matern_ard", type=str, choices=["rbf_simple", "rbf_multilenscale", "rbf_ard", ""], help="Kernel type")
 
     parser.add_argument("--features", type=str, nargs='*',
                         help="Custom feature list (standardized names). Leave empty to see available features.",

@@ -30,7 +30,100 @@ def info_print(message):
     print(message)
 
 # =====================================================================================
-# DATASET CONFIGURATION - Standardized Column Mappings
+# FEATURE REGISTRY - Common standardized features across datasets
+# =====================================================================================
+
+# Common standardized features that should be consistent across all datasets
+# Derived from analysis of all COLUMN_MAPPINGS - serves as the canonical vocabulary
+COMMON_FEATURES = [
+    # Core electrical measurements
+    'current_A',
+    'cell_voltage_V', 
+    'power_W',
+    #'current_set_A',
+    
+    # Stoichiometry and concentrations
+    'stoich_anode_',
+    'stoich_cathode_',
+    'hydrogen_concentration_anode_perc',
+    
+    # Pressures - Anode
+    'pressure_anode_inlet_barg',
+    'pressure_anode_outlet_barg',
+    'pressure_anode_inlet_bara',
+    'pressure_anode_outlet_bara',
+    'pressure_drop_anode_bar',
+    'pressure_drop_anode_mbar',
+    
+    # Pressures - Cathode  
+    'pressure_cathode_inlet_barg',
+    'pressure_cathode_outlet_barg',
+    'pressure_cathode_inlet_bara',
+    'pressure_cathode_outlet_bara',
+    'pressure_drop_cathode_bar',
+    'pressure_drop_cathode_mbar',
+    
+    'pressure_drop_anode_cathode_bar',
+
+    # Pressures - Coolant
+    'pressure_coolant_inlet_barg',
+    'pressure_coolant_outlet_barg',
+    
+    # Temperatures - Anode
+    'temperature_anode_inlet_degC',
+    'temperature_anode_outlet_degC',
+    'temperature_anode_inlet_outlet_diff_degC',
+    'temperature_dewpoint_anode_gas_degC',
+
+    
+    # Temperatures - Cathode
+    'temperature_cathode_inlet_degC', 
+    'temperature_cathode_outlet_degC',
+    'temperature_cathode_inlet_outlet_diff_degC',
+    'temperature_dewpoint_cathode_gas_degC',
+    'temperature_dewpoint_cathode_outlet_degC',
+
+    
+    # Temperatures - Coolant
+    'temperature_coolant_inlet_degC',
+    'temperature_coolant_outlet_degC',
+    'temperature_coolant_inlet_outlet_diff_degC',
+    
+    # Flow rates - Anode
+    'flow_anode_stack_total_nlpm',
+    'flow_anode_h2_mfc_total_slpm',
+    'flow_anode_n2_mfc_total_slpm',
+    
+    # Flow rates - Cathode
+    'flow_cathode_stack_total_nlpm',
+    'flow_cathode_air_mfc_total_slpm',
+    'flow_cathode_n2_mfc_total_slpm',
+    
+    # Flow rates - Coolant
+    'flow_coolant_lpm',
+    
+    # Humidity measurements
+    'RH_anode_inlet_perc',
+    'RH_anode_outlet_perc',
+    'RH_cathode_inlet_perc',
+    'RH_cathode_outlet_perc',
+    
+    # Drainage system status
+    #'level_anode_exhaust_drainer_high_',
+    #'level_anode_exhaust_drainer_mid_low_',
+    #'level_cathode_exhaust_drainer_high_',
+    #'level_cathode_exhaust_drainer_mid_low_',
+    
+    # Test execution status
+    'point_successfully_run_',
+    
+    # Calculated features (added automatically)
+    'temperature_coolant_delta_degC',
+    'RH_cathode_inlet_perc',
+]
+
+# =====================================================================================
+# DATASET CONFIGURATION - Standardized Column Mappings  
 # =====================================================================================
 
 # Standardized column name mappings for each dataset
@@ -69,7 +162,7 @@ COLUMN_MAPPINGS = {
         'flow_anode_stack_total_nlpm': 'total_anode_stack_flow',
         
         # Other
-        'RH_Cathode_Outlet_perc': 'RH_Cathode_Outlet',
+        'RH_cathode_outlet_perc': 'RH_Cathode_Outlet',
         
         # Status
         'point_successfully_run_': 'Point successfully run',
@@ -106,10 +199,6 @@ COLUMN_MAPPINGS = {
         'flow_anode_stack_total_nlpm': 'total_anode_stack_flow',
         'flow_cathode_stack_total_nlpm': 'total_cathode_stack_flow',
 
-        # Other
-        'concentration_anode_n2_set_perc': 'concentration_anode_n2_set',
-        'concentration_anode_h2_set_perc': 'concentration_anode_h2_set',
-
         # Status
         'point_successfully_run_': 'Point successfully run',
     },
@@ -136,7 +225,6 @@ COLUMN_MAPPINGS = {
     '455_cells_550A': {
         # Current and electrical
         'current_A': 'current',
-        'current_set_A': 'current_set',
         'cell_voltage_V': 'voltage',
         'power_W': 'power',
         
@@ -189,7 +277,7 @@ COLUMN_MAPPINGS = {
         #'temperature_anode_gas_inlet_set_degC': 'temp_anode_gas_inlet_set',
         'temperature_dewpoint_anode_gas_degC': 'temp_anode_dewpoint',
         #'temperature_dewpoint_anode_set_degC': 'temp_anode_dewpoint_set',
-        'humidity_anode_inlet_relative_perc': 'anode_inlet_rel_hum',
+        'RH_anode_inlet_perc': 'anode_inlet_rel_hum',
         
         # Temperatures - Cathode
         'temperature_cathode_inlet_degC': 'temp_cathode_inlet',
@@ -198,7 +286,7 @@ COLUMN_MAPPINGS = {
         #'temperature_cathode_gas_inlet_set_degC': 'temp_cathode_gas_inlet_set',
         'temperature_dewpoint_cathode_gas_degC': 'temp_cathode_dewpoint',
         #'temperature_dewpoint_cathode_set_degC': 'temp_cathode_dewpoint_set',
-        'humidity_cathode_inlet_relative_perc': 'cathode_inlet_rel_hum',
+        'RH_cathode_inlet_perc': 'cathode_inlet_rel_hum',
         
         # Temperatures - Coolant
         'temperature_coolant_inlet_degC': 'temp_coolant_inlet',
@@ -210,10 +298,10 @@ COLUMN_MAPPINGS = {
         'hydrogen_concentration_anode_perc': 'C_Anode',
         
         # Drainage levels
-        'level_anode_exhaust_drainer_high_': 'level_anode_exhaust_drainer_high',
-        'level_anode_exhaust_drainer_mid_low_': 'level_anode_exhaust_drainer_mid_low',
-        'level_cathode_exhaust_drainer_high_': 'level_cathode_exhaust_drainer_high',
-        'level_cathode_exhaust_drainer_mid_low_': 'level_cathode_exhaust_drainer_mid_low',
+        #'level_anode_exhaust_drainer_high_': 'level_anode_exhaust_drainer_high',
+        #'level_anode_exhaust_drainer_mid_low_': 'level_anode_exhaust_drainer_mid_low',
+        #'level_cathode_exhaust_drainer_high_': 'level_cathode_exhaust_drainer_high',
+        #'level_cathode_exhaust_drainer_mid_low_': 'level_cathode_exhaust_drainer_mid_low',
     }
 }
 
@@ -614,6 +702,58 @@ def show_column_mapping(dataset_type):
         info_print(f"  {std_name:<35} <- {orig_name}")
     info_print("-" * 50)
 
+
+# =====================================================================================
+# VALIDATION - Check dataset mappings at module import
+# =====================================================================================
+
+def _validate_all_mappings():
+    """
+    Quick validation that all dataset mappings use only standardized names from COMMON_FEATURES
+    Called automatically when module is imported
+    """
+    common_features_set = set(COMMON_FEATURES)
+    all_valid = True
+    invalid_details = []
+    
+    for dataset_type, mapping in COLUMN_MAPPINGS.items():
+        invalid_names = set(mapping.keys()) - common_features_set
+        if invalid_names:
+            invalid_details.append((dataset_type, sorted(invalid_names)))
+            all_valid = False
+    
+    if not all_valid:
+        print("=" * 80)
+        print("MAPPING VALIDATION FAILED")
+        print("=" * 80)
+        print("The following datasets have invalid feature names that are NOT in COMMON_FEATURES:")
+        print()
+        
+        for dataset_type, invalid_names in invalid_details:
+            print(f"Dataset '{dataset_type}':")
+            for name in invalid_names:
+                print(f"  - '{name}'")
+            print()
+        
+        print("SOLUTION: Add these feature names to COMMON_FEATURES list or remove them from dataset mappings.")
+        print("Location: COMMON_FEATURES list at the top of this file")
+        print("WARNING: Training will continue but may fail when using invalid features.")
+        print("=" * 80)
+    else:
+        debug_print("All dataset mappings validated successfully")
+    
+    return all_valid
+
+# Run validation when module is imported
+_MAPPINGS_VALID = _validate_all_mappings()
+
+def ensure_valid_mappings():
+    """
+    Ensure that all mappings are valid, exit with error if not.
+    Call this at the beginning of training scripts for strict validation.
+    """
+    if not _MAPPINGS_VALID:
+        raise RuntimeError("MAPPING VALIDATION FAILED - Cannot proceed with invalid feature mappings. Fix the issues above first.")
 
 # =====================================================================================
 # FEATURE SELECTION FUNCTIONS
