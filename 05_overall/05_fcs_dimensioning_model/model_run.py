@@ -22,10 +22,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     _params_stack        = parameters.Stack_Parameters()
     _params_physics      = parameters.Physical_Parameters()
     
-    # Check if a custom cell count is specified
-    # If not, use the default cell count from the stack configuration
-    if specified_cell_count == 0:
-        specified_cell_count = _params_stack.stack_configurations[ _params_stack.stack_model]["cell_count"]
+
     
     # Start the clock
     runtime_start = time.time()

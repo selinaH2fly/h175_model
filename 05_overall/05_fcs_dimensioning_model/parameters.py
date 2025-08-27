@@ -208,67 +208,6 @@ class Stack_Parameters:
         # Set the active configuration
         self.set_stack_model(stack_model)
     
-    def set_stack_model(self, stack_model):
-        """Set the active stack model and load its configuration"""
-        if stack_model not in self.stack_configurations:
-            raise ValueError(f"Unknown stack model: {stack_model}. Available: {list(self.stack_configurations.keys())}")
-        
-        self.stack_model = stack_model
-        config = self.stack_configurations[stack_model]
-        
-        # Load configuration into instance attributes
-        for key, value in config.items():
-            setattr(self, key, value)
-    
-    def load_voltage_model(self):
-        """Load the GPR voltage model for the current stack configuration"""
-        try:
-            model = load_gpr_model(self.voltage_model_path)
-            print(f"\n----------Using {self.description}----------")
-            
-            # Print feature information if available
-            if hasattr(model, 'feature_names'):
-                feature_names = list(model.feature_names)
-                print("\nFeature Names:")
-                for i, feature in enumerate(feature_names):
-                    print(f"  Feature {i}: {feature}")
-            
-            return model
-        except FileNotFoundError:
-            raise FileNotFoundError(f"Voltage model file not found: {self.voltage_model_path}")
-        except Exception as e:
-            raise RuntimeError(f"Failed to load voltage model for {self.stack_model}: {str(e)}")
-    
-    def load_pressure_drop_models(self):
-        """Load both cathode and anode pressure drop models (common for all stacks)"""
-        try:
-            cathode_pressure_drop_model = load_gpr_model(self.cathode_pressure_drop_model_path)
-            anode_pressure_drop_model = load_gpr_model(self.anode_pressure_drop_model_path)
-            return cathode_pressure_drop_model, anode_pressure_drop_model
-        except FileNotFoundError as e:
-            raise FileNotFoundError(f"Pressure drop model file not found: {str(e)}")
-        except Exception as e:
-            raise RuntimeError(f"Failed to load pressure drop models: {str(e)}")
-    
-    def load_all_models(self):
-        """Load all three models (voltage, cathode pressure drop, anode pressure drop)"""
-        voltage_model = self.load_voltage_model()
-        cathode_model, anode_model = self.load_pressure_drop_models()
-        return voltage_model, cathode_model, anode_model
-    
-    def get_available_models(self):
-        """Return list of available stack models"""
-        return list(self.stack_configurations.keys())
-    
-    def get_current_config(self):
-        """Return current configuration as dictionary"""
-        return self.stack_configurations[self.stack_model].copy()
-    
-    def switch_to(self, stack_model):
-        """Switch to a different stack configuration"""
-        self.set_stack_model(stack_model)
-        print(f"Switched to {self.description}")
-
 class VariableContainer:
     # Define the named tuple as a class attribute
     ResultModels = namedtuple('ResultModels', [

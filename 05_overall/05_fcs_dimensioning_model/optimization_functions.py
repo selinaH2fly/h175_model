@@ -140,7 +140,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Directly use the namedtuple to create instances
         ResultModels = VariableContainer()
         
-        cell_voltage_features = _params_GPR.extract_model_features(x, model = stack.stack_model)
+        cell_voltage_features = _params_GPR.extract_model_features(x, model = stack.stack_model_name)
         _cell_voltage_features_normalized = _params_GPR.normalize_features(cell_voltage_features, cell_voltage_model)
         
         # %% Cell Voltage Model

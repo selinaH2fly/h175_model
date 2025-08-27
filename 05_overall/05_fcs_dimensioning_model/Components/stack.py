@@ -3,7 +3,7 @@ import torch
 import pandas as pd
 import numpy as np
 import gpytorch
-from parameters import Physical_Parameters
+from parameters import Physical_Parameters, Stack_Parameters
 from basic_physics import convert
 from data_processing import normalize_GRM_features
 
@@ -12,27 +12,25 @@ class Stack:
     A class to model a fuel cell stack
     """
 
-    def __init__(self, cellcount=455, current_A=400, cell_voltage_V = 0.7, 
-                 coolant_flow_m3_s=0.0,# anode_pressure_drop_coefficients=[0, 0, 0],
-                 cooling_pressure_drop_coefficients=[0, 0, 0], stack_model='PC_Fully_Informed'):
+    def __init__(self, cellcount=0, current_A=400, cell_voltage_V = 0.7, 
+                 coolant_flow_m3_s=0.0, stack_model_name='PC_Fully_Informed'):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
         :param current_A: Current in Amperes (default is 400)
         """
-        self.stack_model = stack_model
-        self.cellcount = cellcount
-        self.current_A = current_A
-        self.cell_voltage_V = cell_voltage_V
-        self.cell_voltage_V_std             = None
-        self.coolant_flow_m3_s = coolant_flow_m3_s
-        #self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
-        self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
-        self.coolant_pressure_drop_Pa = None
-        self.heat_flux_W                    = None
-        self.power_W                        = None
-        self.hydrogen_supply_rate_g_s       = None
-        self.hydrogen_consumption_rate_g_s  = None
+        self.stack_model_name = stack_model_name
+        
+        self.current_A                          = current_A
+        self.cell_voltage_V                     = cell_voltage_V
+        self.cell_voltage_V_std                 = None
+        self.coolant_flow_m3_s                  = coolant_flow_m3_s
+        self.cooling_pressure_drop_coefficients = None
+        self.coolant_pressure_drop_Pa           = None
+        self.heat_flux_W                        = None
+        self.power_W                            = None
+        self.hydrogen_supply_rate_g_s           = None
+        self.hydrogen_consumption_rate_g_s      = None
         # optimized stack parameters: 
         self.stoich_cathode             = None
         self.stoich_anode               = None 
@@ -55,7 +53,15 @@ class Stack:
         self.cathode_flow_NLPM          = None
         self.cathode_flow_g_s           = None
 
-    
+        # set all attributes mentioned in stack parameter file
+        self.set_stack_parameters(self)
+        
+        # Check if a custom cell count is specified
+        # when cellcount =! 0 we use cellcount for self.cellcount, else we keep what set_stack_parameters set.
+        
+        if not cellcount == 0:
+            self.cellcount = cellcount
+            
     def calculate_pressure_drop_cooling(self)->float:
         """
         Calculate the pressure drop across the cooling channels for a given coolant flow.
@@ -137,7 +143,92 @@ class Stack:
         self.power_W = stack_power_W
         
         return stack_power_W
+
+    def calculate_cell_voltage(self)->float:
+        # depending on the used stack model different cell valtage calculations are possible:
+
+        if self.stack_model_name == 'PC_Fully_Informed':
+            # use the fully informed model
+            pass
+        elif self.stack_model_name == 'P10_fully_informed':
+            # use the P10 fully informed model
+            pass
+        elif self.stack_model_name == 'NMI':
+            # use the NMI model
+            pass
+        elif self.stack_model_name == 'LT':
+            # use the LT model
+            pass
+        elif self.stack_model_name == 'HT':
+            # use the HT model
+            pass
         
+        return self.cell_voltage_V
+
+    def set_stack_parameters(self):
+        """Set the active stack model and load its configuration"""
+        if self.stack_model_name not in Stack_Parameters.stack_configurations:
+            raise ValueError(f"Unknown stack model: {self.stack_model_name}. Available: {list(Stack_Parameters.stack_configurations.keys())}")
+        
+        self.stack_model_name = self.stack_model_name
+        config = Stack_Parameters.stack_configurations[self.stack_model_name]
+        
+        # Load configuration into instance attributes
+        for key, value in config.items():
+            setattr(self, key, value)
+    
+    def load_voltage_model(self):
+        """Load the GPR voltage model for the current stack configuration"""
+        try:
+            model = load_gpr_model(self.voltage_model_path)
+            print(f"\n----------Using {self.description}----------")
+            
+            # Print feature information if available
+            if hasattr(model, 'feature_names'):
+                feature_names = list(model.feature_names)
+                print("\nFeature Names:")
+                for i, feature in enumerate(feature_names):
+                    print(f"  Feature {i}: {feature}")
+            
+            return model
+        except FileNotFoundError:
+            raise FileNotFoundError(f"Voltage model file not found: {self.voltage_model_path}")
+        except Exception as e:
+            raise RuntimeError(f"Failed to load voltage model for {self.stack_model_name}: {str(e)}")
+    
+    def load_pressure_drop_models(self):
+        """Load both cathode and anode pressure drop models (common for all stacks)"""
+        try:
+            cathode_pressure_drop_model = load_gpr_model(self.cathode_pressure_drop_model_path)
+            anode_pressure_drop_model = load_gpr_model(self.anode_pressure_drop_model_path)
+            return cathode_pressure_drop_model, anode_pressure_drop_model
+        except FileNotFoundError as e:
+            raise FileNotFoundError(f"Pressure drop model file not found: {str(e)}")
+        except Exception as e:
+            raise RuntimeError(f"Failed to load pressure drop models: {str(e)}")
+    
+    def load_all_models(self):
+        """Load all three models (voltage, cathode pressure drop, anode pressure drop)"""
+        voltage_model = self.load_voltage_model()
+        cathode_model, anode_model = self.load_pressure_drop_models()
+        return voltage_model, cathode_model, anode_model
+    
+    def get_available_models(self):
+        """Return list of available stack models"""
+        return list(self.stack_configurations.keys())
+    
+    def get_current_config(self):
+        """Return current configuration as dictionary"""
+        return self.stack_configurations[self.stack_model_name].copy()
+    
+    def switch_to(self, stack_model):
+        """Switch to a different stack configuration"""
+        self.set_stack_model(stack_model)
+        print(f"Switched to {self.description}")
+
+
+
+# ===========================
 def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
         """
         Calculate the pressure drop across the cathode for a given:
