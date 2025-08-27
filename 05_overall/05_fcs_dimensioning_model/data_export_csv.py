@@ -4,7 +4,7 @@ import os
 from basic_physics import convert
 
 def export_to_csv(results, feature_names, power_constraint_kW, specified_module_count, specified_cell_count, 
-                  flight_level_100ft, true_airspeed_kn, consider_turbine, consider_recup, radiator_variant, end_of_life, 
+                  flight_level_100ft, true_airspeed_kn, radiator_variant, end_of_life, 
                   multiobjective_weighting, filename='optimized_input_data.csv'):
     """
     Export optimization results to a CSV file.
@@ -115,8 +115,8 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
             'ambient_pressure_(Pa)',
             'ambient_temperature_(K)',
 
-            'turbine_(bool)',
-            'recuperator_(bool)',
+            #'turbine_(bool)',
+            #'recuperator_(bool)',
             'radiator_variant_(str)',
             'eol_(bool)',
 
@@ -184,8 +184,8 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
             f'{results.ambient_pressure_Pa:.2f}', 
             f'{results.ambient_temperature_K:.2f}',
             
-            f'{consider_turbine}',
-            f'{consider_recup}', 
+            #f'{consider_turbine}',
+            #f'{consider_recup}', 
             f'{radiator_variant}', 
             f'{end_of_life}', 
             
@@ -249,7 +249,7 @@ def export_objects_to_csv(components, output_dir="components_csv"):
         
     # %% plot PnID and system variables
            
-def plot_components(consider_recup):
+def plot_components():
     import pandas as pd
     import numpy as np
     import matplotlib.pyplot as plt      
@@ -345,12 +345,8 @@ def plot_components(consider_recup):
     ax.set_frame_on(False)  # Hide frame
     
     # Load background image
-    if consider_recup == True:
-        img = mpimg.imread(r"..\Components\TOS_Components_with_recup.jpg")
-        ax.imshow(img, extent=[0, 2.3, 0, 1])  # Adjust extent as needed
-    else:
-        img = mpimg.imread(r"..\Components\TOS_Components_without_recup.jpg")
-        ax.imshow(img, extent=[0, 2.4, 0, 1.01])  # Adjust extent as needed
+    img = mpimg.imread(r"..\Components\TOS_Components_with_recup.jpg")
+    ax.imshow(img, extent=[0, 2.3, 0, 1])  # Adjust extent as needed
     
     # Call function with coordinates
     y = 0.88
@@ -373,11 +369,11 @@ def plot_components(consider_recup):
                      f"{extracted_data['Compressor.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
     
     # Recuperator T,p OUT
-    if consider_recup:
-        temperature_degC = convert(extracted_data['Recuperator.csv']['primary_T_out_K'].iloc[0], input_unit="K", target_unit="degC")
-        add_text_box_T_p(ax, 0.76, y,
-                     f"{temperature_degC:.0f}", 
-                     f"{extracted_data['Recuperator.csv']['primary_p_out_Pa'].iloc[0] / 100000:.2f}")
+    
+    temperature_degC = convert(extracted_data['Recuperator.csv']['primary_T_out_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 0.76, y,
+                    f"{temperature_degC:.0f}", 
+                    f"{extracted_data['Recuperator.csv']['primary_p_out_Pa'].iloc[0] / 100000:.2f}")
     
     # Intercooler Qdot
     add_text_box_Q(ax, 0.48, 0.95,
@@ -398,13 +394,12 @@ def plot_components(consider_recup):
                    f"{extracted_data['Stack.csv']['power_W'].iloc[0] / 1000:.0f}")
     
     # Stack Out
-    if consider_recup:
-        temperature_degC = convert(extracted_data['Recuperator.csv']['coolant_T_in_K'].iloc[0], input_unit="K", target_unit="degC")
-        add_text_box_T_p(ax, 0.5, y2,
-                         f"{temperature_degC:.0f}", 
-                         f"{extracted_data['Recuperator.csv']['coolant_p_in_Pa'].iloc[0] / 100000:.2f}")
-        add_text_box_Q(ax, 1.28, 0.45, 
-                       f"{extracted_data['Recuperator.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
+    temperature_degC = convert(extracted_data['Recuperator.csv']['coolant_T_in_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 0.5, y2,
+                        f"{temperature_degC:.0f}", 
+                        f"{extracted_data['Recuperator.csv']['coolant_p_in_Pa'].iloc[0] / 100000:.2f}")
+    add_text_box_Q(ax, 1.28, 0.45, 
+                    f"{extracted_data['Recuperator.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
     
     # Turbine IN
     temperature_degC = convert(extracted_data['Turbine.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
@@ -422,11 +417,8 @@ def plot_components(consider_recup):
     add_text_box_P(ax, 1.83, 0.36, 
                    f"{extracted_data['Turbine.csv']['turbine_shaft_power_W'].iloc[0] / 1000:.0f}")
 
-    
-    if consider_recup == True:
-        plt.savefig('TOS_PnID_Overview_Recup.png', bbox_inches='tight')
-    else:
-        plt.savefig('TOS_PnID_Overview.png', bbox_inches='tight')
+    plt.savefig('TOS_PnID_Overview_Recup.png', bbox_inches='tight')
+
 
 
 def convert_feature_names(feature_names):

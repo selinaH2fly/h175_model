@@ -2,7 +2,7 @@ import gpytorch
 import numpy as np
 import torch
 
-# This is the basic default model with RBF kernel
+# This is the basic default model with RBF kernel we have been using throughout
 class ExactGPModel_RBF(gpytorch.models.ExactGP):
     def __init__(self, train_x, train_y, likelihood):
         super(ExactGPModel_RBF, self).__init__(train_x, train_y, likelihood=likelihood)
@@ -14,6 +14,27 @@ class ExactGPModel_RBF(gpytorch.models.ExactGP):
         covar_x = self.covar_module(x)
         return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
 
+# More complex model with linear combination of 3 RBF kernels, initialized at 3 different lengthscales 0.1, 1, 10
+class ExactGPModel_RBF_MultiLenscale(gpytorch.models.ExactGP):
+    def __init__(self, train_x, train_y, likelihood):
+        super(ExactGPModel_RBF_MultiLenscale, self).__init__(train_x, train_y, likelihood=likelihood)
+        self.mean_module = gpytorch.means.ConstantMean()
+
+       # Create three RBF kernels and set different initial length scales
+        rbf_kernels = [gpytorch.kernels.ScaleKernel(gpytorch.kernels.RBFKernel()) for _ in range(3)]
+        
+        # Set different initial length scales using the `.initialize` method
+        initial_lengthscales = [0.1, 1.0, 10.0]
+        for i, kernel in enumerate(rbf_kernels):
+            kernel.base_kernel.initialize(lengthscale=initial_lengthscales[i])
+
+        # Combine the kernels using AdditiveKernel
+        self.covar_module = gpytorch.kernels.AdditiveKernel(*rbf_kernels)
+
+    def forward(self, x):
+        mean_x = self.mean_module(x)
+        covar_x = self.covar_module(x)
+        return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
 
 # Enhanced RBF model with Automatic Relevance Determination (ARD)
 class ExactGPModel_RBF_ARD(gpytorch.models.ExactGP):
@@ -53,13 +74,12 @@ class ExactGPModel_RBF_ARD(gpytorch.models.ExactGP):
         mean_x = self.mean_module(x)
         covar_x = self.covar_module(x)
         return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
-
-
+      
 # Matérn kernel with ARD
 class ExactGPModel_Matern_ARD(gpytorch.models.ExactGP):
     """Matérn kernel with ARD - less smooth than RBF, better for engineering applications"""
     
-    def __init__(self, train_x, train_y, likelihood, nu=2.5):
+    def __init__(self, train_x, train_y, likelihood, nu=1.5):
         super(ExactGPModel_Matern_ARD, self).__init__(train_x, train_y, likelihood=likelihood)
         
         self.mean_module = gpytorch.means.ConstantMean()
@@ -84,32 +104,6 @@ class ExactGPModel_Matern_ARD(gpytorch.models.ExactGP):
         covar_x = self.covar_module(x)
         return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
 
-
-
-# More complex model with linear combination of 3 RBF kernels, initialized at 3 different lengthscales 0.1, 1, 10
-class ExactGPModel_RBF_MultiLenscale(gpytorch.models.ExactGP):
-    def __init__(self, train_x, train_y, likelihood):
-        super(ExactGPModel_RBF_MultiLenscale, self).__init__(train_x, train_y, likelihood=likelihood)
-        self.mean_module = gpytorch.means.ConstantMean()
-
-       # Create three RBF kernels and set different initial length scales
-        rbf_kernels = [gpytorch.kernels.ScaleKernel(gpytorch.kernels.RBFKernel()) for _ in range(3)]
-        
-        # Set different initial length scales using the `.initialize` method
-        initial_lengthscales = [0.1, 1.0, 10.0]
-        for i, kernel in enumerate(rbf_kernels):
-            kernel.base_kernel.initialize(lengthscale=initial_lengthscales[i])
-
-        # Combine the kernels using AdditiveKernel
-        self.covar_module = gpytorch.kernels.AdditiveKernel(*rbf_kernels)
-
-    def forward(self, x):
-        mean_x = self.mean_module(x)
-        covar_x = self.covar_module(x)
-        return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
-
-
-
 class GPRModelContainer:
     def __init__(self, model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names, target):
         self.model = model
@@ -120,8 +114,7 @@ class GPRModelContainer:
         self.target_data_std = target_data_std
         self.feature_names = feature_names
         self.target = target  
-
-
+             
 # ========== HYPERPARAMETER ANALYSIS FUNCTIONS ==========
 
 def has_ard_kernel(model):
@@ -146,7 +139,6 @@ def has_ard_kernel(model):
     except:
         return False
 
-
 def analyze_learned_hyperparameters(model, feature_names, target, save_to_file=True):
     """
     Analyze learned hyperparameters from a trained GP model.
@@ -165,9 +157,9 @@ def analyze_learned_hyperparameters(model, feature_names, target, save_to_file=T
     model.eval()
     results = {}
     
-    print(f"\n{'='*60}")
+    print(f"\n{'='*80}")
     print(f"HYPERPARAMETER ANALYSIS FOR {target.upper()}")
-    print(f"{'='*60}")
+    print(f"{'='*80}")
     
     # Extract basic hyperparameters
     try:
@@ -186,9 +178,9 @@ def analyze_learned_hyperparameters(model, feature_names, target, save_to_file=T
     
     # Check if model has ARD capability
     if has_ard_kernel(model):
-        print(f"\n{'='*40}")
+        print(f"\n{'='*80}")
         print("ARD FEATURE IMPORTANCE ANALYSIS")
-        print(f"{'='*40}")
+        print(f"{'='*80}")
         
         try:
             # Extract lengthscales
@@ -208,18 +200,75 @@ def analyze_learned_hyperparameters(model, feature_names, target, save_to_file=T
             # Sort by importance
             sorted_indices = np.argsort(importance_scores)[::-1]
             
+            # Calculate optimal column widths based on content
+            max_feature_name_len = max(len(feature_names[i]) if i < len(feature_names) else 10 
+                                     for i in range(len(lengthscales)))
+            max_feature_name_len = max(max_feature_name_len, 7)  # Minimum width for "Feature" header
+            
+            # Define column widths
+            rank_width = 4
+            feature_width = max_feature_name_len + 2  # Add some padding
+            lengthscale_width = 12
+            importance_width = 10
+            total_width = rank_width + feature_width + lengthscale_width + importance_width + 3  # +3 for separators
+            
             print("Feature Importance Ranking (higher = more important):")
-            print(f"{'Rank':<4} {'Feature':<30} {'Lengthscale':<12} {'Importance':<12}")
-            print("-" * 60)
+            print("=" * total_width)
+            
+            # Header
+            header = f"{'Rank':<{rank_width}} {'Feature':<{feature_width}} {'Lengthscale':>{lengthscale_width}} {'Importance':>{importance_width}}"
+            print(header)
+            print("-" * total_width)
             
             analysis_text = []
             for i, idx in enumerate(sorted_indices):
                 feature_name = feature_names[idx] if idx < len(feature_names) else f"Feature_{idx}"
-                line = f"{i+1:2d}.  {feature_name:<30} {lengthscales[idx]:8.3f}     {importance_scores[idx]:6.1f}%"
+                
+                # Format row with proper alignment
+                rank_str = f"{i+1:>{rank_width-1}}."
+                feature_str = f"{feature_name:<{feature_width}}"
+                lengthscale_str = f"{lengthscales[idx]:>{lengthscale_width-1}.3f}"
+                importance_str = f"{importance_scores[idx]:>{importance_width-1}.1f}%"
+                
+                line = f"{rank_str} {feature_str} {lengthscale_str} {importance_str}"
                 print(line)
                 analysis_text.append(line)
             
+            print("=" * total_width)
+            
+            # Add summary statistics
+            print(f"\nSummary Statistics:")
+            print(f"  Most important feature:  {feature_names[sorted_indices[0]]} ({importance_scores[sorted_indices[0]]:.1f}%)")
+            print(f"  Least important feature: {feature_names[sorted_indices[-1]]} ({importance_scores[sorted_indices[-1]]:.1f}%)")
+            print(f"  Average importance:      {np.mean(importance_scores):.1f}%")
+            print(f"  Importance spread:       {np.std(importance_scores):.1f}% (std dev)")
+            
+            # Identify dominant features
+            dominant_threshold = 30.0
+            dominant_features = [(feature_names[sorted_indices[i]], importance_scores[sorted_indices[i]]) 
+                               for i in range(len(sorted_indices)) 
+                               if importance_scores[sorted_indices[i]] > dominant_threshold]
+            
+            if dominant_features:
+                print(f"\nDominant Features (>{dominant_threshold}% importance):")
+                for feature, importance in dominant_features:
+                    print(f"  • {feature}: {importance:.1f}%")
+            
+            # Identify negligible features  
+            negligible_threshold = 2.0
+            negligible_features = [(feature_names[sorted_indices[i]], importance_scores[sorted_indices[i]]) 
+                                 for i in range(len(sorted_indices)) 
+                                 if importance_scores[sorted_indices[i]] < negligible_threshold]
+            
+            if negligible_features:
+                print(f"\nNegligible Features (<{negligible_threshold}% importance):")
+                for feature, importance in negligible_features:
+                    print(f"  • {feature}: {importance:.1f}%")
+                print(f"  Consider removing these {len(negligible_features)} features to simplify the model.")
+            
             results['ranking_text'] = analysis_text
+            results['dominant_features'] = dominant_features
+            results['negligible_features'] = negligible_features
                 
             # Save to file if requested
             if save_to_file:
@@ -243,9 +292,8 @@ def analyze_learned_hyperparameters(model, feature_names, target, save_to_file=T
         except:
             pass
     
-    print(f"\n{'='*60}")
+    print(f"\n{'='*80}")
     return results
-
 
 def _analyze_features(feature_names, importance_scores):
     """
@@ -286,7 +334,6 @@ def _analyze_features(feature_names, importance_scores):
 
     return insights
 
-
 def _save_hyperparameter_analysis(results, target, feature_names):
     """Save hyperparameter analysis to file"""
     
@@ -321,7 +368,6 @@ def _save_hyperparameter_analysis(results, target, feature_names):
         
     except Exception as e:
         print(f"Warning: Could not save analysis to file: {e}")
-
 
 def setup_enhanced_likelihood(target_data=None, noise_level='auto'):
     """

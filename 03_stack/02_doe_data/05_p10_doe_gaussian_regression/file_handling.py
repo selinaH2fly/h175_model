@@ -8,13 +8,13 @@ from gpr_model import (ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale,
                       GPRModelContainer, setup_enhanced_likelihood)
 
 # Create and browse to folder for storing experiment results
-def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp'):
+def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp', target='output', kernel='rbf'):
     """ Creates new folder to store training and/or optimization results and writes parameters to file. """
 
     # create folder to store data for the experiment running
     experimentID = 1
 
-    dirName = "{}_experiment_gpr_doe_model_{}".format(experimentID, data)
+    dirName = f"{experimentID}_gpr_model_{target}_{data}_{kernel}"
 
     # if type == 'training':
     #     dirName = "{}_gpr_doe_model_training_experiment".format(experimentID)

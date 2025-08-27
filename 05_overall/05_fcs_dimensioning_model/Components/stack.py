@@ -1,5 +1,7 @@
 import CoolProp.CoolProp as CP
 import torch
+import pandas as pd
+import numpy as np
 import gpytorch
 from parameters import Physical_Parameters
 from basic_physics import convert
@@ -12,13 +14,13 @@ class Stack:
 
     def __init__(self, cellcount=455, current_A=400, cell_voltage_V = 0.7, 
                  coolant_flow_m3_s=0.0,# anode_pressure_drop_coefficients=[0, 0, 0],
-                 cooling_pressure_drop_coefficients=[0, 0, 0]):
+                 cooling_pressure_drop_coefficients=[0, 0, 0], stack_model='PC_Fully_Informed'):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
         :param current_A: Current in Amperes (default is 400)
         """
-
+        self.stack_model = stack_model
         self.cellcount = cellcount
         self.current_A = current_A
         self.cell_voltage_V = cell_voltage_V
@@ -26,6 +28,7 @@ class Stack:
         self.coolant_flow_m3_s = coolant_flow_m3_s
         #self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
         self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
+        self.coolant_pressure_drop_Pa = None
         self.heat_flux_W                    = None
         self.power_W                        = None
         self.hydrogen_supply_rate_g_s       = None
@@ -64,7 +67,7 @@ class Stack:
         pressure_drop_Pa = (self.cooling_pressure_drop_coefficients[0]*coolant_flow_l_min**2 + 
                             self.cooling_pressure_drop_coefficients[1]*coolant_flow_l_min + 
                             self.cooling_pressure_drop_coefficients[2])*100
-
+        self.coolant_pressure_drop_Pa = pressure_drop_Pa
         return abs(pressure_drop_Pa)
 
     def calculate_stack_mass(self) -> float:
@@ -126,7 +129,7 @@ class Stack:
         coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
         coolant_flow_m3_s = coolant_flow_kg_s / CP.PropsSI('D', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
 
-     
+
         return coolant_flow_m3_s
    
     def calculate_power(self)->float:
@@ -161,8 +164,8 @@ def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pres
 def calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)->float:
         """
         Calculate the pressure drop across the anode for a given:
-        current (A), stoich (-), H2 concentration (-), 
-        pressure_anode_in (barg), Tcoolant_in (°C), Tcoolant_out (°C)
+        current (A), H2 concentration (-), Tcoolant_in (°C), Tcoolant_out (°C)
+        pressure_anode_in (barg), stoich_anode (-)
         """
         
         #Normalize input variables and generate tensor:
@@ -181,4 +184,35 @@ def calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_d
         #pressure_drop_Pa = convert(anode_pressure_drop_bar, "bar", "Pa")
 
         return anode_pressure_drop_bar        
-        
+    
+def interpolate_dp_cathode_bar(I_A: float) -> float:
+	"""
+	Interpolate cathode pressure drop Δp in [bar] for a single current I_A [A].
+	Keeps the original data in a pandas DataFrame within the function.
+	Values outside the data range are clipped to endpoints.
+	"""
+	# Original data from EKPO Excel 15.08.25
+	df = pd.DataFrame({
+		"current_A": [0,30,60,90,120,150,180,240,300,360,420,480,560,620,650,680,710,740,770,800,810],
+		"dp_mbar":   [71,71,97,122,145,170,202,265,326,375,405,429,447,458,460,463,456,441,447,456,456],
+	})
+	I_A_val = float(I_A)
+	dp_mbar_val = float(np.interp(I_A_val, df["current_A"].to_numpy(), df["dp_mbar"].to_numpy()))
+	dp_bar_val = dp_mbar_val * 1e-3
+	return dp_bar_val
+
+def interpolate_dp_anode_bar(I_A: float) -> float:
+	"""
+	Interpolate anode pressure drop Δp in [bar] for a single current I_A [A].
+	Keeps the original data in a pandas DataFrame within the function.
+	Values outside the data range are clipped to endpoints.
+	"""
+	# Original data from EKPO Excel 15.08.25
+	df = pd.DataFrame({
+		"current_A": [0,30,60,90,120,150,180,240,300,360,420,480,560,620,650,680,710,740,770,800,810],
+		"dp_mbar":   [44,44,56,74,86,105,107,111,108,110,113,118,121,126,132,133,147,188,194,200,200],
+	})
+	I_A_val = float(I_A)
+	dp_mbar_val = float(np.interp(I_A_val, df["current_A"].to_numpy(), df["dp_mbar"].to_numpy()))
+	dp_bar_val = dp_mbar_val * 1e-3
+	return dp_bar_val

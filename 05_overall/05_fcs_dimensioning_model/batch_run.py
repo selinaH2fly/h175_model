@@ -9,18 +9,16 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 class SimulationSetup:
     def __init__(self):
         #Enter a good name for the simulation:
-        self.dir_prefix = "batch_run_75degC"
+        self.dir_prefix = "batch_run_NMi"
         #Simulation parameters:
         self.param_grid = {
-            "power":        [120, 130, 140, 150]*2,
-            "cellcount":    [455],
+            "power":        [20,40,60,80,100,120,130,140,150]*2,
+            "cellcount":    [0],
             "modulecount":  [1],
             "flightlevel":  [120],
             "ktas":         [100],
-            "turbine":      [True],
-            "recup":        [True],
-            "rad":          ["None"],
-            "map":          ["Iris"],
+            "rad":          ["None"],# "None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"
+            "map":          ["Iris"],# "None", "VSEC15","Iris","Scalable", "MPC"
             "eol":          [False],
             "weighting":    [0]
         }
@@ -45,8 +43,6 @@ def build_command(parameter):
         "--modulecount", str(parameter["modulecount"]),
         "--flightlevel", str(parameter["flightlevel"]),
         "--ktas", str(parameter["ktas"]),
-        "--turbine", str(parameter["turbine"]),
-        "--recup", str(parameter["recup"]),
         "--rad", str(parameter["rad"]),
         "--map", str(parameter["map"]),
         "--eol", str(parameter["eol"]),
