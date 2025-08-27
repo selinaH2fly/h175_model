@@ -84,9 +84,10 @@ class Physical_Parameters:
         self.temperature_lapse_rate_K_m = 0.0065
         self.oxygen_mol_fraction = 0.2095
         self.hydrogen_mol_fraction = 1
-
+        self.hydrogen_standard_density = 0.0899
+        self.nitrogen_standard_density = 1.2506
+        self.hydrogen_volumetric_flow_rate = 6.97;  #[ml/cell*A*min],H2 Volumetric flow rate
         #self.air_molar_mass = 28.97 * 1e-3              # kg/mol
-        
         #enthalpy of evaporation of H2
         self.evaporation_enthalpy_J_kg = 446000                               # J/kg 
         
