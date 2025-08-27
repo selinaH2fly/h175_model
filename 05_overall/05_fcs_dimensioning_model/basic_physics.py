@@ -7,6 +7,9 @@ import inspect # for unit conversion
 from CoolProp.CoolProp import PropsSI
 from scipy.constants import physical_constants
 
+    # Load the physical parameters
+params_physics = Physical_Parameters()
+
 def icao_atmosphere(flight_level_100ft):
     """
     Calculate the temperature and pressure at a given altitude using the ICAO atmosphere model.
@@ -47,17 +50,43 @@ def compute_h2_mass_flow(stoichiometry, current_A, cellcount):
         current_A: Stack current [A]
         cellcount: Number of cells in stack
     Returns:
-        H2 mass flow rate [g/s]
+        H2 mass flow rate [kg/s]
     """
-    # Load the physical parameters
-    params_physics = Physical_Parameters()
-
 
     # Calculate the air flow rates
     H2_flow_mol_s = current_A * cellcount * stoichiometry / (2 * physical_constants['Faraday constant'][0] * params_physics.hydrogen_mol_fraction )
     H2_flow_kg_s = H2_flow_mol_s *  CP.PropsSI('M','Hydrogen')
 
     return H2_flow_kg_s
+
+def compute_h2_mass_flow_from_volumetric_flow(current_A,stoichiometry, cellcount, hydrogen_concentration):
+    """
+    Calculate hydrogen mass flow rate with explicit unit conversion steps
+    
+    Args:
+        current_A: Stack current [A]
+        Lambda_A_1: Stoichiometry ratio for hydrogen
+        V_dot_H2_const: Hydrogen volumetric flow constant [m³/s]
+        n_cell: Number of cells in stack
+        hydrogen_concentration: Hydrogen concentration [%]
+        rho_H2_std: Standard density of hydrogen [kg/m³]
+        
+    Returns:
+        H2 mass flow rate [kg/s]
+    """
+    
+    # Convert concentration from percentage to fraction
+    hydrogen_concentration_fraction = hydrogen_concentration/ 100
+    
+   
+    
+    # Final calculation with unit conversions
+    H2_flow_kg_s = (current_A * stoichiometry * params_physics.hydrogen_volumetric_flow_rate * cellcount) / (hydrogen_concentration_fraction * 1000) * 60 *params_physics.hydrogen_standard_density * 10 / 3600
+
+
+    
+    return H2_flow_kg_s
+
 
 def compute_reacted_o2_mass_flow_kg_s(current_A, cellcount):
     """
