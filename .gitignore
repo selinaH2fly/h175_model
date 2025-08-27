@@ -1,3 +1,10 @@
+## Angular
+node_modules/
+dist/
+.angular/cache/
+coverage/
+
+
 # List of untracked files to ignore
 **/slprj/
 /thermal/validation_data/

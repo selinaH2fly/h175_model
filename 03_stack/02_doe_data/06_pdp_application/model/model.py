@@ -45,6 +45,9 @@ class Modelcontainer:
         # Load the saved dictionary
         save_dict = torch.load(file_path)
         
+        # Print target information
+        target_name = save_dict.get('target', 'Unknown Target')
+        print(f"Target: {target_name}")
         # Extract components
         model_state_dict = save_dict['model_state_dict']
         likelihood_state_dict = save_dict['likelihood_state_dict']
@@ -56,6 +59,13 @@ class Modelcontainer:
         train_input_tensor = save_dict['train_input_tensor']
         train_target_tensor = save_dict['train_target_tensor']
         model_type = save_dict['model_type']
+        
+        # Print additional target statistics
+        print(f"Target mean: {target_data_mean}")
+        print(f"Target std: {target_data_std}")
+        print(f"Target tensor shape: {train_target_tensor.shape}")
+        print(f"Target range: [{train_target_tensor.min():.4f}, {train_target_tensor.max():.4f}]")
+        print("==========================")
 
 
         # Initialize the likelihood
@@ -78,7 +88,8 @@ class Modelcontainer:
         likelihood.eval()
 
         # Return a single encapsulated object
-        return GPRModelContainer(model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names)
+        target_name = save_dict.get('target', 'Unknown Target')
+        return GPRModelContainer(model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names, target_name)
 
 
 # This is the basic default model with RBF kernel we have been using throughout
@@ -116,7 +127,7 @@ class ExactGPModel_RBF_MultiLenscale(gpytorch.models.ExactGP):
         return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
     
 class GPRModelContainer:
-    def __init__(self, model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names):
+    def __init__(self, model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names, target_name=None):
         self.model = model
         self.likelihood = likelihood
         self.input_data_mean = input_data_mean
@@ -124,5 +135,6 @@ class GPRModelContainer:
         self.target_data_mean = target_data_mean
         self.target_data_std = target_data_std
         self.feature_names = feature_names
+        self.target_name = target_name or 'Unknown Target'
 
     
