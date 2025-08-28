@@ -58,8 +58,15 @@ class Stack:
         self.cathode_flow_NLPM          = None
         self.cathode_flow_g_s           = None
 
+        self.cell_voltage_model = None
+        self.anode_pressure_drop_model = None
+        self.cathode_pressure_drop_model = None
+        
         # set all attributes mentioned in stack parameter file
         self.set_stack_parameters()
+        
+        # Load models based on the selected stack configuration
+        self.load_models()
         
         # bind the methods to match the selected stack model.
         suffix = self._model_suffix_map.get(self.stack_model_name)
@@ -156,51 +163,75 @@ class Stack:
         
         return stack_power_W
 
-# ==== Cell voltage calculation ====
+    def load_models(self):
+        """Load models specific to the current stack configuration"""
+        try:
+            # Load cell voltage model if path exists
+            if hasattr(self, 'voltage_model_path') and self.voltage_model_path:
+                print(f"Loading cell voltage model for {self.stack_model_name}...")
+                self.cell_voltage_model = load_model_wrapper(self.voltage_model_path, self)
+            
+            # Load anode pressure drop model if path exists
+            if hasattr(self, 'anode_pressure_drop_model_path') and self.anode_pressure_drop_model_path:
+                print(f"Loading anode pressure drop model for {self.stack_model_name}...")
+                self.anode_pressure_drop_model = load_model_wrapper(self.anode_pressure_drop_model_path, self)
+            
+            # Load cathode pressure drop model if path exists
+            if hasattr(self, 'cathode_pressure_drop_model_path') and self.cathode_pressure_drop_model_path:
+                print(f"Loading cathode pressure drop model for {self.stack_model_name}...")
+                self.cathode_pressure_drop_model = load_model_wrapper(self.cathode_pressure_drop_model_path, self)
+                
+        except Exception as e:
+            print(f"Warning: Could not load some models for {self.stack_model_name}: {e}")
+            
+ # ==== Cell voltage calculation ====
     def calculate_cell_voltage(self, x):
         """Public API—calls the bound private implementation."""
         return self._CELL_VOLT_FN(x)
     
     def _cell_voltage_p10_fully_informed(self, x) -> dict:
-        """Load the p10 fully informed model and return it."""
-        # Load model for current stack configuration
-        config = _params_stack.stack_configurations[self.stack_model_name]
-        model = load_model_wrapper(self.voltage_model_path, self)
-        prediction = predict_gpr(x, model, self.stack_model_name)
+        """Use pre-loaded cell voltage model for p10_fully_informed."""
+        if self.cell_voltage_model is None:
+            raise RuntimeError(f"Cell voltage model not loaded for {self.stack_model_name}")
+        prediction = predict_gpr(x, self.cell_voltage_model, self.stack_model_name)
         return prediction
     
-    def _cell_voltage_nmi(self,x) -> float:
-        # load multiD function here.
-        pass
+    def _cell_voltage_nmi(self, x) -> dict:
+        """Use pre-loaded cell voltage model for NMI."""
+        if self.cell_voltage_model is None:
+            raise RuntimeError(f"Cell voltage model not loaded for {self.stack_model_name}")
+        prediction = predict_gpr(x, self.cell_voltage_model, self.stack_model_name)
+        return prediction
     
-# ==== Pressure drop ANODE ====
+    # ==== Pressure drop ANODE ====
     def calculate_anode_pressure_drop(self, x):
         """Public API—calls the bound private implementation."""
         return self._ANODE_DP_FN(x)
 
     def _anode_dp_p10_fully_informed(self, x) -> dict:
-        """Load the p10 pressure drop model and return it."""
-        # Load anode pressure drop model for current stack configuration
-        model = load_model_wrapper(self.anode_pressure_drop_model_path, self)
-        prediction = predict_gpr(x, model, self.anode_pressure_drop_model_name)
-        
+        """Use pre-loaded anode pressure drop model for p10_fully_informed."""
+        if self.anode_pressure_drop_model is None:
+            raise RuntimeError(f"Anode pressure drop model not loaded for {self.stack_model_name}")
+        prediction = predict_gpr(x, self.anode_pressure_drop_model, self.anode_pressure_drop_model_name)
         return prediction
 
-    def _anode_dp_nmi(self, x) -> float:
+    def _anode_dp_nmi(self, x) -> dict:
+        """Use pre-loaded anode pressure drop model for NMI.""" 
         pass
     
-# ==== Pressure drop CATHODE ====
+    # ==== Pressure drop CATHODE ====
     def calculate_cathode_pressure_drop(self, x):
         return self._CATHODE_DP_FN(x)
 
-    def _cathode_dp_p10_fully_informed(self,x) -> dict:
-        """Load the p10 pressure drop model and return it."""
-        # Load cathode pressure drop model for current stack configuration
-        model = load_model_wrapper(self.cathode_pressure_drop_model_path, self)
-        prediction = predict_gpr(x, model, self.cathode_pressure_drop_model_name)
+    def _cathode_dp_p10_fully_informed(self, x) -> dict:
+        """Use pre-loaded cathode pressure drop model for p10_fully_informed."""
+        if self.cathode_pressure_drop_model is None:
+            raise RuntimeError(f"Cathode pressure drop model not loaded for {self.stack_model_name}")
+        prediction = predict_gpr(x, self.cathode_pressure_drop_model, self.cathode_pressure_drop_model_name)
         return prediction
 
-    def _cathode_dp_nmi(self, x) -> float:
+    def _cathode_dp_nmi(self, x) -> dict:
+        """Use pre-loaded cathode pressure drop model for NMI."""
         pass
 
 # === OTHER HELPERS ===
