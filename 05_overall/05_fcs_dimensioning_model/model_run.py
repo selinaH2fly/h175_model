@@ -21,9 +21,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     _params_optimization = parameters.Optimization_Parameters()  
     _params_stack        = parameters.Stack_Parameters()
     _params_physics      = parameters.Physical_Parameters()
-    
 
-    
     # Start the clock
     runtime_start = time.time()
 
