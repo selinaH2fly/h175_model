@@ -56,6 +56,28 @@ def create_experiment_folder(_params_model=None, _params_training=None, _params_
 
     return None
 
+
+def load_model_wrapper(model_path, stack):
+        """Load the GPR voltage model for the current stack configuration"""
+        try:
+            model = load_gpr_model(model_path)
+            #print(f"\n----------Using {stack.description}----------")
+            
+            # # Print feature information if available
+            # print(f"Loaded Model: {model_path}")
+            # if hasattr(model, 'feature_names'):
+            #     feature_names = list(model.feature_names)
+            #     print("\nFeature Names:")
+            #     for i, feature in enumerate(feature_names):
+            #         print(f"  Feature {i}: {feature}")
+            
+            return model
+        
+        except FileNotFoundError:
+            raise FileNotFoundError(f"Model file not found: {model_path}")
+        except Exception as e:
+            raise RuntimeError(f"Failed to load model for {model_path}: {str(e)}")
+        
 def load_gpr_model(file_path):
     
     # Load the saved dictionary

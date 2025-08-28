@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import os
 from collections import namedtuple # Used to create a datacontainer for evaluate_models(x) return
-from file_handling import load_gpr_model
+
 
 class Optimization_Parameters:
     def __init__(self):
@@ -55,96 +55,15 @@ class GPR_Parameters:
         self.gpr_model_path = "../GPR_Models/"  # Path to the GPR models directory
         self.gpr_model_name = "GPR_Model"  # Name of the GPR model file
         self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")  # Full path to the GPR model file
-        
-    def extract_model_features(self, x, model="P10_fully_informed"):
-        """
-        Extracts the model features from the vector x based on the specified model.
-        Parameters:
-            x (list or np.array): Input vector containing the parameters.
-            model (str): The model type for which features are to be extracted. Default is "CellVoltage".
-        
-        """
-        if model == "P10_fully_informed":
-            # Extract features for CellVoltage model from x as a list 
-            # Refere to bounds in Optimization_Parameters for order of features
-            
-            return [x[0],                       # Feature 0: current_A
-                    x[1],                       # Feature 1: h2_concentration_perc
-                    x[2],                       # Feature 2: stoich_anode_
-                    x[3],                       # Feature 3: stoich_cathode_
-                    x[4],                       # Feature 4: pressure_anode_in_bara
-                    x[5],                       # Feature 5: pressure_cathode_in_bara
-                    x[6],                       # Feature 6: dew_point_anode_degC
-                    x[7],                       # Feature 7: dew_point_cathode_degC
-                    x[8],                       # Feature 8: temp_coolant_inlet_degC
-                    x[9]                        # Feature 9: temp_coolant_outlet_degC
-                    ] 
-              
-        elif model == "NMI":
-            # Extract features for EKPO Cell Voltage model from x as a list, matching the order of the model's input features
-            from basic_physics import convert_DPT_to_RH  # Import only when needed
-            
-            return [
-                x[0],                           # Feature 0: current_A
-                x[1],                           # Feature 1: h2_concentration_perc
-                x[3],                           # Feature 2: stoich_cathode_
-                x[5],                           # Feature 3: pressure_cathode_in_bara
-                x[6],                           # Feature 4: dew_point_anode_degC
-                #convert_DPT_to_RH(x[7], x[8]),  # Feature 5: cathode_rh_in_perc
-                x[7],                           # Feature 5: dew_point_cathode_degC
-                x[8],                           # Feature 6: temp_coolant_inlet_degC
-                x[9]                            # Feature 7: temp_coolant_outlet_degC
-            ]
-                
-        elif model == "PressureDropCathode":
-            return [x[0],                       # Feature 0: current_A
-                    x[3],                       # Feature 1: stoich_cathode_
-                    x[8],                       # Feature 2: temp_coolant_inlet_degC
-                    x[9],                       # Feature 3: temp_coolant_outlet_degC
-                    x[5]                        # Feature 4: pressure_cathode_in_bara
-                    ]
-        
-        elif model == "PressureDropAnode":
-
-            return [x[0],                       # Feature 0: current_A
-                    x[1]*1e-2,                  # Feature 1: h2_concentration_
-                    x[8],                       # Feature 2: temp_coolant_inlet_degC
-                    x[9],                       # Feature 3: temp_coolant_outlet_degC
-                    x[4],                       # Feature 4: pressure_anode_in_bara
-                    x[2]                        # Feature 5: stoich_anode_
-                    ]
-            
-        else:
-            raise ValueError(f"Unknown model type: {model}. Supported models are 'P10_fully_informed', 'NMI', 'PressureDropCathode', and 'PressureDropAnode'.")
-            
-    def denormalize_features(self, x_features, gpr_model):
-        """
-        Denormalizes the features from the vector x_features based on the input data mean and standard deviation
-        Parameters:
-            x_features (list or np.array): Input vector containing the normalized features.
-            mode (object): An object containing input_data_mean and input_data_std attributes.
-        
-        """
-
-        x_denormalized = np.array([x_features[index]*np.array(gpr_model.input_data_std[index]) + np.array(gpr_model.input_data_mean[index]) for index in range(len(x_features))])
-        return x_denormalized
     
-    def normalize_features(self, x_features, gpr_model):
-        """
-        Normalizes the features from the vector x_features based on the input data mean and standard deviation
-        Parameters:
-            x_features (list or np.array): Input vector containing the features to be normalized.
-            mode (object): An object containing input_data_mean and input_data_std attributes.
-        
-        """
-        x_normalized = np.array([(x_features[index] - gpr_model.input_data_mean[index]) / gpr_model.input_data_std[index] for index in range(len(x_features))])
-        return x_normalized
-
 class Stack_Parameters:
-    def __init__(self, stack_model="NMI"):
+    def __init__(self,stack_model = "p10_fully_informed"):
+        self.stack_model = stack_model
+        base_dir = os.path.dirname(__file__)
+        
         # Define all stack configurations
         self.stack_configurations = {
-            "P10_fully_informed": {
+            "p10_fully_informed": {
                 "cell_count": 455,
                 "cell_area_m2": 300 / (100 * 100),
                 # Constraint Bounds
@@ -155,7 +74,14 @@ class Stack_Parameters:
                 "deltaT_coolant_max_degC": 15, 
                 
                 "H2_concentration_fix_perc": 85,
-                "voltage_model_path": os.path.join("Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
+                "voltage_model_path": os.path.join(base_dir, "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
+                #Pressure Drop Model names
+                "anode_pressure_drop_model_name": "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout",
+                "cathode_pressure_drop_model_name": "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout",
+                # Pressure Drop Model paths
+                "anode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
+                "cathode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
+                
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
                 "description": "P10 Cell Voltage Model (Fully Informed),\n based on P10 high temperature DOE data set.\n"
             },
@@ -202,11 +128,11 @@ class Stack_Parameters:
         }
         
         # Common pressure drop model paths (same for all stacks)
-        self.cathode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
-        self.anode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
+        #self.cathode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
+        #self.anode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
         
         # Set the active configuration
-        self.set_stack_model(stack_model)
+        #self.set_stack_parameters(stack_model)
     
 class VariableContainer:
     # Define the named tuple as a class attribute

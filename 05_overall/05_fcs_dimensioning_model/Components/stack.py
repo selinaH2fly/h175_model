@@ -1,18 +1,23 @@
 import CoolProp.CoolProp as CP
-import torch
-import pandas as pd
-import numpy as np
-import gpytorch
 from parameters import Physical_Parameters, Stack_Parameters
-from basic_physics import convert
-from data_processing import normalize_GRM_features
+from file_handling import load_model_wrapper
+from data_driven_models import predict_gpr
+
+_params_stack = Stack_Parameters()
 
 class Stack:
     """
     A class to model a fuel cell stack
     """
-
-    def __init__(self, cellcount=0, current_A=400, cell_voltage_V = 0.7, 
+    _model_suffix_map = {
+            "p10_fully_informed": "p10_fully_informed",
+            "NMI": "NMI",
+            "LT": "LT",
+            "HT": "HT",
+            # ...
+            }
+    
+    def __init__(self, cell_count=0, current_A=400, cell_voltage_V = 0.7, 
                  coolant_flow_m3_s=0.0, stack_model_name='PC_Fully_Informed'):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
@@ -54,13 +59,20 @@ class Stack:
         self.cathode_flow_g_s           = None
 
         # set all attributes mentioned in stack parameter file
-        self.set_stack_parameters(self)
+        self.set_stack_parameters()
         
-        # Check if a custom cell count is specified
-        # when cellcount =! 0 we use cellcount for self.cellcount, else we keep what set_stack_parameters set.
+        # bind the methods to match the selected stack model.
+        suffix = self._model_suffix_map.get(self.stack_model_name)
+        if suffix is None:
+            raise ValueError(f"Unknown stack model: {self.stack_model_name}")
+
+        # trafo to public methods
+        self._CELL_VOLT_FN    = getattr(self, f"_cell_voltage_{suffix}")
+        self._ANODE_DP_FN     = getattr(self, f"_anode_dp_{suffix}")
+        self._CATHODE_DP_FN   = getattr(self, f"_cathode_dp_{suffix}")
         
-        if not cellcount == 0:
-            self.cellcount = cellcount
+        if not cell_count == 0:
+            self.cell_count = cell_count
             
     def calculate_pressure_drop_cooling(self)->float:
         """
@@ -81,7 +93,7 @@ class Stack:
         Calculate the stack mass as a function of the number of cells.
         The relationship is linear with a base value.
         """
-        stack_mass = 0.0766 * self.cellcount + 9.2813
+        stack_mass = 0.0766 * self.cell_count + 9.2813
         return stack_mass
 
     def calculate_coolant_mass(self) -> float:
@@ -89,7 +101,7 @@ class Stack:
         Calculate the coolant mass based on the number of cells.
         The relationship is linear, with mass scaling based on the cell count.
         """
-        coolant_mass = self.cellcount * 7 / 455
+        coolant_mass = self.cell_count * 7 / 455
         return coolant_mass
 
     def calculate_mass(self)->float:
@@ -112,7 +124,7 @@ class Stack:
         params_physics = Physical_Parameters()
         
         # Calculate the heat generated in the stack TODO: account for stack radiation
-        heat_flux_W = self.current_A * self.cellcount * (params_physics.hydrogen_lhv_voltage_equivalent_V - self.cell_voltage_V)
+        heat_flux_W = self.current_A * self.cell_count * (params_physics.hydrogen_lhv_voltage_equivalent_V - self.cell_voltage_V)
         self.heat_flux_W = heat_flux_W
         return heat_flux_W 
         
@@ -139,80 +151,71 @@ class Stack:
         return coolant_flow_m3_s
    
     def calculate_power(self)->float:
-        stack_power_W = self.current_A * self.cell_voltage_V * self.cellcount
+        stack_power_W = self.current_A * self.cell_voltage_V * self.cell_count
         self.power_W = stack_power_W
         
         return stack_power_W
 
-    def calculate_cell_voltage(self)->float:
-        # depending on the used stack model different cell valtage calculations are possible:
+# ==== Cell voltage calculation ====
+    def calculate_cell_voltage(self, x):
+        """Public API—calls the bound private implementation."""
+        return self._CELL_VOLT_FN(x)
+    
+    def _cell_voltage_p10_fully_informed(self, x) -> dict:
+        """Load the p10 fully informed model and return it."""
+        # Load model for current stack configuration
+        config = _params_stack.stack_configurations[self.stack_model_name]
+        model = load_model_wrapper(self.voltage_model_path, self)
+        prediction = predict_gpr(x, model, self.stack_model_name)
+        return prediction
+    
+    def _cell_voltage_nmi(self,x) -> float:
+        # load multiD function here.
+        pass
+    
+# ==== Pressure drop ANODE ====
+    def calculate_anode_pressure_drop(self, x):
+        """Public API—calls the bound private implementation."""
+        return self._ANODE_DP_FN(x)
 
-        if self.stack_model_name == 'PC_Fully_Informed':
-            # use the fully informed model
-            pass
-        elif self.stack_model_name == 'P10_fully_informed':
-            # use the P10 fully informed model
-            pass
-        elif self.stack_model_name == 'NMI':
-            # use the NMI model
-            pass
-        elif self.stack_model_name == 'LT':
-            # use the LT model
-            pass
-        elif self.stack_model_name == 'HT':
-            # use the HT model
-            pass
+    def _anode_dp_p10_fully_informed(self, x) -> dict:
+        """Load the p10 pressure drop model and return it."""
+        # Load anode pressure drop model for current stack configuration
+        model = load_model_wrapper(self.anode_pressure_drop_model_path, self)
+        prediction = predict_gpr(x, model, self.anode_pressure_drop_model_name)
         
-        return self.cell_voltage_V
+        return prediction
 
+    def _anode_dp_nmi(self, x) -> float:
+        pass
+    
+# ==== Pressure drop CATHODE ====
+    def calculate_cathode_pressure_drop(self, x):
+        return self._CATHODE_DP_FN(x)
+
+    def _cathode_dp_p10_fully_informed(self,x) -> dict:
+        """Load the p10 pressure drop model and return it."""
+        # Load cathode pressure drop model for current stack configuration
+        model = load_model_wrapper(self.cathode_pressure_drop_model_path, self)
+        prediction = predict_gpr(x, model, self.cathode_pressure_drop_model_name)
+        return prediction
+
+    def _cathode_dp_nmi(self, x) -> float:
+        pass
+
+# === OTHER HELPERS ===
     def set_stack_parameters(self):
         """Set the active stack model and load its configuration"""
-        if self.stack_model_name not in Stack_Parameters.stack_configurations:
-            raise ValueError(f"Unknown stack model: {self.stack_model_name}. Available: {list(Stack_Parameters.stack_configurations.keys())}")
+        if self.stack_model_name not in _params_stack.stack_configurations:
+            raise ValueError(f"Unknown stack model: {self.stack_model_name}. Available: {list(_params_stack.stack_configurations.keys())}")
         
         self.stack_model_name = self.stack_model_name
-        config = Stack_Parameters.stack_configurations[self.stack_model_name]
+        config = _params_stack.stack_configurations[self.stack_model_name]
         
         # Load configuration into instance attributes
         for key, value in config.items():
             setattr(self, key, value)
-    
-    def load_voltage_model(self):
-        """Load the GPR voltage model for the current stack configuration"""
-        try:
-            model = load_gpr_model(self.voltage_model_path)
-            print(f"\n----------Using {self.description}----------")
-            
-            # Print feature information if available
-            if hasattr(model, 'feature_names'):
-                feature_names = list(model.feature_names)
-                print("\nFeature Names:")
-                for i, feature in enumerate(feature_names):
-                    print(f"  Feature {i}: {feature}")
-            
-            return model
-        except FileNotFoundError:
-            raise FileNotFoundError(f"Voltage model file not found: {self.voltage_model_path}")
-        except Exception as e:
-            raise RuntimeError(f"Failed to load voltage model for {self.stack_model_name}: {str(e)}")
-    
-    def load_pressure_drop_models(self):
-        """Load both cathode and anode pressure drop models (common for all stacks)"""
-        try:
-            cathode_pressure_drop_model = load_gpr_model(self.cathode_pressure_drop_model_path)
-            anode_pressure_drop_model = load_gpr_model(self.anode_pressure_drop_model_path)
-            return cathode_pressure_drop_model, anode_pressure_drop_model
-        except FileNotFoundError as e:
-            raise FileNotFoundError(f"Pressure drop model file not found: {str(e)}")
-        except Exception as e:
-            raise RuntimeError(f"Failed to load pressure drop models: {str(e)}")
-    
-    def load_all_models(self):
-        """Load all three models (voltage, cathode pressure drop, anode pressure drop)"""
-        voltage_model = self.load_voltage_model()
-        cathode_model, anode_model = self.load_pressure_drop_models()
-        return voltage_model, cathode_model, anode_model
-    
+
     def get_available_models(self):
         """Return list of available stack models"""
         return list(self.stack_configurations.keys())
@@ -229,81 +232,81 @@ class Stack:
 
 
 # ===========================
-def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
-        """
-        Calculate the pressure drop across the cathode for a given:
-        current (A), stoich (-), Tcoolant_in (°C), Tcoolant_out (°C),
-        pressure_anode_in (barg) 
-        """
+# def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
+#         """
+#         Calculate the pressure drop across the cathode for a given:
+#         current (A), stoich (-), Tcoolant_in (°C), Tcoolant_out (°C),
+#         pressure_anode_in (barg) 
+#         """
         
-        pressure_drop_model_input = normalize_GRM_features(cathode_pressure_drop_model, cathode_pressure_drop_features)
+#         pressure_drop_model_input = normalize_GRM_features(cathode_pressure_drop_model, cathode_pressure_drop_features)
     
-        # Evaluate the cathode pressure drop model
-        cathode_pressure_drop_model.model.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
+#         # Evaluate the cathode pressure drop model
+#         cathode_pressure_drop_model.model.eval()
+#         with torch.no_grad(), gpytorch.settings.fast_pred_var():
+#             cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
 
-        # Denormalize
-        cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
-            + cathode_pressure_drop_model.target_data_mean
+#         # Denormalize
+#         cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
+#             + cathode_pressure_drop_model.target_data_mean
         
-        # Limit the cathode pressure drop to be non-negative
-        cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
+#         # Limit the cathode pressure drop to be non-negative
+#         cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
         
-        return cathode_pressure_drop_bar    
+#         return cathode_pressure_drop_bar    
         
-def calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)->float:
-        """
-        Calculate the pressure drop across the anode for a given:
-        current (A), H2 concentration (-), Tcoolant_in (°C), Tcoolant_out (°C)
-        pressure_anode_in (barg), stoich_anode (-)
-        """
+# def calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)->float:
+#         """
+#         Calculate the pressure drop across the anode for a given:
+#         current (A), H2 concentration (-), Tcoolant_in (°C), Tcoolant_out (°C)
+#         pressure_anode_in (barg), stoich_anode (-)
+#         """
         
-        #Normalize input variables and generate tensor:
-        anode_pressure_drop_model_input = normalize_GRM_features(anode_pressure_drop_model, anode_pressure_drop_features)
+#         #Normalize input variables and generate tensor:
+#         anode_pressure_drop_model_input = normalize_GRM_features(anode_pressure_drop_model, anode_pressure_drop_features)
         
-        # Evaluate the anode pressure drop model
-        anode_pressure_drop_model.model.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            anode_pressure_drop = anode_pressure_drop_model.model(anode_pressure_drop_model_input).mean.item()
+#         # Evaluate the anode pressure drop model
+#         anode_pressure_drop_model.model.eval()
+#         with torch.no_grad(), gpytorch.settings.fast_pred_var():
+#             anode_pressure_drop = anode_pressure_drop_model.model(anode_pressure_drop_model_input).mean.item()
         
-        # Denormalize
-        anode_pressure_drop_bar = anode_pressure_drop * anode_pressure_drop_model.target_data_std + anode_pressure_drop_model.target_data_mean
+#         # Denormalize
+#         anode_pressure_drop_bar = anode_pressure_drop * anode_pressure_drop_model.target_data_std + anode_pressure_drop_model.target_data_mean
             
-        # Limit the anode pressure drop to be non-negative
-        anode_pressure_drop_bar = max(anode_pressure_drop_bar.item(), 1e-9)
-        #pressure_drop_Pa = convert(anode_pressure_drop_bar, "bar", "Pa")
+#         # Limit the anode pressure drop to be non-negative
+#         anode_pressure_drop_bar = max(anode_pressure_drop_bar.item(), 1e-9)
+#         #pressure_drop_Pa = convert(anode_pressure_drop_bar, "bar", "Pa")
 
-        return anode_pressure_drop_bar        
+#         return anode_pressure_drop_bar        
     
-def interpolate_dp_cathode_bar(I_A: float) -> float:
-	"""
-	Interpolate cathode pressure drop Δp in [bar] for a single current I_A [A].
-	Keeps the original data in a pandas DataFrame within the function.
-	Values outside the data range are clipped to endpoints.
-	"""
-	# Original data from EKPO Excel 15.08.25
-	df = pd.DataFrame({
-		"current_A": [0,30,60,90,120,150,180,240,300,360,420,480,560,620,650,680,710,740,770,800,810],
-		"dp_mbar":   [71,71,97,122,145,170,202,265,326,375,405,429,447,458,460,463,456,441,447,456,456],
-	})
-	I_A_val = float(I_A)
-	dp_mbar_val = float(np.interp(I_A_val, df["current_A"].to_numpy(), df["dp_mbar"].to_numpy()))
-	dp_bar_val = dp_mbar_val * 1e-3
-	return dp_bar_val
+# def interpolate_dp_cathode_bar(I_A: float) -> float:
+# 	"""
+# 	Interpolate cathode pressure drop Δp in [bar] for a single current I_A [A].
+# 	Keeps the original data in a pandas DataFrame within the function.
+# 	Values outside the data range are clipped to endpoints.
+# 	"""
+# 	# Original data from EKPO Excel 15.08.25
+# 	df = pd.DataFrame({
+# 		"current_A": [0,30,60,90,120,150,180,240,300,360,420,480,560,620,650,680,710,740,770,800,810],
+# 		"dp_mbar":   [71,71,97,122,145,170,202,265,326,375,405,429,447,458,460,463,456,441,447,456,456],
+# 	})
+# 	I_A_val = float(I_A)
+# 	dp_mbar_val = float(np.interp(I_A_val, df["current_A"].to_numpy(), df["dp_mbar"].to_numpy()))
+# 	dp_bar_val = dp_mbar_val * 1e-3
+# 	return dp_bar_val
 
-def interpolate_dp_anode_bar(I_A: float) -> float:
-	"""
-	Interpolate anode pressure drop Δp in [bar] for a single current I_A [A].
-	Keeps the original data in a pandas DataFrame within the function.
-	Values outside the data range are clipped to endpoints.
-	"""
-	# Original data from EKPO Excel 15.08.25
-	df = pd.DataFrame({
-		"current_A": [0,30,60,90,120,150,180,240,300,360,420,480,560,620,650,680,710,740,770,800,810],
-		"dp_mbar":   [44,44,56,74,86,105,107,111,108,110,113,118,121,126,132,133,147,188,194,200,200],
-	})
-	I_A_val = float(I_A)
-	dp_mbar_val = float(np.interp(I_A_val, df["current_A"].to_numpy(), df["dp_mbar"].to_numpy()))
-	dp_bar_val = dp_mbar_val * 1e-3
-	return dp_bar_val
+# def interpolate_dp_anode_bar(I_A: float) -> float:
+# 	"""
+# 	Interpolate anode pressure drop Δp in [bar] for a single current I_A [A].
+# 	Keeps the original data in a pandas DataFrame within the function.
+# 	Values outside the data range are clipped to endpoints.
+# 	"""
+# 	# Original data from EKPO Excel 15.08.25
+# 	df = pd.DataFrame({
+# 		"current_A": [0,30,60,90,120,150,180,240,300,360,420,480,560,620,650,680,710,740,770,800,810],
+# 		"dp_mbar":   [44,44,56,74,86,105,107,111,108,110,113,118,121,126,132,133,147,188,194,200,200],
+# 	})
+# 	I_A_val = float(I_A)
+# 	dp_mbar_val = float(np.interp(I_A_val, df["current_A"].to_numpy(), df["dp_mbar"].to_numpy()))
+# 	dp_bar_val = dp_mbar_val * 1e-3
+# 	return dp_bar_val

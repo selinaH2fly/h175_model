@@ -14,7 +14,7 @@ from data_export_csv import export_to_csv, export_objects_to_csv, plot_component
 from basic_physics import convert, icao_atmosphere
 from Postprocessing.nearest_neighbors_search import nearest_neighbors_search
 
-def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
+def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, stack = "", specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
                              compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Load parameters
@@ -64,19 +64,13 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     # Update the bounds for pressure variables to convert from barg to bara
     _params_optimization.bounds[4] = (np.array(_params_optimization.bounds[4]) + round(convert(ambient_pressure_Pa, 'Pa','bar'), 2)).tolist()
     _params_optimization.bounds[5] = (np.array(_params_optimization.bounds[5]) + round(convert(ambient_pressure_Pa, 'Pa','bar'), 2)).tolist()
-
-    # Load the GPR models:
-    try:
-        gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop = _params_stack.load_all_models()
-    except (FileNotFoundError) as e:
-        print(f"Error loading models: {e}")
     
     # Create a folder to store the training results
     create_experiment_folder(_params_optimization=_params_optimization, type='optimization')
     
     # Optimize the input variables
-    results, components = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
-                                            flight_level_100ft, cellcount=specified_cell_count, true_airspeed_kn=true_airspeed_kn, fuel_cell_module_count=fuel_cell_module_count,
+    results, components = optimize_inputs_evolutionary(
+                                            flight_level_100ft, cell_count=specified_cell_count, true_airspeed_kn=true_airspeed_kn, fuel_cell_module_count=fuel_cell_module_count,
                                             equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant,
                                             compressor_map=compressor_map, end_of_life=end_of_life
                                             )
@@ -194,6 +188,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
+    parser.add_argument("-s", "--stack", type=str, default="p10_fully_informed", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization")
     parser.add_argument("-p", "--power", type=float, default=120, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=0, help="0 if physical stack cell count shall be used, else int: FCM stack cell number for optimizing subject to power constraint")
@@ -217,10 +212,16 @@ if __name__ == '__main__':
     profiler.enable()
     
     # Call the optimize_with_trained_model function
-    optimize_input_variables(equivalent_power_kW=args.power, fuel_cell_module_count=args.modulecount, specified_cell_count=args.cellcount,
-                             flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
-                              radiator_variant=radiator_variant, compressor_map=compressor_map, 
-                              end_of_life=end_of_life, multiobjective_weighting=args.weighting)
+    optimize_input_variables(equivalent_power_kW=args.power,
+                             stack = args.stack,
+                             fuel_cell_module_count=args.modulecount, 
+                             specified_cell_count=args.cellcount,
+                             flight_level_100ft=args.flightlevel, 
+                             true_airspeed_kn=args.ktas,
+                             radiator_variant=radiator_variant, 
+                             compressor_map=compressor_map, 
+                             end_of_life=end_of_life, 
+                             multiobjective_weighting=args.weighting)
     
     profiler.disable()
     stats = pstats.Stats(profiler).sort_stats("cumulative")

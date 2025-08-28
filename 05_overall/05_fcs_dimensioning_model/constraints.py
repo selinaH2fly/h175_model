@@ -1,13 +1,11 @@
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-import time
-from basic_physics import convert
-from Components.stack import calculate_pressure_drop_cathode, calculate_pressure_drop_anode
-from parameters import Stack_Parameters, Assumptions, GPR_Parameters
+
+
+from Components.stack import Stack#calculate_cathode_pressure_drop, calculate_anode_pressure_drop
+from parameters import Stack_Parameters, Assumptions
+from data_driven_models import predict_gpr, extract_model_features, normalize_features
+from file_handling import load_model_wrapper
 params_Assumptions = Assumptions()
 params_physics = Stack_Parameters()
-GPR = GPR_Parameters()
 
 ########################## Constraints ####################################### 
   
@@ -42,7 +40,7 @@ def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_k
     return power_balance_offset_W   
         
 # %% Constraint to ensure that the pressure delta over the stack is between 50 and 450 mbar
-def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model):
+def nlc_pressure_delta_anodeIn_cathodeOut(x, stack):
     """
     Constraint to ensure that the pressure delta over the stack is between a min and a max pressure in mbar.
     This function calculates the pressure drop across the cathode (dp-GPR model look up)
@@ -50,8 +48,11 @@ def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model):
     """
 
     # Features: current_A, stoich_cathode, temp_coolant_inlet_degC, temp_coolant_outlet_degC, pressure_cathode_in_bara
-    cathode_pressure_drop_features = GPR.extract_model_features(x, model="PressureDropCathode")
-    cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
+#    cathode_pressure_drop_features = GPR.extract_model_features(x, model_name="PressureDropCathode")
+    # Call GPR to predict cathode pressure drop
+    
+    cathode_pressure_drop_dict = stack.calculate_cathode_pressure_drop(x)
+    cathode_pressure_drop_bar = cathode_pressure_drop_dict["mean"]
     
     # Assigning the features to variables for clarity
     pressure_anode_in_bara   = x[4]
@@ -62,15 +63,15 @@ def nlc_pressure_delta_anodeIn_cathodeOut(x, cathode_pressure_drop_model):
 
     return pressure_delta_anodeIN_cathodeOUT_bara
 
-def nlc_pressure_delta_anodeOut_cathodeIn(x, anode_pressure_drop_model):
+def nlc_pressure_delta_anodeOut_cathodeIn(x, stack):
     """
     Constraint to ensure that the pressure delta over the stack is between a min and a max pressure in mbar.
     This function calculates the pressure drop across the anode (dp-GPR model look up)
     and returns the difference between the anode outlet pressure and the cathode inlet pressure.
     """
-    anode_pressure_drop_features = GPR.extract_model_features(x, model="PressureDropAnode")
-    
-    anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
+    # Call GPR to predict anode pressure drop
+    anode_pressure_drop_dict = stack.calculate_anode_pressure_drop(x)
+    anode_pressure_drop_bar = anode_pressure_drop_dict["mean"]
     
     pressure_anode_in_bara = x[4]
     pressure_cathode_in_bara = x[5]
