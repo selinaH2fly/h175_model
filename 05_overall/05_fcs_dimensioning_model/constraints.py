@@ -5,7 +5,7 @@ from parameters import Stack_Parameters, Assumptions
 from data_driven_models import predict_gpr, extract_model_features, normalize_features
 from file_handling import load_model_wrapper
 params_Assumptions = Assumptions()
-params_physics = Stack_Parameters()
+#params_physics = Stack_Parameters()
 
 ########################## Constraints ####################################### 
   

@@ -1,9 +1,11 @@
 import CoolProp.CoolProp as CP
+import data_driven_models
+from data_driven_models import calc_U_cell, extract_model_features, predict_gpr
 from parameters import Physical_Parameters, Stack_Parameters
 from file_handling import load_model_wrapper
-from data_driven_models import predict_gpr
 
-_params_stack = Stack_Parameters()
+
+
 
 class Stack:
     """
@@ -24,8 +26,9 @@ class Stack:
 
         :param current_A: Current in Amperes (default is 400)
         """
-        self.stack_model_name = stack_model_name
         
+        self.stack_model_name = stack_model_name
+        _params_stack = Stack_Parameters(self.stack_model_name)
         self.current_A                          = current_A
         self.cell_voltage_V                     = cell_voltage_V
         self.cell_voltage_V_std                 = None
@@ -198,9 +201,9 @@ class Stack:
     
     def _cell_voltage_nmi(self, x) -> dict:
         """Use pre-loaded cell voltage model for NMI."""
-        if self.cell_voltage_model is None:
-            raise RuntimeError(f"Cell voltage model not loaded for {self.stack_model_name}")
-        prediction = predict_gpr(x, self.cell_voltage_model, self.stack_model_name)
+        features = extract_model_features(x, model_name="NMI")
+        prediction = calc_U_cell(features)
+        prediction = {"mean": prediction, "std": 0}
         return prediction
     
     # ==== Pressure drop ANODE ====
@@ -216,9 +219,11 @@ class Stack:
         return prediction
 
     def _anode_dp_nmi(self, x) -> dict:
-        """Use pre-loaded anode pressure drop model for NMI.""" 
-        pass
-    
+        features = extract_model_features(x, model_name="NMi_dp_anode")
+        prediction = data_driven_models.calculate_anode_pressure_drop_EKPO_NMI(features)
+        prediction = {"mean": prediction, "std": 0}
+        return prediction
+
     # ==== Pressure drop CATHODE ====
     def calculate_cathode_pressure_drop(self, x):
         return self._CATHODE_DP_FN(x)
@@ -231,9 +236,11 @@ class Stack:
         return prediction
 
     def _cathode_dp_nmi(self, x) -> dict:
-        """Use pre-loaded cathode pressure drop model for NMI."""
-        pass
-
+        features = extract_model_features(x, model_name="NMi_dp_cathode")
+        prediction = data_driven_models.calculate_cathode_pressure_drop_EKPO_NMI(features)
+        prediction = {"mean": prediction, "std": 0}
+        return prediction
+    
 # === OTHER HELPERS ===
     def set_stack_parameters(self):
         """Set the active stack model and load its configuration"""

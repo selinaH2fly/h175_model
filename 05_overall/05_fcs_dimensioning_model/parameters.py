@@ -35,7 +35,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 0.01                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies)); default: 0.01
-        self.maxiter = int(1e3)         # maximum number of iterations; default: 1000
+        self.maxiter = 1#int(1e3)         # maximum number of iterations; default: 1000
         self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values); default: 15
         self.recombination = 0.8        # recombination rate \in [0, 1]; default: 0.7
         self.strategy = 'best1bin'      # default:'best1bin'; default: 'best1bin'
@@ -57,7 +57,7 @@ class GPR_Parameters:
         self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")  # Full path to the GPR model file
     
 class Stack_Parameters:
-    def __init__(self,stack_model = "p10_fully_informed"):
+    def __init__(self, stack_model):
         self.stack_model = stack_model
         base_dir = os.path.dirname(__file__)
         
@@ -83,7 +83,7 @@ class Stack_Parameters:
                 "cathode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
                 
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "P10 Cell Voltage Model (Fully Informed),\n based on P10 high temperature DOE data set.\n"
+                "description": "P10 Cell Voltage Model (Fully Informed), based on P10 high temperature DOE data set."
             },
             "NMI": {
                 "cell_count": 298,
@@ -97,7 +97,7 @@ class Stack_Parameters:
                 #"voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "02_transform_ANN_to_GPR", "2_experiment_gpr_doe_model_EKPO_ANN_kernal_multiscale", "gpr_model_cell_voltage_EKPO_ANN.pth"), # with cathode RH
                 "voltage_model_path": os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "01_model_analysis", "2_experiment_gpr_doe_model_EKPO_ANN_multiscale_cathode_dpt", "gpr_model_cell_voltage_EKPO_ANN.pth"), # with cathode DPT
                 "cooling_pressure_drop_coefficients": [0.0205519, 0.87729, 0], # Parameters derived from NMi data, discussion Jira: SB-120, 14.08.2025 (WG)
-                "description": "NMI Cell Voltage Model,\n based on EKPO NMI ANN Stack Model\n evaluated via DOE approach and used to train a GPR model.\n"
+                "description": "NMI Cell Voltage Model, based on EKPO NMI ANN Stack Model evaluated via DOE approach and used to train a GPR model."
             },
             "LT": {
                 "cell_count": 455,

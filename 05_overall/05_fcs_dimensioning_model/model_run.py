@@ -18,7 +18,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
                              compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Load parameters
-    _params_optimization = parameters.Optimization_Parameters()  
+    _params_optimization = parameters.Optimization_Parameters(stack)  
     _params_stack        = parameters.Stack_Parameters()
     _params_physics      = parameters.Physical_Parameters()
 
@@ -47,9 +47,9 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     print(f"  {'FCM Cell Count:':<{label_width}}{f'{specified_cell_count}':>{value_width}}")
     print(f"  {'Radiator Variant:':<{label_width}}{radiator_variant if radiator_variant is not None else 'None':>{value_width}}")
     print(f"  {'Operation Mode:':<{label_width}}{'End of Life' if end_of_life else 'Nominal':>{value_width}}")
+    print(f" Stack selected: {stack}")
+    #%% Actual optimization program
 
-    #%% Actual optimization program 
-    
     # Set the random seed for reproducibility
     if _params_optimization.seed is not None:
         random.seed(_params_optimization.seed)
@@ -69,7 +69,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     # Optimize the input variables
     results, components = optimize_inputs_evolutionary(
                                             flight_level_100ft, cell_count=specified_cell_count, true_airspeed_kn=true_airspeed_kn, fuel_cell_module_count=fuel_cell_module_count,
-                                            equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant,
+                                            equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant, stack = stack,
                                             compressor_map=compressor_map, end_of_life=end_of_life
                                             )
     
@@ -186,7 +186,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-s", "--stack", type=str, default="p10_fully_informed", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization")
+    parser.add_argument("-s", "--stack", type=str, default="NMI", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization")
     parser.add_argument("-p", "--power", type=float, default=120, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=0, help="0 if physical stack cell count shall be used, else int: FCM stack cell number for optimizing subject to power constraint")

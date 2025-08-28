@@ -90,7 +90,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
 
     # Instantiate components
     # TODO: Instantiate like: compressor      =   Compressor(params=_params_compressor, ...)
-    stack           =   Stack(cell_count=cell_count, stack_model_name = _params_stack.stack_model)
+    stack           =   Stack(cell_count=cell_count, stack_model_name = stack)
     compressor      =   Compressor(isentropic_efficiency=_params_compressor.isentropic_efficiency,
                                    electric_efficiency=_params_compressor.electric_efficiency, temperature_in_K=ambient_temperature_K, pressure_in_Pa=ambient_pressure_Pa,
                                    compressor_map=compressor_map, reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K))
