@@ -65,7 +65,7 @@ def compute_h2_mass_flow_from_volumetric_flow(current_A,stoichiometry, cellcount
     
     Args:
         current_A: Stack current [A]
-        Lambda_A_1: Stoichiometry ratio for hydrogen
+        stoichiometry: Stoichiometry ratio for hydrogen
         V_dot_H2_const: Hydrogen volumetric flow constant [m³/s]
         n_cell: Number of cells in stack
         hydrogen_concentration: Hydrogen concentration [%]
