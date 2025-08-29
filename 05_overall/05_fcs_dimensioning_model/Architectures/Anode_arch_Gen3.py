@@ -35,20 +35,20 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     _params_physics = anode_model_run.PhysicalParameters()
     _params_recirculation_pump = anode_model_run.RecirculationPumpParameters()
     _mass_estimator = anode_model_run.Mass_Parameters()
+    _params_anode = anode_model_run.AnodeParameters()
 
-    # Retrieve stoich_anode dynamically from the inputs instance
-    stoich_anode = next(
-        (stoich["Stoich"] for idx, stoich in enumerate(inputs.stoich_anode) if
-         inputs.stack_current_levels[idx] == current_A),
-        None
-    )
 
-    if stoich_anode is None:
-        raise ValueError(f"Anode stoichiometry not defined for the given current: {current_A}")
 
     # Calculate hydrogen mass flow based on stoich_anode and stack current
-    hydrogen_mass_flow_kg_s = basic_physics.compute_hydrogen_mass_flow(stoichiometry=stoich_anode, current_A=current_A,
+    hydrogen_mass_flow_kg_s_consumed = basic_physics.compute_h2_mass_flow(stoichiometry=_params_anode.lambda_consumed, current_A=current_A,
                                                                        cellcount=cellcount)
+
+    hydrogen_mass_flow_kg_s_supply = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A,_params_anode.lambda_supply, cellcount, _params_anode.hydrogen_concentration_supply)
+
+
+    hydrogen_mass_flow_kg_s_stack_inlet = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A,_params_anode.lambda_stackin, cellcount, _params_anode.hydrogen_concentration_supply)
+
+    hydrogen_mass_flow_kg_s_stack_outlet = hydrogen_mass_flow_kg_s_stack_inlet - hydrogen_mass_flow_kg_s_consumed
 
 
     # Get the index of the current level
