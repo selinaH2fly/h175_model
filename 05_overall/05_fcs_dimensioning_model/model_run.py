@@ -8,7 +8,7 @@ import time
 import cProfile
 import pstats
 import parameters
-from file_handling import create_experiment_folder, load_gpr_model
+from file_handling import create_experiment_folder
 from optimization_functions import optimize_inputs_evolutionary
 from data_export_csv import export_to_csv, export_objects_to_csv, plot_components
 from basic_physics import convert, icao_atmosphere
@@ -18,8 +18,8 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
                              compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
     
     # Load parameters
-    _params_optimization = parameters.Optimization_Parameters(stack)  
-    _params_stack        = parameters.Stack_Parameters()
+    _params_optimization = parameters.Optimization_Parameters()  
+    _params_stack        = parameters.Stack_Parameters(stack)
     _params_physics      = parameters.Physical_Parameters()
 
     # Start the clock
@@ -47,7 +47,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     print(f"  {'FCM Cell Count:':<{label_width}}{f'{specified_cell_count}':>{value_width}}")
     print(f"  {'Radiator Variant:':<{label_width}}{radiator_variant if radiator_variant is not None else 'None':>{value_width}}")
     print(f"  {'Operation Mode:':<{label_width}}{'End of Life' if end_of_life else 'Nominal':>{value_width}}")
-    print(f" Stack selected: {stack}")
+    print(f"  {'Stack selected:':<{label_width}}{f'{stack}':>{value_width}}")
     #%% Actual optimization program
 
     # Set the random seed for reproducibility

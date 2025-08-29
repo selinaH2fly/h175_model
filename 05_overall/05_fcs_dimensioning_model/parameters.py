@@ -35,7 +35,7 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 0.01                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies)); default: 0.01
-        self.maxiter = 1#int(1e3)         # maximum number of iterations; default: 1000
+        self.maxiter = int(1e3)         # maximum number of iterations; default: 1000
         self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values); default: 15
         self.recombination = 0.8        # recombination rate \in [0, 1]; default: 0.7
         self.strategy = 'best1bin'      # default:'best1bin'; default: 'best1bin'
@@ -57,8 +57,8 @@ class GPR_Parameters:
         self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")  # Full path to the GPR model file
     
 class Stack_Parameters:
-    def __init__(self, stack_model):
-        self.stack_model = stack_model
+    def __init__(self, stack_model_name):
+        self.stack_model_name = stack_model_name
         base_dir = os.path.dirname(__file__)
         
         # Define all stack configurations

@@ -1,7 +1,8 @@
+from pyexpat import features
 import numpy as np
 import torch
 import gpytorch
-
+import basic_physics as bp
 
 # Functions for GPR Models
 def predict_gpr(x, model, model_name)->dict:
@@ -51,28 +52,16 @@ def extract_model_features(x, model_name="P10_fully_informed"):
             
     elif model_name == "NMI":
         # Extract features for EKPO Cell Voltage model from x as a list, matching the order of the model's input features
-        from basic_physics import convert_DPT_to_RH  # Import only when needed
-        
         return [#current, T_cool_in, dT_cool, lambda_cat, RH_cat_in, p_cat_in, T_DP_an_in, cH2_out
                 x[0],                       # Feature 1: current_A
                 x[8],                       # Feature 2: temp_coolant_inlet_degC
                 x[9]-x[8],                  # dT_cool 3
                 x[3],                       # Feature 4: stoich_cathode_
-                convert_DPT_to_RH(x[7], x[8]), #Feature 5: cathode_rh_in_perc
+                bp.convert_DPT_to_RH(x[7], x[8]), #Feature 5: cathode_rh_in_perc
                 x[5],                       # Feature 6: pressure_cathode_in_bara
                 x[6],                       # Feature 7: dew_point_anode_degC
                 x[1]*1e-2,                  # Feature 8: h2_concentration_perc
-                
-            # x[0],                           # Feature 0: current_A
-            # x[1],                           # Feature 1: h2_concentration_perc
-            # x[3],                           # Feature 2: stoich_cathode_
-            # x[5],                           # Feature 3: pressure_cathode_in_bara
-            # x[6],                           # Feature 4: dew_point_anode_degC
-            # #convert_DPT_to_RH(x[7], x[8]),  # Feature 5: cathode_rh_in_perc
-            # x[7],                           # Feature 5: dew_point_cathode_degC
-            # x[8],                           # Feature 6: temp_coolant_inlet_degC
-            # x[9]                            # Feature 7: temp_coolant_outlet_degC
-        ]
+                ]
             
     elif model_name == "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout":
         return [x[0],                       # Feature 0: current_A
@@ -105,7 +94,7 @@ def extract_model_features(x, model_name="P10_fully_informed"):
                x[8],                       
                x[9]-x[8],
                x[3],                       # Feature 1: stoich_cathode_
-               convert_DPT_to_RH(x[7], x[8]), #Feature 5: cathode_rh_in_perc
+               bp.convert_DPT_to_RH(x[7], x[8]), #Feature 5: cathode_rh_in_perc
                x[5]                        # Feature 4: pressure_cathode_in_bara                   
                ]
         
@@ -138,7 +127,7 @@ def normalize_features(x_features, gpr_model):
 
 # Other functions:
 
-def calc_U_cell(current, T_cool_in, dT_cool, lambda_cat, RH_cat_in, p_cat_in, T_DP_an_in, cH2_out):
+def calc_U_cell(features):
     """calculates U_cell / V
     source:
     date: 2025-08-25
@@ -159,7 +148,9 @@ def calc_U_cell(current, T_cool_in, dT_cool, lambda_cat, RH_cat_in, p_cat_in, T_
     Returns:
         array: U_cell [V]
     """
-
+    # map features to needed variables:
+    current, T_cool_in, dT_cool, lambda_cat, RH_cat_in, p_cat_in, T_DP_an_in, cH2_out = features
+    
     # Convert inputs to numpy arrays and ensure they are at least 1D
     current     = np.atleast_1d(current)
     T_cool_in   = np.atleast_1d(T_cool_in)
@@ -244,9 +235,9 @@ def calc_U_cell(current, T_cool_in, dT_cool, lambda_cat, RH_cat_in, p_cat_in, T_
     ])
     U_cell = np.dot(coeff, term)
     U_cell = np.sqrt(U_cell) # backtransformation
-    return U_cell
+    return U_cell.item()
 
-def calculate_anode_pressure_drop_EKPO_NMI(current, T_cool_in, dT_cool, T_DP_an_in, cH2_out, RH_an_out=95):
+def calculate_anode_pressure_drop_EKPO_NMI(features):
     """calculates dp_an in mbar
     source: 
     date: 2025-08-25
@@ -266,6 +257,7 @@ def calculate_anode_pressure_drop_EKPO_NMI(current, T_cool_in, dT_cool, T_DP_an_
         array: dp_an [mbar]
     """
 
+    current, T_cool_in, dT_cool, T_DP_an_in, cH2_out, RH_an_out = features
     # Convert inputs to numpy arrays and ensure they are at least 1D
     current     = np.atleast_1d(current)
     T_cool_in   = np.atleast_1d(T_cool_in)
@@ -326,9 +318,10 @@ def calculate_anode_pressure_drop_EKPO_NMI(current, T_cool_in, dT_cool, T_DP_an_
     ])
     dp_an = np.dot(coeff, term)
     dp_an = np.exp(dp_an) # backtransformation
-    return dp_an / 1000  # convert mbar to bar
+    dp_an = dp_an / 1000  # convert mbar to bar
+    return dp_an.item()
 
-def calculate_cathode_pressure_drop_EKPO_NMI(current, T_cool_in, dT_cool, lambda_cat, RH_cat_in, p_cat_in):
+def calculate_cathode_pressure_drop_EKPO_NMI(features):
     """calculates cathode pressure drop over the 298 cell full size stack
     source:
     date: 2025-08-25
@@ -347,7 +340,8 @@ def calculate_cathode_pressure_drop_EKPO_NMI(current, T_cool_in, dT_cool, lambda
     Returns:
         array: returns cathode pressure drop [mbar]
     """
-
+    current, T_cool_in, dT_cool, lambda_cat, RH_cat_in, p_cat_in = features
+    
     # Convert inputs to numpy arrays and ensure they are at least 1D
     current     = np.atleast_1d(current)
     T_cool_in   = np.atleast_1d(T_cool_in)
@@ -408,5 +402,6 @@ def calculate_cathode_pressure_drop_EKPO_NMI(current, T_cool_in, dT_cool, lambda
         p_cat_in * RH_cat_in,                 #20
         p_cat_in**2                        #21 
     ])
-    dp_Ca__mbar = np.dot(coeff, term)
-    return dp_Ca__mbar
+    dp_Ca_mbar = np.dot(coeff, term)
+    dp_Ca_bar = dp_Ca_mbar / 1000  # convert mbar to bar
+    return dp_Ca_bar.item()

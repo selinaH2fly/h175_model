@@ -72,7 +72,7 @@ class Stack:
         self.load_models()
         
         # bind the methods to match the selected stack model.
-        suffix = self._model_suffix_map.get(self.stack_model_name)
+        suffix = self._model_suffix_map.get(self.stack_model_name).lower()
         if suffix is None:
             raise ValueError(f"Unknown stack model: {self.stack_model_name}")
 
@@ -244,7 +244,9 @@ class Stack:
 # === OTHER HELPERS ===
     def set_stack_parameters(self):
         """Set the active stack model and load its configuration"""
+        _params_stack = Stack_Parameters(self.stack_model_name)
         if self.stack_model_name not in _params_stack.stack_configurations:
+            
             raise ValueError(f"Unknown stack model: {self.stack_model_name}. Available: {list(_params_stack.stack_configurations.keys())}")
         
         self.stack_model_name = self.stack_model_name

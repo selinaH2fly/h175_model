@@ -66,7 +66,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     _params_recirculation_pump = parameters.Recirculation_Pump_Parameters()
     _params_coolant_pump = parameters.Coolant_Pump_Parameters()
     _params_radiator = parameters.Radiator_Parameters()
-    _params_stack = parameters.Stack_Parameters()
+    _params_stack = parameters.Stack_Parameters(stack)
     _params_bop_surrogate = parameters.BoP_Surrogate_Parameters() 
     _params_EoL = parameters.EoL_Parameters()
     _params_physics = parameters.Physical_Parameters()
@@ -97,7 +97,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency, pressure_out_Pa=ambient_pressure_Pa)
     reci_pump       =   Recirculation_Pump(mass_estimator=_params_mass, isentropic_efficiency=_params_recirculation_pump.isentropic_efficiency,
                                            electric_efficiency=_params_recirculation_pump.electric_efficiency,
-                                           n_cell=stack.cell_count, cell_area_m2=_params_stack.stack_configurations[_params_stack.stack_model]["cell_area_m2"],
+                                           n_cell=stack.cell_count, cell_area_m2=_params_stack.stack_configurations[_params_stack.stack_model_name]["cell_area_m2"],
                                            fixed_recirculation_ratio=_params_recirculation_pump.fixed_recirculation_ratio,
                                            nominal_BoP_pressure_drop_Pa=_params_recirculation_pump.nominal_BoP_pressure_drop_Pa)
     coolant_pump_ht =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
@@ -519,11 +519,11 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, stack = stack)
 
     #Extract Constraint Bounds min and max values from Stack parameters:
-    AinCout_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AinCout_min_stack_pressure_delta_bar"]
-    AinCout_max_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AinCout_max_stack_pressure_delta_bar"]
-    AoutCin_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AoutCin_min_stack_pressure_delta_bar"]
-    AoutCin_max_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AoutCin_max_stack_pressure_delta_bar"]
-    deltaT_coolant_max_degC = _params_stack.stack_configurations[ _params_stack.stack_model]["deltaT_coolant_max_degC"]
+    AinCout_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model_name]["AinCout_min_stack_pressure_delta_bar"]
+    AinCout_max_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model_name]["AinCout_max_stack_pressure_delta_bar"]
+    AoutCin_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model_name]["AoutCin_min_stack_pressure_delta_bar"]
+    AoutCin_max_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model_name]["AoutCin_max_stack_pressure_delta_bar"]
+    deltaT_coolant_max_degC = _params_stack.stack_configurations[ _params_stack.stack_model_name]["deltaT_coolant_max_degC"]
     
     # Define the nonlinear constraints via wrapper functions
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
