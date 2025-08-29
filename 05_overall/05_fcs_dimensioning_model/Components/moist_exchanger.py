@@ -1,10 +1,13 @@
 import CoolProp.HumidAirProp as HAP
+import CoolProp.CoolProp as CP
 import numpy as np
 from CoolProp.CoolProp import HAPropsSI
 from scipy.interpolate import interp1d
 from cathode_model_run import PhysicalParameters, HumidifierParameters
 import math
 import basic_physics
+from scipy.optimize import brentq, fsolve
+import scipy.optimize as opt
 
 
 class MoistExchanger:
@@ -193,6 +196,86 @@ class MoistExchanger:
 
         return partial_pressure_vapor
 
+    def enthalpy_moist_air(self,T, P, RH=None, omega=None):
+        """
+        Calculate enthalpy of moist air given T, P, and either RH or omega
+
+        Parameters:
+        -----------
+        T : float
+            Temperature [K]
+        P : float
+            Pressure [Pa]
+        RH : float, optional
+            Relative humidity [fraction, 0-1]
+        omega : float, optional
+            Humidity ratio [kg vapor/kg dry air]
+
+        Returns:
+        --------
+        h : float
+            Specific enthalpy [J/kg dry air]
+
+        Notes:
+        ------
+        Must provide exactly one of RH or omega.
+        If RH is provided, omega will be calculated.
+        """
+        # Input validation
+        if RH is None and omega is None:
+            raise ValueError("Must provide either RH or omega")
+        if RH is not None and omega is not None:
+            raise ValueError("Cannot provide both RH and omega - choose one")
+
+        # Calculate omega from RH if needed
+        if RH is not None:
+            # Calculate partial pressure of vapor using existing method
+            P_v = self.calculate_partial_pressure(T, RH)
+            # Humidity ratio
+            omega = 0.622 * P_v / (P - P_v)
+
+        # Calculate enthalpy using omega
+        # Specific heat of dry air
+        cp_air = 1005  # J/kg·K
+
+        # Enthalpy of dry air (reference at 0°C)
+        h_air = cp_air * (T - 273.15)
+
+        # Enthalpy of water vapor
+        # Simplified correlation for water vapor enthalpy
+        # h = hfg @ 0°C + cp_vapor * (T - 273.15)
+        h_fg_0 = 2501000  # Latent heat at 0°C [J/kg]
+        cp_vapor = 1860  # Specific heat of water vapor [J/kg·K]
+
+        h_vapor = h_fg_0 + cp_vapor * (T - 273.15)
+
+        # Total enthalpy per kg dry air
+        h_total = h_air + omega * h_vapor
+
+        return h_total
+
+    def enthalpy_water_vapor(self, T):
+        """
+        Calculate enthalpy of water vapor
+
+        Parameters:
+        -----------
+        T : float
+            Temperature [K]
+        P : float
+            Pressure [Pa]
+
+        Returns:
+        --------
+        h : float
+            Specific enthalpy [J/kg]
+        """
+        # NIST-style approximation (valid for 273K < T < 500K)
+        h_fg = 2501000 - 2400 * (T - 273.15)  # Linear approximation of h_fg(T)
+        cp_vapor = 1880 + 0.53 * (T - 373.15)  # T-dependent cp
+        h = h_fg + cp_vapor * (T - 273.15)
+        return h
+
     def calculate_mdot_vapor_from_total(self, m_dot_air, p, t ):
         """
         Calculate water vapor mass flow rate from total mass flow rate, temperature, total pressure, and partial pressure.
@@ -308,7 +391,7 @@ class MoistExchanger:
         # print(f"self.wet_air_temperature: {self.wet_air_temperature_in_K-273.15:.2f} ")
 
         # Target partial pressure of vapor for 99% RH_out at the wet inlet
-        P_vapor = self.calculate_partial_pressure(self.wet_air_temperature_in_K, 0.99)
+        P_vapor = self.calculate_partial_pressure(self.wet_air_temperature_in_K, self.wet_air_rh_in)
         # print(f"partial pressure of water vapor : {P_vapor/ 1e5 :.2f} ")
 
         # Calculate partial pressure of dry air
@@ -624,6 +707,177 @@ class MoistExchanger:
 
         return condensed_water_kg_s
 
+
+    def solve_wet_out_temp(self):
+
+        efficiency = self.get_efficiency() / 100
+
+        m_dot_vap_transferred = self.calculate_water_transfer_rate(efficiency)
+
+        dry_inlet_flows = self.calculate_dry_inlet_mass_flows()
+
+        m_dot_air_dry_in = dry_inlet_flows["m_dot_air_dry_in"]
+
+        m_dot_vap_dry_in= dry_inlet_flows["m_dot_vap_dry_in"]
+
+        m_dot_total_dry_in = dry_inlet_flows["total_mass_flow_dry_in"]
+
+        dry_outlet_flows = self.calculate_dry_outlet_mass_flows()
+
+        m_dot_total_dry_out = dry_outlet_flows["total_mass_flow_dry_out"]
+
+        wet_inlet_flows = self.calculate_wet_inlet_mass_flows()
+
+        m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
+
+        m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
+
+        m_dot_total_wet_in = wet_inlet_flows["total_mass_flow_wet_in"]
+
+        wet_outlet_flows = self.calculate_wet_outlet_mass_flows(efficiency)
+
+        m_dot_air_wet_out = wet_outlet_flows["m_dot_air_wet_out"]
+
+        m_dot_vap_wet_out = wet_outlet_flows["m_dot_vap_wet_out"]
+
+        m_dot_total_wet_out = wet_outlet_flows["total_mass_flow_wet_out"]
+
+        # Calculate humidity ratios
+        omega_dry_in = m_dot_vap_dry_in / m_dot_air_dry_in
+
+        omega_wet_in = m_dot_vap_wet_in / m_dot_air_wet_in
+
+        # Wet side mass balance (vapor removal)
+        omega_wet_out = omega_wet_in - (m_dot_vap_transferred / m_dot_air_wet_in)
+
+        # Dry side mass balance (vapor addition)
+        omega_dry_out = omega_dry_in + (m_dot_vap_transferred / m_dot_air_dry_in)
+
+        P_vap_wet_in = self.calculate_partial_pressure(self.wet_air_temperature_in_K, self.wet_air_rh_in)
+
+        #  Define energy balance equation to solve for T_wet_out
+        def energy_balance(T_wet_out_guess):
+
+            T_K = np.clip(T_wet_out_guess, 273.15, self.wet_air_temperature_in_K)
+
+            # Compute Pv_wet_out (assuming RH=100% if fully saturated)
+            P_vap_wet_out = self.calculate_saturation_pressure(T_K)
+
+            omega_wet_out_calc = 0.622 * P_vap_wet_out  / ( self.wet_air_pressure_out_Pa- P_vap_wet_out )
+
+            # Enthalpy terms
+            h_wet_in =  self.enthalpy_moist_air(self.wet_air_temperature_in_K,self.wet_air_pressure_in_Pa, RH=None, omega=omega_wet_in)
+            h_wet_out=  self.enthalpy_moist_air(T_K,self.wet_air_pressure_out_Pa, RH=None, omega=omega_wet_out_calc)
+
+            h_vapor_transfer = self.enthalpy_water_vapor(self.wet_air_temperature_in_K)
+
+            # Energy balance residual
+            energy_error = h_wet_in - h_wet_out - m_dot_vap_transferred*h_vapor_transfer
+
+            # Check if omega_wet_out matches calculated
+            omega_error = omega_wet_out - omega_wet_out_calc
+
+            # Combine errors (since we have two constraints: omega and energy)
+            return np.sqrt(omega_error**2 + energy_error**2)
+
+        # Solve with physical constraints
+        from scipy.optimize import least_squares
+        result = least_squares(energy_balance,
+                               x0=self.wet_air_temperature_in_K - 20,
+                               bounds=(273.15, self.wet_air_temperature_in_K),
+                               method='trf')  # Explicitly set trust-region method
+
+        return result.x[0]
+
+
+    # def calculate_wet_outlet_temp(self ):
+    #     """
+    #     Calculates the wet side outlet temperature of a humidifier.
+    #     """
+    #     # Constants
+    #     Cp_air = 1005  # J/kg.K
+    #     Cp_vapor = 1850  # J/kg.K
+    #     Lv = 2.26e6  # J/kg (latent heat of vaporization)
+    #
+    #     efficiency = self.get_efficiency() / 100
+    #
+    #     m_dot_vap_transferred = self.calculate_water_transfer_rate(efficiency)
+    #
+    #     wet_inlet_flows = self.calculate_wet_inlet_mass_flows()
+    #
+    #     m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
+    #
+    #     m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
+    #
+    #     m_dot_total_wet_in = wet_inlet_flows["total_mass_flow_wet_in"]
+    #
+    #     wet_outlet_flows = self.calculate_wet_outlet_mass_flows(efficiency)
+    #
+    #     m_dot_air_wet_out = wet_outlet_flows["m_dot_air_wet_out"]
+    #
+    #     m_dot_vap_wet_out = wet_outlet_flows["m_dot_vap_wet_out"]
+    #
+    #     m_dot_total_wet_out = wet_outlet_flows["total_mass_flow_wet_out"]
+    #
+    #             # Calculate humidity ratios
+    #     omega_wet_out = m_dot_vap_wet_out / m_dot_air_wet_out
+    #
+    #     print(f"m_dot_vap_transferred: {m_dot_vap_transferred}")
+    #     print(f"m_dot_total_wet_in: {m_dot_total_wet_in}")
+    #     print(f"m_dot_total_wet_out: {m_dot_total_wet_out}")
+    #     print(f"omega_wet_out: {omega_wet_out}")
+    #
+    #
+    #     # Calculate inlet enthalpy
+    #     h_wet_in = self.enthalpy_moist_air(self.wet_air_temperature_in_K, self.wet_air_pressure_in_Pa , RH=self.wet_air_rh_in )
+    #
+    #     # Estimate transfer vapor enthalpy (assume it transfers at wet in conditions)
+    #     # Could be refined if dry stream conditions are known
+    #
+    #     if self.dry_air_temperature_in_K is not None:
+    #         # More accurate: vapor transfers at some intermediate condition
+    #         T_transfer = ( self.wet_air_temperature_in_K+ self.dry_air_temperature_in_K) / 2  # Simple approximation
+    #         h_vap_transfer = self.enthalpy_water_vapor(T_transfer, self.wet_air_pressure_in_Pa)
+    #     else:
+    #         h_vap_transfer = self.enthalpy_water_vapor( self.wet_air_temperature_in_K, self.wet_air_pressure_in_Pa)
+    #
+    #     print(f"h_wet_in: {h_wet_in}")
+    #     print(f"h_vap_transfer: {h_vap_transfer}")
+    #
+    #     def energy_balance_residual(T_wet_out):
+    #         """Residual function for energy balance equation"""
+    #         try:
+    #             # Calculate outlet enthalpy
+    #             h_wet_out = self.enthalpy_moist_air(T_wet_out,  self.wet_air_pressure_out_Pa , omega=omega_wet_out)
+    #
+    #             # Energy balance: Ein = Eout
+    #             energy_in = m_dot_total_wet_in * h_wet_in
+    #             energy_out = (m_dot_total_wet_out * h_wet_out +
+    #                           m_dot_vap_transferred * h_vap_transfer)
+    #             print(
+    #                 f"T_wet_out: {T_wet_out:.2f}, Energy_in: {energy_in:.0f}, Energy_out: {energy_out:.0f}, Residual: {energy_in - energy_out:.0f}")
+    #
+    #             return energy_in - energy_out
+    #         except Exception as e:
+    #             print(f"Error at T={T_wet_out}: {e}")
+    #
+    #             return 1e6  # Return large value if calculation fails
+    #
+    #     # Initial guess for outlet temperature
+    #     T_guess = self.wet_air_temperature_in_K  - 10  # Assume some cooling due to evaporation
+    #
+    #     # Solve for outlet temperature
+    #     try:
+    #         T_wet_out = fsolve(energy_balance_residual, T_guess)[0]
+    #
+    #         # Sanity check
+    #         if T_wet_out < 200 or T_wet_out > 400:  # Reasonable range in K
+    #             raise ValueError("Solution outside reasonable temperature range")
+    #
+    #         return T_wet_out
+    #     except:
+    #         raise ValueError("Failed to converge to a solution")
+
     def mix_streams(self, dry_out, wet_out, bypass_out, m_dot_humid, m_dot_bypass):
         """
         Mixes all three streams at point 8:
@@ -786,7 +1040,6 @@ class MoistExchanger:
             print(f"Error in simulation: {str(e)}")
             return result
 
-
 class Humidifier(MoistExchanger):
     def __init__(self, **kwargs):
         """
@@ -795,37 +1048,25 @@ class Humidifier(MoistExchanger):
         super().__init__(**kwargs)
 
 # # #TODO check the numerical value of heat transfer again!
-# #
+#
 # #Initialize a Humidifier instance with specific parameters
 # humidifier = Humidifier(
 #     dry_air_mass_flow_kg_s= 160/1000,  # Dry air mass flow rate in kg/s
 #     o2_mass_flow_rate=23.92/1000,       # Oxygen mass flow rate in kg/s
-#     dry_air_temperature_in_K=343,   # Dry air inlet temperature in Kelvin (75°C)
-#     dry_air_pressure_in_Pa=110000,  # Dry air inlet pressure in Pa
+#     dry_air_temperature_in_K=273+97,   # Dry air inlet temperature in Kelvin (75°C)
+#     dry_air_pressure_in_Pa=270000,  # Dry air inlet pressure in Pa
 #     dry_air_rh_in=0.3,              # Dry air relative humidity at inlet
-#     dry_air_temperature_out_K=273+70,  # Dry air outlet temperature in Kelvin (78°C)
-#     dry_air_pressure_out_Pa=110000, # Dry air outlet pressure in Pa
+#     dry_air_temperature_out_K=273+105,  # Dry air outlet temperature in Kelvin (78°C)
+#     dry_air_pressure_out_Pa=280000, # Dry air outlet pressure in Pa
 #     wet_air_temperature_in_K=115+273.15,   # Wet air inlet temperature in Kelvin (82°C)
 #     wet_air_pressure_in_Pa=234000,  # Wet air inlet pressure in Pa
 #     wet_air_rh_in=0.99,             # Wet air relative humidity at inlet
-#     wet_air_temperature_out_K=350,  # Wet air outlet temperature in Kelvin (77°C)
 # )
 #
-# print(f"wet in pressure: {humidifier.wet_air_pressure_in_Pa/ 1e5:.2f} ")
-# print(f"wet in temperature: {humidifier.wet_air_temperature_in_K - 273.15:.2f} ")
 #
 #
-# humidifier.p_sat = humidifier.calculate_saturation_pressure(humidifier.wet_air_temperature_in_K)
+# # Solve
+# T_wet_out = humidifier.solve_wet_out_temp()
+# print(f"Wet-side inlet temperature: {humidifier.wet_air_temperature_in_K-273.15:.2f} °C")
 #
-# print(f"wet in saturation pressure: {humidifier.p_sat/ 1e5:.2f} ")
-#
-# P_vapor = humidifier.calculate_partial_pressure(humidifier.wet_air_temperature_in_K, 0.99)
-# print(f"partial pressure of water vapor : {P_vapor / 1e5 :.2f} ")
-#
-#
-# humidifier.inlet_flows = humidifier.calculate_dry_inlet_mass_flows()
-# humidifier.m_dot_air_dry_in = humidifier.inlet_flows['m_dot_air_dry_in']
-# wet_inlet_flows = humidifier.calculate_wet_inlet_mass_flows()
-# humidifier.m_dot_air_wet_in = wet_inlet_flows["m_dot_air_wet_in"]
-# humidifier.m_dot_vap_wet_in = wet_inlet_flows["m_dot_vap_wet_in"]
-# print(f"humidifier.m_dot_air_wet_in: {humidifier.m_dot_air_wet_in * 1000:.2f} ")
+# print(f"Wet-side outlet temperature: {T_wet_out-273.15:.2f} °C")

@@ -205,7 +205,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
             temperature_out_K=intercooler_air_liquid.primary_Temperature_out_K,
             relative_humidity=_params_humidifier.dry_air_rh_in,
             pressure_out_Pa=air_filter_pressure_out_Pa,
-            filter_type="FCF_0530N"
+            filter_type="Hengst"
         )
 
         # Calculate and update the air filter pressure drop
@@ -355,7 +355,7 @@ def simulate_cathode_architecture(flight_level, inputs, current_A, cellcount=360
         temperature_out_K=intercooler_air_liquid.primary_Temperature_out_K,
         relative_humidity=_params_humidifier.dry_air_rh_in,
         pressure_out_Pa=air_filter_pressure_out_Pa,
-        filter_type="FCF_0530N"
+        filter_type="Hengst"
     )
 
 
@@ -912,7 +912,7 @@ if __name__ == "__main__":
         df = df.drop("Current (A)")
 
     # Save results to Excel
-    output_file = "HTEkpo_5aug_.xlsx"
+    output_file = "HTEkpo_28aug_.xlsx"
     df.to_excel(output_file, index=True, header=True)
 
     # Adjust column widths using openpyxl
