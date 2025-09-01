@@ -58,8 +58,8 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     # Instantiate the shut-off valve
     shut_off_valve = PressureReducerValve(
-        mass_flow_kg_s=hydrogen_mass_flow_kg_s_supply,  # Bypass air mass flow
-        pressure_in_pa=inputs.pressures_Pa[current_idx]["PTA1"],  # Humidifier dry air inlet pressure
+        mass_flow_kg_s=hydrogen_mass_flow_kg_s_supply,
+        pressure_in_pa=inputs.pressures_Pa[current_idx]["PTA1"],
         temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
         temperature_out_K=inputs.temperatures_K[current_idx]["TTA1"]
     )
@@ -68,3 +68,12 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     shut_off_valve.pressure_drop = max(0, shut_off_valve.calculate_pressure_drop())
     shut_off_valve.pressure_out_Pa = shut_off_valve.pressure_in_pa - shut_off_valve.pressure_drop
 
+    # Instantiate the pressure regulated valve
+    pressure_regulated_valve = PressureRegulatedValve(
+        mass_flow_kg_s =shut_off_valve.mass_flow_kg_s,
+        pressure_in_pa =shut_off_valve.pressure_out_Pa,
+        temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
+    )
+
+    pressure_regulated_valve.pressure_drop = max(0, shut_off_valve.calculate_pressure_drop())
+    pressure_regulated_valve.pressure_out_Pa = pressure_regulated_valve.pressure_in_Pa - pressure_regulated_valve.pressure_drop
