@@ -234,7 +234,7 @@ def calc_U_cell(features):
         p_cat_in**2
     ])
     U_cell = np.dot(coeff, term)
-    U_cell = np.sqrt(U_cell) # backtransformation
+    U_cell = np.sqrt(np.maximum(U_cell, 0.0)) # backtransformation
     return U_cell.item()
 
 def calculate_anode_pressure_drop_EKPO_NMI(features):
@@ -405,3 +405,39 @@ def calculate_cathode_pressure_drop_EKPO_NMI(features):
     dp_Ca_mbar = np.dot(coeff, term)
     dp_Ca_bar = dp_Ca_mbar / 1000  # convert mbar to bar
     return dp_Ca_bar.item()
+
+def calculate_coolant_pressure_drop_EKPO_NMI(coolant_flow_L_min):
+    """calculates dp_cool of 298 cell full size stack
+    source: 
+    date: 2025-08-25
+    R-Square = 0.967
+
+    Args:
+        V_dot_cool (float or array): Cooling flow rate per cell [l/min]
+
+    Returns:
+        array: Calculated pressure drop [mbar]
+    """
+
+    
+    # Convert inputs to numpy arrays and ensure they are at least 1D
+    V_dot_cool  = np.atleast_1d(coolant_flow_L_min)
+    # T_cool_in   = np.atleast_1d(T_cool_in)
+    
+    #TODO input var check
+    Constant = np.ones_like(V_dot_cool)
+    ### calculate ###
+
+    coeff = np.array([
+        3.889852818,
+        35.63015393,
+        3.190138173
+    ])
+    term = np.vstack([
+        Constant,      #1
+        V_dot_cool,
+        V_dot_cool**2
+    ])
+    dp_cool = np.dot(coeff, term)
+    dp_cool = dp_cool**2 # backtransformation
+    return dp_cool.item()

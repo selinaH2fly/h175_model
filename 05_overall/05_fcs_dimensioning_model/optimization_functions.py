@@ -175,13 +175,14 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         stack.temp_coolant_out_K = convert(stack.temp_coolant_outlet_degC, "degC", "K")
         
         # Compute the coolant flow rate
-        stack.coolant_flow_m3_s = stack.calculate_coolant_flow(ambient_pressure_Pa)
+        stack.coolant_flow_per_cell_m3_s, stack.coolant_flow_per_stack_m3_s  = stack.calculate_coolant_flow(ambient_pressure_Pa)
         
         # Compute the cooling pressure drop across the stack
-        stack_coolant_pressure_drop_Pa = stack.calculate_pressure_drop_cooling() # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
+        stack.coolant_pressure_drop_Pa = stack.calculate_coolant_pressure_drop()["mean"]
+        
             
         # Compute heat produced by the stack:
-        stack.heat_flux_W = stack.calculate_heat_flux()
+        #stack.heat_flux_W = stack.calculate_heat_flux()
         
         # Compute the anode pressure drop 
         
@@ -223,7 +224,6 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         else:
             compressor.compressor_map_name  = _params_compressor.compressor_map
    
-
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=stack.cell_count)
 
@@ -236,8 +236,6 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
                                                     flow_rate_kg_s=cathode_airflow_kg_s,
                                                     reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s,
                                                     reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
-        
-            
         
         compressor.pressure_out_Pa = convert(stack.pressure_cathode_in_bara, "bara", "Pa") + bop_pressure_drop_cathode_in_Pa
         compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor
@@ -340,13 +338,14 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         # %% Coolant Pump
 
         # Compute the pressure drop across the radiator        
-        radiator.coolant_flow_m3_s = stack.coolant_flow_m3_s * fuel_cell_module_count # TODO: This ignores the TCV split between radiator and stack. Improve.
+        radiator.coolant_flow_m3_s = stack.coolant_flow_per_stack_m3_s * fuel_cell_module_count # TODO: This ignores the TCV split between radiator and stack. Improve.
+        
         radiator_pressure_drop_Pa = radiator.calculate_coolant_pressure_drop()
         radiator.radiator_pressure_drop_Pa = radiator_pressure_drop_Pa
 
         # Compute the coolant pump power for the HT circuit
-        coolant_pump_ht.coolant_flow_m3_s = stack.coolant_flow_m3_s
-        coolant_pump_ht.head_Pa = stack_coolant_pressure_drop_Pa + radiator_pressure_drop_Pa / fuel_cell_module_count # coolant_pump.head_Pa = stack_pressure_drop + radiator_pressure_drop (including 0.1 bar additional HT pressure drop)
+        coolant_pump_ht.coolant_flow_m3_s = stack.coolant_flow_per_stack_m3_s
+        coolant_pump_ht.head_Pa = stack.coolant_pressure_drop_Pa + radiator_pressure_drop_Pa / fuel_cell_module_count # coolant_pump.head_Pa = stack_pressure_drop + radiator_pressure_drop (including 0.1 bar additional HT pressure drop)
         coolant_pump_ht.component_name = "Coolant_Pump_HT"
         # Compute the (virtual) coolant pump power for the LT circuit (assuming a constant flow rate)
         coolant_pump_lt.coolant_flow_m3_s = _params_coolant_pump.nominal_coolant_flow_lt_m3_s
@@ -354,13 +353,18 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         coolant_pump_lt.component_name = "Coolant_Pump_LT"
 
         # Compute the actual coolant pump power
-       # coolant_pump_power_W = coolant_pump_ht.calculate_power() + coolant_pump_lt.calculate_power()
+        # coolant_pump_power_W = coolant_pump_ht.calculate_power() + coolant_pump_lt.calculate_power()
         coolant_pump_lt_power_W = coolant_pump_lt.calculate_power()
         coolant_pump_ht_power_W = coolant_pump_ht.calculate_power()
         coolant_pump_power_W = coolant_pump_lt_power_W + coolant_pump_ht_power_W
         #coolant_pump_lt.coolant_pump_power_W = coolant_pump_power_W 
         coolant_pump_lt.coolant_pump_power_W = coolant_pump_lt_power_W
         coolant_pump_ht.coolant_pump_power_W = coolant_pump_ht_power_W
+
+        # Compute the overall thermal pressure drop
+        thermal_pressure_drop_Pa = stack.coolant_pressure_drop_Pa + radiator.radiator_pressure_drop_Pa #TODO: (+) Intercooler dp, Component cooling dp.
+        thermal_pressure_drop_bar = convert(thermal_pressure_drop_Pa, "Pa", "bar")
+
         # %% Intercooler
         # Set T, p and m_dots here
         intercooler.primary_T_in_K = recuperator.primary_T_out_K
@@ -381,7 +385,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         evaporator.heat_flux_W = evaporator_heat_flux_W
 
         # %% Radiator
-        radiator.thermal_power_W = (stack.heat_flux_W + intercooler_heat_flux_W + evaporator_heat_flux_W) * fuel_cell_module_count # Note that evaporator_heat_flux_W is negative, already: rad = stack + ic - |evap|
+        radiator.thermal_power_W = (stack.heat_flux_per_stack_W + intercooler_heat_flux_W + evaporator_heat_flux_W) * fuel_cell_module_count # Note that evaporator_heat_flux_W is negative, already: rad = stack + ic - |evap|
         radiator_heat_flux_W = radiator.thermal_power_W
         radiator.coolant_temperature_in_K = stack.temp_coolant_out_K
         radiator_mass_dict = radiator.calculate_mass(ambient_temperature_K=ambient_temperature_K)
@@ -418,9 +422,6 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         module_mass_kg = fixed_mass + cellcount_dependent_mass #+ sum([compressor_mass_kg, rezi_pump_mass_kg, coolant_pump_mass_kg])
         system_mass_kg = module_mass_kg * fuel_cell_module_count + ((H2_dependend_mass + radiator_mass_dict["core_wet_mass_kg"]) if _params_assumptions.include_tank_and_radiator_mass else 0) #+ power_dependent_mass 
         
-        thermal_pressure_drop_Pa = stack_coolant_pressure_drop_Pa #+ radiator_pressure_drop_Pa
-        thermal_pressure_drop_bar = convert(thermal_pressure_drop_Pa, "Pa", "bar")
-
         # %% Return
         if final_bool:
             ResultModels.update(optimized_input=x,
@@ -446,7 +447,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
                                 reci_pump_power_W=reci_pump_power_W,
                                 coolant_pump_power_W=coolant_pump_power_W,
                                 # heat fluxes
-                                stack_heat_flux_W=stack.heat_flux_W,
+                                stack_heat_flux_W=stack.heat_flux_per_stack_W,
                                 intercooler_heat_flux_W=intercooler_heat_flux_W,
                                 recuperator_heat_flux_W = recuperator.heat_flux_W,
                                 evaporator_heat_flux_W=evaporator_heat_flux_W,
@@ -560,10 +561,10 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         last_time = current_time  # Update last_time for the next iteration
         
         print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.4f}")
-        #print("Current optimization variables (x):")
-        #for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
-        #    print(f"  x[{i}] {name}: {value:.4f}")
-        #print("-" * 60)
+        print("Current optimization variables (x):")
+        for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
+           print(f"  x[{i}] {name}: {value:.4f}")
+        print("-" * 60)
         
         current_iteration += 1
     

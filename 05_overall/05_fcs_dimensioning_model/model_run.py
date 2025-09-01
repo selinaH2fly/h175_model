@@ -186,18 +186,15 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-s", "--stack", type=str, default="NMI", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization")
+    parser.add_argument("-s", "--stack", type=str, default="NMI", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization, coresponds to the dict key names in parameters.py/Stack_Parameters")
     parser.add_argument("-p", "--power", type=float, default=120, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=0, help="0 if physical stack cell count shall be used, else int: FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
-    #parser.add_argument("-t", "--turbine", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
-    #parser.add_argument("-r", "--recup", type=str, choices=["True", "False"], default="True", help="Specifies whether recuperation via air-air IC shall be taken into account (default: True).") # TODO: Discard option as it is always True in the current model
     parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="None", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="Iris", help="Specifies the compressor map to be used (default: None).")
     parser.add_argument("--eol", type=str, choices=["True", "False"], default="False", help="Specifies whether cell voltage is derated by a factor of 0.85 to account for end of life (default: False).")
-    #parser.add_argument("--constraint", type=str, choices=["True","False"], default="True", help="Activates the DoE envelope constraint condition for the optimizer. (default: True)")
     parser.add_argument("-w", "--weighting", type=float, default=0.0, help="Weighting factor for multiobjective-optimization; 0 -> optimization for efficiency (default), 1 -> optimization for (power-specific) mass.")
     args = parser.parse_args()
 

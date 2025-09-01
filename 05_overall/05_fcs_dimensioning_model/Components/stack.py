@@ -4,9 +4,6 @@ from data_driven_models import calc_U_cell, extract_model_features, predict_gpr
 from parameters import Physical_Parameters, Stack_Parameters
 from file_handling import load_model_wrapper
 
-
-
-
 class Stack:
     """
     A class to model a fuel cell stack
@@ -32,10 +29,12 @@ class Stack:
         self.current_A                          = current_A
         self.cell_voltage_V                     = cell_voltage_V
         self.cell_voltage_V_std                 = None
-        self.coolant_flow_m3_s                  = coolant_flow_m3_s
+        self.coolant_flow_per_stack_m3_s        = coolant_flow_m3_s
+        self.coolant_flow_per_cell_m3_s         = coolant_flow_m3_s / cell_count if cell_count > 0 else 0
         self.cooling_pressure_drop_coefficients = None
         self.coolant_pressure_drop_Pa           = None
-        self.heat_flux_W                        = None
+        self.heat_flux_per_cell_W               = None
+        self.heat_flux_per_stack_W              = None    
         self.power_W                            = None
         self.hydrogen_supply_rate_g_s           = None
         self.hydrogen_consumption_rate_g_s      = None
@@ -80,23 +79,10 @@ class Stack:
         self._CELL_VOLT_FN    = getattr(self, f"_cell_voltage_{suffix}")
         self._ANODE_DP_FN     = getattr(self, f"_anode_dp_{suffix}")
         self._CATHODE_DP_FN   = getattr(self, f"_cathode_dp_{suffix}")
-        
+        self._COOLANT_DP_FN   = getattr(self, f"_coolant_dp_{suffix}")
+
         if not cell_count == 0:
             self.cell_count = cell_count
-            
-    def calculate_pressure_drop_cooling(self)->float:
-        """
-        Calculate the pressure drop across the cooling channels for a given coolant flow.
-        The "model" is a simple quadratic relationship between pressure drop and coolant flow.
-        """
-
-        coolant_flow_l_min = self.coolant_flow_m3_s * 1000 * 60
-
-        pressure_drop_Pa = (self.cooling_pressure_drop_coefficients[0]*coolant_flow_l_min**2 + 
-                            self.cooling_pressure_drop_coefficients[1]*coolant_flow_l_min + 
-                            self.cooling_pressure_drop_coefficients[2])*100
-        self.coolant_pressure_drop_Pa = pressure_drop_Pa
-        return abs(pressure_drop_Pa)
 
     def calculate_stack_mass(self) -> float:
         """
@@ -134,18 +120,18 @@ class Stack:
         params_physics = Physical_Parameters()
         
         # Calculate the heat generated in the stack TODO: account for stack radiation
-        heat_flux_W = self.current_A * self.cell_count * (params_physics.hydrogen_lhv_voltage_equivalent_V - self.cell_voltage_V)
-        self.heat_flux_W = heat_flux_W
-        return heat_flux_W 
+        self.heat_flux_per_cell_W = self.current_A * (params_physics.hydrogen_lhv_voltage_equivalent_V - self.cell_voltage_V)
+        self.heat_flux_per_stack_W = self.heat_flux_per_cell_W * self.cell_count
+        
+        return self.heat_flux_per_cell_W, self.heat_flux_per_stack_W 
         
     def calculate_coolant_flow(self, pressure_ambient_Pa):
         """
-        Compute the coolant flow rate in kg/s.
-        
+        Compute the coolant flow rate in kg/s and m3/s for the stack and cells.
         
         """
-
-        heat_generated_W = self.calculate_heat_flux()
+        if self.heat_flux_per_cell_W or self.heat_flux_per_stack_W is None:
+            heat_flux_per_cell_W, _ = self.calculate_heat_flux()
 
         # Calculate the heat capacity of the coolant
         #TODO: maybe move this to a component coolant in the future and use it in all cooled components...?
@@ -153,13 +139,16 @@ class Stack:
         # The temperatur is clipped to a minimum of 173.15 K (0 °C) and maximum of 373.15 (100 °C) to avoid issues with CoolProp at very low temperatures
         coolant_cp_J_kgK = CP.PropsSI('C', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
 
-        # Calculate the coolant flow rate
-        coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
-        coolant_flow_m3_s = coolant_flow_kg_s / CP.PropsSI('D', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
+        # Calculate the coolant flow rate, per cell
+        self.coolant_flow_per_cell_kg_s = self.heat_flux_per_cell_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
+        self.coolant_flow_per_cell_m3_s = self.coolant_flow_per_cell_kg_s / CP.PropsSI('D', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
 
+        # Calculate the coolant flow rate, per cell
+        self.coolant_flow_per_stack_kg_s = self.cell_count * self.coolant_flow_per_cell_kg_s
+        self.coolant_flow_per_stack_m3_s = self.cell_count * self.coolant_flow_per_cell_m3_s
 
-        return coolant_flow_m3_s
-   
+        return self.coolant_flow_per_cell_m3_s, self.coolant_flow_per_stack_m3_s
+
     def calculate_power(self)->float:
         stack_power_W = self.current_A * self.cell_voltage_V * self.cell_count
         self.power_W = stack_power_W
@@ -229,7 +218,12 @@ class Stack:
         return self._CATHODE_DP_FN(x)
 
     def _cathode_dp_p10_fully_informed(self, x) -> dict:
-        """Use pre-loaded cathode pressure drop model for p10_fully_informed."""
+        """
+        Use cathode pressure drop model for p10_fully_informed.
+        GPR Model, trained on Dataset X of P10 Stack.
+        Confluence Model Documentation: [TODO]
+        """
+        
         if self.cathode_pressure_drop_model is None:
             raise RuntimeError(f"Cathode pressure drop model not loaded for {self.stack_model_name}")
         prediction = predict_gpr(x, self.cathode_pressure_drop_model, self.cathode_pressure_drop_model_name)
@@ -240,7 +234,33 @@ class Stack:
         prediction = data_driven_models.calculate_cathode_pressure_drop_EKPO_NMI(features)
         prediction = {"mean": prediction, "std": 0}
         return prediction
+   
+   # ==== Pressure drop COOLANT ====
+   
+    def calculate_coolant_pressure_drop(self):
+        return self._COOLANT_DP_FN()
+
+    def _coolant_dp_p10_fully_informed(self)->dict:
+        """
+        Use pressure drop across the cooling channels for a given coolant flow.
+        The "model" is a simple quadratic relationship between pressure drop and coolant flow fitted by 3 factors.
+        Factors are found in parameters.py Stack_Parameters: p10_fully_informed
+        """
+
+        coolant_flow_l_min = self.coolant_flow_m3_s * 1000 * 60
+        self.coolant_pressure_drop_Pa =    (self.cooling_pressure_drop_coefficients[0]*coolant_flow_l_min**2 + 
+                                            self.cooling_pressure_drop_coefficients[1]*coolant_flow_l_min + 
+                                            self.cooling_pressure_drop_coefficients[2])*100
+        
+        prediction = {"mean": self.coolant_pressure_drop_Pa, "std": 0}
+        return prediction
     
+    def _coolant_dp_nmi(self)->dict:
+        coolant_flow_l_min = self.coolant_flow_per_cell_m3_s * 1000 * 60
+        self.coolant_pressure_drop_Pa = data_driven_models.calculate_coolant_pressure_drop_EKPO_NMI(coolant_flow_l_min)
+        prediction = {"mean": self.coolant_pressure_drop_Pa, "std": 0}
+        return prediction
+
 # === OTHER HELPERS ===
     def set_stack_parameters(self):
         """Set the active stack model and load its configuration"""
