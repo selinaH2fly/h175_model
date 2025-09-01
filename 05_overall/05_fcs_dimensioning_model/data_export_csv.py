@@ -1,6 +1,7 @@
 import csv
 import os
 
+from Components.heat_exchanger import Evaporator
 from basic_physics import convert
 
 def export_to_csv(results, feature_names, power_constraint_kW, specified_module_count, specified_cell_count, 
@@ -256,23 +257,28 @@ def plot_components():
     import matplotlib.image as mpimg
     
     # Define function to add a text box
+    fontsize = 10
     def add_text_box_T_p(ax, x, y, Temp, prs):
-        ax.text(x, y, f"$T = {Temp}$°C", fontsize=12, ha='left', va='center_baseline', color='red',
-                bbox=dict(facecolor='None', edgecolor='None'))
-        ax.text(x, y - 0.06, f"$p = {prs}$ bar", fontsize=12, ha='left', va='center_baseline', color='blue',
-                bbox=dict(facecolor='None', edgecolor='None'))
-    
+        ax.text(x, y, f"$T = {Temp}$°C\n$p = {prs}$ bar", fontsize=fontsize, ha='left', va='top', color='k',
+        bbox=dict(facecolor='white', edgecolor='black', boxstyle='round,pad=0.3'))
+        
+    def add_text_box_mdot(ax, x, y, mdot):
+        ax.text(x, y, f"$\\dot{{m}} = {mdot}$ L/min", fontsize=fontsize, ha='left', va='center_baseline', color='k',
+                bbox=dict(facecolor='None', edgecolor='black', boxstyle='round,pad=0.3'))
+
     def add_text_box_P(ax, x, y, P):
-        ax.text(x, y, f"$P = {P}$ kW", fontsize=12, ha='left', va='center_baseline', color='green',
-                bbox=dict(facecolor='None', edgecolor='None'))
+        ax.text(x, y, f"$P = {P}$ kW", fontsize=fontsize, ha='left', va='center_baseline', color='k',
+                bbox=dict(facecolor='None', edgecolor='black', boxstyle='round,pad=0.3'))
         
     def add_text_box_Q(ax, x, y, Q):
-        ax.text(x, y, f"$\\dot{{Q}} = {Q}$ kW", fontsize=12, ha='left', va='center_baseline', color='black',
-                bbox=dict(facecolor='None', edgecolor='None'))
+        ax.text(x, y, f"$\\dot{{Q}} = {Q}$ kW", fontsize=fontsize, ha='left', va='center_baseline', color='k',
+                bbox=dict(facecolor='None', edgecolor='black', boxstyle='round,pad=0.3'))
         
     def load_and_filter_csvs():
         directory = "components_csv"
-        filenames = ["Stack.csv", "Compressor.csv", "Turbine.csv", "Intercooler.csv", "Recuperator.csv"]
+        filenames = ["Stack.csv", "Compressor.csv", "Turbine.csv", 
+                     "Intercooler.csv", "Recuperator.csv", "Recirculation_Pump.csv", "Evaporator.csv",
+                     "Radiator.csv", "Coolant_Pump.csv"]
         data = {}
         
         for filename in filenames:
@@ -304,7 +310,7 @@ def plot_components():
                 "temperature_in_K", "temperature_out_K", "turbine_shaft_power_W"
             ],
             "Stack.csv": [
-                "cell_voltage_V","current_A","heat_flux_W","power_W",
+                "cell_voltage_V","current_A","heat_flux_per_stack_W","power_W",
                 "pressure_anode_in_bara", "pressure_anode_out_bara", 
                 "pressure_cathode_in_bara", "pressure_cathode_out_bara",
                 "stoich_anode","stoich_cathode",
@@ -322,7 +328,18 @@ def plot_components():
                 "effectiveness","heat_flux_W",
                 "primary_T_in_K","primary_T_out_K","primary_mdot_in_kg_s",
                 "primary_p_in_Pa","primary_p_out_Pa",
-                ]
+                ],
+            "Recirculation_Pump.csv": [
+                "temperature_in_K", "pressure_in_Pa", "mass_flow_rate_kg_s", "power_W"
+                ],
+            "Evaporator.csv": [
+                "coolant_p_in_Pa", "coolant_p_out_Pa", "primary_p_in_Pa", "primary_p_out_Pa",
+                "heat_flux_W", 
+                "coolant_T_in_K", "coolant_T_out_K", "primary_T_in_K", "primary_T_out_K"
+                ],
+            "Radiator.csv": ["thermal_power_W", "coolant_temperature_in_K", "nominal_coolant_flow_m3_s" 
+            ],
+            "Coolant_Pump.csv": ["coolant_flow_m3_s", "coolant_pump_power_W"]
         }
         
         extracted_data = {}
@@ -338,85 +355,147 @@ def plot_components():
     data = load_and_filter_csvs()
     extracted_data = extract_specific_data(data)
     
+    import CoolProp.CoolProp as CP
+    # 50/50 Glysantine-water mixture (mass fraction)
+    # Glysantine is typically represented as 'MEG' (monoethylene glycol) in CoolProp
+    # For a 50/50 mass mixture: mass fraction of MEG = 0.5
+    def cool_density(coolant_temperature_in_K):
+        coolant_density_kg_m3 = CP.PropsSI('D', 'T', coolant_temperature_in_K, 'P', 101325, 'INCOMP::MEG-50%')
+        return coolant_density_kg_m3
+
     # Create figure and axis
-    fig, ax = plt.subplots(figsize=(14, 5))
+    fig, ax = plt.subplots(figsize=(20, 8))
     ax.set_xticks([])
     ax.set_yticks([])
     ax.set_frame_on(False)  # Hide frame
     
     # Load background image
-    img = mpimg.imread(r"..\Components\TOS_Components_with_recup.jpg")
+    #img = mpimg.imread(r"..\Components\TOS_Components_with_recup.jpg")
+    img = mpimg.imread(r"..\Components\PNID_new.jpg")
     ax.imshow(img, extent=[0, 2.3, 0, 1])  # Adjust extent as needed
     
     # Call function with coordinates
-    y = 0.88
-    y2 = 0.25
+    y = 0.58
+    y2 = 0.11
         
     # Compressor T,p IN
     temperature_degC = convert(extracted_data['Compressor.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.83, y, 
+    add_text_box_T_p(ax, 2.09, y, 
                      f"{temperature_degC:.0f}",
                      f"{extracted_data['Compressor.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
     
     # Compressor P
-    add_text_box_P(ax, 1.83, 0.65, 
+    add_text_box_P(ax, 1.93, y, 
                    f"{extracted_data['Compressor.csv']['compressor_shaft_power_W'].iloc[0] / 1000:.0f}")
     
     # Compressor T,p OUT
     temperature_degC = convert(extracted_data['Compressor.csv']['temperature_out_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.28, y,
+    add_text_box_T_p(ax, 1.75, y,
                      f"{temperature_degC:.0f}", 
                      f"{extracted_data['Compressor.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
     
     # Recuperator T,p OUT
-    
     temperature_degC = convert(extracted_data['Recuperator.csv']['primary_T_out_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 0.76, y,
+    add_text_box_T_p(ax, 1.415, y-0.15,
                     f"{temperature_degC:.0f}", 
                     f"{extracted_data['Recuperator.csv']['primary_p_out_Pa'].iloc[0] / 100000:.2f}")
+    add_text_box_Q(ax, 1.60, 0.27, 
+                f"{extracted_data['Recuperator.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
     
     # Intercooler Qdot
-    add_text_box_Q(ax, 0.48, 0.95,
+    add_text_box_Q(ax, 1.285, y-0.13,
                     f"{extracted_data['Intercooler.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
 
     # Stack T,p IN
     temperature_degC = convert(extracted_data['Stack.csv']['temp_coolant_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 0.21, y,
+    add_text_box_T_p(ax, 1.115, y-0.15,
                      f"{temperature_degC:.0f}", 
                      f"{extracted_data['Stack.csv']['pressure_cathode_in_bara'].iloc[0]:.2f}")  # Assuming already in bar
     
     # Stack Qdot
-    add_text_box_Q(ax, 0.21, 0.45, 
-                   f"{extracted_data['Stack.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
+    add_text_box_Q(ax, 0.9, y+0.025, 
+                   f"{extracted_data['Stack.csv']['heat_flux_per_stack_W'].iloc[0] / 1000:.0f}")
     
     # Stack Power
-    add_text_box_P(ax, 0.21, 0.55, 
+    add_text_box_P(ax, 0.88, 0.01, 
                    f"{extracted_data['Stack.csv']['power_W'].iloc[0] / 1000:.0f}")
     
     # Stack Out
     temperature_degC = convert(extracted_data['Recuperator.csv']['coolant_T_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 0.5, y2,
+    add_text_box_T_p(ax, 1.115, y-0.33,
                         f"{temperature_degC:.0f}", 
                         f"{extracted_data['Recuperator.csv']['coolant_p_in_Pa'].iloc[0] / 100000:.2f}")
-    add_text_box_Q(ax, 1.28, 0.45, 
-                    f"{extracted_data['Recuperator.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
     
     # Turbine IN
     temperature_degC = convert(extracted_data['Turbine.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.28, y2,
+    add_text_box_T_p(ax, 1.76, y2,
                      f"{temperature_degC:.0f}", 
                      f"{extracted_data['Turbine.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
     
     # Turbine OUT
     temperature_degC = convert(extracted_data['Turbine.csv']['temperature_out_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.83, y2,
+    add_text_box_T_p(ax, 2.09, y2,
                      f"{temperature_degC:.0f}", 
                      f"{extracted_data['Turbine.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
     
     # Turbine Power
-    add_text_box_P(ax, 1.83, 0.36, 
+    add_text_box_P(ax, 1.95, 0.035, 
                    f"{extracted_data['Turbine.csv']['turbine_shaft_power_W'].iloc[0] / 1000:.0f}")
 
+    # Stack Out (Anode)
+    temperature_degC = convert(extracted_data['Recirculation_Pump.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 0.615, y-0.33,
+                        f"{temperature_degC:.0f}", 
+                        f"{extracted_data['Recirculation_Pump.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
+
+    # Recirculation Pump (Anode)
+    add_text_box_P(ax, 0.5, 0.01,
+                   f"{extracted_data['Recirculation_Pump.csv']['power_W'].iloc[0] / 1000:.0f}")
+
+    # Stack In (Anode)
+    temperature_degC = convert(extracted_data['Stack.csv']['temp_coolant_in_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 0.615, y-0.15,
+                        f"{temperature_degC:.0f}", 
+                        f"{extracted_data['Stack.csv']['pressure_anode_in_bara'].iloc[0] / 100000:.2f}")
+    
+    # Evaporator In
+    temperature_degC = convert(extracted_data['Evaporator.csv']['primary_T_in_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 0.04, y-0.23,
+                        f"{temperature_degC:.0f}", 
+                        f"{extracted_data['Evaporator.csv']['primary_p_in_Pa'].iloc[0] / 100000:.2f}")
+    
+    # Evaporator Out (Anode)
+    temperature_degC = convert(extracted_data['Evaporator.csv']['primary_T_out_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 0.3, y-0.15,
+                        f"{temperature_degC:.0f}", 
+                        f"{extracted_data['Evaporator.csv']['primary_p_out_Pa'].iloc[0] / 100000:.2f}")
+
+    # Evaporator Out (Thermal)
+    temperature_degC = convert(extracted_data['Evaporator.csv']['coolant_T_out_K'].iloc[0], input_unit="K", target_unit="degC")
+    add_text_box_T_p(ax, 0.04, y+0.02,
+                        f"{temperature_degC:.0f}", 
+                        f"nan")
+
+    add_text_box_Q(ax, 0.15, y-0.13,
+                f"{extracted_data['Evaporator.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
+
+    # Radiator (Thermal)
+    add_text_box_Q(ax, 0.9, y+0.223, 
+                f"{extracted_data['Radiator.csv']['thermal_power_W'].iloc[0] / 1000:.0f}")
+
+    add_text_box_mdot(ax, 0.615, 0.84,
+                      f"{(extracted_data['Radiator.csv']['nominal_coolant_flow_m3_s'].iloc[0] / cool_density(extracted_data['Radiator.csv']['coolant_temperature_in_K'].iloc[0])) * 1000 * 60:.0f}")
+
+    # Coolant Pump (Thermal)
+    add_text_box_P(ax, 0.46, 0.73,
+                   f"{extracted_data['Coolant_Pump.csv']['coolant_pump_power_W'].iloc[0] / 1000:.0f}")
+
+    add_text_box_mdot(ax, 0.615, 0.84,
+                      f"{(extracted_data['Coolant_Pump.csv']['coolant_flow_m3_s'].iloc[0] / cool_density(extracted_data['Radiator.csv']['coolant_temperature_in_K'].iloc[0])) * 1000 * 60:.0f}")
+            
+
+    
+    plt.show()
     plt.savefig('TOS_PnID_Overview_Recup.png', bbox_inches='tight')
 
 
