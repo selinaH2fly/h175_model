@@ -386,6 +386,11 @@ class AnodeParameters:
         # Humidity parameters
         self.RH_an = 0.5  # Anode relative humidity (-)
 
+class ShutOffValveParameters:
+    def __init__(self):
+        self.kv_sov  = 0.9
+
+
 ##TODO It should be omitted
 class Mass_Parameters:
     def __init__(self):

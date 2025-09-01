@@ -37,6 +37,8 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     _params_recirculation_pump = anode_model_run.RecirculationPumpParameters()
     _mass_estimator = anode_model_run.Mass_Parameters()
     _params_anode = anode_model_run.AnodeParameters()
+    _params_shut_off_valve = anode_model_run.ShutOffValveParameters()
+
 
 
 
@@ -61,11 +63,12 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
         mass_flow_kg_s=hydrogen_mass_flow_kg_s_supply,
         pressure_in_pa=inputs.pressures_Pa[current_idx]["PTA1"],
         temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
-        temperature_out_K=inputs.temperatures_K[current_idx]["TTA1"]
+        temperature_out_K=inputs.temperatures_K[current_idx]["TTA1"],
+        kv_sov = _params_shut_off_valve.kv_sov
     )
 
     shut_off_valve.volumetric_flow_m3_h = (shut_off_valve.mass_flow_kg_s / _params_physics.density_hydrogen) * 3600
-    shut_off_valve.pressure_drop = max(0, shut_off_valve.calculate_pressure_drop())
+    shut_off_valve.pressure_drop = max(0, shut_off_valve.calculate_pressure_drop(shut_off_valve.volumetric_flow_m3_h))
     shut_off_valve.pressure_out_Pa = shut_off_valve.pressure_in_pa - shut_off_valve.pressure_drop
 
     # Instantiate the pressure regulated valve
