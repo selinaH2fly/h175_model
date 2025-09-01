@@ -348,27 +348,24 @@ class Input:
 
 class PhysicalParameters:
     def __init__(self):
-        # Retrieve standard pressure using CoolProp (Pa)
-        self.P_std = CP.PropsSI("P", "T", 273.15, "Q", 0, "Water")  # Standard pressure in Pa
+        # Standard normal conditions (1.013 bar, 0°C)
+        self.P_std = 101325  # Standard pressure in Pa (1.01325 bar)
+        self.T_std = 273.15  # Standard temperature in K (0°C)
 
-        # Standard temperature in Kelvin (273.15 K)
-        self.T_std = 273.15
+        # Hard-coded standard densities [kg/m³]
+        self.density_hydrogen = 0.0899  # density hydrogen at normal conditions
+        self.density_nitrogen = 1.2506  # density nitrogen at normal conditions
+        self.density_oxygen = 1.429  # density oxygen at normal conditions
+        self.density_air = 1.2  # density air at normal conditions
 
-        # Retrieve molar mass of air (kg/mol) from CoolProp
-        self.M_air = CP.PropsSI("M", "Air")  # Molar mass of air in kg/mol
+        # Molar masses [kg/mol]
+        self.M_air = 0.02897  # Molar mass of air
+        self.M_H2O = 0.018015  # Molar mass of H2O
 
-        # Retrieve molar mass of air (kg/mol) from CoolProp
-        self.M_H2O = CP.PropsSI("M", "Water")    # Molar mass of H2O in kg/mol
-
-        # Universal gas constant R (J/(mol·K)) from CoolProp
-        self.R = CP.PropsSI("gas_constant","T",300,"P", 101325,"Air");
-
-        # Retrieve the specific gas constant for dry air (J/(kg·K))
-        self.R_air = CP.PropsSI('GAS_CONSTANT', 'Air') / self.M_air  # Specific gas constant of air
-
-        # Retrieve the specific gas constant for water vapor (J/(kg·K))
-        self.R_water_vapor = CP.PropsSI('GAS_CONSTANT', 'Water') / CP.PropsSI('M',
-                                                                      'Water')  # Specific gas constant of water vapor
+        # Gas constants
+        self.R = 8.314462618  # Universal gas constant [J/(mol·K)]
+        self.R_air = 287.05  # Specific gas constant of air [J/(kg·K)]
+        self.R_water_vapor = 461.52  # Specific gas constant of water vapor [J/(kg·K)]
 
         # Constants for water evaporation
         self.h_fg = 2.257e6  # Latent heat of vaporization of water (J/kg)
@@ -380,7 +377,7 @@ class AnodeParameters:
         # Anode stoichiometry parameters
         self.lambda_consumed = 1.0  # Anode stoichiometric ratio (-)
         self.lambda_supply= 1.05  # Anode stoichiometric ratio (-)
-        self.lambda_stackin = 1.5  # Anode stoichiometric ratio (-)
+        self.lambda_stack_in = 1.5  # Anode stoichiometric ratio (-)
 
         # Hydrogen concentration parameters
         self.hydrogen_concentration_supply = 1  # Hydrogen mole fraction in anode feed (-)
@@ -437,3 +434,4 @@ class Mass_Parameters:
 #     print("Humidity (% RH_out):", inputs.humidity_rh[idx])
 #     print("compressor efficiency:", inputs.compressor_efficiency[idx])
 #     print("turbine efficiency:", inputs.turbine_efficiency[idx])
+
