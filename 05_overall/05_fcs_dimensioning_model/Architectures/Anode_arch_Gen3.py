@@ -16,6 +16,7 @@ import pandas as pd
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 from Components.recirculation_pump import RecirculationPump
+from Components.valve import PressureReducerValve, PressureRegulatedValve
 
 import CoolProp.HumidAirProp as HAP  # Ensure this library is installed or replace with an alternative
 
@@ -40,16 +41,30 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
 
     # Calculate hydrogen mass flow based on stoich_anode and stack current
-    hydrogen_mass_flow_kg_s_consumed = basic_physics.compute_h2_mass_flow(stoichiometry=_params_anode.lambda_consumed, current_A=current_A,
+    hydrogen_mass_flow_kg_s_consumed = basic_physics.compute_h2_mass_flow(stoichiometry=_params_anode.lambda_consumed0, current_A=current_A,
                                                                        cellcount=cellcount)
 
     hydrogen_mass_flow_kg_s_supply = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A,_params_anode.lambda_supply, cellcount, _params_anode.hydrogen_concentration_supply)
 
+    # Calculates the total H₂ flow entering the stack
+    hydrogen_mass_flow_kg_s_stack_inlet = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A, _params_anode.lambda_stack_in, cellcount, _params_anode.hydrogen_concentration_supply)
 
-    hydrogen_mass_flow_kg_s_stack_inlet = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A,_params_anode.lambda_stackin, cellcount, _params_anode.hydrogen_concentration_supply)
-
+    # Calculates the unused H₂ exiting the stack
     hydrogen_mass_flow_kg_s_stack_outlet = hydrogen_mass_flow_kg_s_stack_inlet - hydrogen_mass_flow_kg_s_consumed
 
 
     # Get the index of the current level
     current_idx = inputs.stack_current_levels.index(current_A)
+
+    # Instantiate the shut-off valve
+    shut_off_valve = PressureReducerValve(
+        mass_flow_kg_s=hydrogen_mass_flow_kg_s_supply,  # Bypass air mass flow
+        pressure_in_pa=inputs.pressures_Pa[current_idx]["PTA1"],  # Humidifier dry air inlet pressure
+        temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
+        temperature_out_K=inputs.temperatures_K[current_idx]["TTA1"]
+    )
+
+    shut_off_valve.volumetric_flow_m3_h = (shut_off_valve.mass_flow_kg_s / _params_physics.density_hydrogen) * 3600
+    shut_off_valve.pressure_drop = max(0, shut_off_valve.calculate_pressure_drop())
+    shut_off_valve.pressure_out_Pa = shut_off_valve.pressure_in_pa - shut_off_valve.pressure_drop
+
