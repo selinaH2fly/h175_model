@@ -152,6 +152,8 @@ class ShutOffValve(Valve):
         return "OPEN" if self.is_open else "CLOSED"
 
 
+
+
 class PressureRegulatedValve(Valve):
     """Maintains target pressure via PID control."""
 
@@ -225,6 +227,7 @@ class PressureRegulatedValve(Valve):
         else:
             return (normal_volumetric_flow_m3h / (257 * upstream_pressure_bar) *
                     math.sqrt(gas_density * (gas_temp_c + 273.15)))
+
 
     def get_pressure_drop(self):
         """Approximate pressure drop based on current position."""
@@ -329,6 +332,37 @@ class PressureReducerValve:
             'total_air_mass_flow_kg_s': self.total_air_mass_flow
         }
 
+
+    def kv_prv_min(self, m_dot_kg_s, rho_H2_std_kg_m3, T_K, pressure_upstream_Pa, pressure_downstream_Pa):
+        """
+        Calculate Kv value for hydrogen pressure relief valve
+
+        Parameters:
+        m_dot_kg_s: Mass flow rate [kg/s]
+        rho_H2_std_kg_m3: Standard density of hydrogen [kg/m³]
+        T_K: Temperature [K]
+        pressure_upstream_Pa: Upstream pressure [Pa]
+        pressure_downstream_Pa: Downstream pressure [Pa]
+
+        Returns:
+        Kv value
+        """
+        # Convert pressures from Pa to kPa for the calculation
+        pressure_upstream_kPa = pressure_upstream_Pa / 1000
+        pressure_downstream_kPa = pressure_downstream_Pa / 1000
+
+        # Convert mass flow rate (kg/s) to normal volumetric flow rate (m³/h)
+        V_dot_N = (m_dot_kg_s * 3600) / rho_H2_std_kg_m3
+
+        # Pressure difference in kPa
+        dp_kPa = pressure_upstream_kPa - pressure_downstream_kPa
+
+        if pressure_downstream_kPa  >= (pressure_upstream_kPa/ 2):
+            Kv_H2 = (V_dot_N / 514) * math.sqrt((T_K * rho_H2_std_kg_m3) / (pressure_downstream_kPa  * dp_kPa))
+        else:
+            Kv_H2 = (V_dot_N / (257 * pressure_upstream_kPa)) * math.sqrt(T_K * rho_H2_std_kg_m3)
+
+        return Kv_H2
 
 # if __name__ == "__main__":
 #     # Test cases
