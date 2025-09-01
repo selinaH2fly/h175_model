@@ -2,6 +2,8 @@ import numpy as np
 import math
 from scipy.interpolate import interp1d
 from cathode_model_run import ValveParameters
+from anode_model_run import PhysicalParameters
+
 from CoolProp.CoolProp import PropsSI
 
 
@@ -198,6 +200,39 @@ class PressureRegulatedValve(Valve):
         self.last_error = error
         return self.valve_position_percent
 
+    def calculate_kv(self, m_dot_kg_s, T_K, pressure_upstream_Pa, pressure_downstream_Pa):
+        """
+        Calculate Kv value for hydrogen pressure relief valve
+
+        Parameters:
+        m_dot_kg_s: Mass flow rate [kg/s]
+        rho_H2_std_kg_m3: Standard density of hydrogen [kg/m³]
+        T_K: Temperature [K]
+        pressure_upstream_Pa: Upstream pressure [Pa]
+        pressure_downstream_Pa: Downstream pressure [Pa]
+
+        Returns:
+        Kv value
+        """
+        params = PhysicalParameters()
+
+        # Convert pressures from Pa to kPa for the calculation
+        pressure_upstream_kPa = pressure_upstream_Pa / 1000
+        pressure_downstream_kPa = pressure_downstream_Pa / 1000
+
+        # Convert mass flow rate (kg/s) to normal volumetric flow rate (m³/h)
+        V_dot_N = (m_dot_kg_s * 3600) / params.density_hydrogen
+
+        # Pressure difference in kPa
+        dp_kPa = pressure_upstream_kPa - pressure_downstream_kPa
+
+        if pressure_downstream_kPa  >= (pressure_upstream_kPa/ 2):
+            Kv_H2 = (V_dot_N / 514) * math.sqrt((T_K * params.density_hydrogen) / (pressure_downstream_kPa  * dp_kPa))
+        else:
+            Kv_H2 = (V_dot_N / (257 * pressure_upstream_kPa)) * math.sqrt(T_K * params.density_hydrogen)
+
+        return Kv
+
     def calculate_min_kv(self, normal_volumetric_flow_m3h: float,
                          gas_temp_c: float, upstream_pressure_kpa: float,
                          gas_type: str = "hydrogen") -> float:
@@ -236,7 +271,7 @@ class PressureRegulatedValve(Valve):
 
 
 class PressureReducerValve:
-    """Model for a pressure reducing valve with flow calculations using CoolProp"""
+    """Model for a pressure reducing valve with flow calculations """
 
     def __init__(self, total_air_mass_flow_kg_s, pressure_input_pa=0, pressure_output_pa=0):
         """
@@ -333,36 +368,7 @@ class PressureReducerValve:
         }
 
 
-    def kv_prv_min(self, m_dot_kg_s, rho_H2_std_kg_m3, T_K, pressure_upstream_Pa, pressure_downstream_Pa):
-        """
-        Calculate Kv value for hydrogen pressure relief valve
 
-        Parameters:
-        m_dot_kg_s: Mass flow rate [kg/s]
-        rho_H2_std_kg_m3: Standard density of hydrogen [kg/m³]
-        T_K: Temperature [K]
-        pressure_upstream_Pa: Upstream pressure [Pa]
-        pressure_downstream_Pa: Downstream pressure [Pa]
-
-        Returns:
-        Kv value
-        """
-        # Convert pressures from Pa to kPa for the calculation
-        pressure_upstream_kPa = pressure_upstream_Pa / 1000
-        pressure_downstream_kPa = pressure_downstream_Pa / 1000
-
-        # Convert mass flow rate (kg/s) to normal volumetric flow rate (m³/h)
-        V_dot_N = (m_dot_kg_s * 3600) / rho_H2_std_kg_m3
-
-        # Pressure difference in kPa
-        dp_kPa = pressure_upstream_kPa - pressure_downstream_kPa
-
-        if pressure_downstream_kPa  >= (pressure_upstream_kPa/ 2):
-            Kv_H2 = (V_dot_N / 514) * math.sqrt((T_K * rho_H2_std_kg_m3) / (pressure_downstream_kPa  * dp_kPa))
-        else:
-            Kv_H2 = (V_dot_N / (257 * pressure_upstream_kPa)) * math.sqrt(T_K * rho_H2_std_kg_m3)
-
-        return Kv_H2
 
 # if __name__ == "__main__":
 #     # Test cases
