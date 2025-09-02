@@ -231,7 +231,7 @@ class PressureRegulatedValve(Valve):
         else:
             Kv_H2 = (V_dot_N / (257 * pressure_upstream_kPa)) * math.sqrt(T_K * params.density_hydrogen)
 
-        return Kv
+        return Kv_H2
 
     def calculate_min_kv(self, normal_volumetric_flow_m3h: float,
                          gas_temp_c: float, upstream_pressure_kpa: float,
@@ -273,32 +273,42 @@ class PressureRegulatedValve(Valve):
 class PressureReducerValve:
     """Model for a pressure reducing valve with flow calculations """
 
-    def __init__(self, total_air_mass_flow_kg_s, pressure_input_pa=0, pressure_output_pa=0):
+    def __init__(self, mass_flow_kg_s, pressure_in_pa=0, pressure_out_pa=0,
+                 temperature_in_K=293.15, temperature_out_K=293.15,
+                 kv_sov=0.8):
         """
         Initialize pressure reducer valve
 
         Args:
-            total_air_mass_flow_kg_s: Total air mass flow rate through the system [kg/s]
-            pressure_input_pa: Input pressure [Pa] (can be set later)
-            pressure_output_pa: Target output pressure [Pa] (can be set later)
+            mass_flow_kg_s: Total hydrogen mass flow rate [kg/s]
+            pressure_in_pa: Input pressure [Pa]
+            pressure_out_pa: Output pressure [Pa]
+            temperature_in_K: Inlet temperature [K]
+            temperature_out_K: Outlet temperature [K]
+            kv_sov: Flow coefficient of SOV
+
         """
-        self.total_air_mass_flow = total_air_mass_flow_kg_s
-        self.p_in = pressure_input_pa
-        self.p_out_set = pressure_output_pa
-        self.current_opening = 0  # 0-100%
+        self.mass_flow_kg_s = mass_flow_kg_s
+        self.pressure_in_pa = pressure_in_pa
+        self.pressure_out_pa = pressure_out_pa
+        self.temperature_in_K = temperature_in_K
+        self.temperature_out_K = temperature_out_K
+        self.kv_sov = kv_sov
 
-        # Valve characteristics
-        self.Kv = 0.5  # Valve coefficient [m³/h]
-        self.fluid = 'Hydrogen'
-        self.P_std = 101325  # Standard pressure [Pa]
-        self.T_std = 273.15  # Standard temperature [K]
-        self.rho_std = PropsSI('D', 'P', self.P_std , 'T', self.T_std, self.fluid)
+    def calculate_pressure_drop(self,volumetric_flow_m3_h):
+        params = PhysicalParameters()
+        rho_h2 = params.density_hydrogen
 
+        const_term = (volumetric_flow_m3_h / (514.0 * self.kv_sov))**2 * 1.0e10 * rho_h2 * self.temperature_in_K
 
-    def set_pressures(self, input_pa, output_pa):
-        """Update the pressure settings"""
-        self.p_in = input_pa
-        self.p_out_set = output_pa
+        def sov_equation(delta_p):
+            return (delta_p**2
+                    - self.pressure_in_pa * delta_p
+                    + const_term)
+
+        delta_p_solution = fsolve(sov_equation, 1000.0)[0]
+        p_H2_SOV =self.pressure_in_pa- delta_p_solution
+        return delta_p_solution, p_H2_SOV
 
     def calculate_flow(self, T_in_K):
         """
