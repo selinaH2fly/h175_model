@@ -29,6 +29,10 @@ CONVERSION_FACTORS = {
         ('bara', 'Pa'): lambda b: b * 1e5,      # Bar to Pascals
         ('bar', 'Pa'):  lambda b: b * 1e5,      # Bar to Pascals  
         ('bara', 'barg'):  lambda b: b - 1.01325,      # bar(a) to bar(g)
+        ('mbar', 'bar'):  lambda m: m / 1e3,      # mbar to bar
+        ('bar', 'mbar'):  lambda b: b * 1e3,      # bar to mbar
+        ('Pa', 'mbar'):  lambda p: p / 100,      # Pa to mbar
+        ('mbar', 'Pa'):  lambda m: m * 100,      # mbar to Pa
     },
     'flow': {
         ('kg_s', 'm3_min'): lambda kg: (kg / density) * 60,

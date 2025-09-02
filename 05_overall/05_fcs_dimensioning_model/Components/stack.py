@@ -1,6 +1,7 @@
 import CoolProp.CoolProp as CP
 import data_driven_models
 from data_driven_models import calc_U_cell, extract_model_features, predict_gpr
+from basic_physics import convert
 from parameters import Physical_Parameters, Stack_Parameters
 from file_handling import load_model_wrapper
 
@@ -205,12 +206,13 @@ class Stack:
         if self.anode_pressure_drop_model is None:
             raise RuntimeError(f"Anode pressure drop model not loaded for {self.stack_model_name}")
         prediction = predict_gpr(x, self.anode_pressure_drop_model, self.anode_pressure_drop_model_name)
+        self.anode_pressure_drop_bar = prediction["mean"]
         return prediction
 
     def _anode_dp_nmi(self, x) -> dict:
         features = extract_model_features(x, model_name="NMi_dp_anode")
-        prediction = data_driven_models.calculate_anode_pressure_drop_EKPO_NMI(features)
-        prediction = {"mean": prediction, "std": 0}
+        self.anode_pressure_drop_bar = convert(data_driven_models.calculate_anode_pressure_drop_EKPO_NMI(features),'mbar', 'bar')
+        prediction = {"mean": self.anode_pressure_drop_bar, "std": 0}
         return prediction
 
     # ==== Pressure drop CATHODE ====
@@ -227,12 +229,13 @@ class Stack:
         if self.cathode_pressure_drop_model is None:
             raise RuntimeError(f"Cathode pressure drop model not loaded for {self.stack_model_name}")
         prediction = predict_gpr(x, self.cathode_pressure_drop_model, self.cathode_pressure_drop_model_name)
+        self.cathode_pressure_drop_bar = prediction["mean"]
         return prediction
 
     def _cathode_dp_nmi(self, x) -> dict:
         features = extract_model_features(x, model_name="NMi_dp_cathode")
-        prediction = data_driven_models.calculate_cathode_pressure_drop_EKPO_NMI(features)
-        prediction = {"mean": prediction, "std": 0}
+        self.cathode_pressure_drop_bar = convert(data_driven_models.calculate_cathode_pressure_drop_EKPO_NMI(features),"mbar", "bar")
+        prediction = {"mean": self.cathode_pressure_drop_bar, "std": 0}
         return prediction
    
    # ==== Pressure drop COOLANT ====

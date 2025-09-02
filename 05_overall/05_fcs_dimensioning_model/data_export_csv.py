@@ -274,6 +274,10 @@ def plot_components():
         ax.text(x, y, f"$\\dot{{Q}} = {Q}$ kW", fontsize=fontsize, ha='left', va='center_baseline', color='k',
                 bbox=dict(facecolor='None', edgecolor='black', boxstyle='round,pad=0.3'))
         
+    def add_text_box_flex(ax,x,y,name,val):
+        ax.text(x, y, f"{name}: {val}", fontsize=fontsize, ha='left', va='center_baseline', color='k',
+                bbox=dict(facecolor='None', edgecolor='black', boxstyle='round,pad=0.3'))
+
     def load_and_filter_csvs():
         directory = "components_csv"
         filenames = ["Stack.csv", "Compressor.csv", "Turbine.csv", 
@@ -303,7 +307,7 @@ def plot_components():
         required_columns = {
             "Compressor.csv": [
                 "air_mass_flow_kg_s", "compressor_map", "pressure_in_Pa", "pressure_out_Pa", 
-                "temperature_in_K", "temperature_out_K", "compressor_shaft_power_W"
+                "temperature_in_K", "temperature_out_K", "compressor_shaft_power_W", "factor_parallel_compressor", "totalassemblies_electrical_power_W"
             ],
             "Turbine.csv": [
                 "air_mass_flow_kg_s", "compressor_map", "pressure_in_Pa", "pressure_out_Pa", 
@@ -369,23 +373,44 @@ def plot_components():
     ax.set_yticks([])
     ax.set_frame_on(False)  # Hide frame
     
-    # Load background image
-    #img = mpimg.imread(r"..\Components\TOS_Components_with_recup.jpg")
-    img = mpimg.imread(r"..\Components\PNID_new.jpg")
-    ax.imshow(img, extent=[0, 2.3, 0, 1])  # Adjust extent as needed
-    
     # Call function with coordinates
     y = 0.58
     y2 = 0.11
+    
+    # Load background image
+    img = mpimg.imread(r"..\Components\PNID_new.jpg")
+    ax.imshow(img, extent=[0, 2.3, 0, 1])  # This sets the coordinate system
+    
+    # Include compressor map as overlay using inset axes to avoid coordinate conflicts
+    try:
+        from mpl_toolkits.axes_grid1.inset_locator import inset_axes
+        img_comp_map = plt.imread('compressor_map_operating_point.png')
         
+        # Easy-to-adjust scaling factors
+        x_pos = 0.65  # X position (0-1, where 0=left, 1=right)
+        y_pos = 0.6     # Y position (0-1, where 0=bottom, 1=top) 
+        w = 0.15        # Width scaling factor (0-1)
+        h = 0.2         # Height scaling factor (0-1)
+        
+        axins = inset_axes(ax, width="250%", height="250%", 
+                          bbox_to_anchor=(x_pos, y_pos, w, h),
+                          bbox_transform=ax.transAxes, loc='lower left')
+        axins.imshow(img_comp_map, alpha=0.9)
+        axins.set_xticks([])
+        axins.set_yticks([])
+        axins.set_frame_on(False)
+        
+    except (FileNotFoundError, ImportError) as e:
+        print(f"Compressor map overlay skipped: {e}")
+
     # Compressor T,p IN
     temperature_degC = convert(extracted_data['Compressor.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 2.09, y, 
+    add_text_box_T_p(ax, 2.14, y, 
                      f"{temperature_degC:.0f}",
                      f"{extracted_data['Compressor.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
     
     # Compressor P
-    add_text_box_P(ax, 1.93, y, 
+    add_text_box_P(ax, 1.95, y-0.24, 
                    f"{extracted_data['Compressor.csv']['compressor_shaft_power_W'].iloc[0] / 1000:.0f}")
     
     # Compressor T,p OUT
@@ -393,6 +418,9 @@ def plot_components():
     add_text_box_T_p(ax, 1.75, y,
                      f"{temperature_degC:.0f}", 
                      f"{extracted_data['Compressor.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
+    
+    add_text_box_flex(ax, 1.93, y+0.013, "Total", f"{extracted_data['Compressor.csv']['totalassemblies_electrical_power_W'].iloc[0] / 1000:.2f}")
+    
     
     # Recuperator T,p OUT
     temperature_degC = convert(extracted_data['Recuperator.csv']['primary_T_out_K'].iloc[0], input_unit="K", target_unit="degC")
@@ -422,7 +450,7 @@ def plot_components():
     
     # Stack Out
     temperature_degC = convert(extracted_data['Recuperator.csv']['coolant_T_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.115, y-0.33,
+    add_text_box_T_p(ax, 1.115, y2,
                         f"{temperature_degC:.0f}", 
                         f"{extracted_data['Recuperator.csv']['coolant_p_in_Pa'].iloc[0] / 100000:.2f}")
     
@@ -434,17 +462,19 @@ def plot_components():
     
     # Turbine OUT
     temperature_degC = convert(extracted_data['Turbine.csv']['temperature_out_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 2.09, y2,
+    add_text_box_T_p(ax, 2.14, y2,
                      f"{temperature_degC:.0f}", 
                      f"{extracted_data['Turbine.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
     
     # Turbine Power
-    add_text_box_P(ax, 1.95, 0.035, 
+    add_text_box_P(ax, 1.95, y-0.3,  
                    f"{extracted_data['Turbine.csv']['turbine_shaft_power_W'].iloc[0] / 1000:.0f}")
 
+    add_text_box_flex(ax, 1.95, y-0.57, "In Parallel", f"{extracted_data['Compressor.csv']['factor_parallel_compressor'].iloc[0]}")
+    
     # Stack Out (Anode)
     temperature_degC = convert(extracted_data['Recirculation_Pump.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 0.615, y-0.33,
+    add_text_box_T_p(ax, 0.615, y2,
                         f"{temperature_degC:.0f}", 
                         f"{extracted_data['Recirculation_Pump.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
 
@@ -492,11 +522,10 @@ def plot_components():
 
     add_text_box_mdot(ax, 0.615, 0.84,
                       f"{(extracted_data['Coolant_Pump.csv']['coolant_flow_m3_s'].iloc[0] / cool_density(extracted_data['Radiator.csv']['coolant_temperature_in_K'].iloc[0])) * 1000 * 60:.0f}")
-            
 
-    
-    plt.show()
-    plt.savefig('TOS_PnID_Overview_Recup.png', bbox_inches='tight')
+
+    #plt.show()
+    plt.savefig('TOS_PnID_Overview.png', bbox_inches='tight')
 
 
 
