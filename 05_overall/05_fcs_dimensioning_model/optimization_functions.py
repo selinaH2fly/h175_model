@@ -185,9 +185,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         #stack.heat_flux_W = stack.calculate_heat_flux()
         
         # Compute the anode pressure drop 
-        
-        anode_pressure_drop_prediction = stack.calculate_anode_pressure_drop(x) 
-        stack.anode_pressure_drop_bar = float(anode_pressure_drop_prediction["mean"])
+        stack.calculate_anode_pressure_drop(x)
 
         # Compute the anode pressure out
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - stack.anode_pressure_drop_bar
@@ -206,9 +204,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         stack.cathode_flow_NLPM = convert2NLPM(cathode_stack_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_cathode_in_bara)
         
         # Compute the stack cathode pressure drop
-        
-        cathode_pressure_drop_prediction = stack.calculate_cathode_pressure_drop(x) 
-        stack.cathode_pressure_drop_bar = float(cathode_pressure_drop_prediction["mean"])
+        stack.calculate_cathode_pressure_drop(x)
 
         # Compute the cathode stack outlet pressure        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - stack.cathode_pressure_drop_bar
