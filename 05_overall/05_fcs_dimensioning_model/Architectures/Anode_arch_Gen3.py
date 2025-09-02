@@ -78,5 +78,10 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
         temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
     )
 
-    pressure_regulated_valve.pressure_drop = max(0, shut_off_valve.calculate_pressure_drop())
+    pressure_regulated_valve.pressure_drop = max(0, pressure_regulated_valve.calculate_pressure_drop())
     pressure_regulated_valve.pressure_out_Pa = pressure_regulated_valve.pressure_in_Pa - pressure_regulated_valve.pressure_drop
+
+    pressure_regulated_valve.min_kv = pressure_regulated_valve.calculate_min_kv()
+    pressure_regulated_valve.kv = pressure_regulated_valve.calculate_kv()
+
+    pressure_regulated_valve.opening = pressure_regulated_valve.min_kv / pressure_regulated_valve.kv 
