@@ -215,8 +215,61 @@ def boiling_temperature(pressure_pa):
 def calculate_specific_heat(self, t, p, rh) -> float:
     return HAP.HAPropsSI('C', 'T', t, 'P', p, 'R', rh)
 
+# Density from temperature and pressure
+def density_from_t_p(fluid_name, temperature_k, pressure_pa):
+    """
+    Calculate density from temperature and pressure
+    
+    Parameters:
+    fluid_name: Name of fluid (e.g., 'Hydrogen', 'Nitrogen', 'Air')
+    temperature_k: Temperature [K]
+    pressure_pa: Pressure [Pa]
+    
+    Returns:
+    Density [kg/m³]
+    """
+    return CP.PropsSI('D', 'T', temperature_k, 'P', pressure_pa, fluid_name)
 
-def calculate_density(self, t, p, rh):
+def density_humid_air(temperature_k, pressure_pa, relative_humidity, fluid='Air'):
+    """
+    Calculate density of humid air
+    
+    Parameters:
+    temperature_k: Temperature [K]
+    pressure_pa: Pressure [Pa]
+    relative_humidity: Relative humidity [0-1]
+    
+    Returns:
+    Density [kg/m³]
+    """
+    return CP.PropsSI('D', 'T', temperature_k, 'P', pressure_pa, 'R', relative_humidity, fluid)
+
+
+def density_gas_mixture(composition_dict, temperature_k, pressure_pa):
+    """
+    Calculate density of gas mixture
+    
+    Parameters:
+    composition_dict: Dictionary of components and mole fractions
+                     e.g., {'Hydrogen': 0.8, 'Nitrogen': 0.2}
+    temperature_k: Temperature [K]
+    pressure_pa: Pressure [Pa]
+    
+    Returns:
+    Density [kg/m³]
+    """
+    # Create mixture string
+    mixture_components = []
+    for fluid, fraction in composition_dict.items():
+        mixture_components.append(f"{fluid}[{fraction}]")
+    
+    mixture_string = '&'.join(mixture_components)
+    
+    return CP.PropsSI('D', 'T', temperature_k, 'P', pressure_pa, mixture_string)
+
+
+
+def calculate_density_(self, t, p, rh):
     density = HAP.HAPropsSI('D', 'T', t, 'P', p, 'R', rh)
     return density
 
@@ -329,3 +382,12 @@ def convert(value, target_unit):
 # print(f"At FL{flight_level}:")
 # print(f"Temperature: {temperature_FL120-273.15:.2f} K")
 # print(f"Pressure: {pressure_FL120:.2f} Pa")
+
+density_h2 = density_from_t_p('Hydrogen', 300, 101325)  # H2 at 300K, 1 atm
+# density_n2 = density_from_t_p('Nitrogen', 2300, 101325)  # N2 at 20°C, 2 bar
+# density_humid = density_humid_air(298.15, 101325, 0.6)  # Air at 25°C, 1 atm, 60% RH
+# composition = {'Hydrogen': 0.95, 'Nitrogen': 0.05}
+# density_mixture = density_gas_mixture(composition, 350, 150000)
+
+print(f"H2 density at STP: {density_h2 :.6f} kg/m³")
+# print(f"H2-N2 mixture density: {density_mixture:.6f} kg/m³")
