@@ -15,7 +15,7 @@ import basic_physics
 import pandas as pd
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
-from Components.recirculation_pump import RecirculationPump
+from Components.recirculation_pump import Recirculation_Pump
 from Components.valve import PressureReducerValve, PressureRegulatedValve
 
 import CoolProp.HumidAirProp as HAP  # Ensure this library is installed or replace with an alternative
@@ -55,7 +55,7 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     stack_outlet_hydrogen_mass_flow_kg_s = stack_inlet_hydrogen_mass_flow_kg_s - consumed_hydrogen_mass_flow_kg_s
 
     # molar flow rate 
-    supply_molar_flow_hydrogen_mol_s = supply_hydrogen_mass_flow_kg_s / _params_physics.M_H2 
+    supply_hydrogen_molar_flow_mol_s = supply_hydrogen_mass_flow_kg_s / _params_physics.M_H2 
 
     # Volumetric flow rate of hydrogen [m³/h]
     supply_hydrogen_density_kg_m3 = basic_physics.density_from_t_p('Hydrogen', shut_off_valve.temperature_in_K, shut_off_valve.pressure_in_pa)
@@ -78,7 +78,7 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     shut_off_valve.pressure_drop = max(0, shut_off_valve.calculate_pressure_drop(shut_off_valve.volumetric_flow_m3_h))
     shut_off_valve.pressure_out_Pa = shut_off_valve.pressure_in_pa - shut_off_valve.pressure_drop
 
-        # Instantiate the pressure regulated valve
+    # Instantiate the pressure regulated valve
     pressure_regulated_valve = PressureRegulatedValve(
         mass_flow_kg_s =shut_off_valve.mass_flow_kg_s,
         pressure_in_pa =shut_off_valve.pressure_out_Pa,
@@ -105,7 +105,31 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     stack_outlet_nitrogen_mass_flow_kg_s  = stack_inlet_nitrogen_mass_flow_kg_s  + diffusion_nitrogen_mass_flow_kg_s
 
+    # Instantiate the pressure regulated valve
+    reci_pump  = Recirculation_Pump(
+        mass_flow_kg_s =stack_outlet_hydrogen_mass_flow_kg_s,
+        pressure_in_pa =inputs.pressures_Pa[current_idx]["PTA1"],
+        temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
+    )
+
     
+    # Molar flow rates
+    reci_pump_hydrogen_molar_flow_in_mol_s = stack_outlet_hydrogen_mass_flow_kg_s  / _params_physics.M_H2 
+
+    reci_pump_nitrogen_molar_flow_in_mol_s = stack_outlet_nitrogen_mass_flow_kg_s  / _params_physics.M_N2 
     
 
-        
+    # Total dry molar flow rate
+    reci_pump_total_dry_molar_flow_in_mol_s = (reci_pump_hydrogen_molar_flow_in_mol_s + 
+                                            reci_pump_nitrogen_molar_flow_in_mol_s)
+
+    # Mole fractions (dry)
+    reci_pump_hydrogen_dry_mole_fraction = (reci_pump_hydrogen_molar_flow_in_mol_s / 
+                                        reci_pump_total_dry_molar_flow_in_mol_s)
+
+    reci_pump_nitrogen_dry_mole_fraction = (reci_pump_nitrogen_molar_flow_in_mol_s / 
+                                        reci_pump_total_dry_molar_flow_in_mol_s)
+
+    # Average dry molar mass
+    reci_pump_dry_molar_mass_kg_mol = (reci_pump_nitrogen_dry_mole_fraction * _params_physics.M_N2 + 
+                                    reci_pump_hydrogen_dry_mole_fraction * _params_physics.M_H2)
