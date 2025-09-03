@@ -161,6 +161,21 @@ class Recirculation_Pump:
 
         return pressure_drop_Pa
     
+    
+    def calculate_corrected_mass_flow(self)->float:
+        """
+        Calculate the corrected mass flow rate of the pump based on the reference ambient conditions.
+
+        Returns:
+        - corrected_mass_flow_g_s: The corrected mass flow rate in kg/s.
+        """
+        corrected_mass_flow_kg_s = self.total_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
+            * (self.temperature_in_K / self.reference_temperature_K)**0.5
+        
+        return corrected_mass_flow_kg_s
+    
+
+    
     def calculate_mass(self)->dict:
         """
         Calculate predicted mass of the pump utilizing the mass_by_power_kg_kW dict of the class.
