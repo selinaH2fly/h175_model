@@ -5,9 +5,10 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="af6c87ee-8b68-4876-8504-102cabba419a" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Architectures/Anode_arch_Gen3.py" beforeDir="false" afterPath="$PROJECT_DIR$/Architectures/Anode_arch_Gen3.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Components/valve.py" beforeDir="false" afterPath="$PROJECT_DIR$/Components/valve.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/anode_model_run.py" beforeDir="false" afterPath="$PROJECT_DIR$/anode_model_run.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/basic_physics.py" beforeDir="false" afterPath="$PROJECT_DIR$/basic_physics.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cathode_model_run.py" beforeDir="false" afterPath="$PROJECT_DIR$/cathode_model_run.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -36,6 +37,7 @@
   <component name="PropertiesComponent"><![CDATA[{
   "keyToString": {
     "Python.Cathode_arch_two_ICs.executor": "Run",
+    "Python.anode_model_run.executor": "Run",
     "Python.cathode_arch.executor": "Run",
     "Python.cathode_model_run.executor": "Run",
     "Python.compressor.executor": "Run",

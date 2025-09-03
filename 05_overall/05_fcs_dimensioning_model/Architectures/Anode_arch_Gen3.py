@@ -43,24 +43,31 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
 
     # Calculate hydrogen mass flow based on stoich_anode and stack current
-    hydrogen_mass_flow_kg_s_consumed = basic_physics.compute_h2_mass_flow(stoichiometry=_params_anode.lambda_consumed0, current_A=current_A,
+    consumed_hydrogen_mass_flow_kg_s = basic_physics.compute_h2_mass_flow(stoichiometry=_params_anode.lambda_consumed0, current_A=current_A,
                                                                        cellcount=cellcount)
 
-    hydrogen_mass_flow_kg_s_supply = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A,_params_anode.lambda_supply, cellcount, _params_anode.hydrogen_concentration_supply)
+    supply_hydrogen_mass_flow_kg_s = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A,_params_anode.lambda_supply, cellcount, _params_anode.hydrogen_concentration_supply)
 
     # Calculates the total H₂ flow entering the stack
-    hydrogen_mass_flow_kg_s_stack_inlet = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A, _params_anode.lambda_stack_in, cellcount, _params_anode.hydrogen_concentration_supply)
+    stack_inlet_hydrogen_mass_flow_kg_s = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A, _params_anode.lambda_stack_in, cellcount, _params_anode.hydrogen_concentration_supply)
 
     # Calculates the unused H₂ exiting the stack
-    hydrogen_mass_flow_kg_s_stack_outlet = hydrogen_mass_flow_kg_s_stack_inlet - hydrogen_mass_flow_kg_s_consumed
+    stack_outlet_hydrogen_mass_flow_kg_s = stack_inlet_hydrogen_mass_flow_kg_s - consumed_hydrogen_mass_flow_kg_s
 
+    # molar flow rate 
+    supply_molar_flow_hydrogen_mol_s = supply_hydrogen_mass_flow_kg_s / _params_physics.M_H2 
+
+    # Volumetric flow rate of hydrogen [m³/h]
+    supply_hydrogen_density_kg_m3 = basic_physics.density_from_t_p('Hydrogen', shut_off_valve.temperature_in_K, shut_off_valve.pressure_in_pa)
+
+    hydrogen_volumetric_flow_m3_h = supply_hydrogen_mass_flow_kg_s/ supply_hydrogen_density_kg_m3/ 1000 * 3600
 
     # Get the index of the current level
     current_idx = inputs.stack_current_levels.index(current_A)
 
     # Instantiate the shut-off valve
     shut_off_valve = PressureReducerValve(
-        mass_flow_kg_s=hydrogen_mass_flow_kg_s_supply,
+        mass_flow_kg_s=supply_hydrogen_mass_flow_kg_s,
         pressure_in_pa=inputs.pressures_Pa[current_idx]["PTA1"],
         temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
         temperature_out_K=inputs.temperatures_K[current_idx]["TTA1"],
@@ -71,7 +78,7 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     shut_off_valve.pressure_drop = max(0, shut_off_valve.calculate_pressure_drop(shut_off_valve.volumetric_flow_m3_h))
     shut_off_valve.pressure_out_Pa = shut_off_valve.pressure_in_pa - shut_off_valve.pressure_drop
 
-    # Instantiate the pressure regulated valve
+        # Instantiate the pressure regulated valve
     pressure_regulated_valve = PressureRegulatedValve(
         mass_flow_kg_s =shut_off_valve.mass_flow_kg_s,
         pressure_in_pa =shut_off_valve.pressure_out_Pa,
@@ -84,4 +91,21 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     pressure_regulated_valve.min_kv = pressure_regulated_valve.calculate_min_kv()
     pressure_regulated_valve.kv = pressure_regulated_valve.calculate_kv()
 
-    pressure_regulated_valve.opening = pressure_regulated_valve.min_kv / pressure_regulated_valve.kv 
+    pressure_regulated_valve.opening = pressure_regulated_valve.min_kv / pressure_regulated_valve.kv
+
+    # Stack inlet
+    # Calculate nitrogen mass flow at inlet
+    stack_inlet_nitrogen_mass_flow_kg_s = stack_inlet_hydrogen_mass_flow_kg_s * (1 - inputs.mole_fraction_H2_stack_inlet[current_idx]["XH21"]) /inputs.mole_fraction_H2_stack_inlet[current_idx]["XH21"] * _params_physics.M_N2  / _params_physics.M_H2 
+    
+ 
+    # Stack outlet 
+    
+    # Nitrogen diffusion (simplified assumption)
+    diffusion_nitrogen_mass_flow_kg_s = ((1.2578 + math.log([current_idx]) - 2.6091) * 10**(-9) * _params_physics.M_N2* 300 * 455 )/1000
+
+    stack_outlet_nitrogen_mass_flow_kg_s  = stack_inlet_nitrogen_mass_flow_kg_s  + diffusion_nitrogen_mass_flow_kg_s
+
+    
+    
+
+        
