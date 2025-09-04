@@ -110,18 +110,15 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
         temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
     )
 
-    reci_pump_hydrogen_mass_flow_kg_s = stack_outlet_hydrogen_mass_flow_kg_s
+    reci_pump.hydrogen_mass_flow_kg_s = stack_outlet_hydrogen_mass_flow_kg_s
 
-    reci_pump_nitrogen_mass_flow_kg_s  = stack_inlet_nitrogen_mass_flow_kg_s  + diffusion_nitrogen_mass_flow_kg_s
+    reci_pump.nitrogen_mass_flow_kg_s  = stack_inlet_nitrogen_mass_flow_kg_s  + diffusion_nitrogen_mass_flow_kg_s
 
 
-    # Molar flow rates
-    reci_pump_hydrogen_molar_flow_in_mol_s = reci_pump_hydrogen_mass_flow_kg_s / _params_physics.M_H2 
+    reci_pump.water_mass_flow_kg_s = reci_pump.calculate_dry_gas_composition(self, reci_pump.hydrogen_mass_flow_kg_s , reci_pump.nitrogen_mass_flow_kg_s)
 
-    reci_pump_nitrogen_molar_flow_in_mol_s = reci_pump_nitrogen_mass_flow_kg_s  / _params_physics.M_N2 
+    # Total mass flow
+    reci_pump_total_mass_flow_kg_s = reci_pump.water_mass_flow_kg_s + reci_pump.hydrogen_mass_flow_kg_s + reci_pump.nitrogen_mass_flow_kg_s 
+
+    reci_pump_corrected_mass_flow_kg_s = reci_pump.calculate_dry_gas_composition(self, reci_pump_total_mass_flow_kg_s)
     
-
-    # Total dry molar flow rate
-    reci_pump_total_dry_molar_flow_in_mol_s = (reci_pump_hydrogen_molar_flow_in_mol_s + 
-                                            reci_pump_nitrogen_molar_flow_in_mol_s)
-
