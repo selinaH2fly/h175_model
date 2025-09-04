@@ -5,8 +5,7 @@ from parameters import Mass_Parameters
 import basic_physics
 import anode_model_run
 
-params_physics = anode_model_run.PhysicalParameters()
-
+_params_physics = anode_model_run.PhysicalParameters()
 
 class Recirculation_Pump:
     
@@ -166,8 +165,36 @@ class Recirculation_Pump:
 
         return pressure_drop_Pa
     
+    def calculate_dry_gas_composition(self, hydrogen_mass_flow_kg_s, nitrogen_mass_flow_kg_s):
+        """
+        Calculate dry gas composition from hydrogen and nitrogen mass flows
+        
+        Parameters:
+        hydrogen_mass_flow_kg_s: Hydrogen mass flow rate [kg/s]
+        nitrogen_mass_flow_kg_s: Nitrogen mass flow rate [kg/s]
+        
+        Returns:
+        Dictionary with all dry gas composition properties
+        """
+        # Molar flow rates
+        hydrogen_molar_flow_mol_s = hydrogen_mass_flow_kg_s /  _params_physics.M_H2
+        nitrogen_molar_flow_mol_s = nitrogen_mass_flow_kg_s /  _params_physics.M_N2
+        
+        # Total dry molar flow rate
+        total_dry_molar_flow_mol_s = hydrogen_molar_flow_mol_s + nitrogen_molar_flow_mol_s
+        
+        # Mole fractions (dry)
+        hydrogen_dry_mole_fraction = hydrogen_molar_flow_mol_s / total_dry_molar_flow_mol_s
+        nitrogen_dry_mole_fraction = nitrogen_molar_flow_mol_s / total_dry_molar_flow_mol_s
+        
+        # Average dry molar mass
+        dry_molar_mass_kg_mol = (nitrogen_dry_mole_fraction * _params_physics.M_N2 + 
+                            hydrogen_dry_mole_fraction *  _params_physics.M_H2)
+        
+        return dry_molar_mass_kg_mol
+
     
-    def calculate_wet_composition(self,reci_pump.RH_in, reci_pump. ):
+    def calculate_wet_composition(self,rh,hydrogen_mass_flow_kg_s, nitrogen_mass_flow_kg_s ):
         """
         Calculate wet gas composition from dry mass flows and humidity
         
@@ -177,26 +204,24 @@ class Recirculation_Pump:
             total_mass_flow_kg_s: Total mass flow rate [kg/s]
 
         """
-       
+        dry_molar_mass_kg_mol = self.calculate_dry_gas_composition(self, hydrogen_mass_flow_kg_s, nitrogen_mass_flow_kg_s)
+        
         saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(self.temperature_in_K)
-    
+
         # Water content [kg water/kg dry gas mixture]
-        water_content = (params.M_H2O * reci_pump.RH_in * saturation_pressure_pa) / \
-                            (dry_molar_mass_kg_mol * (self.pressure_in_pa- reci_pump.RH_in * saturation_pressure_pa))
-        
+        water_molar_mass_kg_mol = _params_physics.M_H2O
+
+        water_content = (water_molar_mass_kg_mol * rh * saturation_pressure_pa) / \
+                            (dry_molar_mass_kg_mol * (self.pressure_in_pa - rh * saturation_pressure_pa))
+
         # Water mass flow
-        water_mass_flow_kg_s = water_content * (dry_n2_mass_flow_kg_s + dry_h2_mass_flow_kg_s)
-        
+        reci_pump_water_mass_flow_kg_s = water_content * (nitrogen_mass_flow_kg_s + hydrogen_mass_flow_kg_s)
+                
         # Total mass flow
-        total_mass_flow_kg_s = (water_mass_flow_kg_s + 
-                            dry_n2_mass_flow_kg_s + 
-                            dry_h2_mass_flow_kg_s)
-        
-        return {
-            'water_content_kg_kg': water_content,
-            'water_mass_flow_kg_s': water_mass_flow_kg_s,
-            'total_mass_flow_kg_s': total_mass_flow_kg_s
-        }
+        reci_pump_total_mass_flow_kg_s = (reci_pump_water_mass_flow_kg_s + nitrogen_mass_flow_kg_s + 
+                                 hydrogen_mass_flow_kg_s)
+                
+        return reci_pump_total_mass_flow_kg_s
 
 
 
