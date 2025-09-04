@@ -2,6 +2,11 @@ import CoolProp.CoolProp as CP
 import math
 from scipy.constants import physical_constants
 from parameters import Mass_Parameters
+import basic_physics
+import anode_model_run
+
+params_physics = anode_model_run.PhysicalParameters()
+
 
 class Recirculation_Pump:
     
@@ -162,14 +167,48 @@ class Recirculation_Pump:
         return pressure_drop_Pa
     
     
-    def calculate_corrected_mass_flow(self)->float:
+    def calculate_wet_composition(self,reci_pump.RH_in, reci_pump. ):
+        """
+        Calculate wet gas composition from dry mass flows and humidity
+        
+        Returns:
+            water_content_kg_kg: Water content [kg water/kg dry gas]
+            water_mass_flow_kg_s: Water mass flow rate [kg/s]
+            total_mass_flow_kg_s: Total mass flow rate [kg/s]
+
+        """
+       
+        saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(self.temperature_in_K)
+    
+        # Water content [kg water/kg dry gas mixture]
+        water_content = (params.M_H2O * reci_pump.RH_in * saturation_pressure_pa) / \
+                            (dry_molar_mass_kg_mol * (self.pressure_in_pa- reci_pump.RH_in * saturation_pressure_pa))
+        
+        # Water mass flow
+        water_mass_flow_kg_s = water_content * (dry_n2_mass_flow_kg_s + dry_h2_mass_flow_kg_s)
+        
+        # Total mass flow
+        total_mass_flow_kg_s = (water_mass_flow_kg_s + 
+                            dry_n2_mass_flow_kg_s + 
+                            dry_h2_mass_flow_kg_s)
+        
+        return {
+            'water_content_kg_kg': water_content,
+            'water_mass_flow_kg_s': water_mass_flow_kg_s,
+            'total_mass_flow_kg_s': total_mass_flow_kg_s
+        }
+
+
+
+    
+    def calculate_corrected_mass_flow(self,total_mass_flow_kg_s)->float:
         """
         Calculate the corrected mass flow rate of the pump based on the reference ambient conditions.
 
         Returns:
         - corrected_mass_flow_g_s: The corrected mass flow rate in kg/s.
         """
-        corrected_mass_flow_kg_s = self.total_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
+        corrected_mass_flow_kg_s = total_mass_flow_kg_s * (self.reference_pressure_Pa / self.pressure_in_Pa) \
             * (self.temperature_in_K / self.reference_temperature_K)**0.5
         
         return corrected_mass_flow_kg_s
@@ -195,7 +234,7 @@ class Recirculation_Pump:
         "sd": pump_mass_sd_kg
         }
  
-# %% Example Usage:
+""" # %% Example Usage:
 mass_estimator = Mass_Parameters()
 
 R1 = Recirculation_Pump(mass_estimator, current_A=200,temperature_in_K=343.15, pressure_in_Pa=2.1*1e5, pressure_out_Pa=2.5*1e5, n_cell=455,
@@ -209,4 +248,4 @@ electrical_power_W_smart = R1.calculate_power()
 electrical_power_W_fixed_ratio = R2.calculate_power()
 
 # Calculate mass
-pump_mass = R1.calculate_mass()
+pump_mass = R1.calculate_mass() """
