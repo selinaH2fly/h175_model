@@ -140,3 +140,22 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     
     stack_inlet_temperature_in_K = numerator / denominator
 
+    # Water content after mixing (dry basis)
+    stack_inlet_water_content = reci_pump.water_mass_flow_kg_s  / (stack_inlet_nitrogen_mass_flow_kg_s + stack_inlet_hydrogen_mass_flow_kg_s)
+
+    ##TODO: function: molar flow rate method??
+
+
+    # Molar flow rates
+    stack_inlet_hydrogen_molar_flow_mol_s = stack_inlet_hydrogen_mass_flow_kg_s /  _params_physics.M_H2
+    stack_inlet_nitrogen_molar_flow_mol_s = stack_inlet_nitrogen_mass_flow_kg_s /  _params_physics.M_N2
+    stack_inlet_nitrogen_molar_flow_mol_s = nitrogen_mass_flow_kg_s /  _params_physics.M_H2O
+
+    # Dry mass fractions 
+    stack_inlet_dry_mass_flow_kg_s = stack_inlet_hydrogen_mass_flow_kg_s  + stack_inlet_nitrogen_mass_flow_kg_s
+    stack_inlet_hydrogen_mass_fraction = stack_inlet_hydrogen_mass_flow_kg_s / stack_inlet_dry_mass_flow_kg_s
+    stack_inlet_nitrogen_mass_fraction = stack_inlet_nitrogen_mass_flow_kg_s / stack_inlet_dry_mass_flow_kg_s
+
+    # Average dry molar mass at point 1
+    stack_inlet_dry_molar_mass_kg_mol  = 1 / (stack_inlet_hydrogen_mass_fraction / _params_physics.M_H2 + stack_inlet_nitrogen_mass_fraction / _params_physics.M_N2)
+    
