@@ -205,7 +205,7 @@ class Recirculation_Pump:
 
         """
         dry_molar_mass_kg_mol = self.calculate_dry_gas_composition(self, hydrogen_mass_flow_kg_s, nitrogen_mass_flow_kg_s)
-        
+
         saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(self.temperature_in_K)
 
         # Water content [kg water/kg dry gas mixture]
@@ -216,15 +216,28 @@ class Recirculation_Pump:
 
         # Water mass flow
         reci_pump_water_mass_flow_kg_s = water_content * (nitrogen_mass_flow_kg_s + hydrogen_mass_flow_kg_s)
-                
-        # Total mass flow
-        reci_pump_total_mass_flow_kg_s = (reci_pump_water_mass_flow_kg_s + nitrogen_mass_flow_kg_s + 
-                                 hydrogen_mass_flow_kg_s)
-                
-        return reci_pump_total_mass_flow_kg_s
+                              
+        return reci_pump_water_mass_flow_kg_s
 
 
+    def calculate_T_out(self) -> float:
+        """
+        Calculate the outlet Temperature of the recirculation pump
 
+        Returns:
+        - temperature_out_K: T in K at the recirculation pump outlet
+
+        """
+        # Compute the specific heat ratio of air
+        specific_heat_ratio = CP.PropsSI('C', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air') / \
+            CP.PropsSI('O', 'T', self.temperature_in_K, 'P', self.pressure_in_Pa, 'Air')
+
+
+        temperature_out_K = self.temperature_in_K * (((self.pressure_out_Pa/self.pressure_in_Pa)**((specific_heat_ratio-1)/specific_heat_ratio)-1)/(self.isentropic_efficiency) + 1)
+        self.temperature_out_K = temperature_out_K
+
+        return temperature_out_K
+    
     
     def calculate_corrected_mass_flow(self,total_mass_flow_kg_s)->float:
         """
