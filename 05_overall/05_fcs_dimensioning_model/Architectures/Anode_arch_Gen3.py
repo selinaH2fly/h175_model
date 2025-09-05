@@ -13,6 +13,7 @@ import anode_model_run
 import numpy as np
 import basic_physics
 import pandas as pd
+import CoolProp.CoolProp as CP
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 from Components.recirculation_pump import Recirculation_Pump
@@ -43,7 +44,7 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
 
     # Calculate hydrogen mass flow based on stoich_anode and stack current
-    consumed_hydrogen_mass_flow_kg_s = basic_physics.compute_h2_mass_flow(stoichiometry=_params_anode.lambda_consumed0, current_A=current_A,
+    consumed_hydrogen_mass_flow_kg_s = basic_physics.compute_h2_mass_flow(stoichiometry=_params_anode.lambda_consumed, current_A=current_A,
                                                                        cellcount=cellcount)
 
     supply_hydrogen_mass_flow_kg_s = basic_physics.compute_h2_mass_flow_from_volumetric_flow(current_A,_params_anode.lambda_supply, cellcount, _params_anode.hydrogen_concentration_supply)
@@ -114,11 +115,17 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     reci_pump.nitrogen_mass_flow_kg_s  = stack_inlet_nitrogen_mass_flow_kg_s  + diffusion_nitrogen_mass_flow_kg_s
 
-
-    reci_pump.water_mass_flow_kg_s = reci_pump.calculate_dry_gas_composition(self, reci_pump.hydrogen_mass_flow_kg_s , reci_pump.nitrogen_mass_flow_kg_s)
+    reci_pump.water_mass_flow_kg_s = reci_pump.calculate_dry_gas_composition( reci_pump.hydrogen_mass_flow_kg_s , reci_pump.nitrogen_mass_flow_kg_s)
 
     # Total mass flow
-    reci_pump_total_mass_flow_kg_s = reci_pump.water_mass_flow_kg_s + reci_pump.hydrogen_mass_flow_kg_s + reci_pump.nitrogen_mass_flow_kg_s 
+    reci_pump.total_mass_flow_kg_s = reci_pump.water_mass_flow_kg_s + reci_pump.hydrogen_mass_flow_kg_s + reci_pump.nitrogen_mass_flow_kg_s 
 
-    reci_pump_corrected_mass_flow_kg_s = reci_pump.calculate_dry_gas_composition(self, reci_pump_total_mass_flow_kg_s)
-    
+    reci_pump.corrected_mass_flow_kg_s = reci_pump.calculate_dry_gas_composition(reci_pump.total_mass_flow_kg_s)
+
+    reci_pump.temperature_out_K = reci_pump.calculate_T_out()
+
+    ##TODO: check input to following method
+
+    cp_recirculated_gas = reci_pump.calculate_heat_capacity_gas_mix()
+
+
