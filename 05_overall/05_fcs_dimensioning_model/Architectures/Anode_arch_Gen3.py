@@ -128,4 +128,15 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     cp_recirculated_gas = reci_pump.calculate_heat_capacity_gas_mix()
 
+    # Mixing of fresh gas and recirculated gas before stack inlet
+
+    cp_fresh_hydrogen = CP.PropsSI('C', 'T', inputs.temperatures_K[current_idx]["TTA1"], 'P', inputs.pressures_Pa[current_idx]["PTA1"], 'Hydrogen')
+
+
+    numerator = (supply_hydrogen_mass_flow_kg_s  * cp_fresh_hydrogen * inputs.temperatures_K[current_idx]["TTA1"] + 
+                reci_pump.total_mass_flow_kg_s * C_p_2 * reci_pump.temperature_out_K)
+    
+    denominator = (supply_hydrogen_mass_flow_kg_s * cp_fresh_hydrogen + reci_pump.total_mass_flow_kg_s * C_p_2)
+    
+    stack_inlet_temperature_in_K = numerator / denominator
 
