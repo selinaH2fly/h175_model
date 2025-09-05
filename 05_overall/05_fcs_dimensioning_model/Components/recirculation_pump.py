@@ -220,6 +220,58 @@ class Recirculation_Pump:
         return reci_pump_water_mass_flow_kg_s
 
 
+    def calculate_heat_capacity_gas_mix(self):
+        """
+        Calculate the heat capacity of a gas mixture from partial pressures of species
+        
+        Parameters:
+        m_dot_H2_2: mass flow rate of Hydrogen [kg/s]
+        m_dot_N2_2: mass flow rate of Nitrogen [kg/s]
+        m_dot_H2O_2: mass flow rate of Water [kg/s]
+        T_2: temperature [K]
+        p_H2_2: partial pressure of Hydrogen [Pa]
+        p_N2_2: partial pressure of Nitrogen [Pa]
+        p_H2O_2: partial pressure of Water [Pa]
+        cp_function: function that calculates specific heat capacity (cp(species, T, P))
+        
+        Returns:
+        C_p_mix: heat capacity of the gas mixture [J/(kg·K)] at reci pump outlet
+        """
+        
+        # Calculate total mass flow rate
+        m_dot_ges_2 = m_dot_H2_2 + m_dot_N2_2 + m_dot_H2O_2
+        
+        # Calculate mass fractions
+        w_H2 = m_dot_H2_2 / m_dot_ges_2
+        w_N2 = m_dot_N2_2 / m_dot_ges_2
+        w_H2O = m_dot_H2O_2 / m_dot_ges_2
+        
+
+        ##TODO:Add partial pressure calculation
+
+
+        # Individual specific heat capacities at respective partial pressures
+        try:
+            cp_H2 = CP.PropsSI('C', 'T', T_K, 'P', p_H2_Pa, 'Hydrogen')
+        except:
+            cp_H2 = 14300  # Fallback value [J/kgK] for hydrogen
+            
+        try:
+            cp_N2 = CP.PropsSI('C', 'T', T_K, 'P', p_N2_Pa, 'Nitrogen')
+        except:
+            cp_N2 = 1040   # Fallback value [J/kgK] for nitrogen
+            
+        try:
+            cp_H2O = CP.PropsSI('C', 'T', T_K, 'P', p_H2O_Pa, 'Water')
+        except:
+            cp_H2O = 1860  # Fallback value [J/kgK] for water vapor
+        
+        # Mixture specific heat capacity (mass-weighted average)
+        C_p_mix = w_H2 * cp_H2 + w_N2 * cp_N2 + w_H2O * cp_H2O
+        
+        return C_p_mix
+
+
     def calculate_T_out(self) -> float:
         """
         Calculate the outlet Temperature of the recirculation pump
