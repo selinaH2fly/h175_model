@@ -383,11 +383,3 @@ def convert(value, target_unit):
 # print(f"Temperature: {temperature_FL120-273.15:.2f} K")
 # print(f"Pressure: {pressure_FL120:.2f} Pa")
 
-density_h2 = density_from_t_p('Hydrogen', 300, 101325)  # H2 at 300K, 1 atm
-# density_n2 = density_from_t_p('Nitrogen', 2300, 101325)  # N2 at 20°C, 2 bar
-# density_humid = density_humid_air(298.15, 101325, 0.6)  # Air at 25°C, 1 atm, 60% RH
-# composition = {'Hydrogen': 0.95, 'Nitrogen': 0.05}
-# density_mixture = density_gas_mixture(composition, 350, 150000)
-
-print(f"H2 density at STP: {density_h2 :.6f} kg/m³")
-# print(f"H2-N2 mixture density: {density_mixture:.6f} kg/m³")
