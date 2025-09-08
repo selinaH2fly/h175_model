@@ -2,8 +2,10 @@ import CoolProp.CoolProp as CP
 import data_driven_models
 from data_driven_models import calc_U_cell, extract_model_features, predict_gpr
 from basic_physics import convert
-from parameters import Physical_Parameters, Stack_Parameters
+from parameters import Physical_Parameters, Stack_Parameters, Assumptions
 from file_handling import load_model_wrapper
+from scipy.constants import physical_constants
+import math
 
 class Stack:
     """
@@ -40,8 +42,8 @@ class Stack:
         self.hydrogen_supply_rate_g_s           = None
         self.hydrogen_consumption_rate_g_s      = None
         # optimized stack parameters: 
-        self.stoich_cathode             = None
-        self.stoich_anode               = None 
+        self.stoich_cathode_            = None
+        self.anode_stoich_stack_        = None 
         self.pressure_cathode_in_bara   = None  
         self.pressure_anode_in_bara     = None 
         self.temp_coolant_in_K          = None
@@ -64,6 +66,10 @@ class Stack:
         self.cell_voltage_model = None
         self.anode_pressure_drop_model = None
         self.cathode_pressure_drop_model = None
+        
+        #Anode side:
+        self.hydrogen_recirculated_mol_s = None
+        self.nitrogen_recirculated_mol_s = None
         
         # set all attributes mentioned in stack parameter file
         self.set_stack_parameters()
@@ -131,7 +137,7 @@ class Stack:
         Compute the coolant flow rate in kg/s and m3/s for the stack and cells.
         
         """
-        if self.heat_flux_per_cell_W or self.heat_flux_per_stack_W is None:
+        if self.heat_flux_per_cell_W is None:
             heat_flux_per_cell_W, _ = self.calculate_heat_flux()
 
         # Calculate the heat capacity of the coolant
@@ -145,10 +151,48 @@ class Stack:
         self.coolant_flow_per_cell_m3_s = self.coolant_flow_per_cell_kg_s / CP.PropsSI('D', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
 
         # Calculate the coolant flow rate, per cell
-        self.coolant_flow_per_stack_kg_s = self.cell_count * self.coolant_flow_per_cell_kg_s
-        self.coolant_flow_per_stack_m3_s = self.cell_count * self.coolant_flow_per_cell_m3_s
+        self.coolant_flow_per_stack_kg_s = self.coolant_flow_per_cell_kg_s * self.cell_count 
+        self.coolant_flow_per_stack_m3_s = self.coolant_flow_per_cell_m3_s * self.cell_count
 
         return self.coolant_flow_per_cell_m3_s, self.coolant_flow_per_stack_m3_s
+
+    # def calculate_anode_flow(self):
+    #     """
+    #     Calculate the mass flows of hydrogen and nitrogen in the recirculation pump based on nitrogen and hydrogen flow balances.
+    #     """
+        
+    #     hydrogen_consumption_mol_s = self.current_A*self.cell_count/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
+    #     hydrogen_recirculated_mol_s = (self.anode_stoich_stack_ - 1)*hydrogen_consumption_mol_s*Assumptions().recirculation_efficiency_   # recirculated hydrogen; mol/s
+
+    #     # Nitrogen diffusion flow in stack; TODO: check the formula as it gives very low values
+    #     nitrogen_diffusion_mol_s = (1.2578 * math.log(self.current_A) - 2.6091)* \
+    #         self.cell_area_m2*1e4*self.cell_count*(10**(-9))                                                # Stephan Voss' magic formulat for diffusion flow of nitrogen in stack; mol/s
+
+    #     stack_flow_ratio = nitrogen_diffusion_mol_s/hydrogen_consumption_mol_s                          # ratio of stack flows (helper variable)
+
+    #     # Concentrations (established by StRudolph; double checked by SteNo)
+    #     hydrogen_concentration_in = (self.hydrogen_concentration_supply*self.anode_stoich_stack_*(self.anode_stoich_system_ - 1))/ \
+    #         (self.anode_stoich_system_*(self.anode_stoich_stack_ - 1) + self.hydrogen_concentration_supply*(self.anode_stoich_stack_ - self.anode_stoich_system_)*(stack_flow_ratio - 1))
+    #     hydrogen_concentration_out = hydrogen_concentration_in*(self.anode_stoich_stack_ - 1)/ \
+    #         (self.anode_stoich_stack_ + hydrogen_concentration_in*(stack_flow_ratio - 1))
+        
+    #     # Recirculated nitrogen flow (established by StRudolph; double checked by SteNo)
+    #     nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s*(1 - hydrogen_concentration_out)/hydrogen_concentration_out
+
+    #     return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
+
+    def calculate_anode_flows_fixed_recirculation_ratio(self, recirculation_ratio):
+        """
+        Calculate the mass flows of hydrogen and nitrogen in the recirculation pump for a fixed recirculation ratio.
+        
+        Args:
+        - recirculation_ratio: Fixed volumetric ratio of recirculated hydrogen/nitrogen."""
+
+        hydrogen_consumption_mol_s = self.current_A*self.cell_count/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
+        hydrogen_recirculated_mol_s = (self.anode_stoich_stack_ - 1.0)*hydrogen_consumption_mol_s * Assumptions().recirculation_efficiency_    # recirculated hydrogen; mol/s
+        nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/recirculation_ratio
+
+        return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
 
     def calculate_power(self)->float:
         stack_power_W = self.current_A * self.cell_voltage_V * self.cell_count
@@ -211,7 +255,7 @@ class Stack:
 
     def _anode_dp_nmi(self, x) -> dict:
         features = extract_model_features(x, model_name="NMi_dp_anode")
-        self.anode_pressure_drop_bar = convert(data_driven_models.calculate_anode_pressure_drop_EKPO_NMI(features),'mbar', 'bar')
+        self.anode_pressure_drop_bar = data_driven_models.calculate_anode_pressure_drop_EKPO_NMI(features)
         prediction = {"mean": self.anode_pressure_drop_bar, "std": 0}
         return prediction
 
@@ -234,7 +278,7 @@ class Stack:
 
     def _cathode_dp_nmi(self, x) -> dict:
         features = extract_model_features(x, model_name="NMi_dp_cathode")
-        self.cathode_pressure_drop_bar = convert(data_driven_models.calculate_cathode_pressure_drop_EKPO_NMI(features),"mbar", "bar")
+        self.cathode_pressure_drop_bar = data_driven_models.calculate_cathode_pressure_drop_EKPO_NMI(features)
         prediction = {"mean": self.cathode_pressure_drop_bar, "std": 0}
         return prediction
    
@@ -250,7 +294,7 @@ class Stack:
         Factors are found in parameters.py Stack_Parameters: p10_fully_informed
         """
 
-        coolant_flow_l_min = self.coolant_flow_m3_s * 1000 * 60
+        coolant_flow_l_min = self.coolant_flow_per_stack_m3_s * 1000 * 60
         self.coolant_pressure_drop_Pa =    (self.cooling_pressure_drop_coefficients[0]*coolant_flow_l_min**2 + 
                                             self.cooling_pressure_drop_coefficients[1]*coolant_flow_l_min + 
                                             self.cooling_pressure_drop_coefficients[2])*100
@@ -260,7 +304,7 @@ class Stack:
     
     def _coolant_dp_nmi(self)->dict:
         coolant_flow_l_min = self.coolant_flow_per_cell_m3_s * 1000 * 60
-        self.coolant_pressure_drop_Pa = data_driven_models.calculate_coolant_pressure_drop_EKPO_NMI(coolant_flow_l_min)
+        self.coolant_pressure_drop_Pa = convert( data_driven_models.calculate_coolant_pressure_drop_EKPO_NMI(coolant_flow_l_min),"mbar", "Pa")
         prediction = {"mean": self.coolant_pressure_drop_Pa, "std": 0}
         return prediction
 
