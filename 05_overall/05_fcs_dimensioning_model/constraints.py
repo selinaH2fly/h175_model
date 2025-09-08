@@ -87,3 +87,19 @@ def nonlinear_constraint_Temperature(x):# TODO THIS IS LINEAR
     """
 
     return x[9] - x[8]
+
+def nonlinear_constraint_pressure_Anode(x, stack):
+    """
+    Constraint to ensure that the pressure at the anode is above a certain threshold.
+    """
+
+    return x[4] - stack.calculate_anode_pressure_drop(x)["mean"]
+
+def nonlinear_constraint_pressure_Cathode(x, stack):
+    """
+    Constraint to ensure that the pressure at the cathode is above a certain threshold.
+    """
+    
+    return x[5] - stack.calculate_cathode_pressure_drop(x)["mean"]
+
+
