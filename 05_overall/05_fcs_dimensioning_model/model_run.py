@@ -162,7 +162,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     export_objects_to_csv(components)
     
     # Plot component data:
-    plot_components()
+    plot_components(equivalent_power_kW,flight_level_100ft,true_airspeed_kn,radiator_variant,compressor_map,end_of_life)
     
     # Find nearest neighbors in the dataset
     input_dict = {
@@ -181,7 +181,8 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         "temp_coolant_outlet_degC": results.optimized_input[9]
     }
 }
-    nearest_neighbors_search(input_dict, 1, saving=True, silent=True)
+    if stack=="p10_fully_informed":
+        nearest_neighbors_search(input_dict, 1, saving=True, silent=True)
     
 # Entry point of the script
 if __name__ == '__main__':
@@ -220,4 +221,4 @@ if __name__ == '__main__':
     
     profiler.disable()
     stats = pstats.Stats(profiler).sort_stats("cumulative")
-    stats.dump_stats("profile_output.prof") # snakeviz .\profile_output.prof to get analysis in browser
+    stats.dump_stats("profile_output.prof") # snakeviz .\profile_output.prof into cmd to get analysis in browser

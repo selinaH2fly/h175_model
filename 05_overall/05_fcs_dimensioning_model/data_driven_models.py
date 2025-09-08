@@ -245,7 +245,6 @@ def calculate_anode_pressure_drop_EKPO_NMI(features):
 
     Args:
         current (float or array): current [A] or j_cell__A_cm2 [A/cm2] of stack
-        current_input_type (str): 'A' or 'A_cm2'
         T_cool_in (float or array): coolant inlet temperature [°C]
         dT_cool (float or array): [K]
         T_DP_an_in (float or array): [°C]
@@ -350,7 +349,6 @@ def calculate_cathode_pressure_drop_EKPO_NMI(features):
     RH_cat_in   = np.atleast_1d(RH_cat_in)
     p_cat_in    = np.atleast_1d(p_cat_in)
 
-
     j_cell__A_cm2 = current / 307 
     T_cool_out = T_cool_in + dT_cool
     Constant = np.ones_like(j_cell__A_cm2)
@@ -418,7 +416,7 @@ def calculate_coolant_pressure_drop_EKPO_NMI(coolant_flow_L_min):
     Returns:
         array: Calculated pressure drop [mbar]
     """
-
+    import numpy as np
     
     # Convert inputs to numpy arrays and ensure they are at least 1D
     V_dot_cool  = np.atleast_1d(coolant_flow_L_min)
