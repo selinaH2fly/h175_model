@@ -442,7 +442,7 @@ class PurgeValve:
 
         self.params = PhysicalParameters()
 
-    def calculate_volumetric_flow(self, rho_mix_N_kg_m3):
+    def calculate_volumetric_flow(self,t_on_s, rho_mix_N_kg_m3):
         """
         Calculate volumetric flow through purge valve
           
@@ -459,8 +459,19 @@ class PurgeValve:
             )
         else:
             V_dot_Purge = self.kv * 257 * pressure_output_bar / math.sqrt(rho_mix_N_kg_m3 * self.temperature_in_K)
+
+        # Calculate purged volume [m³]
+        V_Purged_m3= V_dot_Purge/ 3600 * t_on_s
         
-        return V_dot_Purge
+        # Calculate total purged mass [kg]
+        m_Purged_kg = V_Purged_m3 * rho_mix_N_kg_m3
+           
+        return {
+            'purged_volume_m3': V_Purged_m3,
+            'total_purged_mass_kg': m_Purged_kg,
+
+        }
+
 
 
 # if __name__ == "__main__":
