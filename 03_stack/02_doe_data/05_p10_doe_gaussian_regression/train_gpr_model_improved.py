@@ -19,7 +19,7 @@ import seaborn as sns  # For correlation matrix heatmap
 import random
 from pathlib import Path
 import argparse
-
+import gpr_onnx_fmu_toolkit
 
 # Import custom classes and functions
 import parameters
@@ -460,16 +460,18 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
 
         D = int(wrapped.input_mean.shape[-1])
         example = torch.zeros(1, D, dtype=torch.float32)
-        model_filename = model_filename+ '.onnx'
+        model_filename_onnx = model_filename+ '.onnx'
 
         with torch.no_grad():
             torch.onnx.export(
-                wrapped, example, model_filename,
+                wrapped, example, model_filename_onnx,
                 opset_version=17, do_constant_folding=False,
                 input_names=["input"], output_names=["mean", "std"],
                 dynamic_axes={"input": {0:"N"}, "mean": {0:"N"}, "std": {0:"N"}}
         )
-        #gpr_model_fmu.start_script(model_filename, model_filename_pth)
+        #gpr_onnx_fmu_toolkit.export_fmu_from_onnx(model_filename, model_filename_onnx, model_filename_pth, feature_names)
+        gpr_onnx_fmu_toolkit.test_predictions(model_filename_onnx, model_filename_pth)
+        model_filename=model_filename_onnx
     else:   
         model_filename = model_filename+ '.pth'
         torch.save(model_dict, model_filename)

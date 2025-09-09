@@ -3,8 +3,8 @@ import numpy as np
 class Training_Parameters:
 
     def __init__(self):
-        self.iterations = 10e3
-        # self.iterations = 100
+       # self.iterations = 10e3
+        self.iterations = 999
         self.learning_rate = 5e-3
         # self.split_ratio = 0.8
         # self.seed = 42
