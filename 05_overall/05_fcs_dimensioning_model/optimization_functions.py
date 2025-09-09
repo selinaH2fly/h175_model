@@ -260,7 +260,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         #coolant
         recuperator.coolant_T_in_K = max(convert(stack.temp_coolant_outlet_degC, "degC", "K"), 273.15) 
         recuperator.coolant_mdot_in_kg_s = cathode_airflow_kg_s
-        recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, convert(stack.pressure_cathode_out_bara, "bar", "Pa"))
+        recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, 2.0*1e5)
         recuperator.calculate_outlet_temperature("primary")
         recuperator.calculate_outlet_temperature("coolant")
         recuperator.calculate_pressure_out("primary")
