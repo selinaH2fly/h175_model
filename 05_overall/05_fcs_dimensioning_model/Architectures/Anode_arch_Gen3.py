@@ -117,7 +117,24 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     ##TODO: rh in instantiate?
 
-    reci_pump.water_mass_flow_kg_s = reci_pump.calculate_wet_composition( reci_pump.rh_in,reci_pump.hydrogen_mass_flow_kg_s , reci_pump.nitrogen_mass_flow_kg_s)
+    reci_pump.wet_composition = reci_pump.calculate_wet_composition( reci_pump.rh_in,reci_pump.hydrogen_mass_flow_kg_s , reci_pump.nitrogen_mass_flow_kg_s)
+
+
+    reci_pump.water_mass_flow_kg_s = reci_pump.wet_composition['water_mass_flow_kg_s']
+
+    reci_pump.wet_molar_mass_kg_mol  = reci_pump.wet_composition['wet_molar_mass_kg_mol']
+
+    
+    ##TODO: separate from reci pump??
+
+    reci_pump.mass_fraction_H2  = reci_pump.wet_composition['mass_fraction_H2']
+
+    reci_pump.mass_fraction_N2  = reci_pump.wet_composition['mass_fraction_N2']
+
+    reci_pump.mass_fraction_H2O  = reci_pump.wet_composition['mass_fraction_H2O']
+
+
+
 
     # Total mass flow
     reci_pump.total_mass_flow_kg_s = reci_pump.water_mass_flow_kg_s + reci_pump.hydrogen_mass_flow_kg_s + reci_pump.nitrogen_mass_flow_kg_s 
@@ -173,3 +190,34 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     stack_inlet_partial_pressure_pa = stack_inlet_water_mole_fraction * inputs.pressures_Pa[current_idx]["PTA2"]
 
     stack_inlet_rh = stack_inlet_partial_pressure_pa / stack_inlet_sat_pressure_pa
+
+    # Stack outlet 
+
+
+
+    # Instantiate the shut-off valve
+    purge_valve = PressureReducerValve(
+        mass_flow_kg_s=supply_hydrogen_mass_flow_kg_s,
+        pressure_in_pa=inputs.pressures_Pa[current_idx]["PTA1"],
+        temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
+        pressure_out_pa=inputs.pressures_Pa[current_idx]["PTA1"],
+        temperature_out_K =inputs.temperatures_K[current_idx]["TTA1"],
+        kv_sov = _params_shut_off_valve.kv_sov
+        t_on_s = inputs.time_on[current_idx]["ton1"],
+    )
+
+    # Mixture density using ideal gas law
+    mixture_density_kg_m3 = purge_valve.pressure_out_pa * reci_pump.wet_molar_mass_kg_mol / (_params_physics.R * purge_valve.temperature_out_K)
+
+    purge_flow = purge_valve.calculate_purged_flow(purge_valve.t_on_s, mixture_density_kg_m3)
+
+    purge_valve.purged_volume_m3 = purge_flow['purged_volume_m3']
+
+    purge_valve.total_purged_mass_kg = purge_flow['total_purged_mass_kg']
+
+    purge_valve.purged_H2_mass_kg = purge_valve.total_purged_mass_kg * reci_pump.mass_fraction_H2 
+
+    purge_valve.purged_N2_mass_kg = purge_valve.total_purged_mass_kg * reci_pump.mass_fraction_N2  
+
+    purge_valve.purged_H2O_mass_kg= purge_valve.total_purged_mass_kg * reci_pump.mass_fraction_H2O
+
