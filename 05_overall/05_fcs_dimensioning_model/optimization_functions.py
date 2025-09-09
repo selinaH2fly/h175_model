@@ -29,9 +29,7 @@ from mass_estimation import sum_fixed_mass
 from constraints import (nonlinear_constraint_Power, 
                          nonlinear_constraint_Temperature,
                          nlc_pressure_delta_anodeIn_cathodeOut,
-                         nlc_pressure_delta_anodeOut_cathodeIn,
-                         nonlinear_constraint_pressure_Anode,
-                         nonlinear_constraint_pressure_Cathode
+                         nlc_pressure_delta_anodeOut_cathodeIn
                          )
 
 # Define a global variable to track iterations
@@ -504,8 +502,6 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature)
     wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, stack = stack)
     wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, stack = stack)
-    wrapper_nlc_pressure_anode = partial(nonlinear_constraint_pressure_Anode, stack = stack)
-    wrapper_nlc_pressure_cathode = partial(nonlinear_constraint_pressure_Cathode, stack = stack)
 
     #Extract Constraint Bounds min and max values from Stack parameters:
     AinCout_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model_name]["AinCout_min_stack_pressure_delta_bar"]
@@ -519,11 +515,9 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, deltaT_coolant_max_degC)
     nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, AinCout_min_stack_pressure_delta_bar, AinCout_max_stack_pressure_delta_bar)
     nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, AoutCin_min_stack_pressure_delta_bar, AoutCin_max_stack_pressure_delta_bar)
-    nlc_pressure_anode = NonlinearConstraint(wrapper_nlc_pressure_anode, 1e-3, np.inf) # anode absolute pressure must be >0
-    nlc_pressure_cathode = NonlinearConstraint(wrapper_nlc_pressure_cathode, 1e-3, np.inf) # cathode absolute pressure must be >0
     
     # Basic constraints
-    nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn, nlc_pressure_anode, nlc_pressure_cathode] 
+    nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
 
     # Define the objective function for optimization
     def objective_function(x):
