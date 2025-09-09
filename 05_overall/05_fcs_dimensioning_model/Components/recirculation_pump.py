@@ -191,33 +191,111 @@ class Recirculation_Pump:
         dry_molar_mass_kg_mol = (nitrogen_dry_mole_fraction * _params_physics.M_N2 + 
                             hydrogen_dry_mole_fraction *  _params_physics.M_H2)
         
-        return dry_molar_mass_kg_mol
+        return {
+            'hydrogen_molar_flow_mol_s': hydrogen_molar_flow_mol_s,
+            'nitrogen_molar_flow_mol_s': nitrogen_molar_flow_mol_s,
+            'total_dry_molar_flow_mol_s': total_dry_molar_flow_mol_s,
+            'hydrogen_dry_mole_fraction': hydrogen_dry_mole_fraction,
+            'nitrogen_dry_mole_fraction': nitrogen_dry_mole_fraction,
+            'dry_molar_mass_kg_mol': dry_molar_mass_kg_mol
+        }
 
     
-    def calculate_wet_composition(self,rh,hydrogen_mass_flow_kg_s, nitrogen_mass_flow_kg_s ):
-        """
-        Calculate wet gas composition from dry mass flows and humidity
+def calculate_wet_composition(self, rh, hydrogen_mass_flow_kg_s, nitrogen_mass_flow_kg_s, temperature_K, pressure_Pa):
+    """
+    Calculate wet gas composition from dry mass flows and humidity
+    
+    Parameters:
+    rh: Relative humidity [0-1]
+    hydrogen_mass_flow_kg_s: Hydrogen mass flow rate [kg/s]
+    nitrogen_mass_flow_kg_s: Nitrogen mass flow rate [kg/s]
+    temperature_K: Temperature [K]
+    pressure_Pa: Pressure [Pa]
+    
+    Returns:
+    Dictionary with wet gas composition properties
+    """
+    # Calculate dry composition first
+    dry_composition = self.calculate_dry_gas_composition(hydrogen_mass_flow_kg_s, nitrogen_mass_flow_kg_s)
+    
+    # Extract dry composition values
+    hydrogen_molar_flow_mol_s = dry_composition['hydrogen_molar_flow_mol_s']
+    nitrogen_molar_flow_mol_s = dry_composition['nitrogen_molar_flow_mol_s']
+    dry_molar_mass_kg_mol = dry_composition['dry_molar_mass_kg_mol']
+    
+    # Saturation pressure
+    saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(temperature_K)
+    
+    # Water content [kg water/kg dry gas mixture]
+    water_molar_mass_kg_mol = _params_physics.M_H2O
+    water_content_kg_kg = (water_molar_mass_kg_mol * rh * saturation_pressure_pa) / \
+                         (dry_molar_mass_kg_mol * (pressure_Pa - rh * saturation_pressure_pa))
+    
+    # Water mass flow
+    water_mass_flow_kg_s = water_content_kg_kg * (nitrogen_mass_flow_kg_s + hydrogen_mass_flow_kg_s)
+    
+    # NEW: Wet molar flow rates
+    water_molar_flow_mol_s = water_mass_flow_kg_s / _params_physics.M_H2O
+    
+    # Total molar flow rate (wet)
+    total_wet_molar_flow_mol_s = (hydrogen_molar_flow_mol_s + 
+                                 nitrogen_molar_flow_mol_s + 
+                                 water_molar_flow_mol_s)
+    
+    # Wet mole fractions
+    hydrogen_wet_mole_fraction = hydrogen_molar_flow_mol_s / total_wet_molar_flow_mol_s
+    nitrogen_wet_mole_fraction = nitrogen_molar_flow_mol_s / total_wet_molar_flow_mol_s
+    water_wet_mole_fraction = water_molar_flow_mol_s / total_wet_molar_flow_mol_s
+    
+    # Wet molar mass
+    wet_molar_mass_kg_mol = (nitrogen_wet_mole_fraction * _params_physics.M_N2 + 
+                            hydrogen_wet_mole_fraction * _params_physics.M_H2 + 
+                            water_wet_mole_fraction * _params_physics.M_H2O)
+    
+    # Mixture density using ideal gas law
+    mixture_density_kg_m3 = pressure_Pa * wet_molar_mass_kg_mol / (_params_physics.R * temperature_K)
+    
+    # Total mass flow
+    total_mass_flow_kg_s = hydrogen_mass_flow_kg_s + nitrogen_mass_flow_kg_s + water_mass_flow_kg_s
+    
+    # Mass fractions
+    mass_fraction_H2 = hydrogen_mass_flow_kg_s / total_mass_flow_kg_s
+    mass_fraction_N2 = nitrogen_mass_flow_kg_s / total_mass_flow_kg_s
+    mass_fraction_H2O = water_mass_flow_kg_s / total_mass_flow_kg_s
+    
+    return {
+        # Water properties
+        'water_content_kg_kg': water_content_kg_kg,
+        'water_mass_flow_kg_s': water_mass_flow_kg_s,
         
-        Returns:
-            water_content_kg_kg: Water content [kg water/kg dry gas]
-            water_mass_flow_kg_s: Water mass flow rate [kg/s]
-            total_mass_flow_kg_s: Total mass flow rate [kg/s]
-
-        """
-        dry_molar_mass_kg_mol = self.calculate_dry_gas_composition(self, hydrogen_mass_flow_kg_s, nitrogen_mass_flow_kg_s)
-
-        saturation_pressure_pa = basic_physics.calculate_saturation_pressure_antoine(self.temperature_in_K)
-
-        # Water content [kg water/kg dry gas mixture]
-        water_molar_mass_kg_mol = _params_physics.M_H2O
-
-        water_content = (water_molar_mass_kg_mol * rh * saturation_pressure_pa) / \
-                            (dry_molar_mass_kg_mol * (self.pressure_in_pa - rh * saturation_pressure_pa))
-
-        # Water mass flow
-        reci_pump_water_mass_flow_kg_s = water_content * (nitrogen_mass_flow_kg_s + hydrogen_mass_flow_kg_s)
-                              
-        return reci_pump_water_mass_flow_kg_s
+        # Molar flow rates
+        'hydrogen_molar_flow_mol_s': hydrogen_molar_flow_mol_s,
+        'nitrogen_molar_flow_mol_s': nitrogen_molar_flow_mol_s,
+        'water_molar_flow_mol_s': water_molar_flow_mol_s,
+        'total_wet_molar_flow_mol_s': total_wet_molar_flow_mol_s,
+        
+        # Mole fractions (wet)
+        'hydrogen_wet_mole_fraction': hydrogen_wet_mole_fraction,
+        'nitrogen_wet_mole_fraction': nitrogen_wet_mole_fraction,
+        'water_wet_mole_fraction': water_wet_mole_fraction,
+        
+        # Molar mass
+        'wet_molar_mass_kg_mol': wet_molar_mass_kg_mol,
+        
+        # Density
+        'mixture_density_kg_m3': mixture_density_kg_m3,
+        
+        # Mass properties
+        'total_mass_flow_kg_s': total_mass_flow_kg_s,
+        'mass_fraction_H2': mass_fraction_H2,
+        'mass_fraction_N2': mass_fraction_N2,
+        'mass_fraction_H2O': mass_fraction_H2O,
+        
+        # Dry composition for reference
+        'dry_molar_mass_kg_mol': dry_molar_mass_kg_mol,
+        'hydrogen_dry_mole_fraction': dry_composition['hydrogen_dry_mole_fraction'],
+        'nitrogen_dry_mole_fraction': dry_composition['nitrogen_dry_mole_fraction']
+    }
 
 
     def calculate_heat_capacity_gas_mix(self):
