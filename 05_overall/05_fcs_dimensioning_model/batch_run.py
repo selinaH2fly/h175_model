@@ -4,21 +4,23 @@ import itertools
 from collect_data import consolidate_experiment_data
 from Postprocessing.get_plots import analyze_data
 from tqdm import tqdm
+
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 class SimulationSetup:
     def __init__(self):
         #Enter a good name for the simulation:
-        self.dir_prefix = "batch_run_NMi"
+        self.dir_prefix = "00_p10_muta_0_7_best1bin"
         #Simulation parameters:
         self.param_grid = {
-            "power":        [20,40,60,80,100,120,130,140,150]*2,
+            "power":        [165]*50,
             "cellcount":    [0],
             "modulecount":  [1],
-            "flightlevel":  [120],
+            "flightlevel":  [0],
+            "stack":        ["p10_fully_informed"],#["p10_fully_informed", "NMI", "LT", "HT"]
             "ktas":         [100],
             "rad":          ["None"],# "None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"
-            "map":          ["Iris"],# "None", "VSEC15","Iris","Scalable", "MPC"
+            "map":          ["None"],# "None", "VSEC15","Iris","Scalable", "MPC"
             "eol":          [False],
             "weighting":    [0]
         }
@@ -42,6 +44,7 @@ def build_command(parameter):
         "--cellcount", str(parameter["cellcount"]),
         "--modulecount", str(parameter["modulecount"]),
         "--flightlevel", str(parameter["flightlevel"]),
+        "--stack", str(parameter["stack"]),
         "--ktas", str(parameter["ktas"]),
         "--rad", str(parameter["rad"]),
         "--map", str(parameter["map"]),

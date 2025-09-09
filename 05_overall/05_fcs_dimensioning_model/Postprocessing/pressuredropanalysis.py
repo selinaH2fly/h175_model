@@ -18,7 +18,7 @@ _params_physics = parameters.Physical_Parameters()
 stack           =   Stack(cellcount=455, #anode_pressure_drop_coefficients=_params_stack.anode_pressure_drop_coefficients,
                               cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients)
 
-stack.stoich_cathode = 1.6
+stack.stoich_cathode_ = 1.6
 stack.pressure_cathode_in_bara = 2.9
 stack.temp_coolant_in_K = 60
 
@@ -35,7 +35,7 @@ cathode_dp_list = []
 current_A_list = np.linspace(0, 600, number_of_points) 
 
 for current in current_A_list:
-    cathode_airflow_g_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=current, cellcount=stack.cellcount)
+    cathode_airflow_g_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode_, current_A=current, cellcount=stack.cellcount)
         
     # Calculate air density at the cathode inlet
     air_density_kg_m3 = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", convert(stack.pressure_cathode_in_bara,"bar","Pa"), "Air")

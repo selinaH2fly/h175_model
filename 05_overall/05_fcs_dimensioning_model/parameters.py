@@ -8,16 +8,16 @@ from collections import namedtuple # Used to create a datacontainer for evaluate
 class Optimization_Parameters:
     def __init__(self):
 
-        self.bounds = [ (20, 810),          # 0: current_A
-                        (50,  70),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
+        self.bounds = [ (20, 2000),         # 0: current_A
+                        (75,  75),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
                         (1.5, 5),           # 2: stoich_anode_
-                        (1.55, 5),           # 3: stoich_cathode_
-                        (0.0, 2),           # 4: pressure_anode_in_barg
-                        (0.0, 1.8),         # 5: pressure_cathode_in_barg
-                        (50,  60),          # 6: dew_point_anode_degC
+                        (1.6, 5),           # 3: stoich_cathode_
+                        (0, 2.0),         # 4: pressure_anode_in_barg
+                        (0, 1.8),         # 5: pressure_cathode_in_barg
+                        (30,  60),          # 6: dew_point_anode_degC
                         (30,  60),          # 7: dew_point_cathode_degC
-                        (60,  90),          # 8: temp_coolant_inlet_degC
-                        (60,  90),          # 9: temp_coolant_outlet_degC
+                        (60,  95),          # 8: temp_coolant_inlet_degC
+                        (60,  105),          # 9: temp_coolant_outlet_degC
                         ]
         
         self.optimization_variables_names = [
@@ -35,10 +35,10 @@ class Optimization_Parameters:
         
         # Evolutionary algorithm settings: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.differential_evolution.html
         self.tol = 0.01                 # tolerance for the optimization: np.std(pop) <= atol + tol * np.abs(np.mean(population_energies)); default: 0.01
-        self.maxiter = 1#int(1e3)         # maximum number of iterations; default: 1000
+        self.maxiter = int(1e3)         # maximum number of iterations; default: 1000
         self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values); default: 15
         self.recombination = 0.8        # recombination rate \in [0, 1]; default: 0.7
-        self.strategy = 'best1bin'      # default:'best1bin'; default: 'best1bin'
+        self.strategy = 'rand1bin'     # default:'best1bin'
         
         self.seed = None                # set random seed for reproducibility
         self.init_cell_voltage = 0.7    # cell voltage for init population
@@ -73,7 +73,7 @@ class Stack_Parameters:
                 "AoutCin_max_stack_pressure_delta_bar": 0.45,
                 "deltaT_coolant_max_degC": 15, 
                 
-                "H2_concentration_fix_perc": 85,
+                #"H2_concentration_fix_perc": 85,
                 "voltage_model_path": os.path.join(base_dir, "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
                 #Pressure Drop Model names
                 "anode_pressure_drop_model_name": "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout",
@@ -83,21 +83,24 @@ class Stack_Parameters:
                 "cathode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
                 
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "P10 Cell Voltage Model (Fully Informed), based on P10 high temperature DOE data set."
+                "description": "P10 Cell Voltage Model (Fully Informed), based on P10 high temperature DOE data set.",
+                
+                
             },
             "NMI": {
                 "cell_count": 298,
                 "cell_area_m2": 307 / (100 * 100),
                 "AinCout_min_stack_pressure_delta_bar": 0.15,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
                 "AinCout_max_stack_pressure_delta_bar": 0.9,    # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                "AoutCin_min_stack_pressure_delta_bar": -0.356, # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "AoutCin_min_stack_pressure_delta_bar": 0,      # Changed to due EKPO, -0.356 Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
                 "AoutCin_max_stack_pressure_delta_bar": 0.82,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
                 "deltaT_coolant_max_degC": 18,                  # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                "H2_concentration_fix_perc": 85,
+                #"H2_concentration_fix_perc": 85,
                 
                 "voltage_model_path": None,#os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "01_model_analysis", "2_experiment_gpr_doe_model_EKPO_ANN_multiscale_cathode_dpt", "gpr_model_cell_voltage_EKPO_ANN.pth"), # with cathode DPT
                 "cooling_pressure_drop_coefficients": None,#[0.0205519, 0.87729, 0], # Parameters derived from NMi data, discussion Jira: SB-120, 14.08.2025 (WG)
-                "description": "NMI Cell Voltage Model, based on EKPO NMI ANN Stack Model evaluated via DOE approach and used to train a GPR model."
+                "description": "NMI Cell Voltage Model, based on EKPO NMI ANN Stack Model evaluated via DOE approach and used to train a GPR model.",
+                
             },
             "LT": {
                 "cell_count": 455,
@@ -232,8 +235,12 @@ class Physical_Parameters:
 class Assumptions:
         
     def __init__(self):
-        self.stack_voltage_deviation_V = 0.013 # Maximal standard deviation of the cell voltage. 0.01 V
-        self.hydrogen_loss_factor = 0.05     # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen      
+        self.stack_voltage_deviation_V = 100 # Maximal standard deviation of the cell voltage. 0.01 V
+        self.hydrogen_loss_factor_ = 0.05     # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen      
+        self.fixed_recirculation_ratio_ = 70/30
+        
+        self.recirculation_efficiency_ = 0.90 # Maps 1.5 anode stack stoich to 1.05 system stoich
+
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.include_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
@@ -242,7 +249,7 @@ class Compressor_Parameters:
 
     def __init__(self):
         self.compressor_map = "None"
-        self.factor_parallel_compressor = 1
+        self.factor_parallel_compressor = 2
         path = os.getcwd()
         print(path)
         compressor_map_Iris = pd.read_csv('../Components/20211113_Verdichterkennfeld_Iris.csv')
@@ -293,7 +300,8 @@ class Compressor_Parameters:
 
     def set_factor_parallel_compressor(self):
         """Automatically sets the parallel compressor factor based on compressor_map"""
-        self.factor_parallel_compressor = 2 if self.compressor_map == "Iris" else 1
+        pass
+        #self.factor_parallel_compressor = 2 if self.compressor_map == "Iris" else 1
 
     # Getter and setter for compressor_map: automatically updates factor_parallel_compressor when compressor_map changes
     @property
@@ -320,8 +328,6 @@ class Recirculation_Pump_Parameters:
         self.isentropic_efficiency = 0.75
         self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
-
-        self.fixed_recirculation_ratio = 70/30
 
         # Assumption: ~0.1 bar constant pressure drop in the recirculation loop
         self.nominal_BoP_pressure_drop_Pa = 0.1*1e5
