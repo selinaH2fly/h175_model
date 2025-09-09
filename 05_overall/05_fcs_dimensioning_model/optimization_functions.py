@@ -37,7 +37,7 @@ current_iteration = 0
 last_time = time.time()  # Initialize the timer
 
 def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, true_airspeed_kn, cellcount=275, fuel_cell_module_count=1,
-                                 equivalent_power_kW=None, radiator_variant=None, consider_turbine=True, consider_recup=False, compressor_map=None, end_of_life=False):
+                                 equivalent_power_kW=None, radiator_variant=None, compressor_map=None, end_of_life=False):
     """
     Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
 
@@ -48,8 +48,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     - true_airspeed_kn: True airspeed in knots.
     - cellcount: Number of cells.
     - power_constraint_kW: Power constraint in kilowatts.
-    - consider_turbine: Whether to consider power recuperation in the optimization.
-    - consider_recup: Whether to consider power recuperation by an air-air IC after Turbo-Compressor assembly in the optimization.
     - compressor_map: The compressor map to be used in the optimization.
     - end_of_life: Whether to consider the end of life derating factor.
 
@@ -113,10 +111,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                    primary_fluid = _params_evaporator.primary_fluid , coolant_fluid=_params_evaporator.primary_fluid , ALLOWED_FLUIDS=_params_evaporator.ALLOWED_FLUIDS)
     tank            =   Tank(massfraction=_params_tank.massfraction , H2_mass_kg=0 , fixed_mass_kg=_params_tank.fixed_mass_kg,
                              pressure_bar=_params_tank.pressure_bar)
-    if consider_recup:
-        recuperator =   Recuperator(effectiveness=_params_recuperator.effectiveness, primary_fluid = _params_recuperator.primary_fluid, coolant_fluid=_params_recuperator.coolant_fluid,
-                                        primary_nominal_pressure_drop_Pa = _params_recuperator.primary_nominal_pressure_drop_Pa, primary_nominal_flow_rate_kg_s = _params_recuperator.primary_nominal_flow_rate_kg_s,
-                                        coolant_nominal_pressure_drop_Pa = _params_recuperator.coolant_nominal_pressure_drop_Pa, coolant_nominal_flow_rate_kg_s = _params_recuperator.coolant_nominal_flow_rate_kg_s)
+    
+    recuperator =   Recuperator(effectiveness=_params_recuperator.effectiveness, primary_fluid = _params_recuperator.primary_fluid, coolant_fluid=_params_recuperator.coolant_fluid,
+                                    primary_nominal_pressure_drop_Pa = _params_recuperator.primary_nominal_pressure_drop_Pa, primary_nominal_flow_rate_kg_s = _params_recuperator.primary_nominal_flow_rate_kg_s,
+                                    coolant_nominal_pressure_drop_Pa = _params_recuperator.coolant_nominal_pressure_drop_Pa, coolant_nominal_flow_rate_kg_s = _params_recuperator.coolant_nominal_flow_rate_kg_s)
     
     # Model evaluation: This is the core of the TOS
    
@@ -233,22 +231,15 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
 
-        if consider_recup:
-            recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
-            recuperator_primary_pressure_drop_Pa = recuperator.calculate_pressure_drop("primary") if consider_recup else 0
+        
+        recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
+        recuperator_primary_pressure_drop_Pa = recuperator.calculate_pressure_drop("primary")
 
-            bop_pressure_drop_cathode_in_Pa =   recuperator_primary_pressure_drop_Pa \
-                                                + calculate_quadratic_pressure_drop(
-                                                        flow_rate_kg_s=cathode_airflow_kg_s,
-                                                        reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s,
-                                                        reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
-        else:
-            bop_pressure_drop_cathode_in_Pa =   0 \
-                                                + calculate_quadratic_pressure_drop(
-                                                        flow_rate_kg_s=cathode_airflow_kg_s,
-                                                        reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s,
-                                                        reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
-            
+        bop_pressure_drop_cathode_in_Pa =   recuperator_primary_pressure_drop_Pa \
+                                            + calculate_quadratic_pressure_drop(
+                                                    flow_rate_kg_s=cathode_airflow_kg_s,
+                                                    reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s,
+                                                    reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
         
         compressor.pressure_out_Pa = convert(stack.pressure_cathode_in_bara, "bara", "Pa") + bop_pressure_drop_cathode_in_Pa
         compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor
@@ -265,43 +256,32 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                                         reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_out_bop_pressure_drop_Pa)
 
         # %% Recuperator
-        if consider_recup:
-            # primary
-            recuperator.primary_T_in_K = compressor.temperature_out_K
-            recuperator.primary_p_in_Pa = max(compressor.pressure_out_Pa, ambient_pressure_Pa)
-            
-            #coolant
-            recuperator.coolant_T_in_K = max(convert(stack.temp_coolant_outlet_degC, "degC", "K"), 273.15) 
-            recuperator.coolant_mdot_in_kg_s = cathode_airflow_kg_s
-            recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, ambient_pressure_Pa)
-            recuperator.calculate_outlet_temperature("primary")
-            recuperator.calculate_outlet_temperature("coolant")
-            recuperator.calculate_pressure_out("primary")
-            recuperator.calculate_pressure_out("coolant")
-        else:
-            recuperator.heat_flux_W = 0 # set heatflux to 0 for csv export later, to not make the export more complicated...
-            
-        # TODO: Move the turbine computations to a separate function
-        if consider_turbine:
-            if consider_recup:
-                # Set turbine attributes
-                turbine_total_massflow_kg_s = recuperator.coolant_mdot_in_kg_s        
-                turbine.air_mass_flow_kg_s  = turbine_total_massflow_kg_s/factor_parallel_compressor
-                turbine.pressure_in_Pa      = max(recuperator.coolant_p_out_Pa, ambient_pressure_Pa)
-                turbine.temperature_in_K    = recuperator.coolant_T_out_K
-            else:
-                turbine_total_massflow_kg_s =  cathode_airflow_kg_s
-                turbine.air_mass_flow_kg_s  =  turbine_total_massflow_kg_s/factor_parallel_compressor
-                turbine.pressure_in_Pa      =  max(pressure_cathode_out_bop_Pa, ambient_pressure_Pa)
-                turbine.temperature_in_K    =  max(convert(stack.temp_coolant_outlet_degC, "degC", "K"), ambient_temperature_K) 
 
-            # Compute the turbine power        
-            turbine_shaft_power_W = turbine.calculate_power()
-            
-            # Limit the turbine power to not exceed the compressor power
-            turbine.turbine_shaft_power_W = min(turbine_shaft_power_W, compressor.compressor_shaft_power_W)
-        else:
-            turbine.turbine_shaft_power_W = 0
+        # primary
+        recuperator.primary_T_in_K = compressor.temperature_out_K
+        recuperator.primary_p_in_Pa = max(compressor.pressure_out_Pa, ambient_pressure_Pa)
+        
+        #coolant
+        recuperator.coolant_T_in_K = max(convert(stack.temp_coolant_outlet_degC, "degC", "K"), 273.15) 
+        recuperator.coolant_mdot_in_kg_s = cathode_airflow_kg_s
+        recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, ambient_pressure_Pa)
+        recuperator.calculate_outlet_temperature("primary")
+        recuperator.calculate_outlet_temperature("coolant")
+        recuperator.calculate_pressure_out("primary")
+        recuperator.calculate_pressure_out("coolant")
+
+        # Set turbine attributes
+        turbine_total_massflow_kg_s = recuperator.coolant_mdot_in_kg_s        
+        turbine.air_mass_flow_kg_s  = turbine_total_massflow_kg_s/factor_parallel_compressor
+        turbine.pressure_in_Pa      = max(recuperator.coolant_p_out_Pa, ambient_pressure_Pa)
+        turbine.temperature_in_K    = recuperator.coolant_T_out_K
+
+        # Compute the turbine power        
+        turbine_shaft_power_W = turbine.calculate_power()
+        
+        # Limit the turbine power to not exceed the compressor power
+        turbine.turbine_shaft_power_W = min(turbine_shaft_power_W, compressor.compressor_shaft_power_W)
+
     
         compressor_single_assembly_shaft_power_W = (compressor.compressor_shaft_power_W - turbine_shaft_power_W)
         
@@ -402,16 +382,12 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         coolant_pump_ht.coolant_pump_power_W = coolant_pump_ht_power_W
         # %% Intercooler
         # Set T, p and m_dots here
-        if consider_recup:
-            intercooler.primary_T_in_K = recuperator.primary_T_out_K
-            intercooler.primary_T_out_K = convert(stack.temp_coolant_inlet_degC,"degC",  "K")
-            intercooler.primary_mdot_in_kg_s = recuperator.primary_mdot_in_kg_s
-            intercooler.primary_p_in_Pa = recuperator.primary_p_out_Pa
-        else: 
-            intercooler.primary_T_in_K = compressor.temperature_out_K
-            intercooler.primary_T_out_K = convert(stack.temp_coolant_inlet_degC,"degC",  "K")
-            intercooler.primary_mdot_in_kg_s = compressor.air_mass_flow_kg_s * factor_parallel_compressor
-            intercooler.primary_p_in_Pa = compressor.pressure_out_Pa
+
+        intercooler.primary_T_in_K = recuperator.primary_T_out_K
+        intercooler.primary_T_out_K = convert(stack.temp_coolant_inlet_degC,"degC",  "K")
+        intercooler.primary_mdot_in_kg_s = recuperator.primary_mdot_in_kg_s
+        intercooler.primary_p_in_Pa = recuperator.primary_p_out_Pa
+
               
         # Compute heat flux of intercooler
         intercooler_heat_flux_W = intercooler.calculate_heat_flux("primary")
@@ -551,12 +527,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
             "stack": stack,
             "intercooler": intercooler,
             "evaporator": evaporator,
+            "recuperator": recuperator,
             "tank": tank,
         }
-        
-        # Conditionally add the recuperator if the flag is True
-        if consider_recup:
-            components["recuperator"] = recuperator
         
         return ResultModels.result, components
     

@@ -1,10 +1,13 @@
 import csv
 import os
-
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt      
+import matplotlib.image as mpimg
 from basic_physics import convert
 
 def export_to_csv(results, feature_names, power_constraint_kW, specified_module_count, specified_cell_count, 
-                  flight_level_100ft, true_airspeed_kn, consider_turbine, consider_recup, radiator_variant, end_of_life, 
+                  flight_level_100ft, true_airspeed_kn, radiator_variant, end_of_life, 
                   multiobjective_weighting, filename='optimized_input_data.csv'):
     """
     Export optimization results to a CSV file.
@@ -15,8 +18,6 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
     - power_constraint_kW: Power constraint in kW.
     - specified_cell_count: Specified cell count.
     - flight_level_100ft: Flight level in 100 ft units.
-    - consider_turbine: Boolean indicating if the turbine is considered.
-    - consider_recup: Boolean indicating if the turbine is considered.
     - end_of_life: Boolean indicating end-of-life condition.
     - multiobjective_weighting: Weighting value for multi-objective optimization.
     - filename: CSV file name for saving the data.
@@ -114,9 +115,7 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
 
             'ambient_pressure_(Pa)',
             'ambient_temperature_(K)',
-
-            'turbine_(bool)',
-            'recuperator_(bool)',
+            
             'radiator_variant_(str)',
             'eol_(bool)',
 
@@ -184,8 +183,6 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
             f'{results.ambient_pressure_Pa:.2f}', 
             f'{results.ambient_temperature_K:.2f}',
             
-            f'{consider_turbine}',
-            f'{consider_recup}', 
             f'{radiator_variant}', 
             f'{end_of_life}', 
             
@@ -245,189 +242,11 @@ def export_objects_to_csv(components, output_dir="components_csv"):
                     row.append(value)
                 writer.writerow(row)
 
-        
-        
     # %% plot PnID and system variables
-           
-def plot_components(consider_recup):
-    import pandas as pd
-    import numpy as np
-    import matplotlib.pyplot as plt      
-    import matplotlib.image as mpimg
     
-    # Define function to add a text box
-    def add_text_box_T_p(ax, x, y, Temp, prs):
-        ax.text(x, y, f"$T = {Temp}$°C", fontsize=12, ha='left', va='center_baseline', color='red',
-                bbox=dict(facecolor='None', edgecolor='None'))
-        ax.text(x, y - 0.06, f"$p = {prs}$ bar", fontsize=12, ha='left', va='center_baseline', color='blue',
-                bbox=dict(facecolor='None', edgecolor='None'))
-    
-    def add_text_box_P(ax, x, y, P):
-        ax.text(x, y, f"$P = {P}$ kW", fontsize=12, ha='left', va='center_baseline', color='green',
-                bbox=dict(facecolor='None', edgecolor='None'))
-        
-    def add_text_box_Q(ax, x, y, Q):
-        ax.text(x, y, f"$\\dot{{Q}} = {Q}$ kW", fontsize=12, ha='left', va='center_baseline', color='black',
-                bbox=dict(facecolor='None', edgecolor='None'))
-        
-    def load_and_filter_csvs():
-        directory = "components_csv"
-        filenames = ["Stack.csv", "Compressor.csv", "Turbine.csv", "Intercooler.csv", "Recuperator.csv"]
-        data = {}
-        
-        for filename in filenames:
-            file_path = os.path.join(directory, filename)
-            
-            if os.path.exists(file_path):
-                df = pd.read_csv(file_path)
-                
-                # Function to check if a column contains only floats or NaNs
-                def is_float_column(series):
-                    return series.dropna().apply(lambda x: isinstance(x, (int, float, np.number))).all()
-                
-                # Keep only float or empty columns
-                float_cols = [col for col in df.columns if is_float_column(df[col])]
-                filtered_df = df[float_cols]
-                
-                data[filename] = filtered_df
-        
-        return data#, True if "Recuperator.csv" in filenames else False
-    
-    def extract_specific_data(data):
-        required_columns = {
-            "Compressor.csv": [
-                "air_mass_flow_kg_s", "compressor_map", "pressure_in_Pa", "pressure_out_Pa", 
-                "temperature_in_K", "temperature_out_K", "compressor_shaft_power_W"
-            ],
-            "Turbine.csv": [
-                "air_mass_flow_kg_s", "compressor_map", "pressure_in_Pa", "pressure_out_Pa", 
-                "temperature_in_K", "temperature_out_K", "turbine_shaft_power_W"
-            ],
-            "Stack.csv": [
-                "cell_voltage_V","current_A","heat_flux_W","power_W",
-                "pressure_anode_in_bara", "pressure_anode_out_bara", 
-                "pressure_cathode_in_bara", "pressure_cathode_out_bara",
-                "stoich_anode","stoich_cathode",
-                "temp_coolant_in_K","temp_coolant_out_K"
-                ],
-            "Intercooler.csv": [
-                "coolant_T_in_K","coolant_T_out_K", "coolant_mdot_in_kg_s", 
-                "coolant_p_in_Pa","coolant_p_out_Pa", "effectiveness"
-                "primary_T_in_K","primary_T_out_K","primary_mdot_in_kg_s",
-                "primary_p_in_Pa","primary_p_out_Pa","heat_flux_W",
-                ],
-            "Recuperator.csv": [
-                "coolant_T_in_K","coolant_T_out_K","coolant_mdot_in_kg_s",
-                "coolant_p_in_Pa","coolant_p_out_Pa",
-                "effectiveness","heat_flux_W",
-                "primary_T_in_K","primary_T_out_K","primary_mdot_in_kg_s",
-                "primary_p_in_Pa","primary_p_out_Pa",
-                ]
-        }
-        
-        extracted_data = {}
-        
-        for filename, cols in required_columns.items():
-            if filename in data:
-                df = data[filename]
-                extracted_data[filename] = df[[col for col in cols if col in df.columns]]
-        
-        return extracted_data
-
-
-    data = load_and_filter_csvs()
-    extracted_data = extract_specific_data(data)
-    
-    # Create figure and axis
-    fig, ax = plt.subplots(figsize=(14, 5))
-    ax.set_xticks([])
-    ax.set_yticks([])
-    ax.set_frame_on(False)  # Hide frame
-    
-    # Load background image
-    if consider_recup == True:
-        img = mpimg.imread(r"..\Components\TOS_Components_with_recup.jpg")
-        ax.imshow(img, extent=[0, 2.3, 0, 1])  # Adjust extent as needed
-    else:
-        img = mpimg.imread(r"..\Components\TOS_Components_without_recup.jpg")
-        ax.imshow(img, extent=[0, 2.4, 0, 1.01])  # Adjust extent as needed
-    
-    # Call function with coordinates
-    y = 0.88
-    y2 = 0.25
-        
-    # Compressor T,p IN
-    temperature_degC = convert(extracted_data['Compressor.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.83, y, 
-                     f"{temperature_degC:.0f}",
-                     f"{extracted_data['Compressor.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
-    
-    # Compressor P
-    add_text_box_P(ax, 1.83, 0.65, 
-                   f"{extracted_data['Compressor.csv']['compressor_shaft_power_W'].iloc[0] / 1000:.0f}")
-    
-    # Compressor T,p OUT
-    temperature_degC = convert(extracted_data['Compressor.csv']['temperature_out_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.28, y,
-                     f"{temperature_degC:.0f}", 
-                     f"{extracted_data['Compressor.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
-    
-    # Recuperator T,p OUT
-    if consider_recup:
-        temperature_degC = convert(extracted_data['Recuperator.csv']['primary_T_out_K'].iloc[0], input_unit="K", target_unit="degC")
-        add_text_box_T_p(ax, 0.76, y,
-                     f"{temperature_degC:.0f}", 
-                     f"{extracted_data['Recuperator.csv']['primary_p_out_Pa'].iloc[0] / 100000:.2f}")
-    
-    # Intercooler Qdot
-    add_text_box_Q(ax, 0.48, 0.95,
-                    f"{extracted_data['Intercooler.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
-
-    # Stack T,p IN
-    temperature_degC = convert(extracted_data['Stack.csv']['temp_coolant_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 0.21, y,
-                     f"{temperature_degC:.0f}", 
-                     f"{extracted_data['Stack.csv']['pressure_cathode_in_bara'].iloc[0]:.2f}")  # Assuming already in bar
-    
-    # Stack Qdot
-    add_text_box_Q(ax, 0.21, 0.45, 
-                   f"{extracted_data['Stack.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
-    
-    # Stack Power
-    add_text_box_P(ax, 0.21, 0.55, 
-                   f"{extracted_data['Stack.csv']['power_W'].iloc[0] / 1000:.0f}")
-    
-    # Stack Out
-    if consider_recup:
-        temperature_degC = convert(extracted_data['Recuperator.csv']['coolant_T_in_K'].iloc[0], input_unit="K", target_unit="degC")
-        add_text_box_T_p(ax, 0.5, y2,
-                         f"{temperature_degC:.0f}", 
-                         f"{extracted_data['Recuperator.csv']['coolant_p_in_Pa'].iloc[0] / 100000:.2f}")
-        add_text_box_Q(ax, 1.28, 0.45, 
-                       f"{extracted_data['Recuperator.csv']['heat_flux_W'].iloc[0] / 1000:.0f}")
-    
-    # Turbine IN
-    temperature_degC = convert(extracted_data['Turbine.csv']['temperature_in_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.28, y2,
-                     f"{temperature_degC:.0f}", 
-                     f"{extracted_data['Turbine.csv']['pressure_in_Pa'].iloc[0] / 100000:.2f}")
-    
-    # Turbine OUT
-    temperature_degC = convert(extracted_data['Turbine.csv']['temperature_out_K'].iloc[0], input_unit="K", target_unit="degC")
-    add_text_box_T_p(ax, 1.83, y2,
-                     f"{temperature_degC:.0f}", 
-                     f"{extracted_data['Turbine.csv']['pressure_out_Pa'].iloc[0] / 100000:.2f}")
-    
-    # Turbine Power
-    add_text_box_P(ax, 1.83, 0.36, 
-                   f"{extracted_data['Turbine.csv']['turbine_shaft_power_W'].iloc[0] / 1000:.0f}")
-
-    
-    if consider_recup == True:
-        plt.savefig('TOS_PnID_Overview_Recup.png', bbox_inches='tight')
-    else:
-        plt.savefig('TOS_PnID_Overview.png', bbox_inches='tight')
-
+def plot_components():
+    print("not implemented yet")
+    pass
 
 def convert_feature_names(feature_names):
     """
