@@ -361,7 +361,9 @@ class PhysicalParameters:
         # Molar masses [kg/mol]
         self.M_air = 0.02897  # Molar mass of air
         self.M_H2O = 0.018015  # Molar mass of H2O
-
+        self.M_H2  = 0.002016  # Molar mass of H2
+        self.M_N2  = 0.028014  # Molar mass of N2
+        
         # Gas constants
         self.R = 8.314462618  # Universal gas constant [J/(mol·K)]
         self.R_air = 287.05  # Specific gas constant of air [J/(kg·K)]
