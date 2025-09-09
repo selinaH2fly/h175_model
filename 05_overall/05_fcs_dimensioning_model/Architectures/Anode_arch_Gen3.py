@@ -115,12 +115,14 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     reci_pump.nitrogen_mass_flow_kg_s  = stack_inlet_nitrogen_mass_flow_kg_s  + diffusion_nitrogen_mass_flow_kg_s
 
-    reci_pump.water_mass_flow_kg_s = reci_pump.calculate_dry_gas_composition( reci_pump.hydrogen_mass_flow_kg_s , reci_pump.nitrogen_mass_flow_kg_s)
+    ##TODO: rh in instantiate?
+
+    reci_pump.water_mass_flow_kg_s = reci_pump.calculate_wet_composition( reci_pump.rh_in,reci_pump.hydrogen_mass_flow_kg_s , reci_pump.nitrogen_mass_flow_kg_s)
 
     # Total mass flow
     reci_pump.total_mass_flow_kg_s = reci_pump.water_mass_flow_kg_s + reci_pump.hydrogen_mass_flow_kg_s + reci_pump.nitrogen_mass_flow_kg_s 
 
-    reci_pump.corrected_mass_flow_kg_s = reci_pump.calculate_dry_gas_composition(reci_pump.total_mass_flow_kg_s)
+    reci_pump.corrected_mass_flow_kg_s = reci_pump.calculate_corrected_mass_flow(reci_pump.total_mass_flow_kg_s)
 
     reci_pump.temperature_out_K = reci_pump.calculate_T_out()
 
