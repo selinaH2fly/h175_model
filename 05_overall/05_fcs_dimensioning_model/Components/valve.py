@@ -415,6 +415,52 @@ class PressureReducerValve:
         }
 
 
+class PurgeValve:
+    """Model for a pressure reducing valve with flow calculations """
+
+    def __init__(self, mass_flow_kg_s, pressure_in_pa=0, pressure_out_pa=0,
+                 temperature_in_K=293.15, temperature_out_K=293.15,
+                 kv=0.8):
+        """
+        Initialize pressure reducer valve
+
+        Args:
+            mass_flow_kg_s: Total hydrogen mass flow rate [kg/s]
+            pressure_in_pa: Input pressure [Pa]
+            pressure_out_pa: Output pressure [Pa]
+            temperature_in_K: Inlet temperature [K]
+            temperature_out_K: Outlet temperature [K]
+            kv: Flow coefficient 
+
+        """
+        self.mass_flow_kg_s = mass_flow_kg_s
+        self.pressure_in_pa = pressure_in_pa
+        self.pressure_out_pa = pressure_out_pa
+        self.temperature_in_K = temperature_in_K
+        self.temperature_out_K = temperature_out_K
+        self.kv = kv
+
+        self.params = PhysicalParameters()
+
+    def calculate_volumetric_flow(self, rho_mix_N_kg_m3):
+        """
+        Calculate volumetric flow through purge valve
+          
+        Returns:
+        Volumetric flow rate [m³/h]
+        """
+        # Convert pressures from Pa to bar for Kv calculation
+        pressure_input_bar = self.pressure_input_pa/ 100000
+        pressure_output_bar = self.pressure_output_pa / 100000
+        
+        if pressure_input_bar > pressure_output_bar/ 2:
+            V_dot_Purge = self.kv * 514 * math.sqrt(
+                pressure_input_bar * (pressure_output_bar - pressure_input_bar) / (rho_mix_N_kg_m3 * self.temperature_in_K)
+            )
+        else:
+            V_dot_Purge = self.kv * 257 * pressure_output_bar / math.sqrt(rho_mix_N_kg_m3 * self.temperature_in_K)
+        
+        return V_dot_Purge
 
 
 # if __name__ == "__main__":
