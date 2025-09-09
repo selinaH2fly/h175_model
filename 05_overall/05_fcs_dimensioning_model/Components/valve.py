@@ -233,6 +233,43 @@ class PressureRegulatedValve(Valve):
 
         return Kv_H2
 
+    import CoolProp.CoolProp as CP
+    import math
+
+    def calculate_kv_prv_min(self, Q_N_H2_0,T_H2_0, p_H2_SOV, p_1):
+        """
+        Calculate the minimum Kv for a pressure regulating valve (PRV).
+
+        Parameters:
+        Q_N_H2_0 : float
+            Nominal hydrogen flow rate [Nm³/h]
+        T_N : float
+            Normal reference temperature [°C]
+        P_N : float
+            Normal reference pressure [kPa]
+        T_H2_0 : float
+            Hydrogen inlet temperature [°C]
+        p_H2_SOV : float
+            Hydrogen shut-off valve pressure [kPa]
+        p_1 : float
+            Downstream pressure [kPa]
+
+        Returns:
+        float
+            Minimum Kv value
+        """
+        params = PhysicalParameters()
+        if p_1 > p_H2_SOV / 2.0:
+            kv = (Q_N_H2_0 / 514.0) * math.sqrt(
+                params.density_hydrogen* T_H2_K /
+                ((p_H2_SOV * convert_kPa_to_bar(1) - p_1 * convert_kPa_to_bar(1)) *
+                 p_1 * convert_kPa_to_bar(1))
+            )
+        else:
+            kv = (Q_N_H2_0 / (257.0 * p_H2_SOV * convert_kPa_to_bar(1))) * math.sqrt(params.density_hydrogen * T_H2_K)
+
+        return kv_min
+
     def calculate_min_kv(self, normal_volumetric_flow_m3h: float,
                          gas_temp_c: float, upstream_pressure_kpa: float,
                          gas_type: str = "hydrogen") -> float:
