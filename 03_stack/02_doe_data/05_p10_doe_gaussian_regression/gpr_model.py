@@ -416,3 +416,80 @@ def setup_enhanced_likelihood(target_data=None, noise_level='auto'):
     )
     
     return likelihood
+
+
+
+import torch
+import gpytorch
+from torch import nn
+""""
+GPyTorch-ExactGP direkt zu ONNX exportieren ist (praktisch) nicht machbar.
+Der Fehler: Cannot insert a Tensor that requires grad as a constant …
+entsteht, weil der Exporter beim Tracing/Constant-Folding auf interne Tensors 
+(z. B. Constraints/Priors) stößt, die requires_grad=True haben. 
+Diese dürfen nicht als ONNX-Konstanten in den Graph eingebettet werden.
+Beim ExactGP kommen noch zwei Probleme dazu: forward liefert eine Distribution 
+und nutzt Lazy-Strukturen/Caches → ONNX kann das nicht 1:1 abbilden.
+
+Was tun?
+Empfohlen: Beim Wrapper bleiben (so wie dein GPRExportWrapper). 
+Der Wrapper gibt reine Tensoren (mean, std) aus, normalisiert/de-normalisiert sauber 
+und ist ONNX-kompatibel
+"""
+
+
+class GPRExportWrapper(nn.Module):
+    def __init__(self, model,
+                 likelihood=None,
+                 input_mean=None, input_std=None,
+                 target_mean=0.0, target_std=1.0,
+                 include_observation_noise: bool = True):
+        super().__init__()
+
+        # Likelihood ausschließlich am Modell halten
+        if likelihood is not None:
+            setattr(model, "likelihood", likelihood)
+        self.model = model
+
+        # Norm-Stats als Buffers (exportfreundlich)
+        self.register_buffer("input_mean",
+            torch.as_tensor(input_mean, dtype=torch.float32).reshape(1, -1))
+        self.register_buffer("input_std",
+            torch.as_tensor(input_std, dtype=torch.float32).clamp_min(1e-6).reshape(1, -1))
+        self.register_buffer("target_mean",
+            torch.as_tensor(target_mean, dtype=torch.float32).reshape(1, 1))
+        self.register_buffer("target_std",
+            torch.as_tensor(target_std, dtype=torch.float32).clamp_min(1e-12).reshape(1, 1))
+
+        self.include_observation_noise = include_observation_noise
+
+    # Kompatibilitäts-Property: wrapper.likelihood ↔ model.likelihood
+    @property
+    def likelihood(self):
+        return getattr(self.model, "likelihood", None)
+
+    @likelihood.setter
+    def likelihood(self, value):
+        setattr(self.model, "likelihood", value)
+
+    def forward(self, x: torch.Tensor):
+        x = x.to(self.input_mean.dtype)
+        x_norm = (x - self.input_mean) / self.input_std
+
+        with gpytorch.settings.fast_pred_var():
+            posterior = self.model(x_norm)
+            if self.include_observation_noise and self.likelihood is not None:
+                pred = self.likelihood(posterior)   # p(y|x)
+                mean_n = pred.mean
+                var_n  = pred.variance
+            else:
+                mean_n = posterior.mean             # p(f|x)
+                var_n  = posterior.variance
+
+        mean = mean_n * self.target_std + self.target_mean
+        std  = var_n.clamp_min(0).sqrt() * self.target_std
+
+        if mean.dim() == 1:
+            mean = mean.unsqueeze(1)
+            std  = std.unsqueeze(1)
+        return mean, std
