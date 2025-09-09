@@ -382,14 +382,46 @@ class Radiator_Parameters:
 
 class Stack_Parameters:
 
-     def __init__(self):
+     def __init__(self,stack_model_name):
         
-        self.stack_model = "testing"    
         self.cell_area_m2 = 300 / (100 * 100)
 
         #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
         self.cooling_pressure_drop_coefficients = [6.5e-3, 0.477, 0]        # cf. PowerLayout, DoE Evaluation
         self.H2_concentration_fix_perc = 85      #fix H2 concentration in percent default = 70 
+        
+        self.stack_model_name = stack_model_name
+        base_dir = os.path.dirname(__file__)
+        
+        # Define all stack configurations
+        self.stack_configurations = {
+            "p10_fully_informed": {
+                "cell_count": 455,
+                "cell_area_m2": 300 / (100 * 100),
+                # Constraint Bounds
+                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
+                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
+                "AoutCin_max_stack_pressure_delta_bar": 0.45,
+                "deltaT_coolant_max_degC": 15, 
+                
+                #"H2_concentration_fix_perc": 85,
+                "voltage_model_path": os.path.join(base_dir, "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
+                #Pressure Drop Model names
+                "anode_pressure_drop_model_name": "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout",
+                "cathode_pressure_drop_model_name": "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout",
+                # Pressure Drop Model paths
+                "anode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
+                "cathode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
+                
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "P10 Cell Voltage Model (Fully Informed), based on P10 high temperature DOE data set.",
+                
+                
+            },
+            ##other models here
+            }
+        
 
 class Intercooler_Parameters:
 

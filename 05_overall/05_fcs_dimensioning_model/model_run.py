@@ -14,7 +14,7 @@ from data_export_csv import export_to_csv, export_objects_to_csv, plot_component
 from basic_physics import convert, icao_atmosphere
 from Postprocessing.nearest_neighbors_search import nearest_neighbors_search
 
-def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
+def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1, stack="p10_fully_informed", specified_cell_count=275, flight_level_100ft=50, true_airspeed_kn=80, radiator_variant='Med dp - Med Size',
                             compressor_map=None, end_of_life=True, multiobjective_weighting=0.0):
 
     # Start the clock
@@ -46,7 +46,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 
     # Load parameters
     _params_optimization = parameters.Optimization_Parameters()  
-    _params_stack        = parameters.Stack_Parameters()
+    #_params_stack        = parameters.Stack_Parameters()
     _params_physics      = parameters.Physical_Parameters()  
     
     # Set the random seed for reproducibility
@@ -62,42 +62,12 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     _params_optimization.bounds[4] = (np.array(_params_optimization.bounds[4]) + round(convert(ambient_pressure_Pa, 'Pa','bar'), 2)).tolist()
     _params_optimization.bounds[5] = (np.array(_params_optimization.bounds[5]) + round(convert(ambient_pressure_Pa, 'Pa','bar'), 2)).tolist()
 
-    # Load the trained cell voltage model from the "Trained_Models" folder
-    if _params_stack.stack_model == 'LT':
-        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"))
-        model = "high_amp" 
-        print("\n----------Using LT Stack Model----------")
-    elif _params_stack.stack_model == 'HT':
-        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"))
-        model = "high_temp"
-        print("----------Using HT Stack Model----------")
-    elif _params_stack.stack_model == 'testing':
-        gpr_model_cell_voltage = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"))
-        print("----------Using Fully Informed Stack Model----------")
-        feature_names = list(gpr_model_cell_voltage.feature_names)
-        model = "high_temp"
-        print("\nFeature Names:")
-        for i, feature in enumerate(feature_names):
-            print(f"  Feature {i}: {feature}")
-        print("\nOptimization Variables:")
-        for i, optimized_var in enumerate(zip(_params_optimization.optimization_variables_names,_params_optimization.bounds)):
-            print(f"  Variable {i}: {optimized_var}")
-        
-    else:
-        raise ValueError('Invalid stack model selection! Check parameters.py!')
-    
-    # Load the trained cathode pressure drop model from the "Trained_Models" folder
-    gpr_model_cathode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
-
-    # Load the trained anode pressure drop model from the "Trained_Models" folder
-    gpr_model_anode_pressure_drop = load_gpr_model(os.path.join(os.getcwd(), "Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth"))
-
     # Create a folder to store the training results
     create_experiment_folder(_params_optimization=_params_optimization, type='optimization')
     
     # Optimize the input variables
-    results, components = optimize_inputs_evolutionary(gpr_model_cell_voltage, gpr_model_cathode_pressure_drop, gpr_model_anode_pressure_drop,
-                                            flight_level_100ft, cellcount=specified_cell_count, true_airspeed_kn=true_airspeed_kn, fuel_cell_module_count=fuel_cell_module_count,
+    results, components = optimize_inputs_evolutionary(
+                                            flight_level_100ft, stack=stack, cell_count=specified_cell_count, true_airspeed_kn=true_airspeed_kn, fuel_cell_module_count=fuel_cell_module_count,
                                             equivalent_power_kW=equivalent_power_kW, radiator_variant=radiator_variant, compressor_map=compressor_map, end_of_life=end_of_life
                                             )
     
@@ -135,7 +105,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     
     # Print the optimized input variables
     print(f"\nOptimized Inputs:")
-    for name, value in zip(gpr_model_cell_voltage.feature_names, results.optimized_input):
+    for name, value in zip(_params_optimization.optimization_variables_names, results.optimized_input):
         print(f"  {name:<{label_width}} {value:>{value_width}.4g}")
     print("=" * total_width)
 
@@ -215,6 +185,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
+    parser.add_argument("-s", "--stack", type=str, default="p10_fully_informed", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization, coresponds to the dict key names in parameters.py/Stack_Parameters")
     parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
@@ -236,7 +207,8 @@ if __name__ == '__main__':
     profiler.enable()
     
     # Call the optimize_with_trained_model function
-    optimize_input_variables(equivalent_power_kW=args.power, fuel_cell_module_count=args.modulecount, specified_cell_count=args.cellcount,
+    optimize_input_variables(equivalent_power_kW=args.power, fuel_cell_module_count=args.modulecount,
+                             stack = args.stack, specified_cell_count=args.cellcount,
                              flight_level_100ft=args.flightlevel, true_airspeed_kn=args.ktas,
                              radiator_variant=radiator_variant, compressor_map=compressor_map, end_of_life=end_of_life, multiobjective_weighting=args.weighting)
     
