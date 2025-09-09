@@ -206,7 +206,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         if _params_assumptions.fixed_recirculation_ratio_ is None:
             stack.hydrogen_recirculated_mol_s, stack.nitrogen_recirculated_mol_s = stack.calculate_anode_flow()
         else:
-            stack.hydrogen_recirculated_mol_s, stack.nitrogen_recirculated_mol_s = stack.calculate_anode_flows_fixed_recirculation_ratio(_params_assumptions.fixed_recirculation_ratio_)
+            stack.hydrogen_recirculated_mol_s, stack.nitrogen_recirculated_mol_s = stack.calculate_anode_flows_fixed_recirculation_ratio()
             
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
         stack.hydrogen_consumption_rate_g_s = stack.current_A * stack.cell_count * CP.PropsSI('M', 'Hydrogen') / \
@@ -260,7 +260,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         #coolant
         recuperator.coolant_T_in_K = max(convert(stack.temp_coolant_outlet_degC, "degC", "K"), 273.15) 
         recuperator.coolant_mdot_in_kg_s = cathode_airflow_kg_s
-        recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, 2.0*1e5)
+        recuperator.coolant_p_in_Pa = max(pressure_cathode_out_bop_Pa, ambient_pressure_Pa) 
         recuperator.calculate_outlet_temperature("primary")
         recuperator.calculate_outlet_temperature("coolant")
         recuperator.calculate_pressure_out("primary")
@@ -544,7 +544,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.4f}")
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.6f}")
         print("Current optimization variables (x):")
         for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
           print(f"  x[{i}] {name}: {value:.4f}")

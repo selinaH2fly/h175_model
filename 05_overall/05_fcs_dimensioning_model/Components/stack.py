@@ -179,9 +179,9 @@ class Stack:
     #     # Recirculated nitrogen flow (established by StRudolph; double checked by SteNo)
     #     nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s*(1 - hydrogen_concentration_out)/hydrogen_concentration_out
 
-    #     return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
+    #     return hydrogen_recircula
 
-    def calculate_anode_flows_fixed_recirculation_ratio(self, recirculation_ratio):
+    def calculate_anode_flows_fixed_recirculation_ratio(self):
         """
         Calculate the mass flows of hydrogen and nitrogen in the recirculation pump for a fixed recirculation ratio.
         
@@ -190,7 +190,7 @@ class Stack:
 
         hydrogen_consumption_mol_s = self.current_A*self.cell_count/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
         hydrogen_recirculated_mol_s = (self.anode_stoich_stack_ - 1.0)*hydrogen_consumption_mol_s * Assumptions().recirculation_efficiency_    # recirculated hydrogen; mol/s
-        nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/recirculation_ratio
+        nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/Assumptions().fixed_recirculation_ratio_
 
         return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
 
@@ -283,7 +283,6 @@ class Stack:
         return prediction
    
    # ==== Pressure drop COOLANT ====
-   
     def calculate_coolant_pressure_drop(self):
         return self._COOLANT_DP_FN()
 
