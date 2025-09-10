@@ -76,7 +76,7 @@ def icao_atmosphere(flight_level_100ft):
 
     return temperature_K, pressure_Pa, density_kg_m3
     
-def compute_air_mass_flow(stoichiometry, current_A, cellcount=275):
+def compute_air_mass_flow(stoichiometry, current_A, cell_count=275):
     """
     Compute the air mass flow rate in kg/s.
     """
@@ -85,7 +85,7 @@ def compute_air_mass_flow(stoichiometry, current_A, cellcount=275):
     params_physics = Physical_Parameters()
 
     # Calculate the air flow rates
-    air_flow_mol_s = current_A * cellcount * stoichiometry / (4 * physical_constants['Faraday constant'][0] * params_physics.oxygen_mol_fraction)
+    air_flow_mol_s = current_A * cell_count * stoichiometry / (4 * physical_constants['Faraday constant'][0] * params_physics.oxygen_mol_fraction)
     air_flow_kg_s = air_flow_mol_s * molar_mass
 
     return air_flow_kg_s

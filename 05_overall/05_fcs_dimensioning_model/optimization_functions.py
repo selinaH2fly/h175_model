@@ -98,8 +98,8 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency, pressure_out_Pa=ambient_pressure_Pa)
     reci_pump       =   Recirculation_Pump(mass_estimator=_params_mass, isentropic_efficiency=_params_recirculation_pump.isentropic_efficiency,
                                            electric_efficiency=_params_recirculation_pump.electric_efficiency,
-                                           n_cell=cell_count, cell_area_m2=_params_stack.cell_area_m2,
-                                           fixed_recirculation_ratio=_params_recirculation_pump.fixed_recirculation_ratio,
+                                           cell_count=stack.cell_count, cell_area_m2=stack.cell_area_m2,
+                                           fixed_recirculation_ratio= _params_assumptions.fixed_recirculation_ratio_,
                                            nominal_BoP_pressure_drop_Pa=_params_recirculation_pump.nominal_BoP_pressure_drop_Pa)
     coolant_pump_ht =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency)
@@ -144,8 +144,8 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         
         stack.current_A                 = x[0]
         stack.h2_concentration_perc     = x[1] 
-        stack.stoich_anode              = x[2]
-        stack.stoich_cathode            = x[3]
+        stack.anode_stoich_stack_       = x[2]#stoich_anode_
+        stack.stoich_cathode_           = x[3]
         stack.pressure_anode_in_bara    = x[4]
         stack.pressure_cathode_in_bara  = x[5]
         stack.dew_point_anode_degC      = x[6]
@@ -185,7 +185,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - stack.anode_pressure_drop_bar
         
         # Calculate the needed cathode air mass flow under consideration of the needed stoichiometry, current and cellcount
-        cathode_airflow_kg_s   = compute_air_mass_flow(stoichiometry=stack.stoich_cathode_, current_A=stack.current_A, cellcount=stack.cell_count)
+        cathode_airflow_kg_s   = compute_air_mass_flow(stoichiometry=stack.stoich_cathode_, current_A=stack.current_A, cell_count=stack.cell_count)
         stack.cathode_flow_g_s = 1e3*cathode_airflow_kg_s
         
         # Calculate air density at the cathode inlet
@@ -203,11 +203,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         # Compute the cathode stack outlet pressure        
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - stack.cathode_pressure_drop_bar
         
-        # Compute Anode output flows which will be recirculated:
-        if _params_assumptions.fixed_recirculation_ratio_ is None:
-            stack.hydrogen_recirculated_mol_s, stack.nitrogen_recirculated_mol_s = stack.calculate_anode_flow()
-        else:
-            stack.hydrogen_recirculated_mol_s, stack.nitrogen_recirculated_mol_s = stack.calculate_anode_flows_fixed_recirculation_ratio()
+
             
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
         stack.hydrogen_consumption_rate_g_s = stack.current_A * stack.cell_count * CP.PropsSI('M', 'Hydrogen') / \
@@ -227,7 +223,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
             compressor.compressor_map_name  = _params_compressor.compressor_map
    
         # Set compressor attributes
-        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode_, current_A=stack.current_A, cellcount=stack.cell_count)
+        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode_, current_A=stack.current_A, cell_count=stack.cell_count)
 
         
         recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
@@ -294,17 +290,23 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
 
         # %% Recirculation Pump
         # Set recirculation pump attributes
+                # Compute Anode output flows which will be recirculated:
+        if _params_assumptions.fixed_recirculation_ratio_ is None:
+            reci_pump.hydrogen_recirculated_mol_s, reci_pump.nitrogen_recirculated_mol_s = reci_pump.calculate_anode_flow()
+        else:
+            reci_pump.hydrogen_recirculated_mol_s, reci_pump.nitrogen_recirculated_mol_s = reci_pump.calculate_flows_fixed_recirculation_ratio()
+            
         reci_pump.temperature_in_K = convert(stack.temp_coolant_outlet_degC,"degC","K")
         reci_pump.pressure_out_Pa =    convert(stack.pressure_anode_in_bara,"bara",'Pa')    # reci_out == anode_in \approx: cathode_in + 0.2 bar (cf. PowerLayout); TODO: include p_anode_in in cell voltage model
         reci_pump.pressure_in_Pa = max(convert(stack.pressure_anode_out_bara, "bara", "Pa") ,1e-9)
                                        #anode_BoP_pressure_drop_Pa, 1e-9) # reci_in == anode_out \approx: anode_in - dp_anode; TODO: include DoE data-based GPR anode pressure drop model
         
         # Transform mol_s in g/s
-        hydrogen_recirculated_g_s = stack.hydrogen_recirculated_mol_s * CP.PropsSI('M', 'H2') * 1e3
-        nitrogen_recirculated_g_s = stack.nitrogen_recirculated_mol_s * CP.PropsSI('M', 'N2') * 1e3  
+        hydrogen_recirculated_g_s = reci_pump.hydrogen_recirculated_mol_s * CP.PropsSI('M', 'H2') * 1e3
+        nitrogen_recirculated_g_s = reci_pump.nitrogen_recirculated_mol_s * CP.PropsSI('M', 'N2') * 1e3  
         
         # Transform reci gas in g_s --> PropsSI delivers in kg/Mol
-        hydrogen_reci_g_s = stack.hydrogen_recirculated_mol_s * CP.PropsSI('M', 'Hydrogen') * 1000
+        hydrogen_reci_g_s = reci_pump.hydrogen_recirculated_mol_s * CP.PropsSI('M', 'Hydrogen') * 1000
 
         # Calculate hydrogen supply rate delivered by tank
         module_hydrogen_supply_rate_g_s = stack.hydrogen_supply_rate_g_s - hydrogen_reci_g_s
@@ -317,7 +319,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         reci_pump.pressure_drop_Pa = reci_pump.pressure_out_Pa - reci_pump.pressure_in_Pa
 
         # Compute the recirculation pump power
-        reci_pump_power_W = reci_pump.calculate_power(stack.hydrogen_recirculated_mol_s,stack.nitrogen_recirculated_mol_s)
+        reci_pump_power_W = reci_pump.calculate_power()
         reci_pump.power_W = reci_pump_power_W
         
 

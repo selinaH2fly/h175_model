@@ -10,7 +10,7 @@ class Optimization_Parameters:
 
         self.bounds = [ (20, 2000),         # 0: current_A
                         (75,  75),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
-                        (1.5, 5),           # 2: stoich_anode_
+                        (1.5, 5),           # 2: anode_stoich_stack_
                         (1.6, 5),           # 3: stoich_cathode_
                         (0, 2.0),         # 4: pressure_anode_in_barg
                         (0, 1.8),         # 5: pressure_cathode_in_barg
@@ -23,7 +23,7 @@ class Optimization_Parameters:
         self.optimization_variables_names = [
                              "current_A",
                              "h2_concentration_perc",
-                             "stoich_anode_",
+                             "anode_stoich_stack_",
                              "stoich_cathode_",
                              "pressure_anode_in_bara",      # bounds are given in barg but converted to bara during runtime
                              "pressure_cathode_in_bara",    # bounds are given in barg but converted to bara during runtime
@@ -129,14 +129,8 @@ class Stack_Parameters:
                 "description": "P10 Cell Voltage Model,\n based on P10 high temp DOE data set. \n (Legacy model without RH.)"
             },
         }
-        
-        # Common pressure drop model paths (same for all stacks)
-        #self.cathode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
-        #self.anode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
-        
-        # Set the active configuration
-        #self.set_stack_parameters(stack_model)
     
+        
 class VariableContainer:
     # Define the named tuple as a class attribute
     ResultModels = namedtuple('ResultModels', [

@@ -171,7 +171,7 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     "features": {
         "current_A": results.optimized_input[0],
         "h2_concentration_perc": results.optimized_input[1],
-        "stoich_anode_": results.optimized_input[2],
+        "anode_stoich_stack_": results.optimized_input[2],
         "stoich_cathode_": results.optimized_input[3],
         "pressure_anode_in_bara": results.optimized_input[4],
         "pressure_cathode_in_bara": results.optimized_input[5],
