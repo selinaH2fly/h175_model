@@ -107,8 +107,8 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     # Instantiate the pressure regulated valve
     reci_pump  = Recirculation_Pump(
-        pressure_in_pa =inputs.pressures_Pa[current_idx]["PTA1"],
-        temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
+        pressure_in_pa =inputs.pressures_Pa[current_idx]["PTA3"],
+        temperature_in_K = inputs.temperatures_K[current_idx]["TTA3"],
     )
 
     reci_pump.hydrogen_mass_flow_kg_s = stack_outlet_hydrogen_mass_flow_kg_s
@@ -133,7 +133,7 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     reci_pump.mass_fraction_H2O  = reci_pump.wet_composition['mass_fraction_H2O']
 
-
+    reci_pump.mixture_density_kg_m3  = reci_pump.wet_composition['mixture_density_kg_m3']
 
 
     # Total mass flow
@@ -192,13 +192,13 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     stack_inlet_rh = stack_inlet_partial_pressure_pa / stack_inlet_sat_pressure_pa
 
     # Stack outlet 
-
+    stack_outlet_mixture_density_kg_m3  = reci_pump.mixture_density_kg_m3 
 
 
     # Instantiate the shut-off valve
     purge_valve = PressureReducerValve(
         mass_flow_kg_s=supply_hydrogen_mass_flow_kg_s,
-        pressure_in_pa=inputs.pressures_Pa[current_idx]["PTA1"],
+        pressure_in_pa =inputs.pressures_Pa[current_idx]["PTA1"],
         temperature_in_K = inputs.temperatures_K[current_idx]["TTA1"],
         pressure_out_pa=inputs.pressures_Pa[current_idx]["PTA1"],
         temperature_out_K =inputs.temperatures_K[current_idx]["TTA1"],
@@ -207,9 +207,9 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
     )
 
     # Mixture density using ideal gas law
-    mixture_density_kg_m3 = purge_valve.pressure_out_pa * reci_pump.wet_molar_mass_kg_mol / (_params_physics.R * purge_valve.temperature_out_K)
+    purge_valve.mixture_density_kg_m3 = purge_valve.pressure_out_pa * reci_pump.wet_molar_mass_kg_mol / (_params_physics.R * purge_valve.temperature_out_K)
 
-    purge_flow = purge_valve.calculate_purged_flow(purge_valve.t_on_s, mixture_density_kg_m3)
+    purge_flow = purge_valve.calculate_purged_flow(purge_valve.t_on_s, purge_valve.mixture_density_kg_m3)
 
     purge_valve.purged_volume_m3 = purge_flow['purged_volume_m3']
 
@@ -221,3 +221,16 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     purge_valve.purged_H2O_mass_kg= purge_valve.total_purged_mass_kg * reci_pump.mass_fraction_H2O
 
+    volume_anode_m3 = inputs.volume_anode_m3 
+
+    ##TODO: is it purge valve or stack outlet??
+
+    purge_valve.total_pre_purged_mass_kg = volume_anode_m3 * stack_outlet_mixture_density_kg_m3
+        
+    purge_valve.pre_purged_H2_mass_kg = purge_valve.total_pre_purged_mass_kg * reci_pump.mass_fraction_H2 
+
+    purge_valve.pre_purged_N2_mass_kg = purge_valve.total_pre_purged_mass_kg* reci_pump.mass_fraction_N2  
+
+    purge_valve.pre_purged_H2O_mass_kg= purge_valve.total_pre_purged_mass_kg * reci_pump.mass_fraction_H2O
+
+    purge_valve.fresh_hydrogen_kg = purge_valve.pressure_in_pa * purge_valve.purged_volume_m3  *  _params_physics.M_H2 ) / ( _params_physics.R * purge_valve.temperature_in_K)
