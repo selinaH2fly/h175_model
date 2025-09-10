@@ -50,29 +50,21 @@ def test_predictions(model_filename_onnx, model_filename_pth, model_filename_fmu
             example_inputs.get('temperature_coolant_outlet_degC', 0.0)
         ]], dtype=np.float32)
     print(model_filename_fmu)
-    onnx_available, pth_available = _check_files(model_filename_onnx, model_filename_pth, model_filename_fmu)
+    onnx_available, pth_available, fmu_available = _check_files(model_filename_onnx, model_filename_pth, model_filename_fmu)
     
     print("Vergleich der Modell-Vorhersagen:")
     print("=" * 60)
     if pth_available: pth_mean, pth_std = _predict_pth(model_filename_pth, input_array)
     if onnx_available: onnx_mean, onnx_std = _predict_onnx(model_filename_onnx, input_array)
-   # if fmu_available: fmu_mean, fmu_std = _predict_fmu(model_filename_fmu, input_array)
+    if fmu_available: fmu_mean, fmu_std = _predict_fmu(model_filename_fmu, input_array)
     # 5. Vergleich der Ergebnisse
     if onnx_available and pth_available and onnx_mean is not None and pth_mean is not None:
         print("\nVergleich:")
         print("-" * 30)
         print(f"PTH:  {pth_mean[0]:.4f} ± {pth_std[0]:.4f} V")
         print(f"ONNX: {onnx_mean[0]:.4f} ± {onnx_std[0]:.4f} V")
-        print(f"Differenz Mean: {abs(pth_mean[0] - onnx_mean[0]):.6f} V")
-        print(f"Differenz Std:  {abs(pth_std[0] - onnx_std[0]):.6f} V")
-        
-        if abs(pth_mean[0] - onnx_mean[0]) < 1e-5:
-            print("Modelle stimmen sehr gut überein!")
-        elif abs(pth_mean[0] - onnx_mean[0]) < 1e-3:
-            print("Modelle stimmen gut überein!")
-        else:
-            print("Modelle zeigen unterschiedliche Ergebnisse!")
-    
+        print(f"FMU:  {fmu_mean[0]:.4f} ± {fmu_std[0]:.4f} V")
+
 
     print(f"\nModell-Vergleich abgeschlossen!")
 
@@ -127,43 +119,36 @@ def _predict_pth(pth_path, input):
 
     print(f"PTH Prediction: mean={predictions_mean}, sd={predictions_sd}")
     return predictions_mean, predictions_sd
-from pyfmi import load_fmu
+from fmpy import extract, read_model_description, instantiate_fmu, simulate_fmu, plot_result
 
-# def _predict_fmu(fmu_path, input):
-#     import os, tempfile, shutil
-from fmpy import read_model_description, extract, instantiate_fmu
-from fmpy import *
-def _predict_fmu(fmu_path, x, output_names=('mean','std')):
-    #dump(fmu_path)
-    pass
-    # Erstelle flaches Input-Array
-    # input_flat = input.flatten()  # Von (1, 10) zu (10,)
+
+def _predict_fmu(fmu_path, x):
+    input_flat = x.flatten()
     
-    # try:
-    #     # *** METHODE 1: Mit simulate_fmu (einfacher) ***
-        
-    #     # Die onnx2fmu FMU erwartet wahrscheinlich input[0], input[1], etc.
-    #     input_names = [f'input[{i}]' for i in range(len(input_flat))]
-        
-    #     # Input-Signal: Zeit + alle Features
-    #     n = len(input_names)
-    #     u = np.zeros((2, 1 + n))   
-    #     u[:, 0] = [0.0, 1e-3]      # Zeit
-    #     for i in range(n):
-    #         u[:, i+1] = input_flat[i]  # Konstante Werte
-        
-    #     result = simulate_fmu(
-    #         fmu_path,
-  
-    #     )
-        
-    #     mean_val = result['mean'][-1]
-    #     std_val = result['std'][-1]
-        
-    #     print(f"FMU Prediction: mean={mean_val:.6f}, std={std_val:.6f}")
-    #     return np.array([mean_val]), np.array([std_val])
-    # except Exception as e1:
-    #     print(f"⚠️ simulate_fmu mit input[i] fehlgeschlagen: {e1}")
+    # Erstelle start_values Dictionary
+    start_values = {}
+    for i, value in enumerate(input_flat):
+        start_values[f'input_0_{i}'] = float(value)
+    # extract the FMU to a temporary directory
+    unzipdir = extract(fmu_path)
+
+    # read the model description
+    # model_description = read_model_description(unzipdir)
+
+    # # instantiate the FMU beforehand, so we can keep it alive
+    # fmu_instance = instantiate_fmu(unzipdir=unzipdir, model_description=model_description)
+    # Simuliere 
+    result = simulate_fmu(
+        filename=unzipdir,
+        start_values=start_values,
+    )
+
+    mean = result[0][1]
+    std = result[0][2]
+    print(f"FMU Prediction: mean={mean:.6f}, std={std:.6f}")
+    return np.array([mean]), np.array([std])
+ 
+    
 
 def _check_files(onnx_path, pth_path, fmu_path):
     # Prüfe ONNX
@@ -180,22 +165,22 @@ def _check_files(onnx_path, pth_path, fmu_path):
     else:
         pth_available = True
     # Prüfe FMU
-    # if fmu_path is not None:
-    #     if not os.path.exists(fmu_path):
-    #         print(f"FMU-Modell nicht gefunden: {fmu_path}")
-    #         fmu_available = False
-    #     else:
-    #         fmu_available = True
+    if fmu_path is not None:
+        if not os.path.exists(fmu_path):
+            print(f"FMU-Modell nicht gefunden: {fmu_path}")
+            fmu_available = False
+        else:
+            fmu_available = True
 
-    # if not onnx_available and not pth_available and not fmu_available:
-    #     print("❌ Keine Modell-Dateien gefunden!")
-    #     exit(1)
-    return onnx_available, pth_available
+    if not onnx_available and not pth_available and not fmu_available:
+        print("❌ Keine Modell-Dateien gefunden!")
+        exit(1)
+    return onnx_available, pth_available, fmu_available
 
 
 
 test_predictions(
-    model_filename_onnx="gprmodelcellvoltageV275cells750A.onnx",
-    model_filename_pth="gpr_model_cell_voltage_V_275_cells_750A.pth",
-    model_filename_fmu="gprmodelcellvoltageV275cells750A.fmu"
+    model_filename_onnx="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gprmodelcellvoltageV275cells750A.onnx",
+    model_filename_pth="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gpr_model_cell_voltage_V_275_cells_750A.pth",
+    model_filename_fmu="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gprmodelcellvoltageV275cells750A.fmu"
 )
