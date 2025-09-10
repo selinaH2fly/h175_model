@@ -384,12 +384,6 @@ class Stack_Parameters:
 
      def __init__(self,stack_model_name):
         
-        self.cell_area_m2 = 300 / (100 * 100)
-
-        #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
-        self.cooling_pressure_drop_coefficients = [6.5e-3, 0.477, 0]        # cf. PowerLayout, DoE Evaluation
-        self.H2_concentration_fix_perc = 85      #fix H2 concentration in percent default = 70 
-        
         self.stack_model_name = stack_model_name
         base_dir = os.path.dirname(__file__)
         
@@ -405,7 +399,6 @@ class Stack_Parameters:
                 "AoutCin_max_stack_pressure_delta_bar": 0.45,
                 "deltaT_coolant_max_degC": 15, 
                 
-                #"H2_concentration_fix_perc": 85,
                 "voltage_model_path": os.path.join(base_dir, "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
                 #Pressure Drop Model names
                 "anode_pressure_drop_model_name": "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout",
@@ -417,6 +410,20 @@ class Stack_Parameters:
                 "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
                 "description": "P10 Cell Voltage Model (Fully Informed), based on P10 high temperature DOE data set.",
                 
+                
+            },
+            "NMI": {
+                "cell_count": 298,
+                "cell_area_m2": 307 / (100 * 100),
+                "AinCout_min_stack_pressure_delta_bar": 0.15,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "AinCout_max_stack_pressure_delta_bar": 0.9,    # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "AoutCin_min_stack_pressure_delta_bar": 0,      # Changed to due EKPO, -0.356 Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "AoutCin_max_stack_pressure_delta_bar": 0.82,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                "deltaT_coolant_max_degC": 18,                  # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
+                
+                "voltage_model_path": None,#os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "01_model_analysis", "2_experiment_gpr_doe_model_EKPO_ANN_multiscale_cathode_dpt", "gpr_model_cell_voltage_EKPO_ANN.pth"), # with cathode DPT
+                "cooling_pressure_drop_coefficients": None,#[0.0205519, 0.87729, 0], # Parameters derived from NMi data, discussion Jira: SB-120, 14.08.2025 (WG)
+                "description": "NMI Cell Voltage Model, based on EKPO NMI ANN Stack Model evaluated via DOE approach and used to train a GPR model.",
                 
             },
             ##other models here

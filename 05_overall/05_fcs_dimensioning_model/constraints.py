@@ -21,7 +21,7 @@ def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_k
     
     # Check if the cell_voltage_V_std is below a specified value
     if stack.cell_voltage_V_std <= params_Assumptions.stack_voltage_deviation_V:
-        P_stack_W = stack.cell_voltage_V * stack.cellcount * stack.current_A
+        P_stack_W = stack.cell_voltage_V * stack.cell_count * stack.current_A
     else:
         #print(f"Stack Gross Power set to 1e-3 V, due to high STD in GRM with {int(stack.cell_voltage_V_std*1e3)} mV")
         P_stack_W = 1e-3

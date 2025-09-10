@@ -19,7 +19,7 @@ from Components.turbine import Turbine
 from Components.recirculation_pump import Recirculation_Pump
 from Components.coolant_pump import Coolant_Pump
 from Components.radiator import Radiator
-from Components.stack import Stack, calculate_pressure_drop_cathode, calculate_pressure_drop_anode
+from Components.stack import Stack
 from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator
 from Components.heat_exchanger_ntu import Recuperator
@@ -92,13 +92,14 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
 
     # Instantiate components
     # TODO: Instantiate like: compressor      =   Compressor(params=_params_compressor, ...)
+    stack           =   Stack(cell_count=cell_count, stack_model_name = stack)
     compressor      =   Compressor(isentropic_efficiency=_params_compressor.isentropic_efficiency,
                                    electric_efficiency=_params_compressor.electric_efficiency, temperature_in_K=ambient_temperature_K, pressure_in_Pa=ambient_pressure_Pa,
                                    compressor_map=compressor_map, reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K))
     turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency, pressure_out_Pa=ambient_pressure_Pa)
     reci_pump       =   Recirculation_Pump(mass_estimator=_params_mass, isentropic_efficiency=_params_recirculation_pump.isentropic_efficiency,
                                            electric_efficiency=_params_recirculation_pump.electric_efficiency,
-                                           n_cell=cell_count, cell_area_m2=_params_stack.cell_area_m2,
+                                           n_cell=stack.cell_count, cell_area_m2=stack.cell_area_m2,
                                            fixed_recirculation_ratio=_params_recirculation_pump.fixed_recirculation_ratio,
                                            nominal_BoP_pressure_drop_Pa=_params_recirculation_pump.nominal_BoP_pressure_drop_Pa)
     coolant_pump_ht =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
@@ -106,7 +107,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     coolant_pump_lt =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency) # virtual LT coolant pump for straight-forward power computation
     radiator        =   Radiator(params=_params_radiator, variant=radiator_variant)
-    stack           =   Stack(cell_count=cell_count, stack_model_name = stack)
+    
     intercooler     =   Intercooler(effectiveness=_params_intercooler.effectiveness, primary_fluid = _params_intercooler.primary_fluid,
                                     coolant_fluid=_params_intercooler.primary_fluid , ALLOWED_FLUIDS=_params_intercooler.ALLOWED_FLUIDS)
     evaporator      =   Evaporator(effectiveness=_params_evaporator.effectiveness, primary_p_in_Pa = _params_evaporator.primary_p_in_Pa,
@@ -178,7 +179,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         stack.coolant_flow_m3_s = stack.calculate_coolant_flow(ambient_pressure_Pa)
         
         # Compute the cooling pressure drop across the stack
-        stack_coolant_pressure_drop_Pa = stack.calculate_pressure_drop_cooling() # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
+        stack_coolant_pressure_drop_Pa = stack.calculate_coolant_pressure_drop()["mean"] # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
             
         # Compute heat produced by the stack:
         stack.heat_flux_W = stack.calculate_heat_flux()
@@ -293,7 +294,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         #reci_pump.fixed_recirculation_ratio=reci_pump.fixed_recirculation_ratio
 
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
-        stack.hydrogen_consumption_rate_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
+        stack.hydrogen_consumption_rate_g_s = stack.current_A * stack.cell_count * CP.PropsSI('M', 'Hydrogen') / \
             (2 * (physical_constants['Faraday constant'][0])) * 1000 # specific stack consupmtion for lambda=1
         
         stack.hydrogen_supply_rate_g_s = stack.hydrogen_consumption_rate_g_s*stack.stoich_anode # hydrogen supply by optimized lambda value

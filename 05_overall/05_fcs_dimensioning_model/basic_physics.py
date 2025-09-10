@@ -6,7 +6,7 @@ import CoolProp.CoolProp as CP
 import CoolProp.HumidAirProp as HAP
 from scipy.constants import physical_constants
 import psychro.lib as lib
-
+import numpy as np
 
 
 molar_mass = CP.PropsSI('M', 'Air')
@@ -27,6 +27,10 @@ CONVERSION_FACTORS = {
         ('bara', 'Pa'): lambda b: b * 1e5,      # Bar to Pascals
         ('bar', 'Pa'):  lambda b: b * 1e5,      # Bar to Pascals  
         ('bara', 'barg'):  lambda b: b - 1.01325,      # bar(a) to bar(g)
+        ('mbar', 'bar'):  lambda m: m / 1e3,      # mbar to bar
+        ('bar', 'mbar'):  lambda b: b * 1e3,      # bar to mbar
+        ('Pa', 'mbar'):  lambda p: p / 100,      # Pa to mbar
+        ('mbar', 'Pa'):  lambda m: m * 100,      # mbar to Pa
     },
     'flow': {
         ('kg_s', 'm3_min'): lambda kg: (kg / density) * 60,
@@ -200,6 +204,33 @@ def convert(value, input_unit , target_unit, fluid="Air", temperature=20, pressu
     
     # Perform the conversion using the fetched function
     return conversion_function(value)
+
+def convert_DPT_to_RH(dew_point_degC, temperature_degC):
+    """
+    Convert dew point temperature to relative humidity using the Magnus formula.
+    Valid for temperatures between 0 and 200°C.
+
+    Parameters:
+    - dew_point_degC: Dew point temperature in degrees Celsius.
+    - temperature_degC: Ambient temperature in degrees Celsius.
+
+    Returns:
+    - Relative humidity as a percentage (0-100).
+    """
+    # Magnus formula constants for water vapor over liquid water
+    a = 17.62
+    b = 243.12  # °C
+
+    # Calculate saturation vapor pressures
+    def saturation_vapor_pressure(temp_c):
+        return 6.112 * np.exp((a * temp_c) / (b + temp_c))
+
+    p_ws = saturation_vapor_pressure(temperature_degC)
+    p_w = saturation_vapor_pressure(dew_point_degC)
+
+    rh = (p_w / p_ws) * 100
+    return rh
+
 
 #Basic example:
 # Pressure conversion: Pascals to bar
