@@ -443,7 +443,7 @@ class GPRExportWrapper(nn.Module):
                  likelihood=None,
                  input_mean=None, input_std=None,
                  target_mean=0.0, target_std=1.0,
-                 ):
+                 include_observation_noise: bool = True):
         super().__init__()
 
         # Likelihood ausschließlich am Modell halten
@@ -461,6 +461,7 @@ class GPRExportWrapper(nn.Module):
         self.register_buffer("target_std",
             torch.as_tensor(target_std, dtype=torch.float32).clamp_min(1e-12).reshape(1, 1))
 
+        self.include_observation_noise = include_observation_noise
 
     # Kompatibilitäts-Property: wrapper.likelihood ↔ model.likelihood
     @property
@@ -477,7 +478,7 @@ class GPRExportWrapper(nn.Module):
 
         with gpytorch.settings.fast_pred_var():
             posterior = self.model(x_norm)
-            if self.likelihood is not None:
+            if self.include_observation_noise and self.likelihood is not None:
                 pred = self.likelihood(posterior)   # p(y|x)
                 mean_n = pred.mean
                 var_n  = pred.variance
