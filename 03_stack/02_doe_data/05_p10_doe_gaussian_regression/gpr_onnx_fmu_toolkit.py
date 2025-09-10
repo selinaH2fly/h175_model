@@ -173,14 +173,148 @@ def _check_files(onnx_path, pth_path, fmu_path):
             fmu_available = True
 
     if not onnx_available and not pth_available and not fmu_available:
-        print("❌ Keine Modell-Dateien gefunden!")
+        print(" Keine Modell-Dateien gefunden!")
         exit(1)
     return onnx_available, pth_available, fmu_available
 
 
 
-test_predictions(
-    model_filename_onnx="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gprmodelcellvoltageV275cells750A.onnx",
-    model_filename_pth="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gpr_model_cell_voltage_V_275_cells_750A.pth",
-    model_filename_fmu="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gprmodelcellvoltageV275cells750A.fmu"
-)
+# test_predictions(
+#     model_filename_onnx="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gprmodelcellvoltageV275cells750A.onnx",
+#     model_filename_pth="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gpr_model_cell_voltage_V_275_cells_750A.pth",
+#     model_filename_fmu="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gprmodelcellvoltageV275cells750A.fmu"
+# )
+import subprocess
+import tempfile
+import shutil
+from pathlib import Path
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+import platform
+
+def create_fmu_from_onnx(onnx_path: str) -> str:
+    """
+    Nimmt eine .onnx, erzeugt eine modelDescription.json (nach Vorgabe),
+    ruft `onnx2fmu build MODEL DESCRIPTION TARGET` auf
+    und legt die erzeugte .fmu neben der ONNX-Datei ab.
+    Voraussetzung: onnx2fmu ist im PATH.
+    Rückgabe: Pfad zur erzeugten .fmu (str)
+    """
+    onnx = Path(onnx_path).resolve()
+    if not onnx.exists():
+        raise FileNotFoundError(f"ONNX nicht gefunden: {onnx}")
+    print("\nErzeuge FMU aus ONNX...\n")
+
+    model_name = onnx.stem  # z.B. "gprmodelcellvoltageV275cells750A"
+    with tempfile.TemporaryDirectory(prefix="onnx2fmu_") as td:
+        tmp = Path(td)
+        tmp_onnx = tmp / onnx.name
+        shutil.copy2(onnx, tmp_onnx)
+
+        # Deine gewünschte Model Description (exakte Struktur & Keys)
+        md_content = {
+            "name": model_name,
+            "description": "Gaussian Process Regression model for fuel cell voltage prediction using Matern ARD kernel",
+            "FMIVersion": "2.0",
+            "inputs": [
+                {
+                    "name": "input",
+                    "description": (
+                        "Input array with 10 features: "
+                        "[current_A, temperature_coolant_outlet_degC, pressure_cathode_inlet_barg, "
+                        "temperature_coolant_inlet_degC, pressure_anode_inlet_barg, stoich_cathode_, "
+                        "temperature_dewpoint_cathode_gas_degC, hydrogen_concentration_anode_perc, "
+                        "temperature_dewpoint_anode_gas_degC, stoich_anode_]"
+                    )
+                }
+            ],
+            "outputs": [
+                {"name": "mean", "description": "Predicted cell voltage mean in Volts"},
+                {"name": "std",  "description": "Predicted cell voltage standard deviation in Volts"}
+            ]
+        }
+
+        tmp_md = (tmp / "modelDescription.json")
+        tmp_md.write_text(json.dumps(md_content, indent=2), encoding="utf-8")
+
+        target = tmp / "out"
+        target.mkdir(parents=True, exist_ok=True)
+
+        cmd = ["onnx2fmu", "build", str(tmp_onnx), str(tmp_md), str(target)]
+        # Umgebungsvariable CL nur für diesen Aufruf setzen (Windows/MSVC)
+        env = os.environ.copy()
+        if platform.system() == "Windows":
+            prev = env.get("CL", "")
+            extra = "/WX- /Wv:18"
+            env["CL"] = (prev + " " + extra).strip() if prev else extra
+
+        res = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, env=env)
+        # ---- FMU robust finden ----
+        search_places = [
+            target,                  # <tmp>/out
+            target / "dist",         # <tmp>/out/dist
+            tmp / "dist",            # <tmp>/dist (einige Versionen ignorieren target)
+            tmp,                     # <tmp>
+        ]
+        candidates = []
+        for base in search_places:
+            if base.exists():
+                candidates += list(base.glob("*.fmu"))
+                if not candidates:
+                    # rekursiv als Fallback (falls build/<irgendwas>/dist/*.fmu)
+                    candidates += list(base.rglob("*.fmu"))
+            if candidates:
+                break
+
+        if not candidates:
+            # Diagnose: zeige Verzeichnisstruktur an
+            tree = []
+            for p in [target, tmp]:
+                if p.exists():
+                    tree.append(f"\nInhalt von {p}:")
+                    for root, dirs, files in os.walk(p):
+                        rel = Path(root).relative_to(p)
+                        tree.append(f"  {rel if str(rel)!='.' else '.'}/")
+                        for d in dirs:
+                            tree.append(f"    [D] {d}")
+                        for f in files:
+                            tree.append(f"    [F] {f}")
+            diag = "\n".join(tree) if tree else "(keine Dateien gefunden)"
+            raise RuntimeError(
+                "Keine FMU gefunden. Mögliche Ursachen:\n"
+                "- onnx2fmu legt die FMU in einen anderen Unterordner (z. B. build/dist) ab\n"
+                "- der Build-Prozess hat nichts erzeugt, obwohl RC=0\n"
+                "- Dateiberechtigungen/Pfade\n\n"
+                f"STDOUT:\n{res.stdout}\n\nSTDERR:\n{res.stderr}\n\n{diag}"
+            )
+
+        fmu_src = candidates[0]
+        fmu_out = onnx.with_suffix(".fmu")
+        shutil.copy2(fmu_src, fmu_out)
+        return fmu_out
+# create_fmu_from_onnx(
+#     onnx_path="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gprmodelcellvoltageV275cells750A.onnx",
+# )
+
+
+
+def create_onnx_from_pth(wrapped, model_filename: str) -> str: 
+    print("\nErzeuge ONNX aus PTH...\n")
+
+    model_filename = model_filename.replace('_', '')
+    D = int(wrapped.input_mean.shape[-1])
+    example = torch.zeros(1, D, dtype=torch.float32)
+
+    model_filename_onnx = model_filename+ '.onnx'
+
+    with torch.no_grad():
+        torch.onnx.export(
+            wrapped, example, model_filename_onnx,
+            opset_version=17, do_constant_folding=False,
+            input_names=["input"], output_names=["mean", "std"],
+            dynamic_axes={"input": {0:"N"}, "mean": {0:"N"}, "std": {0:"N"}}
+    )
+    return model_filename_onnx

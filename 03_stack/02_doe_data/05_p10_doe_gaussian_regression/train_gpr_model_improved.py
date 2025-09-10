@@ -457,20 +457,10 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
         wrapped = GPRExportWrapper(model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std)
         wrapped.eval().cpu()
         wrapped.zero_grad() 
-        model_filename = model_filename.replace('_', '')
-        D = int(wrapped.input_mean.shape[-1])
-        example = torch.zeros(1, D, dtype=torch.float32)
-
-        model_filename_onnx = model_filename+ '.onnx'
-
-        with torch.no_grad():
-            torch.onnx.export(
-                wrapped, example, model_filename_onnx,
-                opset_version=17, do_constant_folding=False,
-                input_names=["input"], output_names=["mean", "std"],
-                dynamic_axes={"input": {0:"N"}, "mean": {0:"N"}, "std": {0:"N"}}
-        )
-        gpr_onnx_fmu_toolkit.test_predictions(model_filename_onnx, model_filename_pth)
+        
+        model_filename_onnx = gpr_onnx_fmu_toolkit.create_onnx_from_pth(wrapped, model_filename)
+        model_filename_fmu = gpr_onnx_fmu_toolkit.create_fmu_from_onnx(model_filename_onnx)
+        gpr_onnx_fmu_toolkit.test_predictions(model_filename_onnx, model_filename_pth, model_filename_fmu)
         model_filename=model_filename_onnx
     else:   
         model_filename = model_filename+ '.pth'
