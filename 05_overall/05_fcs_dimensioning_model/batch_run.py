@@ -4,6 +4,7 @@ import itertools
 from collect_data import consolidate_experiment_data
 from Postprocessing.get_plots import analyze_data
 from tqdm import tqdm
+
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 class SimulationSetup:
@@ -15,7 +16,8 @@ class SimulationSetup:
             "power":        [140]*2,
             "cellcount":    [455],
             "modulecount":  [1],
-            "flightlevel":  [120],
+            "flightlevel":  [0],
+            "stack":        ["p10_fully_informed"],#["p10_fully_informed", "NMI", "LT", "HT"]
             "ktas":         [100],
             "rad":          ["None"],
             "map":          ["Iris"],
@@ -42,6 +44,7 @@ def build_command(parameter):
         "--cellcount", str(parameter["cellcount"]),
         "--modulecount", str(parameter["modulecount"]),
         "--flightlevel", str(parameter["flightlevel"]),
+        "--stack", str(parameter["stack"]),
         "--ktas", str(parameter["ktas"]),
         "--rad", str(parameter["rad"]),
         "--map", str(parameter["map"]),

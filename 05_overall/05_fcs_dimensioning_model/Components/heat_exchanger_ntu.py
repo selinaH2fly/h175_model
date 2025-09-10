@@ -37,7 +37,6 @@ class HeatExchanger_NTU:
         self.coolant_nominal_flow_rate_kg_s = coolant_nominal_flow_rate_kg_s
         self.coolant_rh = coolant_rh
         
-                
         self.heat_flux_W = None
         self.primary_specific_heat_capacity_J_kgK = None
         self.coolant_specific_heat_capacity_J_kgK = None
@@ -62,25 +61,23 @@ class HeatExchanger_NTU:
             if self.primary_fluid == "MoistAir":
                 try:
                     specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa, "RH", self.primary_rh)
-                except ValueError as e:
-                    # if  "The water mole fraction value" in str(e):
-                    print("Water mole fraction or saturation pressure for primary fluid exceeded the limit. Lowering RH...")
-                    specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.primary_T_in_K, "P", self.primary_p_in_Pa, "Y", 0.94)
-                    # else:
-                    #     raise                
+                except ValueError as e:                    
+                    print(f"HX-specific heat> Invalid conditions for PRIMARY (T={self.primary_T_in_K:.1f}K, P={self.primary_p_in_Pa/1e5:.2f}bar, RH={self.primary_rh:.2f}). Using fallback...")
+                    specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.primary_T_in_K, 'P', self.primary_p_in_Pa, 'Air')  
+               
             else:
                 specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.primary_T_in_K, 'P', self.primary_p_in_Pa, self.primary_fluid)
             self.primary_specific_heat_capacity_J_kgK = specific_heat_capacity_J_kgK
         elif fluid_type == "coolant":
-            if self.coolant_fluid == "MoistAir":
+            if self.coolant_fluid == "MoistAir": #Recuperator in front of turbine
                 try:
                     specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "RH", self.coolant_rh)
                 except ValueError as e:
-                    # if  "The water mole fraction value" in str(e):
-                    print("Water mole fraction or stauration pressure for coolant exceeded the limit. Lowering RH...")
-                    specific_heat_capacity_J_kgK = HAPropsSI("Cha", "T", self.coolant_T_in_K, "P", self.coolant_p_in_Pa, "Y", 0.94)
-                    # else:
-                    #     raise                
+                    print(f"HX-specific heat> Invalid conditions for COOLANT (T={self.coolant_T_in_K:.1f}K, P={self.coolant_p_in_Pa/1e5:.2f}bar, RH={self.coolant_rh:.2f}). Using fallback...")
+                    #print(f"  Using dry air properties as final fallback")
+
+                    specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.coolant_T_in_K, 'P', self.coolant_p_in_Pa, 'Air')  
+
             else:
                 specific_heat_capacity_J_kgK = CP.PropsSI('C', 'T', self.coolant_T_in_K, 'P', self.coolant_p_in_Pa, self.coolant_fluid)
 
@@ -104,9 +101,6 @@ class HeatExchanger_NTU:
         return heat_flux_W
         
     def calculate_outlet_temperature(self, fluid_type="primary") -> float:
-        """
-        TBD
-        """
 
         heat_flux_W = self.calculate_heat_flux()
 

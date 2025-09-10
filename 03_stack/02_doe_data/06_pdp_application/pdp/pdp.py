@@ -57,6 +57,7 @@ class PartialDependencePlotter(Modelcontainer):
     
     def _predict(self, model_container, merged_array):
         merged_array_normalized = self.normalize_tensor(merged_array, model_container.input_normalization)
+        print(f"merged_array_normalized: {merged_array_normalized}")
         merged_tensor = torch.tensor(merged_array_normalized, dtype=torch.float)
         model_container.model.model.eval()
         with torch.no_grad(), gpytorch.settings.fast_pred_var():
