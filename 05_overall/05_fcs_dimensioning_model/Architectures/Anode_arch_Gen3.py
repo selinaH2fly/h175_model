@@ -219,11 +219,13 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     purge_valve.purged_N2_mass_kg = purge_valve.total_purged_mass_kg * reci_pump.mass_fraction_N2  
 
-    purge_valve.purged_H2O_mass_kg= purge_valve.total_purged_mass_kg * reci_pump.mass_fraction_H2O
+    purge_valve.purged_H2O_mass_kg = purge_valve.total_purged_mass_kg * reci_pump.mass_fraction_H2O
 
     volume_anode_m3 = inputs.volume_anode_m3 
 
     ##TODO: is it purge valve or stack outlet??
+    # Pre-Purge
+
 
     purge_valve.total_pre_purged_mass_kg = volume_anode_m3 * stack_outlet_mixture_density_kg_m3
         
@@ -231,6 +233,15 @@ def simulate_anode_architecture(flight_level, inputs, current_A, cellcount=450):
 
     purge_valve.pre_purged_N2_mass_kg = purge_valve.total_pre_purged_mass_kg* reci_pump.mass_fraction_N2  
 
-    purge_valve.pre_purged_H2O_mass_kg= purge_valve.total_pre_purged_mass_kg * reci_pump.mass_fraction_H2O
+    purge_valve.pre_purged_H2O_mass_kg = purge_valve.total_pre_purged_mass_kg * reci_pump.mass_fraction_H2O
 
-    purge_valve.fresh_hydrogen_kg = purge_valve.pressure_in_pa * purge_valve.purged_volume_m3  *  _params_physics.M_H2 ) / ( _params_physics.R * purge_valve.temperature_in_K)
+    purge_valve.fresh_hydrogen_kg = purge_valve.pressure_in_pa * purge_valve.purged_volume_m3  *  _params_physics.M_H2  / ( _params_physics.R * purge_valve.temperature_in_K)
+
+    # Post-Purge
+    purge_valve.post_purged_H2_mass_kg = purge_valve.pre_purged_H2_mass_kg - purge_valve.purged_H2_mass_kg + purge_valve.fresh_hydrogen_kg
+
+    purge_valve.post_purged_N2_mass_kg = purge_valve.pre_purged_N2_mass_kg - purge_valve.purged_N2_mass_kg
+
+    purge_valve.post_purged_H2O_mass_kg = purge_valve.pre_purged_H2O_mass_kg - purge_valve.purged_H2O_mass_kg
+
+    purge_valve.total_post_purged_mass_kg = purge_valve.post_purged_H2_mass_kg + purge_valve.post_purged_N2_mass_k + purge_valve.post_purged_H2O_mass_kg
