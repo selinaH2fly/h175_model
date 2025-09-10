@@ -1,7 +1,14 @@
 import csv
 import os
+<<<<<<< HEAD
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt      
+import matplotlib.image as mpimg
+=======
 
 from Components.heat_exchanger import Evaporator
+>>>>>>> SB-120-NMI-Stack-model-in-TOS
 from basic_physics import convert
 
 def export_to_csv(results, feature_names, power_constraint_kW, specified_module_count, specified_cell_count, 
@@ -113,9 +120,13 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
 
             'ambient_pressure_(Pa)',
             'ambient_temperature_(K)',
+<<<<<<< HEAD
+            
+=======
 
             #'turbine_(bool)',
             #'recuperator_(bool)',
+>>>>>>> SB-120-NMI-Stack-model-in-TOS
             'radiator_variant_(str)',
             'eol_(bool)',
 
@@ -183,8 +194,11 @@ def export_to_csv(results, feature_names, power_constraint_kW, specified_module_
             f'{results.ambient_pressure_Pa:.2f}', 
             f'{results.ambient_temperature_K:.2f}',
             
+<<<<<<< HEAD
+=======
             #f'{consider_turbine}',
             #f'{consider_recup}', 
+>>>>>>> SB-120-NMI-Stack-model-in-TOS
             f'{radiator_variant}', 
             f'{end_of_life}', 
             
@@ -245,6 +259,12 @@ def export_objects_to_csv(components, output_dir="components_csv"):
                 writer.writerow(row)
 
     # %% plot PnID and system variables
+<<<<<<< HEAD
+    
+def plot_components():
+    print("not implemented yet")
+    pass
+=======
            
 def plot_components(equivalent_power_kW,flight_level_100ft,true_airspeed_kn,radiator_variant,compressor_map,end_of_life):
     import pandas as pd
@@ -615,6 +635,7 @@ def plot_components(equivalent_power_kW,flight_level_100ft,true_airspeed_kn,radi
     plt.savefig('TOS_PnID_Overview.png', bbox_inches='tight')
 
 
+>>>>>>> SB-120-NMI-Stack-model-in-TOS
 
 def convert_feature_names(feature_names):
     """

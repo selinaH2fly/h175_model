@@ -35,7 +35,7 @@ cathode_dp_list = []
 current_A_list = np.linspace(0, 600, number_of_points) 
 
 for current in current_A_list:
-    cathode_airflow_g_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode_, current_A=current, cell_count=stack.cellcount)
+    cathode_airflow_g_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode_, current_A=current, cellcount=stack.cellcount)
         
     # Calculate air density at the cathode inlet
     air_density_kg_m3 = CP.PropsSI("D", "T", stack.temp_coolant_in_K, "P", convert(stack.pressure_cathode_in_bara,"bar","Pa"), "Air")

@@ -6,70 +6,41 @@ from parameters import Assumptions
 class Recirculation_Pump:
     
     def __init__(self, mass_estimator: Mass_Parameters, isentropic_efficiency=0.75, electric_efficiency=0.95, 
-                 current_A=100, temperature_in_K=293.15, pressure_in_Pa=1e5, pressure_out_Pa=1e5,
-                 cell_count=455, cell_area_m2=300*1e-4, stoich_anode=1.5, nominal_BoP_pressure_drop_Pa=0.1*1e5,
-                 fixed_recirculation_ratio=None):
+                 temperature_in_K=293.15, pressure_in_Pa=1e5, pressure_out_Pa=1e5, nominal_BoP_pressure_drop_Pa=0.1*1e5):
         """
-        Initialize the recirculation pump with a given efficiency and operating conditions.
+        Recirculation pump with a given efficiency and operating conditions.
 
        Args:
         - mass_estimator: calls dict from parameters
         - isentropic_efficiency: Efficiency of the pump (default is 0.75)
         - electric_efficiency: Electric efficiency of the pump (default is 0.95)
-        - current_A: Current in Amperes (default is 100)
         - temperature_in_K: Inlet temperature in Kelvin (default is 293.15)
         - pressure_in_Pa: Inlet pressure in Pascals (default is 1e5)
         - pressure_out_Pa: Outlet pressure in Pascals (default is 1e5)
-        - n_cell: Number of cells in the stack (default is 455)
-        - stoich_anode: Stoichiometry at the anode (default is 1.5)
-        - fixed_recirculation_ratio: Fixed volumetric ratio of recirculated hydrogen/nitrogen (default is None)
-
-        Returns:
-        - reci_electric_power_W: Electrical power consumed by the recirculation pump in Watts.
         """
         
         self.isentropic_efficiency = isentropic_efficiency
         self.electric_efficiency = electric_efficiency
-        self.current_A = current_A
         self.temperature_in_K = temperature_in_K
         self.pressure_in_Pa = pressure_in_Pa
         self.pressure_out_Pa = pressure_out_Pa
-        self.cell_count = cell_count
-        self.cell_area_m2 = cell_area_m2
-        self.stoich_anode = stoich_anode
-        self.nominal_BoP_pressure_drop = nominal_BoP_pressure_drop_Pa
-        self.fixed_recirculation_ratio = fixed_recirculation_ratio
-        self.fixed_recirculation_efficiency = 0.90 #Set via Eq. lambda_suppy = (1-fixed_recirculation_efficiency)*Lambda_anode + fixed_recirculation_efficiency
-        # TODO: No constant parameters in the class definition. Move to parameters.py
-        self.stoich_0 = 1                            # stoich_0 1.02-1.05 "lost als H2 aus system = ~5%" TODO: rather specify the recirculation ratio!
-        self.hydrogen_concentration_supply = 1          # H2 concentration in tank
         
+        self.nominal_BoP_pressure_drop = nominal_BoP_pressure_drop_Pa
+
+
         self.hydrogen_recirculated_lpm = None
         self.nitrogen_recirculated_lpm = None
         self.reci_pump_anode_volume_flow_in_lpm = None
         self.power_W = None
         self.mass_kg = None
 
-        # # Ensure the component is available in masses_FCM_depended; raise error if missing
-        # if 'Recirculation_Pump' not in mass_estimator.masses_FCM_power_depended:
-        #     raise ValueError("Component 'Recirculation_Pump' not found in mass estimator's dependent masses.")
-
-        # # Retrieve mass data from the mass_estimator instance
-        # self.mass_by_power_kg_kW = mass_estimator.masses_FCM_power_depended['Recirculation_Pump']
-
-    def calculate_power(self)->float:
+    def calculate_power(self, hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s)->float:
         """
         Calculate the electrical power consumed by the recirculation pump.
         
         Returns:
         - reci_electric_power_W: Electrical power consumed by the recirculation pump in Watts.
         """
-
-        # Calculate the recirculated flows (either based on fixed recirculation ratio or based on nitrogen and hydrogen flow balances)
-        if self.fixed_recirculation_ratio is None:
-            hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = self.calculate_flows()
-        else:
-            hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s = self.calculate_flows_fixed_recirculation_ratio(self.fixed_recirculation_ratio)
 
         # Compute the mass flows
         hydrogen_recirculated_kg_s = hydrogen_recirculated_mol_s*CP.PropsSI('M', 'Hydrogen')
@@ -106,44 +77,7 @@ class Recirculation_Pump:
 
         return reci_electric_power_W
         
-    def calculate_flows(self):
-        """
-        Calculate the mass flows of hydrogen and nitrogen in the recirculation pump based on nitrogen and hydrogen flow balances.
-        """
 
-        hydrogen_consumption_mol_s = self.current_A*self.n_cell/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
-        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*self.fixed_recirculation_efficiency    # recirculated hydrogen; mol/s
-
-        # Nitrogen diffusion flow in stack; TODO: check the formula as it gives very low values
-        nitrogen_diffusion_mol_s = (1.2578 * math.log(self.current_A) - 2.6091)* \
-            self.cell_area_m2*1e4*self.n_cell*(10**(-9))                                                # Stephan Voss' magic formulat for diffusion flow of nitrogen in stack; mol/s
-
-        stack_flow_ratio = nitrogen_diffusion_mol_s/hydrogen_consumption_mol_s                          # ratio of stack flows (helper variable)
-
-        # Concentrations (established by StRudolph; double checked by SteNo)
-        hydrogen_concentration_in = (self.hydrogen_concentration_supply*self.stoich_anode*(self.stoich_0 - 1))/ \
-            (self.stoich_0*(self.stoich_anode - 1) + self.hydrogen_concentration_supply*(self.stoich_anode - self.stoich_0)*(stack_flow_ratio - 1))
-        hydrogen_concentration_out = hydrogen_concentration_in*(self.stoich_anode - 1)/ \
-            (self.stoich_anode + hydrogen_concentration_in*(stack_flow_ratio - 1))
-        
-        # Recirculated nitrogen flow (established by StRudolph; double checked by SteNo)
-        nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s*(1 - hydrogen_concentration_out)/hydrogen_concentration_out
-
-        return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
-    
-    def calculate_flows_fixed_recirculation_ratio(self, recirculation_ratio=70/30):
-        """
-        Calculate the mass flows of hydrogen and nitrogen in the recirculation pump for a fixed recirculation ratio.
-        
-        Args:
-        - recirculation_ratio: Fixed volumetric ratio of recirculated hydrogen/nitrogen."""
-
-        hydrogen_consumption_mol_s = self.current_A*self.cell_count/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
-        hydrogen_recirculated_mol_s = (self.stoich_anode - self.stoich_0)*hydrogen_consumption_mol_s*self.fixed_recirculation_efficiency    # recirculated hydrogen; mol/s
-        nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/recirculation_ratio
-
-        return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
-    
     def calculate_BoP_pressure_drop(self):
         """
         Calculate the pressure drop across the BoP components in the recirculation loop.
@@ -184,19 +118,3 @@ class Recirculation_Pump:
     #     "mean": pump_mass_mean_kg,
     #     "sd": pump_mass_sd_kg
     #     }
- 
-# %% Example Usage:
-# mass_estimator = Mass_Parameters()
-
-# R1 = Recirculation_Pump(mass_estimator, current_A=200,temperature_in_K=343.15, pressure_in_Pa=2.1*1e5, pressure_out_Pa=2.5*1e5, n_cell=455,
-#                         cell_area_m2=300*1e-4, stoich_anode = 2.4)
-
-# R2 = Recirculation_Pump(mass_estimator, current_A=200,temperature_in_K=343.15, pressure_in_Pa=2.1*1e5, pressure_out_Pa=2.5*1e5, n_cell=455,
-#                         cell_area_m2=300*1e-4, stoich_anode = 2.4, fixed_recirculation_ratio=70/30)
-
-# # Calculate electrical power
-# electrical_power_W_smart = R1.calculate_power()
-# electrical_power_W_fixed_ratio = R2.calculate_power()
-
-# # Calculate mass
-# pump_mass = R1.calculate_mass()

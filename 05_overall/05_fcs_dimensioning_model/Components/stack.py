@@ -4,7 +4,7 @@ import gpytorch
 from parameters import Physical_Parameters, Stack_Parameters
 from basic_physics import convert
 from parameters import Physical_Parameters, Stack_Parameters, Assumptions
-from file_handling import load_gpr_model
+from file_handling import load_model_wrapper
 from scipy.constants import physical_constants
 import math
 
@@ -91,7 +91,27 @@ class Stack:
         self._CATHODE_DP_FN   = getattr(self, f"_cathode_dp_{suffix}")
         self._COOLANT_DP_FN   = getattr(self, f"_coolant_dp_{suffix}")
         
-    
+    def load_models(self):
+        """Load models specific to the current stack configuration"""
+        try:
+            # Load cell voltage model if path exists
+            if hasattr(self, 'voltage_model_path') and self.voltage_model_path:
+                print(f"Loading cell voltage model for {self.stack_model_name}...")
+                self.cell_voltage_model = load_gpr_model(self.voltage_model_path)
+            
+            # Load anode pressure drop model if path exists
+            if hasattr(self, 'anode_pressure_drop_model_path') and self.anode_pressure_drop_model_path:
+                print(f"Loading anode pressure drop model for {self.stack_model_name}...")
+                self.anode_pressure_drop_model = load_gpr_model(self.anode_pressure_drop_model_path)
+            
+            # Load cathode pressure drop model if path exists
+            if hasattr(self, 'cathode_pressure_drop_model_path') and self.cathode_pressure_drop_model_path:
+                print(f"Loading cathode pressure drop model for {self.stack_model_name}...")
+                self.cathode_pressure_drop_model = load_gpr_model(self.cathode_pressure_drop_model_path)
+                
+        except Exception as e:
+            print(f"Warning: Could not load some models for {self.stack_model_name}: {e}")
+            
  # ==== Cell voltage calculation ====
     def calculate_cell_voltage(self, x):
         """Public API—calls the bound private implementation."""
@@ -261,12 +281,100 @@ class Stack:
 
         return self.coolant_flow_per_cell_m3_s, self.coolant_flow_per_stack_m3_s
 
+    # def calculate_anode_flow(self):
+    #     """
+    #     Calculate the mass flows of hydrogen and nitrogen in the recirculation pump based on nitrogen and hydrogen flow balances.
+    #     """
+        
+    #     hydrogen_consumption_mol_s = self.current_A*self.cell_count/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
+    #     hydrogen_recirculated_mol_s = (self.anode_stoich_stack_ - 1)*hydrogen_consumption_mol_s*Assumptions().recirculation_efficiency_   # recirculated hydrogen; mol/s
+
+    #     # Nitrogen diffusion flow in stack; TODO: check the formula as it gives very low values
+    #     nitrogen_diffusion_mol_s = (1.2578 * math.log(self.current_A) - 2.6091)* \
+    #         self.cell_area_m2*1e4*self.cell_count*(10**(-9))                                                # Stephan Voss' magic formulat for diffusion flow of nitrogen in stack; mol/s
+
+    #     stack_flow_ratio = nitrogen_diffusion_mol_s/hydrogen_consumption_mol_s                          # ratio of stack flows (helper variable)
+
+    #     # Concentrations (established by StRudolph; double checked by SteNo)
+    #     hydrogen_concentration_in = (self.hydrogen_concentration_supply*self.anode_stoich_stack_*(self.anode_stoich_system_ - 1))/ \
+    #         (self.anode_stoich_system_*(self.anode_stoich_stack_ - 1) + self.hydrogen_concentration_supply*(self.anode_stoich_stack_ - self.anode_stoich_system_)*(stack_flow_ratio - 1))
+    #     hydrogen_concentration_out = hydrogen_concentration_in*(self.anode_stoich_stack_ - 1)/ \
+    #         (self.anode_stoich_stack_ + hydrogen_concentration_in*(stack_flow_ratio - 1))
+        
+    #     # Recirculated nitrogen flow (established by StRudolph; double checked by SteNo)
+    #     nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s*(1 - hydrogen_concentration_out)/hydrogen_concentration_out
+
+    #     return hydrogen_recircula
+
+    def calculate_anode_flows_fixed_recirculation_ratio(self):
+        """
+        Calculate the mass flows of hydrogen and nitrogen in the recirculation pump for a fixed recirculation ratio.
+        
+        Args:
+        - recirculation_ratio: Fixed volumetric ratio of recirculated hydrogen/nitrogen."""
+
+        hydrogen_consumption_mol_s = self.current_A*self.cell_count/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
+        hydrogen_recirculated_mol_s = (self.anode_stoich_stack_ - 1.0)*hydrogen_consumption_mol_s * Assumptions().recirculation_efficiency_    # recirculated hydrogen; mol/s
+        nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/Assumptions().fixed_recirculation_ratio_
+
+        return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
+
     def calculate_power(self)->float:
         stack_power_W = self.current_A * self.cell_voltage_V * self.cell_count
         self.power_W = stack_power_W
         
         return stack_power_W
-       
+  
+    # === OTHER HELPERS ===
+    def set_stack_parameters(self):
+        """Set the active stack model and load its configuration"""
+        _params_stack = Stack_Parameters(self.stack_model_name)
+        if self.stack_model_name not in _params_stack.stack_configurations:
+            
+            raise ValueError(f"Unknown stack model: {self.stack_model_name}. Available: {list(_params_stack.stack_configurations.keys())}")
+        
+        self.stack_model_name = self.stack_model_name
+        config = _params_stack.stack_configurations[self.stack_model_name]
+        
+        # Load configuration into instance attributes
+        for key, value in config.items():
+            setattr(self, key, value)
+                   
+# def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
+#         """
+#         Calculate the pressure drop across the cathode for a given:
+#         current (A), stoich (-), Tcoolant_in (°C), Tcoolant_out (°C),
+#         pressure_anode_in (barg) 
+#         """
+        
+#         pressure_drop_model_input = normalize_GRM_features(cathode_pressure_drop_model, cathode_pressure_drop_features)
+    
+#         # Evaluate the cathode pressure drop model
+#         cathode_pressure_drop_model.model.eval()
+#         with torch.no_grad(), gpytorch.settings.fast_pred_var():
+#             cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
+
+    def load_models(self):
+        """Load models specific to the current stack configuration"""
+        try:
+            # Load cell voltage model if path exists
+            if hasattr(self, 'voltage_model_path') and self.voltage_model_path:
+                print(f"Loading cell voltage model for {self.stack_model_name}...")
+                self.cell_voltage_model = load_model_wrapper(self.voltage_model_path, self)
+            
+            # Load anode pressure drop model if path exists
+            if hasattr(self, 'anode_pressure_drop_model_path') and self.anode_pressure_drop_model_path:
+                print(f"Loading anode pressure drop model for {self.stack_model_name}...")
+                self.anode_pressure_drop_model = load_model_wrapper(self.anode_pressure_drop_model_path, self)
+            
+            # Load cathode pressure drop model if path exists
+            if hasattr(self, 'cathode_pressure_drop_model_path') and self.cathode_pressure_drop_model_path:
+                print(f"Loading cathode pressure drop model for {self.stack_model_name}...")
+                self.cathode_pressure_drop_model = load_model_wrapper(self.cathode_pressure_drop_model_path, self)
+                
+        except Exception as e:
+            print(f"Warning: Could not load some models for {self.stack_model_name}: {e}")
+            
  # ==== Cell voltage calculation ====
     def calculate_cell_voltage(self, x):
         """Public API—calls the bound private implementation."""
@@ -292,44 +400,6 @@ class Stack:
         return self._ANODE_DP_FN(x)
 
         return anode_pressure_drop_bar        
-      
         
-    # === OTHER HELPERS ===
-    def set_stack_parameters(self):
-        """Set the active stack model and load its configuration"""
-        _params_stack = Stack_Parameters(self.stack_model_name)
-        if self.stack_model_name not in _params_stack.stack_configurations:
-            
-            raise ValueError(f"Unknown stack model: {self.stack_model_name}. Available: {list(_params_stack.stack_configurations.keys())}")
-        
-        self.stack_model_name = self.stack_model_name
-        config = _params_stack.stack_configurations[self.stack_model_name]
-        
-        # Load configuration into instance attributes
-        for key, value in config.items():
-            setattr(self, key, value)
-            
-    def load_models(self):
-        """Load models specific to the current stack configuration"""
-        try:
-            # Load cell voltage model if path exists
-            if hasattr(self, 'voltage_model_path') and self.voltage_model_path:
-                print(f"Loading cell voltage model for {self.stack_model_name}...")
-                self.cell_voltage_model = load_gpr_model(self.voltage_model_path)
-            
-            # Load anode pressure drop model if path exists
-            if hasattr(self, 'anode_pressure_drop_model_path') and self.anode_pressure_drop_model_path:
-                print(f"Loading anode pressure drop model for {self.stack_model_name}...")
-                self.anode_pressure_drop_model = load_gpr_model(self.anode_pressure_drop_model_path)
-            
-            # Load cathode pressure drop model if path exists
-            if hasattr(self, 'cathode_pressure_drop_model_path') and self.cathode_pressure_drop_model_path:
-                print(f"Loading cathode pressure drop model for {self.stack_model_name}...")
-                self.cathode_pressure_drop_model = load_gpr_model(self.cathode_pressure_drop_model_path)
-                
-        except Exception as e:
-            print(f"Warning: Could not load some models for {self.stack_model_name}: {e}")
-                       
-
         
         
