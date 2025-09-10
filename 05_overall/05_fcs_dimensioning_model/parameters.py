@@ -4,24 +4,22 @@ import pandas as pd
 import os
 from collections import namedtuple # Used to create a datacontainer for evaluate_models(x) return
 
-
 class Optimization_Parameters:
     def __init__(self):
 
-        self.bounds = [ (20, 2000),         # 0: current_A
-                        (75,  75),          # 1: h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
-                        (1.5, 5),           # 2: stoich_anode_
-                        (1.6, 5),           # 3: stoich_cathode_
-                        (0, 2.0),         # 4: pressure_anode_in_barg
-                        (0, 1.8),         # 5: pressure_cathode_in_barg
-                        (30,  60),          # 6: dew_point_anode_degC
-                        (30,  60),          # 7: dew_point_cathode_degC
-                        (60,  95),          # 8: temp_coolant_inlet_degC
-                        (60,  105),          # 9: temp_coolant_outlet_degC
+        self.bounds = [ (400, 1e3),         # current_A
+                        (85,  85),          # h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
+                        (1.5, 1.5),         # stoich_anode_
+                        (1.6, 1.6),         # stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
+                        (0.0, 2.3),         # pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (0.0, 2.3),         # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (30,  95),          # dew_point_anode_degC
+                        (30,  95),          # dew_point_cathode_degC
+                        (60,  95),          # temp_coolant_inlet_degC
+                        (75,  75),         # temp_coolant_outlet_degC
                         ]
         
-        self.optimization_variables_names = [
-                             "current_A",
+        self.optimization_variables_names = ["current_A",
                              "h2_concentration_perc",
                              "stoich_anode_",
                              "stoich_cathode_",
@@ -38,7 +36,7 @@ class Optimization_Parameters:
         self.maxiter = int(1e3)         # maximum number of iterations; default: 1000
         self.popsize = 5                # With "sobol" initiation population size will be calculated by next base2{popsize*(N-N_eq)}; N =num(bounds), N_eq=num(bounds with eq values); default: 15
         self.recombination = 0.8        # recombination rate \in [0, 1]; default: 0.7
-        self.strategy = 'rand1bin'     # default:'best1bin'
+        self.strategy = 'best1bin'      # default:'best1bin'; default: 'best1bin'
         
         self.seed = 42                # set random seed for reproducibility
         self.init_cell_voltage = 0.7    # cell voltage for init population
@@ -55,88 +53,72 @@ class GPR_Parameters:
         self.gpr_model_path = "../GPR_Models/"  # Path to the GPR models directory
         self.gpr_model_name = "GPR_Model"  # Name of the GPR model file
         self.gpr_model_file = os.path.join(self.gpr_model_path, self.gpr_model_name + ".pkl")  # Full path to the GPR model file
+        
+    def extract_model_features(self, x, model="CellVoltage"):
+        """
+        Extracts the model features from the vector x based on the specified model.
+        Parameters:
+            x (list or np.array): Input vector containing the parameters.
+            model (str): The model type for which features are to be extracted. Default is "CellVoltage".
+        
+        """
+        if model == "CellVoltage":
+            # Extract features for CellVoltage model from x as a list 
+            # Refere to bounds in Optimization_Parameters for order of features
+            return [x[0], # Feature 0: current_A
+                    x[1], # Feature 1: h2_concentration_perc
+                    x[2], # Feature 2: stoich_anode_
+                    x[3], # Feature 3: stoich_cathode_
+                    x[4], # Feature 4: pressure_anode_in_bara
+                    x[5], # Feature 5: pressure_cathode_in_bara
+                    x[6], # Feature 6: dew_point_anode_degC
+                    x[7], # Feature 7: dew_point_cathode_degC
+                    x[8], # Feature 8: temp_coolant_inlet_degC
+                    x[9]  # Feature 9: temp_coolant_outlet_degC
+                    ]   
+            
+        elif model == "PressureDropCathode":
+            return [x[0],  # Feature 0: current_A
+                    x[3],  # Feature 1: stoich_cathode_
+                    x[8],  # Feature 2: temp_coolant_inlet_degC
+                    x[9],  # Feature 3: temp_coolant_outlet_degC
+                    x[5]   # Feature 4: pressure_cathode_in_bara
+                    ]
+        
+        elif model == "PressureDropAnode":
+
+            return [x[0],                   # Feature 0: current_A
+                    x[1]*1e-2,              # Feature 1: h2_concentration_
+                    x[8],                   # Feature 2: temp_coolant_inlet_degC
+                    x[9],                   # Feature 3: temp_coolant_outlet_degC
+                    x[4],                   # Feature 3: pressure_anode_in_bara
+                    x[2]                    # Feature 4: stoich_anode_
+                    ]
+
+    def denormalize_features(self, x_features, gpr_model):
+        """
+        Denormalizes the features from the vector x_features based on the input data mean and standard deviation
+        Parameters:
+            x_features (list or np.array): Input vector containing the normalized features.
+            mode (object): An object containing input_data_mean and input_data_std attributes.
+        
+        """
+
+        x_denormalized = np.array([x_features[index]*np.array(gpr_model.input_data_std[index]) + np.array(gpr_model.input_data_mean[index]) for index in range(len(x_features))])
+        return x_denormalized
     
-class Stack_Parameters:
-    def __init__(self, stack_model_name):
-        self.stack_model_name = stack_model_name
-        base_dir = os.path.dirname(__file__)
+    def normalize_features(self, x_features, gpr_model):
+        """
+        Normalizes the features from the vector x_features based on the input data mean and standard deviation
+        Parameters:
+            x_features (list or np.array): Input vector containing the features to be normalized.
+            mode (object): An object containing input_data_mean and input_data_std attributes.
         
-        # Define all stack configurations
-        self.stack_configurations = {
-            "p10_fully_informed": {
-                "cell_count": 455,
-                "cell_area_m2": 300 / (100 * 100),
-                # Constraint Bounds
-                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
-                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
-                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
-                "AoutCin_max_stack_pressure_delta_bar": 0.45,
-                "deltaT_coolant_max_degC": 15, 
-                
-                #"H2_concentration_fix_perc": 85,
-                "voltage_model_path": os.path.join(base_dir, "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
-                #Pressure Drop Model names
-                "anode_pressure_drop_model_name": "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout",
-                "cathode_pressure_drop_model_name": "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout",
-                # Pressure Drop Model paths
-                "anode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
-                "cathode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
-                
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "P10 Cell Voltage Model (Fully Informed), based on P10 high temperature DOE data set.",
-                
-                
-            },
-            "NMI": {
-                "cell_count": 298,
-                "cell_area_m2": 307 / (100 * 100),
-                "AinCout_min_stack_pressure_delta_bar": 0.15,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                "AinCout_max_stack_pressure_delta_bar": 0.9,    # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                "AoutCin_min_stack_pressure_delta_bar": 0,      # Changed to due EKPO, -0.356 Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                "AoutCin_max_stack_pressure_delta_bar": 0.82,   # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                "deltaT_coolant_max_degC": 18,                  # Parameters derived from NMI data, discussion Jira: SB-120, 13.08.2025 (WG)
-                #"H2_concentration_fix_perc": 85,
-                
-                "voltage_model_path": None,#os.path.join("..", "..", "03_stack", "04_EKPO_Stack_SimModel", "01_model_analysis", "2_experiment_gpr_doe_model_EKPO_ANN_multiscale_cathode_dpt", "gpr_model_cell_voltage_EKPO_ANN.pth"), # with cathode DPT
-                "cooling_pressure_drop_coefficients": None,#[0.0205519, 0.87729, 0], # Parameters derived from NMi data, discussion Jira: SB-120, 14.08.2025 (WG)
-                "description": "NMI Cell Voltage Model, based on EKPO NMI ANN Stack Model evaluated via DOE approach and used to train a GPR model.",
-                
-            },
-            "LT": {
-                "cell_count": 455,
-                "cell_area_m2": 300 / (100 * 100),
-                "H2_concentration_fix_perc": 85,
-                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
-                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
-                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
-                "AoutCin_max_stack_pressure_delta_bar": 0.45,
-                "deltaT_coolant_max_degC": 15, 
-                "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH.pth"),
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "P10 Cell Voltage Model,\n based on P10 high amp DOE data set. \n (Legacy model without RH.)"
-            },
-            "HT": {
-                "cell_count": 455,
-                "cell_area_m2": 300 / (100 * 100),
-                "H2_concentration_fix_perc": 85,
-                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
-                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
-                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
-                "AoutCin_max_stack_pressure_delta_bar": 0.45,
-                "deltaT_coolant_max_degC": 15, 
-                "voltage_model_path": os.path.join(os.getcwd(), "Trained_Models", "gpr_model_cell_voltage_without_RH_HT.pth"),
-                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
-                "description": "P10 Cell Voltage Model,\n based on P10 high temp DOE data set. \n (Legacy model without RH.)"
-            },
-        }
-        
-        # Common pressure drop model paths (same for all stacks)
-        #self.cathode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
-        #self.anode_pressure_drop_model_path = os.path.join("Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")
-        
-        # Set the active configuration
-        #self.set_stack_parameters(stack_model)
-    
+        """
+        x_normalized = np.array([(x_features[index] - gpr_model.input_data_mean[index]) / gpr_model.input_data_std[index] for index in range(len(x_features))])
+        return x_normalized
+
+
 class VariableContainer:
     # Define the named tuple as a class attribute
     ResultModels = namedtuple('ResultModels', [
@@ -235,21 +217,26 @@ class Physical_Parameters:
 class Assumptions:
         
     def __init__(self):
-        self.stack_voltage_deviation_V = 100 # Maximal standard deviation of the cell voltage. 0.01 V
-        self.hydrogen_loss_factor_ = 0.05     # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen      
-        self.fixed_recirculation_ratio_ = 70/30
-        
-        self.recirculation_efficiency_ = 0.90 # Maps 1.5 anode stack stoich to 1.05 system stoich
 
+        self.hydrogen_loss_factor = 0.05    # fraction of hydrogen lost by purging; note: for \lambda_A > 1, it's inevitable to lose some hydrogen!
         self.flightduration_h = 1.5 # X hours of flightduration (needed for Tank mass calculation)
         self.include_tank_and_radiator_mass = False # If Radiator and Tank mass is considered in the system mass
         # self.electric_efficiency = 0.95
+        self.stack_voltage_deviation_V = 0.01 # Maximal standard deviation of the cell voltage.
+        
+        # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+        # Regular:   0.05 to 0.45 bar (g)
+        # Accepted: -0.55 to 0.55 bar (g)
+        # Soft:     -1    to 1    bar (g)
+        # Hard:     -1    to 1    bar (g)
+        self.min_stack_pressure_delta_bar = 0.05
+        self.max_stack_pressure_delta_bar = 0.45
 
 class Compressor_Parameters:
 
     def __init__(self):
         self.compressor_map = "None"
-        self.factor_parallel_compressor = 2
+        self.factor_parallel_compressor = 1
         path = os.getcwd()
         print(path)
         compressor_map_Iris = pd.read_csv('../Components/20211113_Verdichterkennfeld_Iris.csv')
@@ -300,8 +287,7 @@ class Compressor_Parameters:
 
     def set_factor_parallel_compressor(self):
         """Automatically sets the parallel compressor factor based on compressor_map"""
-        pass
-        #self.factor_parallel_compressor = 2 if self.compressor_map == "Iris" else 1
+        self.factor_parallel_compressor = 2 if self.compressor_map == "Iris" else 1
 
     # Getter and setter for compressor_map: automatically updates factor_parallel_compressor when compressor_map changes
     @property
@@ -328,6 +314,8 @@ class Recirculation_Pump_Parameters:
         self.isentropic_efficiency = 0.75
         self.electric_efficiency = 0.92
         self.mass_by_power_kg_kW = {"mean": 1.0, "sd": 0.1}
+
+        self.fixed_recirculation_ratio = 70/30
 
         # Assumption: ~0.1 bar constant pressure drop in the recirculation loop
         self.nominal_BoP_pressure_drop_Pa = 0.1*1e5
@@ -391,7 +379,50 @@ class Radiator_Parameters:
             "core_air_pressure_drop_coefficient_": 10.39, # D37
             "coolant_pressure_drop_coefficient_": 5.671, # D38
         }
-   
+
+class Stack_Parameters:
+
+     def __init__(self,stack_model_name):
+        
+        self.cell_area_m2 = 300 / (100 * 100)
+
+        #self.anode_pressure_drop_coefficients = [4*1e-4, 9.4*1e-3, 49.7]    # cf. PowerLayout, DoE Evaluation
+        self.cooling_pressure_drop_coefficients = [6.5e-3, 0.477, 0]        # cf. PowerLayout, DoE Evaluation
+        self.H2_concentration_fix_perc = 85      #fix H2 concentration in percent default = 70 
+        
+        self.stack_model_name = stack_model_name
+        base_dir = os.path.dirname(__file__)
+        
+        # Define all stack configurations
+        self.stack_configurations = {
+            "p10_fully_informed": {
+                "cell_count": 455,
+                "cell_area_m2": 300 / (100 * 100),
+                # Constraint Bounds
+                "AinCout_min_stack_pressure_delta_bar": 0.05,   # Stack pressure deltas for constraint: from PC manual and https://h2flygmbh.sharepoint.com/:x:/r/sites/H175Sub-Program/_layouts/15/Doc.aspx?sourcedoc=%7B948D824E-6E0B-4115-A0D2-F1E6DEB195AE%7D&file=Controls%20Requirements%20MI-BB%20old.xlsx&action=default&mobileredirect=true
+                "AinCout_max_stack_pressure_delta_bar": 0.45,   # Regular:   0.05 to 0.45 bar (g), Accepted: -0.55 to 0.55 bar (g), Soft:/Hard:     -1    to 1    bar (g) 
+                "AoutCin_min_stack_pressure_delta_bar": 0.05,   # Crossflow bounds are symmetric in P10
+                "AoutCin_max_stack_pressure_delta_bar": 0.45,
+                "deltaT_coolant_max_degC": 15, 
+                
+                #"H2_concentration_fix_perc": 85,
+                "voltage_model_path": os.path.join(base_dir, "Trained_Models", "gpr_model_cell_voltage_high_temp_fully_informed.pth"),
+                #Pressure Drop Model names
+                "anode_pressure_drop_model_name": "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout",
+                "cathode_pressure_drop_model_name": "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout",
+                # Pressure Drop Model paths
+                "anode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_anode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
+                "cathode_pressure_drop_model_path": os.path.abspath(os.path.join(base_dir, "Trained_Models", "gpr_model_cathode_pressure_drop_455cell_DOE_pin_Tin_Tout.pth")),
+                
+                "cooling_pressure_drop_coefficients": [6.5e-3, 0.477, 0],
+                "description": "P10 Cell Voltage Model (Fully Informed), based on P10 high temperature DOE data set.",
+                
+                
+            },
+            ##other models here
+            }
+        
+
 class Intercooler_Parameters:
 
     def __init__(self):

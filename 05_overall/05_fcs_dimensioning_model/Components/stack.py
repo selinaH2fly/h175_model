@@ -3,10 +3,7 @@ import torch
 import gpytorch
 from parameters import Physical_Parameters, Stack_Parameters
 from basic_physics import convert
-from parameters import Physical_Parameters, Stack_Parameters, Assumptions
-from file_handling import load_model_wrapper
-from scipy.constants import physical_constants
-import math
+from data_processing import normalize_GRM_features
 
 from file_handling import load_gpr_model
 from data_driven_models import calc_U_cell, extract_model_features, predict_gpr
@@ -16,38 +13,33 @@ class Stack:
     A class to model a fuel cell stack
     """
     _model_suffix_map = {
-            "p10_fully_informed": "p10_fully_informed",
-            "NMI": "NMI",
-            "LT": "LT",
-            "HT": "HT",
-            # ...
-            }
+        "p10_fully_informed": "p10_fully_informed",
+        # ...
+        }
     
-    def __init__(self, cell_count=0, current_A=400, cell_voltage_V = 0.7, 
-                 coolant_flow_m3_s=0.0, stack_model_name='PC_Fully_Informed'):
+    def __init__(self, cell_count=455, current_A=400, cell_voltage_V = 0.7, 
+                 coolant_flow_m3_s=0.0,# anode_pressure_drop_coefficients=[0, 0, 0],
+                 cooling_pressure_drop_coefficients=[0, 0, 0],stack_model_name='PC_Fully_Informed'):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
         :param current_A: Current in Amperes (default is 400)
         """
-        
         self.stack_model_name = stack_model_name
-        _params_stack = Stack_Parameters(self.stack_model_name)
-        self.current_A                          = current_A
-        self.cell_voltage_V                     = cell_voltage_V
-        self.cell_voltage_V_std                 = None
-        self.coolant_flow_per_stack_m3_s        = coolant_flow_m3_s
-        self.coolant_flow_per_cell_m3_s         = coolant_flow_m3_s / cell_count if cell_count > 0 else 0
-        self.cooling_pressure_drop_coefficients = None
-        self.coolant_pressure_drop_Pa           = None
-        self.heat_flux_per_cell_W               = None
-        self.heat_flux_per_stack_W              = None    
-        self.power_W                            = None
-        self.hydrogen_supply_rate_g_s           = None
-        self.hydrogen_consumption_rate_g_s      = None
+        self.cellcount = cell_count
+        self.current_A = current_A
+        self.cell_voltage_V = cell_voltage_V
+        self.cell_voltage_V_std             = None
+        self.coolant_flow_m3_s = coolant_flow_m3_s
+        #self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
+        self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
+        self.heat_flux_W                    = None
+        self.power_W                        = None
+        self.hydrogen_supply_rate_g_s       = None
+        self.hydrogen_consumption_rate_g_s  = None
         # optimized stack parameters: 
-        self.stoich_cathode_            = None
-        self.anode_stoich_stack_        = None 
+        self.stoich_cathode             = None
+        self.stoich_anode               = None 
         self.pressure_cathode_in_bara   = None  
         self.pressure_anode_in_bara     = None 
         self.temp_coolant_in_K          = None
@@ -207,21 +199,20 @@ class Stack:
         The "model" is a simple quadratic relationship between pressure drop and coolant flow.
         """
 
-        # trafo to public methods
-        self._CELL_VOLT_FN    = getattr(self, f"_cell_voltage_{suffix}")
-        self._ANODE_DP_FN     = getattr(self, f"_anode_dp_{suffix}")
-        self._CATHODE_DP_FN   = getattr(self, f"_cathode_dp_{suffix}")
-        self._COOLANT_DP_FN   = getattr(self, f"_coolant_dp_{suffix}")
+        coolant_flow_l_min = self.coolant_flow_m3_s * 1000 * 60
 
-        if not cell_count == 0:
-            self.cell_count = cell_count
+        pressure_drop_Pa = (self.cooling_pressure_drop_coefficients[0]*coolant_flow_l_min**2 + 
+                            self.cooling_pressure_drop_coefficients[1]*coolant_flow_l_min + 
+                            self.cooling_pressure_drop_coefficients[2])*100
+
+        return abs(pressure_drop_Pa)
 
     def calculate_stack_mass(self) -> float:
         """
         Calculate the stack mass as a function of the number of cells.
         The relationship is linear with a base value.
         """
-        stack_mass = 0.0766 * self.cell_count + 9.2813
+        stack_mass = 0.0766 * self.cellcount + 9.2813
         return stack_mass
 
     def calculate_coolant_mass(self) -> float:
@@ -229,7 +220,7 @@ class Stack:
         Calculate the coolant mass based on the number of cells.
         The relationship is linear, with mass scaling based on the cell count.
         """
-        coolant_mass = self.cell_count * 7 / 455
+        coolant_mass = self.cellcount * 7 / 455
         return coolant_mass
 
     def calculate_mass(self)->float:
@@ -252,18 +243,18 @@ class Stack:
         params_physics = Physical_Parameters()
         
         # Calculate the heat generated in the stack TODO: account for stack radiation
-        self.heat_flux_per_cell_W = self.current_A * (params_physics.hydrogen_lhv_voltage_equivalent_V - self.cell_voltage_V)
-        self.heat_flux_per_stack_W = self.heat_flux_per_cell_W * self.cell_count
-        
-        return self.heat_flux_per_cell_W, self.heat_flux_per_stack_W 
+        heat_flux_W = self.current_A * self.cellcount * (params_physics.hydrogen_lhv_voltage_equivalent_V - self.cell_voltage_V)
+        self.heat_flux_W = heat_flux_W
+        return heat_flux_W 
         
     def calculate_coolant_flow(self, pressure_ambient_Pa):
         """
-        Compute the coolant flow rate in kg/s and m3/s for the stack and cells.
+        Compute the coolant flow rate in kg/s.
+        
         
         """
-        if self.heat_flux_per_cell_W is None:
-            heat_flux_per_cell_W, _ = self.calculate_heat_flux()
+
+        heat_generated_W = self.calculate_heat_flux()
 
         # Calculate the heat capacity of the coolant
         #TODO: maybe move this to a component coolant in the future and use it in all cooled components...?
@@ -271,56 +262,15 @@ class Stack:
         # The temperatur is clipped to a minimum of 173.15 K (0 °C) and maximum of 373.15 (100 °C) to avoid issues with CoolProp at very low temperatures
         coolant_cp_J_kgK = CP.PropsSI('C', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
 
-        # Calculate the coolant flow rate, per cell
-        self.coolant_flow_per_cell_kg_s = self.heat_flux_per_cell_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
-        self.coolant_flow_per_cell_m3_s = self.coolant_flow_per_cell_kg_s / CP.PropsSI('D', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
+        # Calculate the coolant flow rate
+        coolant_flow_kg_s = heat_generated_W / (coolant_cp_J_kgK * max((self.temp_coolant_out_K - self.temp_coolant_in_K), 1e-3))
+        coolant_flow_m3_s = coolant_flow_kg_s / CP.PropsSI('D', 'T', min(max((self.temp_coolant_in_K + self.temp_coolant_out_K) / 2, 173.15), 373.15), 'P', pressure_ambient_Pa, coolant)
 
-        # Calculate the coolant flow rate, per cell
-        self.coolant_flow_per_stack_kg_s = self.coolant_flow_per_cell_kg_s * self.cell_count 
-        self.coolant_flow_per_stack_m3_s = self.coolant_flow_per_cell_m3_s * self.cell_count
-
-        return self.coolant_flow_per_cell_m3_s, self.coolant_flow_per_stack_m3_s
-
-    # def calculate_anode_flow(self):
-    #     """
-    #     Calculate the mass flows of hydrogen and nitrogen in the recirculation pump based on nitrogen and hydrogen flow balances.
-    #     """
-        
-    #     hydrogen_consumption_mol_s = self.current_A*self.cell_count/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
-    #     hydrogen_recirculated_mol_s = (self.anode_stoich_stack_ - 1)*hydrogen_consumption_mol_s*Assumptions().recirculation_efficiency_   # recirculated hydrogen; mol/s
-
-    #     # Nitrogen diffusion flow in stack; TODO: check the formula as it gives very low values
-    #     nitrogen_diffusion_mol_s = (1.2578 * math.log(self.current_A) - 2.6091)* \
-    #         self.cell_area_m2*1e4*self.cell_count*(10**(-9))                                                # Stephan Voss' magic formulat for diffusion flow of nitrogen in stack; mol/s
-
-    #     stack_flow_ratio = nitrogen_diffusion_mol_s/hydrogen_consumption_mol_s                          # ratio of stack flows (helper variable)
-
-    #     # Concentrations (established by StRudolph; double checked by SteNo)
-    #     hydrogen_concentration_in = (self.hydrogen_concentration_supply*self.anode_stoich_stack_*(self.anode_stoich_system_ - 1))/ \
-    #         (self.anode_stoich_system_*(self.anode_stoich_stack_ - 1) + self.hydrogen_concentration_supply*(self.anode_stoich_stack_ - self.anode_stoich_system_)*(stack_flow_ratio - 1))
-    #     hydrogen_concentration_out = hydrogen_concentration_in*(self.anode_stoich_stack_ - 1)/ \
-    #         (self.anode_stoich_stack_ + hydrogen_concentration_in*(stack_flow_ratio - 1))
-        
-    #     # Recirculated nitrogen flow (established by StRudolph; double checked by SteNo)
-    #     nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s*(1 - hydrogen_concentration_out)/hydrogen_concentration_out
-
-    #     return hydrogen_recircula
-
-    def calculate_anode_flows_fixed_recirculation_ratio(self):
-        """
-        Calculate the mass flows of hydrogen and nitrogen in the recirculation pump for a fixed recirculation ratio.
-        
-        Args:
-        - recirculation_ratio: Fixed volumetric ratio of recirculated hydrogen/nitrogen."""
-
-        hydrogen_consumption_mol_s = self.current_A*self.cell_count/(2*(physical_constants['Faraday constant'][0]))         # consumed hydrogen in stack; mol/s
-        hydrogen_recirculated_mol_s = (self.anode_stoich_stack_ - 1.0)*hydrogen_consumption_mol_s * Assumptions().recirculation_efficiency_    # recirculated hydrogen; mol/s
-        nitrogen_recirculated_mol_s = hydrogen_recirculated_mol_s/Assumptions().fixed_recirculation_ratio_
-
-        return hydrogen_recirculated_mol_s, nitrogen_recirculated_mol_s
-
+     
+        return coolant_flow_m3_s
+   
     def calculate_power(self)->float:
-        stack_power_W = self.current_A * self.cell_voltage_V * self.cell_count
+        stack_power_W = self.current_A * self.cell_voltage_V * self.cellcount
         self.power_W = stack_power_W
         
         return stack_power_W
@@ -340,64 +290,50 @@ class Stack:
         for key, value in config.items():
             setattr(self, key, value)
                    
-# def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
-#         """
-#         Calculate the pressure drop across the cathode for a given:
-#         current (A), stoich (-), Tcoolant_in (°C), Tcoolant_out (°C),
-#         pressure_anode_in (barg) 
-#         """
+def calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)->float:
+        """
+        Calculate the pressure drop across the cathode for a given:
+        current (A), stoich (-), Tcoolant_in (°C), Tcoolant_out (°C),
+        pressure_anode_in (barg) 
+        """
         
-#         pressure_drop_model_input = normalize_GRM_features(cathode_pressure_drop_model, cathode_pressure_drop_features)
+        pressure_drop_model_input = normalize_GRM_features(cathode_pressure_drop_model, cathode_pressure_drop_features)
     
-#         # Evaluate the cathode pressure drop model
-#         cathode_pressure_drop_model.model.eval()
-#         with torch.no_grad(), gpytorch.settings.fast_pred_var():
-#             cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
+        # Evaluate the cathode pressure drop model
+        cathode_pressure_drop_model.model.eval()
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            cathode_pressure_drop = cathode_pressure_drop_model.model(pressure_drop_model_input).mean.item()
 
-    def load_models(self):
-        """Load models specific to the current stack configuration"""
-        try:
-            # Load cell voltage model if path exists
-            if hasattr(self, 'voltage_model_path') and self.voltage_model_path:
-                print(f"Loading cell voltage model for {self.stack_model_name}...")
-                self.cell_voltage_model = load_model_wrapper(self.voltage_model_path, self)
+        # Denormalize
+        cathode_pressure_drop_bar = cathode_pressure_drop * cathode_pressure_drop_model.target_data_std \
+            + cathode_pressure_drop_model.target_data_mean
+        
+        # Limit the cathode pressure drop to be non-negative
+        cathode_pressure_drop_bar = max(cathode_pressure_drop_bar.item(), 1e-9)
+        
+        return cathode_pressure_drop_bar    
+        
+def calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)->float:
+        """
+        Calculate the pressure drop across the anode for a given:
+        current (A), stoich (-), H2 concentration (-), 
+        pressure_anode_in (barg), Tcoolant_in (°C), Tcoolant_out (°C)
+        """
+        
+        #Normalize input variables and generate tensor:
+        anode_pressure_drop_model_input = normalize_GRM_features(anode_pressure_drop_model, anode_pressure_drop_features)
+        
+        # Evaluate the anode pressure drop model
+        anode_pressure_drop_model.model.eval()
+        with torch.no_grad(), gpytorch.settings.fast_pred_var():
+            anode_pressure_drop = anode_pressure_drop_model.model(anode_pressure_drop_model_input).mean.item()
+        
+        # Denormalize
+        anode_pressure_drop_bar = anode_pressure_drop * anode_pressure_drop_model.target_data_std + anode_pressure_drop_model.target_data_mean
             
-            # Load anode pressure drop model if path exists
-            if hasattr(self, 'anode_pressure_drop_model_path') and self.anode_pressure_drop_model_path:
-                print(f"Loading anode pressure drop model for {self.stack_model_name}...")
-                self.anode_pressure_drop_model = load_model_wrapper(self.anode_pressure_drop_model_path, self)
-            
-            # Load cathode pressure drop model if path exists
-            if hasattr(self, 'cathode_pressure_drop_model_path') and self.cathode_pressure_drop_model_path:
-                print(f"Loading cathode pressure drop model for {self.stack_model_name}...")
-                self.cathode_pressure_drop_model = load_model_wrapper(self.cathode_pressure_drop_model_path, self)
-                
-        except Exception as e:
-            print(f"Warning: Could not load some models for {self.stack_model_name}: {e}")
-            
- # ==== Cell voltage calculation ====
-    def calculate_cell_voltage(self, x):
-        """Public API—calls the bound private implementation."""
-        return self._CELL_VOLT_FN(x)
-    
-    def _cell_voltage_p10_fully_informed(self, x) -> dict:
-        """Use pre-loaded cell voltage model for p10_fully_informed."""
-        if self.cell_voltage_model is None:
-            raise RuntimeError(f"Cell voltage model not loaded for {self.stack_model_name}")
-        prediction = predict_gpr(x, self.cell_voltage_model, self.stack_model_name)
-        return prediction
-    
-    def _cell_voltage_nmi(self, x) -> dict:
-        """Use pre-loaded cell voltage model for NMI."""
-        features = extract_model_features(x, model_name="NMI")
-        prediction = calc_U_cell(features)
-        prediction = {"mean": prediction, "std": 0}
-        return prediction
-    
-    # ==== Pressure drop ANODE ====
-    def calculate_anode_pressure_drop(self, x):
-        """Public API—calls the bound private implementation."""
-        return self._ANODE_DP_FN(x)
+        # Limit the anode pressure drop to be non-negative
+        anode_pressure_drop_bar = max(anode_pressure_drop_bar.item(), 1e-9)
+        #pressure_drop_Pa = convert(anode_pressure_drop_bar, "bar", "Pa")
 
         return anode_pressure_drop_bar        
         

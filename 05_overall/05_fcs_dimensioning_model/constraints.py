@@ -21,7 +21,7 @@ def nonlinear_constraint_Power(x, evaluate_models, equivalent_power_constraint_k
     
     # Check if the cell_voltage_V_std is below a specified value
     if stack.cell_voltage_V_std <= params_Assumptions.stack_voltage_deviation_V:
-        P_stack_W = stack.cell_voltage_V * stack.cell_count * stack.current_A
+        P_stack_W = stack.cell_voltage_V * stack.cellcount * stack.current_A
     else:
         #print(f"Stack Gross Power set to 1e-3 V, due to high STD in GRM with {int(stack.cell_voltage_V_std*1e3)} mV")
         P_stack_W = 1e-3
@@ -82,12 +82,9 @@ def nlc_pressure_delta_anodeOut_cathodeIn(x, stack):
     
     return pressure_delta_anodeOUT_cathodeIN_bara
 
-def nonlinear_constraint_Temperature(x):# TODO THIS IS LINEAR
+def nonlinear_constraint_Temperature(x):
     """
     Calculates the difference between the coolant outlet temperature and the coolant inlet temperature.
     """
 
-    return x[9] - x[8]
-
-
-
+    return x[9]-x[8]
