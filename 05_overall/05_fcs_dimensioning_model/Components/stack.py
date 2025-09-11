@@ -34,8 +34,7 @@ class Stack:
         self.current_A = current_A
         self.cell_voltage_V = cell_voltage_V
         self.cell_voltage_V_std             = None
-        self.coolant_flow_per_stack_m3_s        = coolant_flow_m3_s
-        self.coolant_flow_per_cell_m3_s         = coolant_flow_m3_s / self.cell_count
+        self.coolant_flow_m3_s        = coolant_flow_m3_s
         #self.anode_pressure_drop_coefficients = anode_pressure_drop_coefficients
         self.cooling_pressure_drop_coefficients = cooling_pressure_drop_coefficients
         self.heat_flux_W                    = None
@@ -160,7 +159,7 @@ class Stack:
         Factors are found in parameters.py Stack_Parameters: p10_fully_informed
         """
 
-        coolant_flow_l_min = self.coolant_flow_per_stack_m3_s * 1000 * 60
+        coolant_flow_l_min = self.coolant_flow_m3_s * 1000 * 60
         self.coolant_pressure_drop_Pa =    (self.cooling_pressure_drop_coefficients[0]*coolant_flow_l_min**2 + 
                                             self.cooling_pressure_drop_coefficients[1]*coolant_flow_l_min + 
                                             self.cooling_pressure_drop_coefficients[2])*100
@@ -169,14 +168,12 @@ class Stack:
         return prediction
     
     def _coolant_dp_nmi(self)->dict:
-        coolant_flow_l_min = self.coolant_flow_per_cell_m3_s * 1000 * 60
+        coolant_flow_l_min = self.coolant_flow_m3_s * 1000 * 60 / self.cell_count
         self.coolant_pressure_drop_Pa = convert(calculate_coolant_pressure_drop_EKPO_NMI(coolant_flow_l_min),"mbar", "Pa")
         prediction = {"mean": self.coolant_pressure_drop_Pa, "std": 0}
-        return prediction            
-            
+        return prediction
             
     
-
     def calculate_stack_mass(self) -> float:
         """
         Calculate the stack mass as a function of the number of cells.

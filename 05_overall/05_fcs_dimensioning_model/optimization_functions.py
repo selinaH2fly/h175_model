@@ -141,8 +141,8 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         """
         # Directly use the namedtuple to create instances
         ResultModels = VariableContainer()
-        # %% Stack
         
+        # %% Stack
         stack.current_A                 = x[0]
         stack.h2_concentration_perc     = x[1] 
         stack.stoich_anode              = x[2]
@@ -153,18 +153,16 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         stack.dew_point_cathode_degC    = x[7]   
         stack.temp_coolant_inlet_degC   = x[8]
         stack.temp_coolant_outlet_degC  = x[9]
+        
 
         # %% Cell Voltage Model
-        
         cell_voltage_prediction = stack.calculate_cell_voltage(x) 
         optimized_cell_voltage_V = float(cell_voltage_prediction["mean"])
         optimized_cell_voltage_std_V = float(cell_voltage_prediction["std"])
         
-        
-        
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
-            current_density_A_m2 = stack.current_A / _params_stack.cell_area_m2
+            current_density_A_m2 = stack.current_A / _params_stack.stack_configurations[stack.stack_model_name]["cell_area_m2"]
             derating_factor = 1 - (1 - _params_EoL.reference_derating_factor)/_params_EoL.reference_current_density_A_m2 * current_density_A_m2
             optimized_cell_voltage_V *= derating_factor
 
@@ -180,7 +178,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         
         # Compute the cooling pressure drop across the stack
         stack_coolant_pressure_drop_Pa = stack.calculate_coolant_pressure_drop()["mean"] # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
-            
+
         # Compute heat produced by the stack:
         stack.heat_flux_W = stack.calculate_heat_flux()
         
@@ -216,11 +214,9 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         else:
             compressor.compressor_map_name  = _params_compressor.compressor_map
    
-
         # Set compressor attributes
         cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cell_count)
 
-        
         recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
         recuperator_primary_pressure_drop_Pa = recuperator.calculate_pressure_drop("primary")
 
@@ -318,10 +314,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         
         # Calculate total anode stack flow: H2 reci + N2 reci + H2 feed
         stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s + module_hydrogen_supply_rate_g_s
-        
 
-    
-        
         # Estimate the BoP pressure drop in the recirculation loop
 
         # Compute the pressure at the anode outlet
@@ -365,7 +358,6 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         intercooler.primary_mdot_in_kg_s = recuperator.primary_mdot_in_kg_s
         intercooler.primary_p_in_Pa = recuperator.primary_p_out_Pa
 
-              
         # Compute heat flux of intercooler
         intercooler_heat_flux_W = intercooler.calculate_heat_flux("primary")
         intercooler.heat_flux_W = intercooler_heat_flux_W
