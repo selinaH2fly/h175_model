@@ -180,16 +180,17 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
         "temp_coolant_outlet_degC": results.optimized_input[9]
     }
 }
-    nearest_neighbors_search(input_dict, 1, saving=True, silent=True)
+    if stack=="p10_fully_informed":
+        nearest_neighbors_search(input_dict, 1, saving=True, silent=True)
     
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
     parser.add_argument("-s", "--stack", type=str, default="NMI", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization, coresponds to the dict key names in parameters.py/Stack_Parameters")
-    parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
+    parser.add_argument("-p", "--power", type=float, default=100, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
     parser.add_argument("-n", "--cellcount", type=int, default=298, help="FCM stack cell number for optimizing subject to power constraint")
-    parser.add_argument("-f", "--flightlevel", type=int, default=120, help="A/C flight level in 100x feets")
+    parser.add_argument("-f", "--flightlevel", type=int, default=0, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="None", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
     parser.add_argument("--map", type=str, choices=["None", "VSEC15","Iris","Scalable", "MPC"], default="None", help="Specifies the compressor map to be used (default: None).")

@@ -202,7 +202,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         # Compute the anode pressure drop 
         stack.calculate_anode_pressure_drop(x)
         stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - stack.anode_pressure_drop_bar
-        
+
         # %% Compressor and Turbine
 
         # Get number of parallel single compressors
