@@ -15,14 +15,14 @@ dependencies:
   - scipy>=1.14     # Scientific computing (used by GPyTorch)
   - scikit-learn>=1.5  # ML utilities and metrics
   
-  # PyTorch dependencies (wichtig für DLL loading)
-  - mkl>=2023.2.0        # Math Kernel Library
-  - mkl-service          # MKL service layer
-  - libblas              # BLAS library
-  - libcblas             # CBLAS library  
-  - liblapack            # LAPACK library
+  # PyTorch dependencies (lasse conda die Versionen automatisch lösen)
+  - mkl              # Math Kernel Library (ohne Versionsbeschränkung)
+  - mkl-service      # MKL service layer
+  - libblas          # BLAS library
+  - libcblas         # CBLAS library  
+  - liblapack        # LAPACK library
   - linear_operator>=0.5.2  # GPyTorch dependency
-  - blas               # Ensure BLAS availability
+  - blas             # Ensure BLAS availability
   
   # Data processing and I/O
   - pandas>=2.1     # Data manipulation in data_processing_improved.py
@@ -95,4 +95,5 @@ dependencies:
       - onnx>=1.18.0         # ONNX model format
       - protobuf>=3.20.0     # Protocol buffers (ONNX dependency)
       - onnx2fmu>=0.2.1      # KRITISCH: Tool für FMU-Erstellung aus ONNX
+      - pyDOE2>=1.3.0        # Design of Experiments für EKPO_ANN Datengeneration
   
