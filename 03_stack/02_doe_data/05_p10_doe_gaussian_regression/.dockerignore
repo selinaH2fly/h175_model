@@ -1,0 +1,39 @@
+# Ignoriere Entwicklungs- und temporäre Dateien
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+.pytest_cache/
+.coverage
+.git/
+.gitignore
+
+# Ignoriere IDE Dateien
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Ignoriere OS Dateien
+.DS_Store
+Thumbs.db
+
+# Ignoriere bereits trainierte Modelle und Ergebnisse
+*.pth
+*.onnx
+*.fmu
+*.png
+*.csv
+*.dat
+
+
+# Ignoriere große Datendateien (werden via Volume gemountet)
+*.xlsx
+*.xls
+*.h5
+*.hdf5
+
+# Ignoriere die große env.yml (wir nutzen mini_env.yml)
+env.yml

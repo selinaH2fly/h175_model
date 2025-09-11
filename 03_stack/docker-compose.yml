@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  gpr-training:
+    build:
+      context: .  # Baue aus dem aktuellen Verzeichnis (03_stack)
+      dockerfile: Dockerfile
+    image: gpr-training:latest
+    container_name: gpr-training
+    volumes:
+      - ./02_doe_data/05_p10_doe_gaussian_regression/results:/workspace/results
+      - ./02_doe_data/05_p10_doe_gaussian_regression/data:/workspace/data
+    environment:
+      PYTHONUNBUFFERED: "1"

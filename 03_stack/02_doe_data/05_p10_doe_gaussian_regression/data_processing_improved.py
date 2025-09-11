@@ -9,9 +9,19 @@ import numpy as np
 from CoolProp.CoolProp import PropsSI
 
 # Add path to the transform_ANN_to_GPR module
-transform_path = os.path.join(Path(__file__).parents[2], '04_EKPO_Stack_SimModel', '02_transform_ANN_to_GPR')
+# Robust path handling for both local and Docker environments
+try:
+    # Try local development path (from 05_p10_doe_gaussian_regression to 03_stack)
+    transform_path = os.path.join(Path(__file__).parents[2], '04_EKPO_Stack_SimModel', '02_transform_ANN_to_GPR')
+    if not os.path.exists(transform_path):
+        raise FileNotFoundError("Local path not found")
+except (IndexError, FileNotFoundError):
+    # Fallback for Docker container (absolute path)
+    transform_path = '/workspace/04_EKPO_Stack_SimModel/02_transform_ANN_to_GPR'
+
 sys.path.append(transform_path)
 from DOE_data_from_ANN import generate_transformed_sklearn_df
+
 
 # =====================================================================================
 # GLOBAL CONFIGURATION
@@ -317,7 +327,17 @@ def load_275_cells_750A_doe_data():
     # Get path to data file - use absolute path from this script's location
     script_dir = Path(__file__).parent
     filename = "FC-P10-275C-H0C-SN0014 - H2Fly DOE averaged.xlsx"
-    path = script_dir.parent / '01_p10_doe_basic_files' / '02_TV500106_750A' / filename
+    
+    # Try Docker container path first, then local path
+    container_path = Path('/workspace/02_doe_data/01_p10_doe_basic_files/02_TV500106_750A') / filename
+    local_path = script_dir.parent / '01_p10_doe_basic_files' / '02_TV500106_750A' / filename
+    
+    if container_path.exists():
+        path = container_path
+    elif local_path.exists():
+        path = local_path
+    else:
+        raise FileNotFoundError(f"File not found in container path: {container_path} or local path: {local_path}")
 
     debug_print(f"  Looking for file: {path}")
     if not path.exists():
@@ -351,7 +371,17 @@ def load_23_cells_HT_doe_data():
     # Get path to data file - use absolute path from this script's location
     script_dir = Path(__file__).parent
     filename = "H2FLY HT DOE - Averaged test points - 20240912_CC_cleaned.xlsx"
-    path = script_dir.parent / '01_p10_doe_basic_files' / '03_TV501006_2_HT' / '1_Averaged test point data' / filename
+    
+    # Try Docker container path first, then local path
+    container_path = Path('/workspace/02_doe_data/01_p10_doe_basic_files/03_TV501006_2_HT/1_Averaged test point data') / filename
+    local_path = script_dir.parent / '01_p10_doe_basic_files' / '03_TV501006_2_HT' / '1_Averaged test point data' / filename
+    
+    if container_path.exists():
+        path = container_path
+    elif local_path.exists():
+        path = local_path
+    else:
+        raise FileNotFoundError(f"File not found in container path: {container_path} or local path: {local_path}")
 
     debug_print(f"  Looking for file: {path}")
     if not path.exists():
@@ -390,7 +420,17 @@ def load_455_cells_550A_DOE_data():
     # Get path to data file - use absolute path from this script's location
     script_dir = Path(__file__).parent
     filename = "DOE data_TV500873.xlsx"
-    path = script_dir.parent / '01_p10_doe_basic_files' / '01_TV500837_550A' / 'vendor_provision' / 'raw_data' / filename
+    
+    # Try Docker container path first, then local path
+    container_path = Path('/workspace/02_doe_data/01_p10_doe_basic_files/01_TV500837_550A/vendor_provision/raw_data') / filename
+    local_path = script_dir.parent / '01_p10_doe_basic_files' / '01_TV500837_550A' / 'vendor_provision' / 'raw_data' / filename
+    
+    if container_path.exists():
+        path = container_path
+    elif local_path.exists():
+        path = local_path
+    else:
+        raise FileNotFoundError(f"File not found in container path: {container_path} or local path: {local_path}")
     
     debug_print(f"  Looking for file: {path}")
     if not path.exists():

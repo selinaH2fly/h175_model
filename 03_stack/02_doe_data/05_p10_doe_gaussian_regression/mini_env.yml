@@ -1,6 +1,6 @@
 name: gpr_minimal
 channels:
-  - anaconda
+  - pytorch          # PyTorch official channel
   - conda-forge
   - defaults
 dependencies:
@@ -8,7 +8,8 @@ dependencies:
   - python=3.11
   
   # Essential ML libraries - core GPR dependencies
-  - pytorch=2.3.0=cpu_py311hdee6804_0  # Core tensor library for GPyTorch (specific CPU version)
+  - pytorch::pytorch>=2.3.0  # Core tensor library for GPyTorch (with explicit channel)
+  - pytorch::cpuonly          # CPU-only PyTorch for smaller image
   - gpytorch>=1.12  # Gaussian Process library
   - numpy>=1.26     # Numerical computations
   - scipy>=1.14     # Scientific computing (used by GPyTorch)
@@ -17,12 +18,11 @@ dependencies:
   # PyTorch dependencies (wichtig für DLL loading)
   - mkl>=2023.2.0        # Math Kernel Library
   - mkl-service          # MKL service layer
-  - intel-openmp>=2023.2.0  # OpenMP runtime
   - libblas              # BLAS library
   - libcblas             # CBLAS library  
   - liblapack            # LAPACK library
   - linear_operator>=0.5.2  # GPyTorch dependency
-  - blas=1.0=mkl         # Ensure MKL-based BLAS
+  - blas               # Ensure BLAS availability
   
   # Data processing and I/O
   - pandas>=2.1     # Data manipulation in data_processing_improved.py
@@ -75,23 +75,17 @@ dependencies:
   - pip
   - openssl         # SSL/TLS support
   
+  # Build tools für FMU compilation
+  - cmake           # CMake build system  
+  - make            # Make build tool
+  - cxx-compiler    # C++ compiler
+  - c-compiler      # C compiler
+  
   # Compression libraries
   - zlib            # Compression
   - bzip2           # Compression
   - xz              # Compression
   - zstd            # Compression
-  
-  # Runtime libraries (Windows specific)
-  - vc>=14.3              # Visual C++ runtime
-  - vs2015_runtime        # VS 2015 runtime
-  - vc14_runtime          # VC 2014 runtime
-  - ucrt                  # Universal C runtime
-  
-  # Low-level system libraries
-  - libffi          # Foreign function interface
-  - libsqlite       # SQLite database
-  - libzlib         # Zlib compression
-  - tk              # Tkinter support
   
   # Pip-only packages for ONNX/FMU pipeline
   - pip:
