@@ -161,8 +161,8 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
     export_objects_to_csv(components)
     
     # Plot component data:
-    plot_components()
-    
+    plot_components(equivalent_power_kW, flight_level_100ft, true_airspeed_kn, radiator_variant, compressor_map, end_of_life)
+
     # Find nearest neighbors in the dataset
     input_dict = {
     "model": "high_temp",  # or "high_amp"
@@ -185,10 +185,10 @@ def optimize_input_variables(equivalent_power_kW=75.0, fuel_cell_module_count=1,
 # Entry point of the script
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Optimize input variables using a trained Gaussian process regression model")
-    parser.add_argument("-s", "--stack", type=str, default="p10_fully_informed", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization, coresponds to the dict key names in parameters.py/Stack_Parameters")
+    parser.add_argument("-s", "--stack", type=str, default="NMI", choices=["p10_fully_informed", "NMI", "LT", "HT"], help="Stack model to use for optimization, coresponds to the dict key names in parameters.py/Stack_Parameters")
     parser.add_argument("-p", "--power", type=float, default=140, help="Equivalent FCS power demand -> constraint for input variable optimization") # TODO: specify for FCS (concisting of multiple FCMs)
     parser.add_argument("-m", "--modulecount", type=int, default=1, help="Number of parallel FCM modules in the FCS (default: 2).")
-    parser.add_argument("-n", "--cellcount", type=int, default=455, help="FCM stack cell number for optimizing subject to power constraint")
+    parser.add_argument("-n", "--cellcount", type=int, default=298, help="FCM stack cell number for optimizing subject to power constraint")
     parser.add_argument("-f", "--flightlevel", type=int, default=120, help="A/C flight level in 100x feets")
     parser.add_argument("-v", "--ktas", type=float, default=100, help="A/C true airspeed in knots (default: 80 ktas)")
     parser.add_argument("--rad", type=str, choices=["None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"], default="None", help="Specifies the Hervé radiator model parameterization to be used (default: Med dp - Med Size).")
@@ -197,7 +197,7 @@ if __name__ == '__main__':
     
     parser.add_argument("-w", "--weighting", type=float, default=0.0, help="Weighting factor for multiobjective-optimization; 0 -> optimization for efficiency (default), 1 -> optimization for (power-specific) mass.")
     args = parser.parse_args()
-    
+
     # Convert string inputs
     end_of_life = args.eol == "True"
     compressor_map = args.map if args.map != "None" else None
