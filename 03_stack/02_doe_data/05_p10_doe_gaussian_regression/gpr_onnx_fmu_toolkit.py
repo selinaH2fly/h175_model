@@ -10,7 +10,6 @@ import gpytorch
 import torch
 import re
 import numpy as np
-import mlfmu
 from fmpy import simulate_fmu
 
 # Add path to import GPR modules

@@ -300,3 +300,5 @@ dependencies:
 
 
 ## onnxruntime, onnx, fastapi, fmpy, vlt mlfmu
+
+## pip pip install onnx2fmu onnxruntime

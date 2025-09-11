@@ -1,0 +1,104 @@
+name: gpr_minimal
+channels:
+  - anaconda
+  - conda-forge
+  - defaults
+dependencies:
+  # Core Python
+  - python=3.11
+  
+  # Essential ML libraries - core GPR dependencies
+  - pytorch=2.3.0=cpu_py311hdee6804_0  # Core tensor library for GPyTorch (specific CPU version)
+  - gpytorch>=1.12  # Gaussian Process library
+  - numpy>=1.26     # Numerical computations
+  - scipy>=1.14     # Scientific computing (used by GPyTorch)
+  - scikit-learn>=1.5  # ML utilities and metrics
+  
+  # PyTorch dependencies (wichtig für DLL loading)
+  - mkl>=2023.2.0        # Math Kernel Library
+  - mkl-service          # MKL service layer
+  - intel-openmp>=2023.2.0  # OpenMP runtime
+  - libblas              # BLAS library
+  - libcblas             # CBLAS library  
+  - liblapack            # LAPACK library
+  - linear_operator>=0.5.2  # GPyTorch dependency
+  - blas=1.0=mkl         # Ensure MKL-based BLAS
+  
+  # Data processing and I/O
+  - pandas>=2.1     # Data manipulation in data_processing_improved.py
+  - coolprop>=6.4   # Thermodynamic calculations in data_processing_improved.py
+  - openpyxl        # Excel file support for pandas
+  - xlrd            # Excel reading support
+  - et_xmlfile      # XML support for openpyxl
+  
+  # Plotting and visualization
+  - matplotlib>=3.9  # Plotting in prediction_performance_evaluation.py
+  - matplotlib-base    # Base matplotlib
+  - seaborn>=0.13    # Statistical plotting in train_gpr_model_improved.py
+  - pillow          # Image processing for matplotlib
+  - fonttools       # Font support for matplotlib
+  - kiwisolver      # Constraint solver for matplotlib
+  - cycler          # Color cycling for matplotlib
+  - pyparsing       # Parsing library for matplotlib
+  - python-dateutil # Date utilities for matplotlib/pandas
+  - pytz            # Timezone support
+  
+  # File handling and compression
+  - packaging       # Package version handling
+  - six             # Python 2/3 compatibility
+  - zipp            # Zipfile support
+  
+  # System and networking (for dependencies)
+  - requests        # HTTP library (might be used by some dependencies)
+  - urllib3         # HTTP client
+  - charset-normalizer  # Character encoding detection
+  - idna            # Internationalized domain names
+  
+  # JSON/Data serialization
+  - jsonschema      # JSON schema validation
+  - importlib-metadata  # Metadata support
+  - importlib_metadata  # Alternative name
+  
+  # Threading and multiprocessing
+  - threadpoolctl   # Thread pool control for scikit-learn
+  - joblib          # Parallel processing for scikit-learn
+  
+  # Math and statistics
+  - sympy           # Symbolic mathematics (might be used by some modules)
+  - mpmath          # Multi-precision math
+  
+  # System dependencies
+  - certifi         # CA certificates
+  - ca-certificates # System CA certificates
+  - setuptools
+  - wheel
+  - pip
+  - openssl         # SSL/TLS support
+  
+  # Compression libraries
+  - zlib            # Compression
+  - bzip2           # Compression
+  - xz              # Compression
+  - zstd            # Compression
+  
+  # Runtime libraries (Windows specific)
+  - vc>=14.3              # Visual C++ runtime
+  - vs2015_runtime        # VS 2015 runtime
+  - vc14_runtime          # VC 2014 runtime
+  - ucrt                  # Universal C runtime
+  
+  # Low-level system libraries
+  - libffi          # Foreign function interface
+  - libsqlite       # SQLite database
+  - libzlib         # Zlib compression
+  - tk              # Tkinter support
+  
+  # Pip-only packages for ONNX/FMU pipeline
+  - pip:
+      - onnxruntime>=1.18.0  # ONNX model execution in gpr_onnx_fmu_toolkit.py
+      - mlfmu>=1.0.0         # FMU creation from ML models
+      - fmpy>=0.3.0          # FMU simulation and testing
+      - onnx>=1.18.0         # ONNX model format
+      - protobuf>=3.20.0     # Protocol buffers (ONNX dependency)
+      - onnx2fmu>=0.2.1      # KRITISCH: Tool für FMU-Erstellung aus ONNX
+  
