@@ -7,16 +7,16 @@ from collections import namedtuple # Used to create a datacontainer for evaluate
 class Optimization_Parameters:
     def __init__(self):
 
-        self.bounds = [ (400, 1e3),         # current_A
+        self.bounds = [ (20, 1e3),         # current_A
                         (85,  85),          # h2_concentration_perc TODO: as long as this is a fixed value, it should be excluded from the optimization
-                        (1.5, 1.5),         # stoich_anode_
-                        (1.6, 1.6),         # stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
-                        (0.0, 2.3),         # pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
-                        (0.0, 2.3),         # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (1.5, 5),         # stoich_anode_
+                        (1.6, 5),         # stoich_cathode_ (lambda_min = 1.6 according to P10 manual)
+                        (0.0, 2.0),         # pressure_anode_in_barg (p_max = 2.3 barg according to P10 manual)
+                        (0.0, 1.8),         # pressure_cathode_in_barg (p_max = 2.3 barg according to P10 manual)
                         (30,  95),          # dew_point_anode_degC
                         (30,  95),          # dew_point_cathode_degC
                         (60,  95),          # temp_coolant_inlet_degC
-                        (75,  75),         # temp_coolant_outlet_degC
+                        (60,  95),         # temp_coolant_outlet_degC
                         ]
         
         self.optimization_variables_names = ["current_A",

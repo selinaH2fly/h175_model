@@ -517,7 +517,6 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     # Basic constraints
     nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
 
-    
     # Define the objective function for optimization
     def objective_function(x):
 
@@ -550,7 +549,61 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         print("-" * 60)
         
         current_iteration += 1
-    
+
+    def check_best_solution(result, constraints, names=None):
+        """
+        Check constraint violations for the best solution from
+        scipy.optimize.differential_evolution.
+
+        Parameters
+        ----------
+        result : OptimizeResult
+            The object returned by scipy.optimize.differential_evolution
+        constraints : list
+            List of LinearConstraint or NonlinearConstraint objects
+        names : list of str, optional
+            Names for the constraints in the same order.
+        """
+        x_best = result.x
+        violations = []
+
+        for j, con in enumerate(constraints):
+            cname = names[j] if names and j < len(names) else f"Constraint {j}"
+
+            val = float(np.atleast_1d(con.fun(x_best)))
+            lb = float(np.atleast_1d(con.lb))
+            ub = float(np.atleast_1d(con.ub))
+
+            if val < lb:
+                violations.append({
+                    "name": cname,
+                    "value": val,
+                    "bounds": (lb, ub),
+                    "status": "below lower bound",
+                    "violation": lb - val
+                })
+            elif val > ub:
+                violations.append({
+                    "name": cname,
+                    "value": val,
+                    "bounds": (lb, ub),
+                    "status": "above upper bound",
+                    "violation": val - ub
+                })
+
+        if violations:
+            print("Best solution violates constraints:")
+            for v in violations:
+                print(
+                    f"  - {v['name']}: {v['status']} by {v['violation']:.4f} "
+                    f"(value={v['value']:.4f}, bounds={v['bounds']})"
+                )
+        else:
+            print("Best solution satisfies all constraints.")
+
+        return violations
+
+
     # Perform the optimization using differential evolution
     result = differential_evolution(objective_function, _params_optimization.bounds, constraints=nlc, callback=callback_fn,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
@@ -569,6 +622,8 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         ambient_temperature_K = round(ambient_temperature_K,2),
         iteration = current_iteration
         )
+    
+    check_best_solution(result, nlc)
     
     # Plot the compressor map with the optimized operating point highlighted
     compressor.plot_compressor_map()
