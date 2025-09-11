@@ -11,34 +11,43 @@ from gpr_model import (ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale,
 def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp', target='output', kernel='rbf'):
     """ Creates new folder to store training and/or optimization results and writes parameters to file. """
 
+    # Check if we're in Docker (results directory exists) or local environment
+    results_dir = "/workspace/results" if os.path.exists("/workspace/results") else "results"
+    
+    # Ensure results directory exists
+    os.makedirs(results_dir, exist_ok=True)
+
     # create folder to store data for the experiment running
     experimentID = 1
-
     dirName = f"{experimentID}_gpr_model_{target}_{data}_{kernel}"
+    full_path = os.path.join(results_dir, dirName)
 
-    # if type == 'training':
-    #     dirName = "{}_gpr_doe_model_training_experiment".format(experimentID)
-    # elif type == 'optimization':
-    #     dirName = "{}_gpr_doe_model_optimization_experiment".format(experimentID)
-    # else:
-    #     raise ValueError("Invalid experiment type. Choose 'training' or 'optimization'.")
-
-    # TODO: Check only for the ID, not the whole name    
-    while os.path.exists(dirName):
+    # Find unique experiment ID
+    while os.path.exists(full_path):
         experimentID += 1
-        dirName = "{}_".format(experimentID) + dirName.split('_', 1)[1]
+        dirName = f"{experimentID}_gpr_model_{target}_{data}_{kernel}"
+        full_path = os.path.join(results_dir, dirName)
 
-    os.mkdir(dirName)
-    shutil.copytree(os.getcwd(), os.path.join(dirName, "Sources_unzipped"),
+    # Create experiment directory in results folder
+    os.makedirs(full_path)
+    
+    # Copy source files for reproducibility
+    sources_path = os.path.join(full_path, "Sources_unzipped")
+    shutil.copytree(os.getcwd(), sources_path,
                     ignore=shutil.ignore_patterns('*experiment*', '*consolidated*', 'archive', '.git*', 
-                                                  '*model*', '../.idea', '__pycache__', 'README*'))
+                                                  '*model*', '../.idea', '__pycache__', 'README*', 'results'))
 
-    os.chdir(dirName)
+    # Change to experiment directory for file outputs
+    os.chdir(full_path)
+    
+    # Create zip of sources
     shutil.make_archive("Sources", 'zip', "Sources_unzipped")
     shutil.rmtree("Sources_unzipped")
-    print(f"\nDirectory for training a GPR model on {data} data, experiment no. {experimentID} created\n")
+    
+    print(f"\nDirectory for training a GPR model on {data} data, experiment no. {experimentID} created")
+    print(f"Results will be saved to: {full_path}")
 
-    # write paramters to file if they are not None
+    # write parameters to file if they are not None
     parameterFile = open("parameterFile.txt", "w")
     if _params_model is not None:
         parameterFile.write(format(vars(_params_model)) + "\n")
