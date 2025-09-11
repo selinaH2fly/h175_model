@@ -305,15 +305,15 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         hydrogen_reci_g_s = hydrogen_recirculated_mol_s * CP.PropsSI('M', 'Hydrogen') * 1000
 
         # Calculate hydrogen supply rate delivered by tank
-        module_hydrogen_supply_rate_g_s = stack.hydrogen_supply_rate_g_s - hydrogen_reci_g_s
-        hydrogen_supply_by_lambda = module_hydrogen_supply_rate_g_s/stack.hydrogen_consumption_rate_g_s
+        stack.module_hydrogen_supply_rate_g_s = stack.hydrogen_supply_rate_g_s - hydrogen_reci_g_s
+        hydrogen_supply_by_lambda =  stack.module_hydrogen_supply_rate_g_s/stack.hydrogen_consumption_rate_g_s
         
         # Transform mol_s in g/s
         hydrogen_recirculated_g_s = hydrogen_recirculated_mol_s * CP.PropsSI('M', 'H2') * 1e3
         nitrogen_recirculated_g_s = nitrogen_recirculated_mol_s * CP.PropsSI('M', 'N2') * 1e3  
         
         # Calculate total anode stack flow: H2 reci + N2 reci + H2 feed
-        stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s + module_hydrogen_supply_rate_g_s
+        stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s +  stack.module_hydrogen_supply_rate_g_s
 
         # Estimate the BoP pressure drop in the recirculation loop
 
@@ -365,7 +365,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         # %% Evaporator:
         evaporator.primary_T_in_K = _params_evaporator.primary_T_in_K
         evaporator.primary_T_out_K = _params_evaporator.primary_T_out_K
-        evaporator.primary_mdot_in_kg_s = module_hydrogen_supply_rate_g_s/1000 #g -> kg
+        evaporator.primary_mdot_in_kg_s =  stack.module_hydrogen_supply_rate_g_s/1000 #g -> kg
         _evaporator_cp = evaporator.calculate_specific_heat(evaporator.primary_fluid, evaporator.primary_T_in_K, evaporator.primary_T_out_K, evaporator.primary_p_in_Pa, 10)
         evaporator_heat_flux_W = evaporator.calculate_heat_flux("primary", _evaporator_cp, _params_physics.evaporation_enthalpy_J_kg)
         evaporator.heat_flux_W = evaporator_heat_flux_W
@@ -379,7 +379,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
 
         # %% Tank:
         flightduration_h = _params_assumptions.flightduration_h #X h Flight time, e.g. 4 h
-        tank.H2_mass_kg = tank.calculate_H2_mass(flightduration_h, module_hydrogen_supply_rate_g_s*fuel_cell_module_count) 
+        tank.H2_mass_kg = tank.calculate_H2_mass(flightduration_h,  stack.module_hydrogen_supply_rate_g_s*fuel_cell_module_count) 
         _, tank_mass_wet_kg = tank.calculate_mass() # We only need wet mass atm
             
         # %% Compute System Mass
@@ -418,7 +418,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
                                 dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
-                                system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
+                                system_hydrogen_supply_rate_g_s= stack.module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
                                 hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
                                 cathode_airflow_g_s = stack.cathode_flow_g_s,
                                 anode_flow_g_s = stack.anode_flow_g_s,
@@ -469,7 +469,7 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
                                 dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
-                                system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
+                                system_hydrogen_supply_rate_g_s= stack.module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
                                 system_mass_kg=system_mass_kg,
                                 # power numbers
                                 compressor_shaft_power_W = compressor.shaft_power_W,
@@ -537,16 +537,16 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     def callback_fn(xk, convergence):
         global current_iteration, last_time
         
-        # Calculate time taken for the last iteration
-        # current_time = time.time()
-        # iteration_time = current_time - last_time
-        # last_time = current_time  # Update last_time for the next iteration
+        #Calculate time taken for the last iteration
+        current_time = time.time()
+        iteration_time = current_time - last_time
+        last_time = current_time  # Update last_time for the next iteration
         
-        # print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.6f}")
-        # print("Current optimization variables (x):")
-        # for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
-        #   print(f"  x[{i}] {name}: {value:.4f}")
-        # print("-" * 60)
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.6f}")
+        print("Current optimization variables (x):")
+        for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
+          print(f"  x[{i}] {name}: {value:.4f}")
+        print("-" * 60)
         
         current_iteration += 1
 

@@ -312,7 +312,7 @@ def plot_components(equivalent_power_kW,flight_level_100ft,true_airspeed_kn,radi
             f"{'Dew Point Anode':<21} = {extracted_data['Stack.csv']['dew_point_anode_degC'].iloc[0]:.2f} °C",
             f"{'Dew Point Cathode':<21} = {extracted_data['Stack.csv']['dew_point_cathode_degC'].iloc[0]:.2f} °C",
             f"{'H2 Concentration':<21} = {extracted_data['Stack.csv']['h2_concentration_perc'].iloc[0]:.1f} %",
-            f"{'Hydrogen Supply Rate':<21} = {extracted_data['Stack.csv']['hydrogen_supply_rate_g_s'].iloc[0]:.2f} g/s",
+            f"{'Hydrogen Supply Rate':<21} = {extracted_data['Stack.csv']['module_hydrogen_supply_rate_g_s'].iloc[0]:.2f} g/s",
             f"{'Gross Power':<21} = {extracted_data['Stack.csv']['power_W'].iloc[0] / 1000:.1f} kW"
         ]
         
@@ -366,7 +366,7 @@ def plot_components(equivalent_power_kW,flight_level_100ft,true_airspeed_kn,radi
                 "stoich_anode","stoich_cathode",
                 "temp_coolant_in_K","temp_coolant_out_K",
                 "dew_point_anode_degC", "dew_point_cathode_degC","h2_concentration_perc",
-                "hydrogen_supply_rate_g_s", 
+                "module_hydrogen_supply_rate_g_s", 
                 "anode_pressure_drop_bar","cathode_pressure_drop_bar", "coolant_pressure_drop_Pa",
                 "coolant_flow_m3_s"
                 ],

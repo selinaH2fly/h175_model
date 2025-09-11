@@ -62,7 +62,7 @@ class Stack:
         self.anode_flow_g_s             = None
         self.cathode_flow_NLPM          = None
         self.cathode_flow_g_s           = None
-        
+        self.module_hydrogen_supply_rate_g_s = None
         # GPR Model
         self.voltage_model_path               = None
         self.cell_voltage_model               = None
