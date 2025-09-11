@@ -126,7 +126,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     
     # Load nearest neighbors data
     _file_path2 = os.path.join(file_dir, "nearest_neighbors.csv")
-    dNN = pd.read_csv(_file_path2)
+    #dNN = pd.read_csv(_file_path2)
     
     # get flight level, weighting, cellcounts from csv
     fl_set              = get_unique_values(df1, 'flight_level_(100ft)')
@@ -386,12 +386,12 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     plot_params_compressor_map_of_all_operating_points = {
         'title': '', 
         'x_label': 'Corrected Air Flow (g/s)', 
-        'x_lim': [0, 150], 
+        'x_lim': [0, 350], 
         'y_lim': [1,7],
         'y_label': 'Compressor Pressure Ratio (-)',
         'vmin' : 20, 
         'vmax' : vmax, 
-        "compressor_type" : "Iris"
+        "compressor_type" : "None"
     }    
     plot_compressor_map_of_all_operating_points(plot_params_compressor_map_of_all_operating_points, 
                                                 params_general, 
@@ -403,12 +403,12 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     
     ###############PLOT: updated plots: ####################
     print("###   Flex XY Plots   ###")
-    limits_current = [350,600]
-    limits_power = [110,160]
+    limits_current = [0,1100]
+    limits_power = [0,160]
     
     graphs = [# [x column name,      y column name,       [min y lim, max y lim]]
         
-            ["current_(A)", "cell_voltage_(V)", limits_current, [0.4,0.8], "Current (A)","Cell Voltage (V)"],
+            ["current_(A)", "cell_voltage_(V)", limits_current, [0.4,1.2], "Current (A)","Cell Voltage (V)"],
 
             ["current_(A)", "pressure_anode_in_(bara)", limits_current, [2.0,3.2], "Current (A)", "Anode Inlet Pressure (Bar(a))"],
             # ["current_(A)", "pressure_anode_out_(bara)", limits_current, [1.0,3.2]],
@@ -510,7 +510,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\likelihood_consolidated_1"
+    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\00_NMi_test_run_consolidated_4\00_NMi_test_run_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")

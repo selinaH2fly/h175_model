@@ -511,9 +511,9 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
     # Define the nonlinear constraints via wrapper functions
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
     nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
-    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_assumptions.min_stack_pressure_delta_bar, _params_assumptions.max_stack_pressure_delta_bar)
-    
+    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_stack.stack_configurations[stack.stack_model_name]["AinCout_min_stack_pressure_delta_bar"], _params_stack.stack_configurations[stack.stack_model_name]["AinCout_max_stack_pressure_delta_bar"])
+    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_stack.stack_configurations[stack.stack_model_name]["AoutCin_min_stack_pressure_delta_bar"], _params_stack.stack_configurations[stack.stack_model_name]["AoutCin_max_stack_pressure_delta_bar"])
+
     # Basic constraints
     nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
 
@@ -538,15 +538,15 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         global current_iteration, last_time
         
         # Calculate time taken for the last iteration
-        current_time = time.time()
-        iteration_time = current_time - last_time
-        last_time = current_time  # Update last_time for the next iteration
+        # current_time = time.time()
+        # iteration_time = current_time - last_time
+        # last_time = current_time  # Update last_time for the next iteration
         
-        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.6f}")
-        print("Current optimization variables (x):")
-        for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
-          print(f"  x[{i}] {name}: {value:.4f}")
-        print("-" * 60)
+        # print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.6f}")
+        # print("Current optimization variables (x):")
+        # for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
+        #   print(f"  x[{i}] {name}: {value:.4f}")
+        # print("-" * 60)
         
         current_iteration += 1
 

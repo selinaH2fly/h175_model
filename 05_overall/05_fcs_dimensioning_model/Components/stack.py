@@ -173,7 +173,6 @@ class Stack:
         prediction = {"mean": self.coolant_pressure_drop_Pa, "std": 0}
         return prediction
             
-    
     def calculate_stack_mass(self) -> float:
         """
         Calculate the stack mass as a function of the number of cells.
