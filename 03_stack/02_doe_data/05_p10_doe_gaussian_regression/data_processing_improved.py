@@ -500,28 +500,29 @@ def resolve_data_path(name_or_path: str, DATA_DIR) -> Path:
 
 def load_external_file(file_arg: str):
     
-
-    DATA_DIR = Path(__file__).resolve().parent / "data"
+    # Try Docker container path first, then local path
     file_arg = file_arg +".xlsx"
-    p = resolve_data_path(file_arg,DATA_DIR)
+    container_path = Path('/workspace/data') / file_arg
+    local_path = Path(__file__).resolve().parent / "data"/ file_arg
 
-    if not p.exists():
-        sys.exit(f"Datei nicht gefunden in {DATA_DIR}: {p.name}")
-    if p.is_dir():
-        sys.exit(f"Pfad ist ein Verzeichnis: {p}")
-
-    ext = p.suffix.lower()
-   
+    if container_path.exists():
+        path = container_path
+    elif local_path.exists():
+        path = local_path
+    else:
+        raise FileNotFoundError(f"File not found in container path: {container_path} or local path: {local_path}")
+    
+    
 
     try:
             # Load data file
-        xls = pd.ExcelFile(str(p))
+        xls = pd.ExcelFile(str(path))
 
         # Get the name of the second sheet
         second_sheet_name = xls.sheet_names[1]
 
         # Load the second sheet into a DataFrame, skipping the first row
-        df = pd.read_excel(str(p), sheet_name=second_sheet_name)
+        df = pd.read_excel(str(path), sheet_name=second_sheet_name)
 
         # Extract the units row and set it as the DataFrame column names
         units = df.iloc[0]
@@ -533,7 +534,7 @@ def load_external_file(file_arg: str):
 
         return df, units
     except Exception as e:
-        sys.exit(f"Fehler beim Lesen von {p}: {e}")
+        sys.exit(f"Fehler beim Lesen von {path}: {e}")
 # =====================================================================================
 # DATASET LOADER CLASS
 # =====================================================================================
