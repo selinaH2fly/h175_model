@@ -455,7 +455,41 @@ def load_EKPO_ANN_DOE_data():
     """
     df = generate_transformed_sklearn_df(n_samples=int(1e3))
     return df
+def resolve_data_path(name_or_path: str, DATA_DIR) -> Path:
+    """
+    search for files in data dir
+    """
+    return DATA_DIR / Path(name_or_path).name
 
+def load_external_file(file_arg: str):
+    
+    VALID_SUFFIXES = {".xlsx", ".xls"}
+    DATA_DIR = Path(__file__).resolve().parent / "data"
+ 
+    p = resolve_data_path(file_arg,DATA_DIR)
+
+    if not p.exists():
+        sys.exit(f"Datei nicht gefunden in {DATA_DIR}: {p.name}")
+    if p.is_dir():
+        sys.exit(f"Pfad ist ein Verzeichnis: {p}")
+
+    ext = p.suffix.lower()
+    if ext not in VALID_SUFFIXES:
+        sys.exit(f"Ungültige Endung {ext}. Erlaubt: {sorted(VALID_SUFFIXES)}")
+
+    try:
+        xls = pd.ExcelFile(str(p))
+
+        
+        # Get the name of the first sheet
+        first_sheet_name = xls.sheet_names[0]
+        
+        # Load the second sheet into a DataFrame, skipping the first row
+        df = pd.read_excel(str(p), sheet_name=first_sheet_name)
+        print(df)
+        return df, None
+    except Exception as e:
+        sys.exit(f"❌ Fehler beim Lesen von {p}: {e}")
 # =====================================================================================
 # DATASET LOADER CLASS
 # =====================================================================================
@@ -864,6 +898,8 @@ def show_available_features(dataset_type):
     feature_list_str = '[\n    "' + '",\n    "'.join(features) + '"\n]'
     info_print(feature_list_str)
 
+
+
 # =====================================================================================
 # TESTING FUNCTIONS
 # =====================================================================================
@@ -976,3 +1012,5 @@ def show_available_features(dataset_type):
         
     # except Exception as e:
     #     info_print(f"Failed: {e}")
+
+

@@ -36,7 +36,8 @@ from data_processing_improved import (
     set_debug_mode,
     info_print,
     debug_print,
-    _validate_all_mappings
+    _validate_all_mappings,
+    load_external_file
 )
 
 # Import existing evaluation and analysis functions
@@ -199,14 +200,24 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     info_print("STEP 1: Loading and standardizing data...")
     info_print("-" * 50)
     
-    # Load dataset with standardized column names and filtering
-    df, units = load_dataset(
-        dataset_type=data, 
-        params_physics=_params_physics,
-        cutoff_current=cutoff_current,
-        max_stoich_anode=5.0,
-        max_stoich_cathode=5.0
-    )
+    # Check if an external file path was provided
+    predefined_datasets = ['275_cells_750A', '23_cells_HT', '455_cells_550A', 'EKPO_ANN']
+    
+    if data not in predefined_datasets:
+        # This is likely an external file path
+        info_print(f"External file detected: {data}")
+        df, units = load_external_file(data)
+        info_print("External file loading is currently in test mode")
+        #return None  # For now, exit early to test the argument passing
+    else:
+        # Load predefined dataset
+        df, units = load_dataset(
+            dataset_type=data, 
+            params_physics=_params_physics,
+            cutoff_current=cutoff_current,
+            max_stoich_anode=5.0,
+            max_stoich_cathode=5.0
+        )
     
     info_print(f"Loaded dataset: {len(df)} rows, {len(df.columns)} columns")
     
@@ -572,6 +583,8 @@ if __name__ == '__main__':
 
     parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
 
+    parser.add_argument("--data-file", type=str, default=None, help="Path to external data file (alternative to --data)")
+
     parser.add_argument("-k", "--kernel", default="matern_ard", type=str, choices=["rbf_simple", "rbf_multilenscale", "rbf_ard", ""], help="Kernel type")
 
     parser.add_argument("--features", type=str, nargs='*',
@@ -606,7 +619,7 @@ if __name__ == '__main__':
         target=args.target,
         cutoff_current=args.cutoff,
         pretrained_model=args.model,
-        data=args.data,
+        data=args.data_file if args.data_file else args.data,
         kernel=args.kernel,
         custom_features=features_to_use,
         compile_model=args.compile
