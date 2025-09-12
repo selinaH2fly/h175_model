@@ -24,8 +24,17 @@ RUN ls -la /workspace/04_EKPO_Stack_SimModel/02_transform_ANN_to_GPR/
 RUN echo "=== Dataset Verzeichnis ==="
 RUN ls -la /workspace/02_doe_data/01_p10_doe_basic_files/
 
-# Output-Verzeichnisse
+# Create directories for external data mounting and results
 RUN mkdir -p /workspace/data /workspace/results
 
+# Set proper permissions for data directories
+RUN chmod 755 /workspace/data /workspace/results
+
+# Set environment variables for container runtime
 ENV PYTHONUNBUFFERED=1
+ENV APP_DATA_DIR=/workspace/data
+
+# Default entrypoint - can be overridden in docker-compose
 ENTRYPOINT ["conda","run","--no-capture-output","-n","gpr_minimal","python","/workspace/train_gpr_model_improved.py"]
+
+

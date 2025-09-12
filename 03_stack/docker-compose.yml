@@ -1,15 +1,14 @@
-version: '3.8'
+
 
 services:
   gpr-training:
-    build:
-      context: . 
-      dockerfile: Dockerfile
-    image: gpr-training:latest
+    image: gpr-training:latest  # Kunde verwendet fertiges Image
     container_name: gpr-training
     volumes:
-      - ./02_doe_data/05_p10_doe_gaussian_regression/results:/workspace/results
-      - ./02_doe_data/05_p10_doe_gaussian_regression/data:/workspace/data:ro
+      # Customer mounts their data directory here
+      - ${EXTERNAL_DATA_DIR:-./data}:/workspace/data:ro
+      # Results output directory
+      - ${OUTPUT_DIR:-./output}:/workspace/results
     environment:
       PYTHONUNBUFFERED: "1"
-      APP_DATA_DIR: /workspace/data
+    # Kein festes command - damit können Parameter über 'docker-compose run' übergeben werden
