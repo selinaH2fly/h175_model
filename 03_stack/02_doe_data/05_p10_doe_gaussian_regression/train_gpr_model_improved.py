@@ -203,21 +203,21 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     # Check if an external file path was provided
     predefined_datasets = ['275_cells_750A', '23_cells_HT', '455_cells_550A', 'EKPO_ANN']
     
-    if data not in predefined_datasets:
-        # This is likely an external file path
-        info_print(f"External file detected: {data}")
-        df, units = load_external_file(data)
-        info_print("External file loading is currently in test mode")
-        #return None  # For now, exit early to test the argument passing
-    else:
-        # Load predefined dataset
-        df, units = load_dataset(
-            dataset_type=data, 
-            params_physics=_params_physics,
-            cutoff_current=cutoff_current,
-            max_stoich_anode=5.0,
-            max_stoich_cathode=5.0
-        )
+    # if data not in predefined_datasets:
+    #     # This is likely an external file path
+    #     info_print(f"External file detected: {data}")
+    #     df, units = load_external_file(data)
+    #     info_print("External file loading is currently in test mode")
+    #     #return None  # For now, exit early to test the argument passing
+    # else:
+    # Load predefined dataset
+    df, units = load_dataset(
+        dataset_type=data, 
+        params_physics=_params_physics,
+        cutoff_current=cutoff_current,
+        max_stoich_anode=5.0,
+        max_stoich_cathode=5.0
+    )
     
     info_print(f"Loaded dataset: {len(df)} rows, {len(df.columns)} columns")
     

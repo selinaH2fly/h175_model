@@ -231,7 +231,44 @@ COLUMN_MAPPINGS = {
         'temperature_coolant_inlet_degC': 'temp_coolant_inlet_degC',
         'temperature_coolant_outlet_degC': 'temp_coolant_outlet_degC',
     },
-    
+    'data': {
+        # Current and electrical
+        'current_A': 'current',
+        'cell_voltage_V': 'metis_CVM_Cell_Voltage_Mean',
+        
+        # Concentrations and stoichiometry
+        'hydrogen_concentration_anode_perc': 'Anode_H2_Concentration',
+        'stoich_anode_': 'anode_stoich',
+        'stoich_cathode_': 'cathode_stoich',
+        
+        # Pressures
+        'pressure_anode_inlet_barg': 'pressure_anode_inlet',
+        'pressure_cathode_inlet_barg': 'pressure_cathode_inlet',
+        'pressure_cathode_outlet_barg': 'pressure_cathode_outlet',
+        'pressure_anode_outlet_barg': 'pressure_anode_outlet',
+        'pressure_coolant_inlet_barg': 'pressure_coolant_inlet',
+        'pressure_coolant_outlet_barg': 'pressure_coolant_outlet',
+
+        # Temperatures
+        'temperature_anode_inlet_degC': 'temp_anode_inlet',
+        'temperature_cathode_inlet_degC': 'temp_cathode_inlet',
+        'temperature_dewpoint_anode_gas_degC': 'temp_anode_dewpoint_gas',
+        'temperature_dewpoint_cathode_gas_degC': 'temp_cathode_dewpoint_gas',
+        'temperature_dewpoint_cathode_outlet_degC': 'dewpoint_temperature_cathode_outlet',
+        'temperature_coolant_inlet_degC': 'temp_coolant_inlet',
+        'temperature_coolant_outlet_degC': 'temp_coolant_outlet',
+        
+        # Flow rates
+        'flow_coolant_lpm': 'flow_coolant',
+        'flow_cathode_stack_total_nlpm': 'total_cathode_stack_flow',
+        'flow_anode_stack_total_nlpm': 'total_anode_stack_flow',
+        
+        # Other
+        'RH_cathode_outlet_perc': 'RH_Cathode_Outlet',
+        
+        # Status
+        'point_successfully_run_': 'Point successfully run',
+    },
     '455_cells_550A': {
         # Current and electrical
         'current_A': 'current',
@@ -463,9 +500,9 @@ def resolve_data_path(name_or_path: str, DATA_DIR) -> Path:
 
 def load_external_file(file_arg: str):
     
-    VALID_SUFFIXES = {".xlsx", ".xls"}
+
     DATA_DIR = Path(__file__).resolve().parent / "data"
- 
+    file_arg = file_arg +".xlsx"
     p = resolve_data_path(file_arg,DATA_DIR)
 
     if not p.exists():
@@ -474,22 +511,29 @@ def load_external_file(file_arg: str):
         sys.exit(f"Pfad ist ein Verzeichnis: {p}")
 
     ext = p.suffix.lower()
-    if ext not in VALID_SUFFIXES:
-        sys.exit(f"Ungültige Endung {ext}. Erlaubt: {sorted(VALID_SUFFIXES)}")
+   
 
     try:
+            # Load data file
         xls = pd.ExcelFile(str(p))
 
-        
-        # Get the name of the first sheet
-        first_sheet_name = xls.sheet_names[0]
-        
+        # Get the name of the second sheet
+        second_sheet_name = xls.sheet_names[1]
+
         # Load the second sheet into a DataFrame, skipping the first row
-        df = pd.read_excel(str(p), sheet_name=first_sheet_name)
-        print(df)
-        return df, None
+        df = pd.read_excel(str(p), sheet_name=second_sheet_name)
+
+        # Extract the units row and set it as the DataFrame column names
+        units = df.iloc[0]
+        df.columns = df.iloc[1]
+        df = df.drop([0, 1]).reset_index(drop=True)
+        df = df.drop(0)
+        df = df[df['Point successfully run'] == 1]
+        df = df.loc[:, ~df.columns.duplicated()]
+
+        return df, units
     except Exception as e:
-        sys.exit(f"❌ Fehler beim Lesen von {p}: {e}")
+        sys.exit(f"Fehler beim Lesen von {p}: {e}")
 # =====================================================================================
 # DATASET LOADER CLASS
 # =====================================================================================
@@ -530,7 +574,8 @@ class DatasetLoader:
                 df = load_EKPO_ANN_DOE_data()
                 return df, None  # No units for synthetic data
             else:
-                raise ValueError(f"Unknown dataset type: {self.dataset_type}")
+                return load_external_file(self.dataset_type)
+                #raise ValueError(f"Unknown dataset type: {self.dataset_type}")
         except Exception as e:
             info_print(f"Error loading dataset '{self.dataset_type}': {e}")
             raise
@@ -540,6 +585,9 @@ class DatasetLoader:
         Map dataset-specific column names to standardized nomenclature
         Keep only the mapped columns, drop all others
         """
+        ##TODO wenn data ist es gewähter data set der richtige columns hat
+        if self.dataset_type=='_data': 
+            return df
         if not self.column_mapping:
             raise ValueError(f"No column mapping defined for dataset '{self.dataset_type}'.")
         
