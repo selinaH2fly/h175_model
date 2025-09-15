@@ -38,7 +38,7 @@ class Optimization_Parameters:
         self.recombination = 0.8        # recombination rate \in [0, 1]; default: 0.7
         self.strategy = 'best1bin'      # default:'best1bin'; default: 'best1bin'
         
-        self.seed = 42                # set random seed for reproducibility
+        self.seed = None                # set random seed for reproducibility
         self.init_cell_voltage = 0.7    # cell voltage for init population
         self.brutto_deviation = 1.3     # estimated deviation brutto/netto power
 
