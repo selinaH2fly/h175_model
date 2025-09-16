@@ -19,9 +19,10 @@ import seaborn as sns  # For correlation matrix heatmap
 import random
 from pathlib import Path
 import argparse
-import gpr_onnx_fmu_toolkit
+
 
 # Import custom classes and functions
+import gpr_onnx_fmu_toolkit
 import parameters
 from file_handling import create_experiment_folder
 from gpr_model import (ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, 
@@ -214,6 +215,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     df, units = load_dataset(
         dataset_type=data, 
         params_physics=_params_physics,
+        target_sheet=target,
         cutoff_current=cutoff_current,
         max_stoich_anode=5.0,
         max_stoich_cathode=5.0

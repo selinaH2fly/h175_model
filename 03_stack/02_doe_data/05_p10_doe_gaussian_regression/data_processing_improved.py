@@ -17,7 +17,7 @@ try:
         raise FileNotFoundError("Local path not found")
 except (IndexError, FileNotFoundError):
     # Fallback for Docker container (absolute path)
-    transform_path = '/workspace/04_EKPO_Stack_SimModel/02_transform_ANN_to_GPR'
+    transform_path = '/workspace'
 
 sys.path.append(transform_path)
 from DOE_data_from_ANN import generate_transformed_sklearn_df
@@ -231,44 +231,7 @@ COLUMN_MAPPINGS = {
         'temperature_coolant_inlet_degC': 'temp_coolant_inlet_degC',
         'temperature_coolant_outlet_degC': 'temp_coolant_outlet_degC',
     },
-    'data': {
-        # Current and electrical
-        'current_A': 'current',
-        'cell_voltage_V': 'metis_CVM_Cell_Voltage_Mean',
-        
-        # Concentrations and stoichiometry
-        'hydrogen_concentration_anode_perc': 'Anode_H2_Concentration',
-        'stoich_anode_': 'anode_stoich',
-        'stoich_cathode_': 'cathode_stoich',
-        
-        # Pressures
-        'pressure_anode_inlet_barg': 'pressure_anode_inlet',
-        'pressure_cathode_inlet_barg': 'pressure_cathode_inlet',
-        'pressure_cathode_outlet_barg': 'pressure_cathode_outlet',
-        'pressure_anode_outlet_barg': 'pressure_anode_outlet',
-        'pressure_coolant_inlet_barg': 'pressure_coolant_inlet',
-        'pressure_coolant_outlet_barg': 'pressure_coolant_outlet',
-
-        # Temperatures
-        'temperature_anode_inlet_degC': 'temp_anode_inlet',
-        'temperature_cathode_inlet_degC': 'temp_cathode_inlet',
-        'temperature_dewpoint_anode_gas_degC': 'temp_anode_dewpoint_gas',
-        'temperature_dewpoint_cathode_gas_degC': 'temp_cathode_dewpoint_gas',
-        'temperature_dewpoint_cathode_outlet_degC': 'dewpoint_temperature_cathode_outlet',
-        'temperature_coolant_inlet_degC': 'temp_coolant_inlet',
-        'temperature_coolant_outlet_degC': 'temp_coolant_outlet',
-        
-        # Flow rates
-        'flow_coolant_lpm': 'flow_coolant',
-        'flow_cathode_stack_total_nlpm': 'total_cathode_stack_flow',
-        'flow_anode_stack_total_nlpm': 'total_anode_stack_flow',
-        
-        # Other
-        'RH_cathode_outlet_perc': 'RH_Cathode_Outlet',
-        
-        # Status
-        'point_successfully_run_': 'Point successfully run',
-    },
+    
     '455_cells_550A': {
         # Current and electrical
         'current_A': 'current',
@@ -492,13 +455,9 @@ def load_EKPO_ANN_DOE_data():
     """
     df = generate_transformed_sklearn_df(n_samples=int(1e3))
     return df
-def resolve_data_path(name_or_path: str, DATA_DIR) -> Path:
-    """
-    search for files in data dir
-    """
-    return DATA_DIR / Path(name_or_path).name
 
-def load_external_file(file_arg: str):
+
+def load_external_file(file_arg: str, target_sheet: str = None):
     
     # Try Docker container path first, then local path
     file_arg = file_arg +".xlsx"
@@ -518,21 +477,37 @@ def load_external_file(file_arg: str):
             # Load data file
         xls = pd.ExcelFile(str(path))
 
-        # Get the name of the second sheet
-        second_sheet_name = xls.sheet_names[1]
+        # Get the sheet name - use target_sheet if provided, otherwise use first sheet
+        if target_sheet and target_sheet in xls.sheet_names:
+            sheet_name = target_sheet
+            info_print(f"Using specified target sheet: '{sheet_name}'")
+        else:
+            sheet_name = xls.sheet_names[0]
+            if target_sheet:
+                info_print(f"Target sheet '{target_sheet}' not found. Using first sheet: '{sheet_name}'")
+                info_print(f"Available sheets: {xls.sheet_names}")
+            else:
+                info_print(f"Using first sheet: '{sheet_name}'")
 
-        # Load the second sheet into a DataFrame, skipping the first row
-        df = pd.read_excel(str(path), sheet_name=second_sheet_name)
+        # Load the sheet into a DataFrame, skipping the first row
+        df = pd.read_excel(str(path), sheet_name=sheet_name)
 
-        # Extract the units row and set it as the DataFrame column names
-        units = df.iloc[0]
-        df.columns = df.iloc[1]
-        df = df.drop([0, 1]).reset_index(drop=True)
-        df = df.drop(0)
-        df = df[df['Point successfully run'] == 1]
-        df = df.loc[:, ~df.columns.duplicated()]
+        # # Extract the units row and set it as the DataFrame column names
+        # # units = df.iloc[0]
+        print("0\n", df.columns)
+        print("1\n", df)
+        # df.columns = df.iloc[0]
+        # print("1\n", df.columns)
+        # df = df.drop([0]).reset_index(drop=True)
+        # print("2\n", df)
+        # df = df.drop(0)
+        # print("3\n", df)
+        # #df = df[df['Point successfully run'] == 1]
+        # print("4\n", df)
+        # df = df.loc[:, ~df.columns.duplicated()]
+        # print("5\n", df)
 
-        return df, units
+        return df, None
     except Exception as e:
         sys.exit(f"Fehler beim Lesen von {path}: {e}")
 # =====================================================================================
@@ -544,7 +519,7 @@ class DatasetLoader:
     Handles loading and standardization of different datasets
     """
     
-    def __init__(self, dataset_type, params_physics=None):
+    def __init__(self, dataset_type, params_physics=None, target_sheet=None):
         """
         Initialize the dataset loader
         
@@ -555,7 +530,8 @@ class DatasetLoader:
         self.dataset_type = dataset_type
         self.params_physics = params_physics
         self.column_mapping = COLUMN_MAPPINGS.get(dataset_type, {})
-    
+        self.target_sheet = target_sheet
+
     def load_raw_data(self):
         """
         Load raw data based on dataset type
@@ -575,7 +551,7 @@ class DatasetLoader:
                 df = load_EKPO_ANN_DOE_data()
                 return df, None  # No units for synthetic data
             else:
-                return load_external_file(self.dataset_type)
+                return load_external_file(self.dataset_type, self.target_sheet)
                 #raise ValueError(f"Unknown dataset type: {self.dataset_type}")
         except Exception as e:
             info_print(f"Error loading dataset '{self.dataset_type}': {e}")
@@ -586,8 +562,7 @@ class DatasetLoader:
         Map dataset-specific column names to standardized nomenclature
         Keep only the mapped columns, drop all others
         """
-        ##TODO wenn data ist es gewähter data set der richtige columns hat
-        if self.dataset_type=='_data': 
+        if self.dataset_type=='data': 
             return df
         if not self.column_mapping:
             raise ValueError(f"No column mapping defined for dataset '{self.dataset_type}'.")
@@ -749,7 +724,7 @@ def set_debug_mode(enabled=True):
     DEBUG_MODE = enabled
     info_print(f"Debug mode {'enabled' if enabled else 'disabled'}")
 
-def load_dataset(dataset_type, params_physics=None, cutoff_current=0, max_stoich_anode=5.0, max_stoich_cathode=5.0):
+def load_dataset(dataset_type, params_physics=None, target_sheet=None, cutoff_current=0, max_stoich_anode=5.0, max_stoich_cathode=5.0):
     """
     Convenience function to load and standardize a dataset with clean column names
     
@@ -763,7 +738,7 @@ def load_dataset(dataset_type, params_physics=None, cutoff_current=0, max_stoich
     Returns:
         tuple (processed_dataframe, units)
     """
-    loader = DatasetLoader(dataset_type, params_physics)
+    loader = DatasetLoader(dataset_type, params_physics, target_sheet)
     return loader.load_and_standardize(cutoff_current, max_stoich_anode, max_stoich_cathode)
 
 def load_dataset_no_filters(dataset_type, params_physics=None):
