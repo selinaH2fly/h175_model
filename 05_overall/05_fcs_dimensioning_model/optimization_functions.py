@@ -180,7 +180,8 @@ def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p1
         stack_coolant_pressure_drop_Pa = stack.calculate_coolant_pressure_drop()["mean"] # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
 
         # Compute heat produced by the stack:
-        stack.heat_flux_W = stack.calculate_heat_flux()
+        if not stack.heat_flux_W:
+            stack.heat_flux_W = stack.calculate_heat_flux()
         
         # Calculate the needed cathode air mass flow under consideration of the needed stoichiometry, current and cellcount
         cathode_airflow_kg_s   = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cell_count)
