@@ -906,6 +906,13 @@ def select_features(df, features=None):
     # Return dataframe with only selected features
     return df[existing_features]
 
+def get_features_for_target(target, features=None): 
+    if target == 'pressure_drop_cathode_bar': 
+        return ['current_A', 'stoich_cathode_', 'temperature_coolant_inlet_degC', 'temperature_coolant_outlet_degC', 	'pressure_cathode_inlet_barg'] 
+    if target =='pressure_drop_anode_bar': 
+        return [ 'current_A', 'hydrogen_concentration_anode_perc', 'temperature_coolant_inlet_degC', 'temperature_coolant_outlet_degC', 'pressure_anode_inlet_barg', 'stoich_anode_']
+    else: return features
+    
 
 def show_available_features(dataset_type):
     """

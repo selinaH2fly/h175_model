@@ -20,33 +20,55 @@ sys.path.append(str(gpr_module_path))
 from file_handling import load_gpr_model
 
 ### REIHENFOLGE DER INPUTS:
+### cell_voltage_V:
+# example_inputs = {
+#         'current_A': 385.49,
+#         'stoich_anode_': 3.01,
+#         'stoich_cathode_': 2.91,
+#         'hydrogen_concentration_anode_perc': 85.0,
+#         'pressure_anode_inlet_barg': 1.03,
+#         'pressure_cathode_inlet_barg': 1.18,
+#         'temperature_dewpoint_anode_gas_degC': 52.26,
+#         'temperature_dewpoint_cathode_gas_degC': 49.51,
+#         'temperature_coolant_inlet_degC': 55.19,
+#         'temperature_coolant_outlet_degC': 59.31,
+#     }
+
+# pressure_drop_anode_barg:
 example_inputs = {
         'current_A': 385.49,
         'hydrogen_concentration_anode_perc': 85.0,
-        'stoich_anode_': 3.01,
-        'stoich_cathode_': 2.91,
-        'pressure_anode_inlet_barg': 1.03,
-        'pressure_cathode_inlet_barg': 1.18,
-        'temperature_dewpoint_anode_gas_degC': 52.26,
-        'temperature_dewpoint_cathode_gas_degC': 49.51,
         'temperature_coolant_inlet_degC': 55.19,
         'temperature_coolant_outlet_degC': 59.31,
+        'pressure_anode_inlet_barg': 1.03,
+        'stoich_anode_': 3.01,
+        
     }
 
 
-
 def test_predictions(model_filename_onnx, model_filename_pth, model_filename_fmu=None): 
+    ## cell_voltage_V:
+    # input_array = np.array([[
+    #         example_inputs.get('current_A', 0.0),
+    #         example_inputs.get('stoich_anode_', 0.0),
+    #         example_inputs.get('stoich_cathode_', 0.0),
+    #         example_inputs.get('hydrogen_concentration_anode_perc', 0.0),
+    #         example_inputs.get('pressure_anode_inlet_barg', 0.0),
+    #         example_inputs.get('pressure_cathode_inlet_barg', 0.0),
+    #         example_inputs.get('temperature_dewpoint_anode_gas_degC', 0.0),
+    #         example_inputs.get('temperature_dewpoint_cathode_gas_degC', 0.0),
+    #         example_inputs.get('temperature_coolant_inlet_degC', 0.0),
+    #         example_inputs.get('temperature_coolant_outlet_degC', 0.0)
+    #     ]], dtype=np.float32)
+    ## pressure_drop_anode_barg:
     input_array = np.array([[
             example_inputs.get('current_A', 0.0),
             example_inputs.get('hydrogen_concentration_anode_perc', 0.0),
-            example_inputs.get('stoich_anode_', 0.0),
-            example_inputs.get('stoich_cathode_', 0.0),
-            example_inputs.get('pressure_anode_inlet_barg', 0.0),
-            example_inputs.get('pressure_cathode_inlet_barg', 0.0),
-            example_inputs.get('temperature_dewpoint_anode_gas_degC', 0.0),
-            example_inputs.get('temperature_dewpoint_cathode_gas_degC', 0.0),
             example_inputs.get('temperature_coolant_inlet_degC', 0.0),
-            example_inputs.get('temperature_coolant_outlet_degC', 0.0)
+            example_inputs.get('temperature_coolant_outlet_degC', 0.0),
+            example_inputs.get('pressure_anode_inlet_barg', 0.0),
+            example_inputs.get('stoich_anode_', 0.0),
+
         ]], dtype=np.float32)
     print(model_filename_fmu)
     onnx_available, pth_available, fmu_available = _check_files(model_filename_onnx, model_filename_pth, model_filename_fmu)

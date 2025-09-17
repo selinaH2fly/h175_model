@@ -15,15 +15,14 @@ dependencies:
   - scipy>=1.14     # Scientific computing (used by GPyTorch)
   - scikit-learn>=1.5  # ML utilities and metrics
   
-  # PyTorch dependencies (lasse conda die Versionen automatisch lösen)
-  - mkl              # Math Kernel Library (ohne Versionsbeschränkung)
-  - mkl-service      # MKL service layer
-  - libblas          # BLAS library
-  - libcblas         # CBLAS library  
-  - liblapack        # LAPACK library
+  # PyTorch dependencies - using OpenBLAS for PyInstaller compatibility
+  # - libblas          # BLAS library
+  # - libcblas         # CBLAS library  
+  # - liblapack        # LAPACK library
   - linear_operator>=0.5.2  # GPyTorch dependency
-  - blas             # Ensure BLAS availability
-  
+  # - blas             # Ensure BLAS availability
+  - mkl
+  - intel-openmp
   # Data processing and I/O
   - pandas>=2.1     # Data manipulation in data_processing_improved.py
   - coolprop>=6.4   # Thermodynamic calculations in data_processing_improved.py

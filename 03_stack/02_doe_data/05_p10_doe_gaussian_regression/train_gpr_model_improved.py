@@ -38,7 +38,8 @@ from data_processing_improved import (
     info_print,
     debug_print,
     _validate_all_mappings,
-    load_external_file
+    load_external_file,
+    get_features_for_target
 )
 
 # Import existing evaluation and analysis functions
@@ -201,8 +202,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     info_print("STEP 1: Loading and standardizing data...")
     info_print("-" * 50)
     
-    # Check if an external file path was provided
-    predefined_datasets = ['275_cells_750A', '23_cells_HT', '455_cells_550A', 'EKPO_ANN']
+
     
     # if data not in predefined_datasets:
     #     # This is likely an external file path
@@ -245,9 +245,10 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     info_print(f"\n" + "-" * 50)
     info_print("STEP 2: Feature selection...")
     info_print("-" * 50)
-    
-    # Select features for modeling
-    features_df = select_features(df, features=custom_features)
+
+
+    target_specific_features = get_features_for_target(target, features=custom_features)
+    features_df = select_features(df, features=target_specific_features)
     
     # Check if target exists in the loaded dataframe
     if target not in df.columns:
