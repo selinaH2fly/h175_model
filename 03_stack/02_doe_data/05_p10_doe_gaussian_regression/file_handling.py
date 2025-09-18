@@ -42,7 +42,12 @@ def create_experiment_folder(_params_model=None, _params_training=None, _params_
     
     # Create zip of sources
     shutil.make_archive("Sources", 'zip', "Sources_unzipped")
-    shutil.rmtree("Sources_unzipped")
+        
+    def remove_readonly(func, path, excinfo):
+        os.chmod(path, 0o777)
+        func(path)
+
+    shutil.rmtree("Sources_unzipped", onerror=remove_readonly)
     
     print(f"\nDirectory for training a GPR model on {data} data, experiment no. {experimentID} created")
     print(f"Results will be saved to: {full_path}")

@@ -12,11 +12,16 @@ RUN conda config --set channel_priority strict && \
     conda env create -f /tmp/mini_env.yml && \
     conda install -n gpr_minimal pyinstaller && \
     conda clean -afy
+RUN apt-get update && \
+    apt-get install -y \
+    cmake \
+    build-essential 
 
 # Kopiere Python Dateien
 COPY 02_doe_data/05_p10_doe_gaussian_regression/*.py /workspace/
 COPY 04_EKPO_Stack_SimModel/02_transform_ANN_to_GPR/*.py /workspace/
-
+RUN conda run -n gpr_minimal pip install onnx2fmu
+RUN ln -s /opt/conda/envs/gpr_minimal/bin/onnx2fmu /usr/local/bin/onnx2fmu || true
 RUN conda run -n gpr_minimal pyinstaller \
     --onefile \
     --name gpr_training \

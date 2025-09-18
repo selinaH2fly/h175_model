@@ -574,7 +574,7 @@ if __name__ == '__main__':
     # Create argument parser
     parser = argparse.ArgumentParser(description="Train a GPR model using improved data processing pipeline")
     ## TODO Raus machen
-    # parser.add_argument("--debug", action='store_true', help="Enable debug mode for detailed output")
+    parser.add_argument("--debug", action='store_true', help="Enable debug mode for detailed output")
     
     parser.add_argument("--compile", action='store_true', help="Compile the trained model for optimized inference")
     
@@ -584,7 +584,7 @@ if __name__ == '__main__':
 
     parser.add_argument("-m", "--model", type=str, default=None, help="Path to pretrained GPR model")
     ## TODO Raus machen
-    # parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
+    parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
 
     parser.add_argument("--data-file", type=str, default=None, help="Path to external data file (alternative to --data)")
 
