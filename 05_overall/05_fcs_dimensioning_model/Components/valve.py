@@ -1,136 +1,66 @@
 import numpy as np
 import math
 from scipy.interpolate import interp1d
+from scipy.optimize import fsolve
 from cathode_model_run import ValveParameters
 from anode_model_run import PhysicalParameters
-
 from CoolProp.CoolProp import PropsSI
+from enum import Enum, auto
 
 
-class Valve:
-    """Base class for all valve types with core properties and methods."""
+class ValveType(Enum):
+    BYPASS = auto()           # Manual proportional control
+    SHUT_OFF = auto()         # Binary open/close
+    PRESSURE_REGULATOR = auto()  # PID-controlled proportional
+    PRESSURE_REDUCER = auto()    # Pressure reduction with flow calc
+    PURGE = auto()            # Purge flow calculation
 
-    def __init__(self, total_air_mass_flow_kg_s, pressure_input_pa=0, pressure_output_pa=0):
+
+class PIDController:
+    """Simple PID controller implementation."""
+    
+    def __init__(self, kp=0.5, ki=0.1, kd=0.01):
+        self.kp = kp
+        self.ki = ki
+        self.kd = kd
+        self.reset()
+        
+    def reset(self):
+        """Reset controller state."""
+        self.integral = 0.0
+        self.previous_error = 0.0
+        
+    def compute(self, error, dt):
+        """Compute PID output."""
+        self.integral += error * dt
+        derivative = (error - self.previous_error) / dt
+        
+        output = (self.kp * error + self.ki * self.integral + self.kd * derivative)
+        self.previous_error = error
+        
+        return output
+
+
+class BinaryValve:
+    """Base class for binary (open/close) valves."""
+    
+    def __init__(self, mass_flow_kg_s=0.0, pressure_input_pa=0.0, 
+                 pressure_output_pa=0.0, is_open=False):
         """
         Args:
-            total_air_mass_flow_kg_s: Mass flow rate (kg/s, >=0)
+            mass_flow_kg_s: Mass flow rate through valve (kg/s)
             pressure_input_pa: Upstream pressure (Pa)
             pressure_output_pa: Downstream pressure (Pa)
+            is_open: Initial valve state
         """
-        if total_air_mass_flow_kg_s < 0:
+        if mass_flow_kg_s < 0:
             raise ValueError("Mass flow rate must be non-negative")
 
-        self.total_air_mass_flow_kg_s = total_air_mass_flow_kg_s
+        self.mass_flow_kg_s = mass_flow_kg_s
         self.pressure_input_pa = pressure_input_pa
         self.pressure_output_pa = pressure_output_pa
-        self.valve_parameters = ValveParameters()  # Shared valve map data
-
-    def get_pressure_drop(self):
-        """Base method (override in subclasses if needed)."""
-        raise NotImplementedError("Subclasses must implement this method")
-
-
-class BypassValve(Valve):
-    """General-purpose valve for manual flow control."""
-
-    def __init__(self, total_air_mass_flow_kg_s, valve_position_percent=0, pressure_input_pa=0, pressure_output_pa=0):
-        """
-        Initializes the Valve with total air mass flow rate, valve position, and pressures.
-
-        Args:
-            total_air_mass_flow_kg_s : total mass flow of air before valve entrance.
-            valve_position_percent: The valve position in percentage (0-100%) where 0% is fully closed
-                                    and 100% is fully open.
-            pressure_input_pa: The input pressure to the valve in Pa.
-            pressure_output_pa: The output pressure from the valve in Pa.
-        """
-        self.total_air_mass_flow_kg_s = total_air_mass_flow_kg_s
-        self.valve_position_percent = valve_position_percent
-        self.valve_parameters = ValveParameters()  # Access valve map data
-        self.pressure_input_pa = pressure_input_pa
-        self.pressure_output_pa = pressure_output_pa
-      # shut-off feature flag
-        self.shut_off_enabled = False
-
-    def get_valve_position(self):
-        """Returns the current valve position in percentage."""
-        return self.valve_position_percent
-
-    def set_valve_position(self, new_valve_position):
-        """Update the valve position."""
-        if not 0 <= new_valve_position <= 100:
-            raise ValueError("Valve position must be between 0-100%")
-        self.valve_position_percent = new_valve_position
-
-    def get_pressure_drop(self):
-        """
-        Calculate pressure drop (Pa) given mass flow (kg/s).
-        Returns:
-            float: Pressure drop in Pascals
-        Raises:
-            ValueError: If flow rate is outside measurable range
-        """
-        mass_flow_g_s  = self.total_air_mass_flow_kg_s * 1000
-
-        flows = np.array(list(self.valve_parameters.flow_to_t50.keys()))
-        pressure_drops = np.array(list(self.valve_parameters.flow_to_t50.values()))
-
-        # Create an interpolation function inside the method
-        interpolate_pressure_drop = interp1d(flows, pressure_drops, kind='linear', fill_value="extrapolate")
-
-        # Get the pressure drop using the interpolation function
-        pressure_drop = interpolate_pressure_drop(mass_flow_g_s)
-
-        return pressure_drop*1000
-
-    def get_valve_opening_from_map(self):
-        """
-        Determines the valve opening percentage and mechanical angle based on the input mass flow rate
-        and the pressure drop across the valve.
-
-        Returns:
-            tuple: Estimated valve opening percentage (rounded up to the nearest integer) and the
-                   corresponding mechanical angle.
-        """
-        # Convert mass flow to g/s
-        mass_flow_g_s = self.total_air_mass_flow_kg_s * 1000  # Convert kg/s to g/s
-
-        # Calculate pressure drop in kPa
-        pressure_drop_kpa = (self.pressure_input_pa - self.pressure_output_pa) / 1000
-
-        # Select the appropriate pressure drop data array from ValveParameters
-        if pressure_drop_kpa <= 1:
-            pressure_data = self.valve_parameters.pressure_1kpa
-        elif pressure_drop_kpa <= 2:
-            pressure_data = self.valve_parameters.pressure_2kpa
-        elif pressure_drop_kpa <= 5:
-            pressure_data = self.valve_parameters.pressure_5kpa
-        elif pressure_drop_kpa <= 10:
-            pressure_data = self.valve_parameters.pressure_10kpa
-        elif pressure_drop_kpa <= 20:
-            pressure_data = self.valve_parameters.pressure_20kpa
-        else:
-            pressure_data = self.valve_parameters.pressure_30kpa
-
-        # Interpolate the valve opening (PWM) based on mass flow and selected pressure drop data
-        opening_percentage = np.interp(mass_flow_g_s, pressure_data, self.valve_parameters.pwm)
-
-        # Round up to the next highest integer for valve opening percentage
-        opening_percentage_rounded = int(np.ceil(opening_percentage))
-
-        # Interpolate the mechanical angle based on the rounded opening percentage
-        mechanical_angle = np.interp(opening_percentage_rounded, self.valve_parameters.pwm,
-                                     self.valve_parameters.mechanical_angle)
-
-        return opening_percentage_rounded
-
-
-class ShutOffValve(Valve):
-    """Binary valve (fully open or closed)."""
-
-    def __init__(self, total_air_mass_flow_kg_s, is_open=False, **kwargs):
-        super().__init__(total_air_mass_flow_kg_s, **kwargs)
         self.is_open = is_open
+        self.valve_type = ValveType.SHUT_OFF
 
     def open(self):
         """Fully open the valve."""
@@ -146,352 +76,283 @@ class ShutOffValve(Valve):
 
     def get_pressure_drop(self):
         """Returns zero pressure drop when open, max when closed."""
-        return 0 if self.is_open else float('inf')  # Simplified model
+        return 0.0 if self.is_open else float('inf')
+
+    def update_flow_rate(self, new_mass_flow_kg_s):
+        """Update the mass flow rate through the valve."""
+        if new_mass_flow_kg_s < 0:
+            raise ValueError("Mass flow rate must be non-negative")
+        self.mass_flow_kg_s = new_mass_flow_kg_s
+
+    def update_pressures(self, pressure_input_pa, pressure_output_pa):
+        """Update the input and output pressures."""
+        self.pressure_input_pa = pressure_input_pa
+        self.pressure_output_pa = pressure_output_pa
 
     @property
     def status(self):
-        """Return 'OPEN' or 'CLOSED'."""
+        """Return valve status."""
         return "OPEN" if self.is_open else "CLOSED"
 
 
-
-
-class PressureRegulatedValve(Valve):
-    """Maintains target pressure via PID control."""
-
-    def __init__(self, total_air_mass_flow_kg_s, setpoint_pa,
-                 control_mode="downstream", kp=0.5, ki=0.1, kd=0.01, **kwargs):
+class ProportionalValve:
+    """Base class for valves with proportional control (0-100% opening)."""
+    
+    def __init__(self, valve_type, mass_flow_kg_s=0.0, pressure_input_pa=0.0, 
+                 pressure_output_pa=0.0, temperature_k=293.15, kv=0.8, 
+                 valve_position_percent=0.0):
         """
         Args:
-            setpoint_pa: Target pressure (Pa)
-            control_mode: "upstream"|"downstream"
-            kp, ki, kd: PID tuning gains
+            valve_type: Type of proportional valve
+            mass_flow_kg_s: Mass flow rate through valve (kg/s)
+            pressure_input_pa: Upstream pressure (Pa)
+            pressure_output_pa: Downstream pressure (Pa)
+            temperature_k: Temperature (K)
+            kv: Flow coefficient
+            valve_position_percent: Initial valve position (0-100%)
         """
-        super().__init__(total_air_mass_flow_kg_s, **kwargs)
-        self.setpoint_pa = setpoint_pa
-        self.control_mode = control_mode
-        self.kp, self.ki, self.kd = kp, ki, kd
-        self.valve_position_percent = 0  # Start closed
-        self._pid_reset()
+        if mass_flow_kg_s < 0:
+            raise ValueError("Mass flow rate must be non-negative")
+        if not 0 <= valve_position_percent <= 100:
+            raise ValueError("Valve position must be between 0-100%")
 
-    def _pid_reset(self):
-        """Reset PID controller memory."""
-        self.integral_error = 0
-        self.last_error = 0
+        self.valve_type = valve_type
+        self.mass_flow_kg_s = mass_flow_kg_s
+        self.pressure_input_pa = pressure_input_pa
+        self.pressure_output_pa = pressure_output_pa
+        self.temperature_k = temperature_k
+        self.kv = kv
+        self.valve_position_percent = valve_position_percent
+        
+        self.valve_parameters = ValveParameters()
+        self.physical_params = PhysicalParameters()
+
+    def set_valve_position(self, position_percent):
+        """Set valve position (0-100%)."""
+        if not 0 <= position_percent <= 100:
+            raise ValueError("Valve position must be between 0-100%")
+        self.valve_position_percent = position_percent
+
+    def update_flow_rate(self, new_mass_flow_kg_s):
+        """Update the mass flow rate through the valve."""
+        if new_mass_flow_kg_s < 0:
+            raise ValueError("Mass flow rate must be non-negative")
+        self.mass_flow_kg_s = new_mass_flow_kg_s
+
+    def update_pressures(self, pressure_input_pa, pressure_output_pa):
+        """Update the input and output pressures."""
+        self.pressure_input_pa = pressure_input_pa
+        self.pressure_output_pa = pressure_output_pa
+
+    @property
+    def status(self):
+        """Return valve status with position."""
+        return f"{self.valve_position_percent:.1f}% open"
+
+
+class BypassValve(ProportionalValve):
+    """Manual flow control valve with characteristic map."""
+    
+    def __init__(self, mass_flow_kg_s=0.0, pressure_input_pa=0.0, 
+                 pressure_output_pa=0.0, valve_position_percent=0.0):
+        super().__init__(ValveType.BYPASS, mass_flow_kg_s, pressure_input_pa, 
+                        pressure_output_pa, valve_position_percent=valve_position_percent)
+        self.shut_off_enabled = False
+
+    def get_pressure_drop(self):
+        """Calculate pressure drop using interpolation from valve map data."""
+        mass_flow_g_s = self.mass_flow_kg_s * 1000
+
+        flows = np.array(list(self.valve_parameters.flow_to_t50.keys()))
+        pressure_drops = np.array(list(self.valve_parameters.flow_to_t50.values()))
+
+        interpolator = interp1d(flows, pressure_drops, kind='linear', 
+                               fill_value="extrapolate")
+        pressure_drop_kpa = interpolator(mass_flow_g_s)
+        
+        return pressure_drop_kpa * 1000  # Convert kPa to Pa
+
+    def get_valve_opening_from_map(self):
+        """Determine valve opening percentage based on flow and pressure drop."""
+        mass_flow_g_s = self.mass_flow_kg_s * 1000
+        pressure_drop_kpa = (self.pressure_input_pa - self.pressure_output_pa) / 1000
+
+        # Select appropriate pressure data
+        pressure_data = self._select_pressure_data(pressure_drop_kpa)
+        
+        # Interpolate valve opening
+        opening_percentage = np.interp(mass_flow_g_s, pressure_data, 
+                                     self.valve_parameters.pwm)
+        
+        return int(np.ceil(opening_percentage))
+
+    def _select_pressure_data(self, pressure_drop_kpa):
+        """Select the appropriate pressure data based on pressure drop."""
+        if pressure_drop_kpa <= 1:
+            return self.valve_parameters.pressure_1kpa
+        elif pressure_drop_kpa <= 2:
+            return self.valve_parameters.pressure_2kpa
+        elif pressure_drop_kpa <= 5:
+            return self.valve_parameters.pressure_5kpa
+        elif pressure_drop_kpa <= 10:
+            return self.valve_parameters.pressure_10kpa
+        elif pressure_drop_kpa <= 20:
+            return self.valve_parameters.pressure_20kpa
+        else:
+            return self.valve_parameters.pressure_30kpa
+
+
+class PressureRegulatorValve(ProportionalValve):
+    """PID-controlled pressure regulating valve."""
+    
+    def __init__(self, mass_flow_kg_s=0.0, pressure_input_pa=0.0, 
+                 pressure_output_pa=0.0, temperature_k=293.15, kv=0.8, 
+                 setpoint_pa=0.0, kp=0.5, ki=0.1, kd=0.01):
+        super().__init__(ValveType.PRESSURE_REGULATOR, mass_flow_kg_s, 
+                        pressure_input_pa, pressure_output_pa, temperature_k, kv)
+        self.setpoint_pa = setpoint_pa
+        self.pid = PIDController(kp, ki, kd)
 
     def regulate(self, current_pressure_pa, dt=0.1):
-        """
-        Adjust valve position using PID control.
-
-        Args:
-            current_pressure_pa: Measured pressure (Pa)
-            dt: Time step (s)
-        Returns:
-            New valve position (%)
-        """
+        """Adjust valve position using PID control."""
         error = self.setpoint_pa - current_pressure_pa
-        self.integral_error += error * dt
-        derivative_error = (error - self.last_error) / dt
-
-        delta = self.kp * error + self.ki * self.integral_error + self.kd * derivative_error
-        self.valve_position_percent = np.clip(
-            self.valve_position_percent + delta, 0, 100
-        )
-        self.last_error = error
-        return self.valve_position_percent
-
-    def calculate_kv(self, m_dot_kg_s, T_K, pressure_upstream_Pa, pressure_downstream_Pa):
-        """
-        Calculate Kv value for hydrogen pressure relief valve
-
-        Parameters:
-        m_dot_kg_s: Mass flow rate [kg/s]
-        rho_H2_std_kg_m3: Standard density of hydrogen [kg/m³]
-        T_K: Temperature [K]
-        pressure_upstream_Pa: Upstream pressure [Pa]
-        pressure_downstream_Pa: Downstream pressure [Pa]
-
-        Returns:
-        Kv value
-        """
-        params = PhysicalParameters()
-
-        # Convert pressures from Pa to kPa for the calculation
-        pressure_upstream_kPa = pressure_upstream_Pa / 1000
-        pressure_downstream_kPa = pressure_downstream_Pa / 1000
-
-        # Convert mass flow rate (kg/s) to normal volumetric flow rate (m³/h)
-        V_dot_N = (m_dot_kg_s * 3600) / params.density_hydrogen
-
-        # Pressure difference in kPa
-        dp_kPa = pressure_upstream_kPa - pressure_downstream_kPa
-
-        if pressure_downstream_kPa  >= (pressure_upstream_kPa/ 2):
-            Kv_H2 = (V_dot_N / 514) * math.sqrt((T_K * params.density_hydrogen) / (pressure_downstream_kPa  * dp_kPa))
-        else:
-            Kv_H2 = (V_dot_N / (257 * pressure_upstream_kPa)) * math.sqrt(T_K * params.density_hydrogen)
-
-        return Kv_H2
-
-    import CoolProp.CoolProp as CP
-    import math
-
-    def calculate_kv_prv_min(self, Q_N_H2_0,T_H2_0, p_H2_SOV, p_1):
-        """
-        Calculate the minimum Kv for a pressure regulating valve (PRV).
-
-        Parameters:
-        Q_N_H2_0 : float
-            Nominal hydrogen flow rate [Nm³/h]
-        T_N : float
-            Normal reference temperature [°C]
-        P_N : float
-            Normal reference pressure [kPa]
-        T_H2_0 : float
-            Hydrogen inlet temperature [°C]
-        p_H2_SOV : float
-            Hydrogen shut-off valve pressure [kPa]
-        p_1 : float
-            Downstream pressure [kPa]
-
-        Returns:
-        float
-            Minimum Kv value
-        """
-        params = PhysicalParameters()
-        if p_1 > p_H2_SOV / 2.0:
-            kv = (Q_N_H2_0 / 514.0) * math.sqrt(
-                params.density_hydrogen* T_H2_K /
-                ((p_H2_SOV * convert_kPa_to_bar(1) - p_1 * convert_kPa_to_bar(1)) *
-                 p_1 * convert_kPa_to_bar(1))
-            )
-        else:
-            kv = (Q_N_H2_0 / (257.0 * p_H2_SOV * convert_kPa_to_bar(1))) * math.sqrt(params.density_hydrogen * T_H2_K)
-
-        return kv_min
-
-    def calculate_min_kv(self, normal_volumetric_flow_m3h: float,
-                         gas_temp_c: float, upstream_pressure_kpa: float,
-                         gas_type: str = "hydrogen") -> float:
-        """
-        Calculate minimum required Kv value for the PRV (pressure regulating valve).
-
-        Args:
-            normal_volumetric_flow_m3h: Volumetric flow rate at normal conditions [m³/h]
-            gas_temp_c: Gas temperature [°C]
-            upstream_pressure_kpa: Upstream pressure [kPa]
-            gas_type: Gas type for density calculation
-
-        Returns:
-            Minimum required Kv value
-        """
-        # Convert pressures from kPa to bar for calculations
-        upstream_pressure_bar = upstream_pressure_kpa / 100
-        setpoint_bar = self.setpoint_pa / 100000  # Pa to bar
-
-        # Get gas density at normal conditions (0°C, 101.3 kPa)
-        gas_density = self._get_gas_density(gas_type, 0, 101.3)  # kg/m³
-
-        if setpoint_bar > upstream_pressure_bar / 2:
-            numerator = gas_density * (gas_temp_c + 273.15)  # Convert °C to K
-            denominator = (upstream_pressure_bar - setpoint_bar) * setpoint_bar
-            return normal_volumetric_flow_m3h / 514 * math.sqrt(numerator / denominator)
-        else:
-            return (normal_volumetric_flow_m3h / (257 * upstream_pressure_bar) *
-                    math.sqrt(gas_density * (gas_temp_c + 273.15)))
-
+        delta = self.pid.compute(error, dt)
+        
+        new_position = np.clip(self.valve_position_percent + delta, 0.0, 100.0)
+        self.set_valve_position(new_position)
+        
+        return new_position
 
     def get_pressure_drop(self):
         """Approximate pressure drop based on current position."""
-        # Simplified model: Linear drop from max (closed) to min (open)
-        max_drop = self.pressure_input_pa  # Worst case
+        max_drop = self.pressure_input_pa
+        return max_drop * (1 - self.valve_position_percent / 100)
+
+    def calculate_kv_value(self):
+        """Calculate Kv value for hydrogen flow."""
+        pressure_upstream_kpa = self.pressure_input_pa / 1000
+        pressure_downstream_kpa = self.pressure_output_pa / 1000
+        
+        V_dot_N = (self.mass_flow_kg_s * 3600) / self.physical_params.density_hydrogen
+        dp_kpa = pressure_upstream_kpa - pressure_downstream_kpa
+
+        if pressure_downstream_kpa >= (pressure_upstream_kpa / 2):
+            return (V_dot_N / 514) * math.sqrt(
+                (self.temperature_k * self.physical_params.density_hydrogen) / 
+                (pressure_downstream_kpa * dp_kpa)
+            )
+        else:
+            return (V_dot_N / (257 * pressure_upstream_kpa)) * math.sqrt(
+                self.temperature_k * self.physical_params.density_hydrogen
+            )
 
 
-class PressureReducerValve:
-    """Model for a pressure reducing valve with flow calculations """
+class PressureReducerValve(ProportionalValve):
+    """Pressure reducing valve with flow calculations."""
+    
+    def __init__(self, mass_flow_kg_s=0.0, pressure_input_pa=0.0, 
+                 pressure_output_pa=0.0, temperature_k=293.15, kv=0.8):
+        super().__init__(ValveType.PRESSURE_REDUCER, mass_flow_kg_s, 
+                        pressure_input_pa, pressure_output_pa, temperature_k, kv)
 
-    def __init__(self, mass_flow_kg_s, pressure_in_pa=0, pressure_out_pa=0,
-                 temperature_in_K=293.15, temperature_out_K=293.15,
-                 kv_sov=0.8):
-        """
-        Initialize pressure reducer valve
-
-        Args:
-            mass_flow_kg_s: Total hydrogen mass flow rate [kg/s]
-            pressure_in_pa: Input pressure [Pa]
-            pressure_out_pa: Output pressure [Pa]
-            temperature_in_K: Inlet temperature [K]
-            temperature_out_K: Outlet temperature [K]
-            kv_sov: Flow coefficient of SOV
-
-        """
-        self.mass_flow_kg_s = mass_flow_kg_s
-        self.pressure_in_pa = pressure_in_pa
-        self.pressure_out_pa = pressure_out_pa
-        self.temperature_in_K = temperature_in_K
-        self.temperature_out_K = temperature_out_K
-        self.kv_sov = kv_sov
-
-    def calculate_pressure_drop(self,volumetric_flow_m3_h):
-        params = PhysicalParameters()
-        rho_h2 = params.density_hydrogen
-
-        const_term = (volumetric_flow_m3_h / (514.0 * self.kv_sov))**2 * 1.0e10 * rho_h2 * self.temperature_in_K
+    def get_pressure_drop(self):
+        """Calculate pressure drop across the valve."""
+        volumetric_flow_m3_h = (self.mass_flow_kg_s * 3600) / self.physical_params.density_hydrogen
+        
+        const_term = (volumetric_flow_m3_h / (514.0 * self.kv))**2 * 1.0e10 * \
+                    self.physical_params.density_hydrogen * self.temperature_k
 
         def sov_equation(delta_p):
-            return (delta_p**2
-                    - self.pressure_in_pa * delta_p
-                    + const_term)
+            return delta_p**2 - self.pressure_input_pa * delta_p + const_term
 
         delta_p_solution = fsolve(sov_equation, 1000.0)[0]
-        p_H2_SOV =self.pressure_in_pa- delta_p_solution
-        return delta_p_solution, p_H2_SOV
+        return delta_p_solution
 
-    def calculate_flow(self, T_in_K):
-        """
-        Calculate flow through the valve
+    def calculate_flow_characteristics(self):
+        """Calculate detailed flow characteristics."""
+        dp = self.pressure_input_pa - self.pressure_output_pa
+        rho_in = PropsSI('D', 'T', self.temperature_k, 'P', self.pressure_input_pa, "hydrogen")
 
-        Args:
-            T_in_K: Inlet temperature [K]
-
-        Returns:
-            dict: {
-                'volumetric_flow_lpm': Volumetric flow rate [LPM],
-                'mass_flow_g_s': Mass flow rate [g/s],
-                'opening_percent': Required valve opening [%],
-                'actual_output_pressure': Achieved output pressure [Pa],
-                'pressure_drop': Actual pressure drop [Pa]
-            }
-        """
-        if self.p_in <= 0 or self.p_out_set <= 0:
-            raise ValueError("Input and output pressures must be set before calculation")
-
-        dp = self.p_in - self.p_out_set
-
-        # Get hydrogen density at inlet conditions [kg/m³]
-        rho_in = PropsSI('D', 'T', T_in_K, 'P', self.p_in, self.fluid)
-
-        # Determine flow characteristics based on pressure ratio
-        if self.p_out_set / self.p_in > 0.5:
+        # Determine flow regime
+        if self.pressure_output_pa / self.pressure_input_pa > 0.5:
             # Subsonic flow
-            V_dot_std_cmph = self.Kv * 514 * np.sqrt((self.p_out_set * dp) / (T_in_K * self.rho_std))
+            V_dot_std = self.kv * 514 * math.sqrt(
+                (self.pressure_output_pa * dp) / 
+                (self.temperature_k * self.physical_params.density_hydrogen)
+            )
         else:
-            # Sonic flow (choked flow)
-            V_dot_std_cmph = self.Kv * 257 * self.p_in * np.sqrt(1 / (T_in_K * self.rho_std))
+            # Sonic flow
+            V_dot_std = self.kv * 257 * self.pressure_input_pa * math.sqrt(
+                1 / (self.temperature_k * self.physical_params.density_hydrogen)
+            )
 
-        # Mass flow calculation [g/s]
-        m_dot = V_dot_std_cmph * self.rho_std * (1000 / 3600)
-
-        # Calculate actual volumetric flow at outlet conditions [LPM]
-        rho_out = PropsSI('D', 'T', T_in_K, 'P', self.p_out_set, self.fluid)
+        m_dot = V_dot_std * self.physical_params.density_hydrogen * (1000 / 3600)
+        rho_out = PropsSI('D', 'T', self.temperature_k, 'P', self.pressure_output_pa, "hydrogen")
         V_dot = (m_dot / 1000) / rho_out * 1000 * 60
-
-        # Calculate required opening percentage
-        max_flow_at_full_open = self.Kv * 257 * self.p_in * np.sqrt(1 / (T_in_K * self.rho_std)) * self.rho_std * (
-                    1000 / 3600)
-        opening = min(100, max(0, (m_dot / max_flow_at_full_open) * 100)) if max_flow_at_full_open > 0 else 0
-
-        # Calculate actual achieved pressure (accounts for valve characteristics)
-        actual_p_out = self.p_in - (dp * (opening / 100))
 
         return {
             'volumetric_flow_lpm': V_dot,
             'mass_flow_g_s': m_dot,
-            'opening_percent': opening,
-            'actual_output_pressure': actual_p_out,
-            'pressure_drop': self.p_in - actual_p_out,
-            'valve_coefficient': self.Kv,
-            'fluid': self.fluid
-        }
-
-    def get_current_state(self):
-        """Return current valve state"""
-        return {
-            'input_pressure_pa': self.p_in,
-            'set_output_pressure_pa': self.p_out_set,
-            'current_opening_percent': self.current_opening,
-            'valve_coefficient_kv': self.Kv,
-            'total_air_mass_flow_kg_s': self.total_air_mass_flow
+            'valve_coefficient': self.kv
         }
 
 
-class PurgeValve:
-    """Model for a pressure reducing valve with flow calculations """
+class PurgeValve(ProportionalValve):
+    """Purge valve with flow calculations."""
+    
+    def __init__(self, mass_flow_kg_s=0.0, pressure_input_pa=0.0, 
+                 pressure_output_pa=0.0, temperature_k=293.15, kv=0.8):
+        super().__init__(ValveType.PURGE, mass_flow_kg_s, pressure_input_pa, 
+                        pressure_output_pa, temperature_k, kv)
 
-    def __init__(self, mass_flow_kg_s, pressure_in_pa=0, pressure_out_pa=0,
-                 temperature_in_K=293.15, temperature_out_K=293.15,
-                 kv=0.8):
-        """
-        Initialize pressure reducer valve
+    def get_pressure_drop(self):
+        """Return actual pressure drop."""
+        return self.pressure_input_pa - self.pressure_output_pa
 
-        Args:
-            mass_flow_kg_s: Total hydrogen mass flow rate [kg/s]
-            pressure_in_pa: Input pressure [Pa]
-            pressure_out_pa: Output pressure [Pa]
-            temperature_in_K: Inlet temperature [K]
-            temperature_out_K: Outlet temperature [K]
-            kv: Flow coefficient 
+    def calculate_purge_flow(self, purge_time_s, mixture_density_kg_m3):
+        """Calculate purge flow characteristics."""
+        p_in_bar = self.pressure_input_pa / 100000
+        p_out_bar = self.pressure_output_pa / 100000
 
-        """
-        self.mass_flow_kg_s = mass_flow_kg_s
-        self.pressure_in_pa = pressure_in_pa
-        self.pressure_out_pa = pressure_out_pa
-        self.temperature_in_K = temperature_in_K
-        self.temperature_out_K = temperature_out_K
-        self.kv = kv
-
-        self.params = PhysicalParameters()
-
-    def calculate_volumetric_flow(self,t_on_s, rho_mix_N_kg_m3):
-        """
-        Calculate volumetric flow through purge valve
-          
-        Returns:
-        Volumetric flow rate [m³/h]
-        """
-        # Convert pressures from Pa to bar for Kv calculation
-        pressure_input_bar = self.pressure_input_pa/ 100000
-        pressure_output_bar = self.pressure_output_pa / 100000
-        
-        if pressure_input_bar > pressure_output_bar/ 2:
-            V_dot_Purge = self.kv * 514 * math.sqrt(
-                pressure_input_bar * (pressure_output_bar - pressure_input_bar) / (rho_mix_N_kg_m3 * self.temperature_in_K)
+        if p_in_bar > p_out_bar / 2:
+            V_dot = self.kv * 514 * math.sqrt(
+                p_in_bar * (p_out_bar - p_in_bar) / 
+                (mixture_density_kg_m3 * self.temperature_k)
             )
         else:
-            V_dot_Purge = self.kv * 257 * pressure_output_bar / math.sqrt(rho_mix_N_kg_m3 * self.temperature_in_K)
+            V_dot = self.kv * 257 * p_out_bar / math.sqrt(
+                mixture_density_kg_m3 * self.temperature_k
+            )
 
-        # Calculate purged volume [m³]
-        V_Purged_m3= V_dot_Purge/ 3600 * t_on_s
-        
-        # Calculate total purged mass [kg]
-        m_Purged_kg = V_Purged_m3 * rho_mix_N_kg_m3
-           
+        V_purged_m3 = V_dot / 3600 * purge_time_s
+        m_purged_kg = V_purged_m3 * mixture_density_kg_m3
+
         return {
-            'purged_volume_m3': V_Purged_m3,
-            'total_purged_mass_kg': m_Purged_kg,
-
+            'purged_volume_m3': V_purged_m3,
+            'total_purged_mass_kg': m_purged_kg,
+            'volumetric_flow_rate_m3h': V_dot
         }
 
 
+# Example usage
+if __name__ == "__main__":
+    # Binary valve (open/close only)
+    shutoff_valve = BinaryValve(is_open=False)
+    shutoff_valve.open()
+    print(f"Shutoff valve status: {shutoff_valve.status}")
+    print(f"Pressure drop: {shutoff_valve.get_pressure_drop()} Pa")
 
-# if __name__ == "__main__":
-#     # Test cases
-#     test_cases = [
-#         (0.160, 314878, 300000),  # Your original case
-#         (0.001, 101325, 100000),  # Very small flow
-#         (0.3, 500000, 400000),  # High flow
-#         (0.2, 200000, 150000)  # Medium flow
-#     ]
-#
-#     for flow, p_in, p_out in test_cases:
-#         print(f"\nTesting with flow={flow}kg/s, ΔP={(p_in - p_out) / 1000:.1f}kPa")
-#         valve = Valve(flow, pressure_input_pa=p_in, pressure_output_pa=p_out)
-#
-#         try:
-#             dp = valve.get_pressure_drop()
-#             pos = valve.get_valve_opening_from_map()
-#             print(f"Pressure drop: {dp / 1000:.2f} kPa")
-#             print(f"Recommended position: {pos}%")
-#
-#         except ValueError as e:
-#             print(f"Error: {e}")
+    # Proportional valve (manual control)
+    bypass_valve = BypassValve(mass_flow_kg_s=0.16, 
+                              pressure_input_pa=314878, 
+                              pressure_output_pa=300000)
+    bypass_valve.set_valve_position(50.0)
+    print(f"Bypass valve position: {bypass_valve.status}")
+    print(f"Recommended opening: {bypass_valve.get_valve_opening_from_map()}%")
+
+    # PID-controlled valve
+    pressure_valve = PressureRegulatorValve(setpoint_pa=300000, 
+                                           mass_flow_kg_s=0.1, 
+                                           pressure_input_pa=400000)
+    new_position = pressure_valve.regulate(310000, dt=0.1)
+    print(f"Pressure valve new position: {new_position:.1f}%")
