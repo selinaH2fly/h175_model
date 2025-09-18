@@ -425,9 +425,26 @@ class Stack_Parameters:
                 "description": "NMI Cell Voltage Model, based on EKPO NMI ANN Stack Model evaluated via DOE approach and used to train a GPR model.",
                 
             },
-            ##other models here
+            "generic": {
+                "cell_count": 400,
+                "cell_area_m2": 300 / (100 * 100),
+                "reference_pol_curve_data": np.array([# [pressure, temp, j_max, U_jmax, U_ocv] each row is one point in the ref pol curve
+                    # Temperature 85°C data points
+                    [1.5, 85, 2.765957447, 0.589, 0.95],
+                    [1.73, 85, 2.98, 0.589, 0.95],
+                    [2.0, 85, 3.191489362, 0.583, 0.95],
+                    [2.25, 85, 3.37, 0.589, 0.95],
+                    [2.5, 85, 3.5, 0.589, 0.95],
+                    # Temperature 105°C data points
+                    [1.5, 105, 2.426278462, 0.589, 0.95],
+                    [1.73, 105, 2.614035088, 0.589, 0.95],
+                    [2.0, 105, 2.799552072, 0.583, 0.95],
+                    [2.25, 105, 2.956140351, 0.589, 0.95],
+                    [2.5, 105, 3.070175439, 0.589, 0.95]
+                    # .... 
+                                                        ]),
             }
-        
+        }
 
 class Intercooler_Parameters:
 

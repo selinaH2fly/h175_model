@@ -18,7 +18,7 @@ class Stack:
             "NMI": "NMI",
             "LT": "LT",
             "HT": "HT",
-            # ...
+            "generic": "generic"
             }
     
     def __init__(self, cell_count=455, current_A=400, cell_voltage_V = 0.7, 
@@ -103,6 +103,13 @@ class Stack:
         """Use pre-loaded cell voltage model for NMI."""
         features = extract_model_features(x, model_name="NMI")
         prediction = calc_U_cell(features)
+        prediction = {"mean": prediction, "std": 0}
+        return prediction
+    
+    def _cell_voltage_generic(self, x) -> dict:
+        """Use pre-loaded cell voltage model for generic."""
+        features = extract_model_features(x, model_name="generic")
+        prediction = self.calc_U_cell_generic()
         prediction = {"mean": prediction, "std": 0}
         return prediction
     
@@ -276,5 +283,84 @@ class Stack:
                 
         except Exception as e:
             print(f"Warning: Could not load some models for {self.stack_model_name}: {e}")
-          
-                
+
+# === generic stack function, TODO refactor later? ===
+    
+    def calc_U_cell_generic(self)->float:
+        """
+        Calculate cell voltage for generic stack using interpolated polarization curve data.
+        Uses linear interpolation between U_ocv and U_jmax based on current density.
+        """
+        
+        # Calculate current density in A/cm²
+        j_A_cm2 = self.current_A / self.cell_area_m2 * 1e-4 # A/cm2
+        
+        # Get interpolated polarization data for current pressure and temperature
+        pol_data = self.interpolate_generic_pol_curve(
+            cathode_inlet_pressure_barg=self.pressure_cathode_in_barg, 
+            coolant_inlet_temp_C=self.temp_coolant_inlet_degC
+        )
+        
+        j_max_A_cm2 = pol_data['j_max_A_cm2']
+        U_jmax_V    = pol_data['U_jmax_V']
+        U_ocv_V     = pol_data['U_ocv_V']
+        
+        # Linear interpolation between U_ocv (at j=0) and U_jmax (at j=j_max)
+        if j_A_cm2 <= j_max_A_cm2:
+            # Normal operating range: linear interpolation
+            U_cell_V = U_ocv_V - (U_ocv_V - U_jmax_V) * (j_A_cm2 / j_max_A_cm2)
+        else:
+            # Beyond j_max: extrapolate linearly (with warning)
+            slope = (U_ocv_V - U_jmax_V) / j_max_A_cm2
+            U_cell_V = U_jmax_V - slope * (j_A_cm2 - j_max_A_cm2)
+            print(f"Warning: Current density {j_A_cm2:.2f} A/cm² exceeds j_max {j_max_A_cm2:.2f} A/cm²")
+        
+        return U_cell_V
+    
+    def interpolate_generic_pol_curve(self, cathode_inlet_pressure_barg, coolant_inlet_temp_C)->dict:
+        import numpy as np
+        from scipy.interpolate import griddata
+    
+        # Polarization curve data (pressure, temperature, j_max, U_jmax, U_ocv)
+        # Format: each row is [pressure_bara, temperature_C, j_max_A_cm2, U_jmax_V, U_ocv_V]
+        pol_data = self.reference_pol_curve_data
+        
+        # Extract known data points
+        pressure_points     = pol_data[:, 0]
+        temperature_points  = pol_data[:, 1]
+        jmax_points         = pol_data[:, 2]
+        ujmax_points        = pol_data[:, 3]
+        uocv_points         = pol_data[:, 4]
+
+        # Create coordinate arrays for interpolation
+        points = np.column_stack((pressure_points, temperature_points))
+        
+        # Query point (pressure, temperature)
+        query_point = np.array([[cathode_inlet_pressure_barg, coolant_inlet_temp_C]])
+        
+        # Perform 2D interpolation for all three values
+        jmax_A_cm2 = griddata(points, jmax_points, query_point, method='linear')[0]
+        ujmax_V    = griddata(points, ujmax_points, query_point, method='linear')[0]
+        uocv_V     = griddata(points, uocv_points, query_point, method='linear')[0]
+        
+        # Handle extrapolation (use nearest neighbor if outside bounds)
+        extrapolation_warning = False
+        if np.isnan(jmax_A_cm2):
+            jmax_A_cm2 = griddata(points, jmax_points, query_point, method='nearest')[0]
+            extrapolation_warning = True
+        if np.isnan(ujmax_V):
+            ujmax_V = griddata(points, ujmax_points, query_point, method='nearest')[0]
+            extrapolation_warning = True
+        if np.isnan(uocv_V):
+            uocv_V = griddata(points, uocv_points, query_point, method='nearest')[0]
+            extrapolation_warning = True
+            
+        if extrapolation_warning:
+            print(f"Warning: Extrapolating polarization data for P={cathode_inlet_pressure_barg:.1f} bar, T={coolant_inlet_temp_C:.1f}°C")
+        
+        return {
+            'j_max_A_cm2': jmax_A_cm2,
+            'U_jmax_V': ujmax_V,
+            'U_ocv_V': uocv_V
+        }          
+
