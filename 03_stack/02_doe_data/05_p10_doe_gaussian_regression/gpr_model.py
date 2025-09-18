@@ -1,6 +1,4 @@
 import gpytorch
-import numpy as np
-import torch
 
 # This is the basic default model with RBF kernel we have been using throughout
 class ExactGPModel_RBF(gpytorch.models.ExactGP):
@@ -13,6 +11,8 @@ class ExactGPModel_RBF(gpytorch.models.ExactGP):
         mean_x = self.mean_module(x)
         covar_x = self.covar_module(x)
         return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
+
+
 
 # More complex model with linear combination of 3 RBF kernels, initialized at 3 different lengthscales 0.1, 1, 10
 class ExactGPModel_RBF_MultiLenscale(gpytorch.models.ExactGP):
@@ -36,73 +36,7 @@ class ExactGPModel_RBF_MultiLenscale(gpytorch.models.ExactGP):
         covar_x = self.covar_module(x)
         return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
 
-# Enhanced RBF model with Automatic Relevance Determination (ARD)
-class ExactGPModel_RBF_ARD(gpytorch.models.ExactGP):
-    """RBF kernel with Automatic Relevance Determination - learns individual feature importance"""
-    
-    def __init__(self, train_x, train_y, likelihood):
-        super(ExactGPModel_RBF_ARD, self).__init__(train_x, train_y, likelihood=likelihood)
-        
-        self.mean_module = gpytorch.means.ConstantMean()
-        
-        # ARD RBF kernel - separate lengthscale per feature
-        self.covar_module = gpytorch.kernels.ScaleKernel(
-            gpytorch.kernels.RBFKernel(
-                ard_num_dims=train_x.size(-1),  # Individual lengthscales for each feature
-                lengthscale_constraint=gpytorch.constraints.Interval(0.01, 100.0)
-            ),
-            outputscale_constraint=gpytorch.constraints.Interval(0.1, 1000.0)
-        )
-        
-        # Set informed priors based on domain knowledge
-        self._set_informed_priors(train_x, train_y)
-        
-    def _set_informed_priors(self, train_x, train_y):
-        """Set priors based on domain knowledge and data statistics"""
-        
-        # Output scale prior - based on target variable range
-        target_var = train_y.var().item()
-        self.covar_module.outputscale_prior = gpytorch.priors.GammaPrior(
-            concentration=2.0, 
-            rate=2.0/max(target_var, 1e-6)  # Avoid division by zero
-        )
-        
-        # Lengthscale priors - encourage reasonable feature lengthscales
-        self.covar_module.base_kernel.lengthscale_prior = gpytorch.priors.GammaPrior(2.0, 0.5)
-        
-    def forward(self, x):
-        mean_x = self.mean_module(x)
-        covar_x = self.covar_module(x)
-        return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
-      
-# Matérn kernel with ARD
-class ExactGPModel_Matern_ARD(gpytorch.models.ExactGP):
-    """Matérn kernel with ARD - less smooth than RBF, better for engineering applications"""
-    
-    def __init__(self, train_x, train_y, likelihood, nu=1.5):
-        super(ExactGPModel_Matern_ARD, self).__init__(train_x, train_y, likelihood=likelihood)
-        
-        self.mean_module = gpytorch.means.ConstantMean()
-        
-        # Matérn kernel with ARD
-        self.covar_module = gpytorch.kernels.ScaleKernel(
-            gpytorch.kernels.MaternKernel(
-                nu=nu,  # 1.5 or 2.5 are common choices
-                ard_num_dims=train_x.size(-1),
-                lengthscale_constraint=gpytorch.constraints.Interval(0.01, 100.0)
-            ),
-            outputscale_constraint=gpytorch.constraints.Interval(0.1, 1000.0)
-        )
-        
-        # Set similar priors as RBF
-        target_var = train_y.var().item()
-        self.covar_module.outputscale_prior = gpytorch.priors.GammaPrior(2.0, 2.0/max(target_var, 1e-6))
-        self.covar_module.base_kernel.lengthscale_prior = gpytorch.priors.GammaPrior(2.0, 0.5)
-        
-    def forward(self, x):
-        mean_x = self.mean_module(x)
-        covar_x = self.covar_module(x)
-        return gpytorch.distributions.MultivariateNormal(mean_x, covar_x)
+
 
 class GPRModelContainer:
     def __init__(self, model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std, feature_names, target):

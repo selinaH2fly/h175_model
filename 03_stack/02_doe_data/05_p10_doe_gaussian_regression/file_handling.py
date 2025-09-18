@@ -3,12 +3,10 @@ import shutil
 
 import torch
 import gpytorch
-from gpr_model import (ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, 
-                      ExactGPModel_RBF_ARD, ExactGPModel_Matern_ARD, 
-                      GPRModelContainer, setup_enhanced_likelihood)
+from gpr_model import ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale, GPRModelContainer
 
 # Create and browse to folder for storing experiment results
-def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp', target='output', kernel='rbf'):
+def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp'):
     """ Creates new folder to store training and/or optimization results and writes parameters to file. """
 
     # Check if we're in Docker (results directory exists) or local environment
@@ -64,7 +62,7 @@ def load_gpr_model(file_path):
     # Load the saved dictionary
     save_dict = torch.load(file_path)
     
-    # Extract components with backward compatibility
+    # Extract components
     model_state_dict = save_dict['model_state_dict']
     likelihood_state_dict = save_dict['likelihood_state_dict']
     input_data_mean = save_dict['input_data_mean']
@@ -74,72 +72,24 @@ def load_gpr_model(file_path):
     feature_names = save_dict['feature_names']
     train_input_tensor = save_dict['train_input_tensor']
     train_target_tensor = save_dict['train_target_tensor']
-    
-    # Handle model_type field with backward compatibility
-    model_type = save_dict.get('model_type', None)
-    target = save_dict.get('target', 'unknown_target')
-    
-    # If model_type is missing (legacy model), try to infer it from the model structure
-    if model_type is None:
-        print("  → Legacy model detected (no model_type field). Attempting to infer model type...")
-        
-        # Try to determine model type from state dict structure
-        # Check for ARD lengthscales (multiple lengthscale parameters)
-        covar_keys = [k for k in model_state_dict.keys() if 'covar_module' in k and 'lengthscale' in k]
-        
-        if any('lengthscale' in k for k in covar_keys):
-            # Check the shape of lengthscale to determine if it's ARD
-            lengthscale_key = next(k for k in covar_keys if 'lengthscale' in k)
-            lengthscale_shape = model_state_dict[lengthscale_key].shape
-            
-            if len(lengthscale_shape) > 1 and lengthscale_shape[-1] > 1:
-                model_type = 'rbf_simple'  # Legacy ARD models are typically RBF-based, but use simple for compatibility
-                print(f"  → Inferred as RBF-based model (legacy ARD detected with {lengthscale_shape[-1]} lengthscales)")
-            else:
-                model_type = 'rbf_simple'
-                print("  → Inferred as RBF Simple model")
-        else:
-            # Default to RBF simple for very old models
-            model_type = 'rbf_simple'
-            print("  → Defaulting to RBF Simple model (safest compatibility option)")
+    model_type = save_dict['model_type']
+    target = save_dict['target']
 
-    # Initialize the likelihood - use enhanced likelihood for ARD models only
-    if model_type in ['rbf_ard', 'matern_ard']:
-        # Use enhanced likelihood for better uncertainty quantification
-        likelihood = setup_enhanced_likelihood(target_data=train_target_tensor, noise_level='auto')
-        print(f"  → Using enhanced likelihood for {model_type}")
-    else:
-        # Use standard likelihood for backward compatibility
-        likelihood = gpytorch.likelihoods.GaussianLikelihood()
-        print(f"  → Using standard likelihood for {model_type}")
+
+    # Initialize the likelihood
+    likelihood = gpytorch.likelihoods.GaussianLikelihood()
 
     # Initialize the model
     if model_type == 'rbf_simple':
         model = ExactGPModel_RBF(train_input_tensor, train_target_tensor, likelihood)
     elif model_type == 'rbf_multilenscale':
         model = ExactGPModel_RBF_MultiLenscale(train_input_tensor, train_target_tensor, likelihood)
-    elif model_type == 'rbf_ard':
-        model = ExactGPModel_RBF_ARD(train_input_tensor, train_target_tensor, likelihood)
-    elif model_type == 'matern_ard':
-        model = ExactGPModel_Matern_ARD(train_input_tensor, train_target_tensor, likelihood)
     else:
-        raise ValueError(f'Invalid or unsupported model type: {model_type}. Supported types: rbf_simple, rbf_multilenscale, rbf_ard, matern_ard')
+        raise ValueError('Invalid model type in saved file!')
     
     # Load the state dictionaries into the model and likelihood
-    try:
-        model.load_state_dict(model_state_dict)
-        likelihood.load_state_dict(likelihood_state_dict)
-    except Exception as e:
-        print(f"Warning: Error loading state dictionaries: {e}")
-        print("This might be due to model structure changes. Attempting compatibility fix...")
-        
-        # Try to load with strict=False for better compatibility
-        try:
-            model.load_state_dict(model_state_dict, strict=False)
-            likelihood.load_state_dict(likelihood_state_dict, strict=False)
-            print(" Loaded with compatibility mode (some parameters may be missing)")
-        except Exception as e2:
-            raise RuntimeError(f"Failed to load model even with compatibility mode: {e2}")
+    model.load_state_dict(model_state_dict)
+    likelihood.load_state_dict(likelihood_state_dict)
 
     # Set the model and likelihood in evaluation mode
     model.eval()

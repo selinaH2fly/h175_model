@@ -19,7 +19,7 @@ from Components.turbine import Turbine
 from Components.recirculation_pump import Recirculation_Pump
 from Components.coolant_pump import Coolant_Pump
 from Components.radiator import Radiator
-from Components.stack import Stack, calculate_pressure_drop_cathode, calculate_pressure_drop_anode,interpolate_dp_cathode_bar, interpolate_dp_anode_bar
+from Components.stack import Stack
 from Components.tank import Tank
 from Components.heat_exchanger import Intercooler, Evaporator
 from Components.heat_exchanger_ntu import Recuperator
@@ -32,11 +32,13 @@ from constraints import (nonlinear_constraint_Power,
                          nlc_pressure_delta_anodeOut_cathodeIn,
                          )
 
+import data_driven_models
+ 
 # Define a global variable to track iterations
 current_iteration = 0
 last_time = time.time()  # Initialize the timer
 
-def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model, anode_pressure_drop_model, flight_level_100ft, true_airspeed_kn, cellcount=275, fuel_cell_module_count=1,
+def optimize_inputs_evolutionary(flight_level_100ft, true_airspeed_kn, stack="p10_fully_informed", cell_count=275, fuel_cell_module_count=1,
                                  equivalent_power_kW=None, radiator_variant=None, compressor_map=None, end_of_life=False):
     """
     Optimize the (cell) voltage predicted by the GPyTorch model with a (cell) power constraint using differential evolution.
@@ -66,7 +68,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     _params_recirculation_pump = parameters.Recirculation_Pump_Parameters()
     _params_coolant_pump = parameters.Coolant_Pump_Parameters()
     _params_radiator = parameters.Radiator_Parameters()
-    _params_stack = parameters.Stack_Parameters()
+    _params_stack = parameters.Stack_Parameters(stack)
     _params_bop_surrogate = parameters.BoP_Surrogate_Parameters() 
     _params_EoL = parameters.EoL_Parameters()
     _params_physics = parameters.Physical_Parameters()
@@ -90,13 +92,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
     # Instantiate components
     # TODO: Instantiate like: compressor      =   Compressor(params=_params_compressor, ...)
+    stack           =   Stack(cell_count=cell_count, stack_model_name = stack)
     compressor      =   Compressor(isentropic_efficiency=_params_compressor.isentropic_efficiency,
                                    electric_efficiency=_params_compressor.electric_efficiency, temperature_in_K=ambient_temperature_K, pressure_in_Pa=ambient_pressure_Pa,
                                    compressor_map=compressor_map, reference_ambient_conditions=(_params_compressor.reference_pressure_Pa, _params_compressor.reference_temperature_K))
     turbine         =   Turbine(mass_estimator=_params_mass, isentropic_efficiency=_params_turbine.isentropic_efficiency, pressure_out_Pa=ambient_pressure_Pa)
     reci_pump       =   Recirculation_Pump(mass_estimator=_params_mass, isentropic_efficiency=_params_recirculation_pump.isentropic_efficiency,
                                            electric_efficiency=_params_recirculation_pump.electric_efficiency,
-                                           n_cell=cellcount, cell_area_m2=_params_stack.cell_area_m2,
+                                           n_cell=stack.cell_count, cell_area_m2=stack.cell_area_m2,
                                            fixed_recirculation_ratio=_params_recirculation_pump.fixed_recirculation_ratio,
                                            nominal_BoP_pressure_drop_Pa=_params_recirculation_pump.nominal_BoP_pressure_drop_Pa)
     coolant_pump_ht =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
@@ -104,18 +107,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     coolant_pump_lt =   Coolant_Pump(isentropic_efficiency=_params_coolant_pump.isentropic_efficiency,
                                      electric_efficiency=_params_coolant_pump.electric_efficiency) # virtual LT coolant pump for straight-forward power computation
     radiator        =   Radiator(params=_params_radiator, variant=radiator_variant)
-    stack           =   Stack(cellcount=cellcount, cooling_pressure_drop_coefficients=_params_stack.cooling_pressure_drop_coefficients, stack_model = _params_stack.stack_model)
+    
     intercooler     =   Intercooler(effectiveness=_params_intercooler.effectiveness, primary_fluid = _params_intercooler.primary_fluid,
                                     coolant_fluid=_params_intercooler.primary_fluid , ALLOWED_FLUIDS=_params_intercooler.ALLOWED_FLUIDS)
     evaporator      =   Evaporator(effectiveness=_params_evaporator.effectiveness, primary_p_in_Pa = _params_evaporator.primary_p_in_Pa,
                                    primary_fluid = _params_evaporator.primary_fluid , coolant_fluid=_params_evaporator.primary_fluid , ALLOWED_FLUIDS=_params_evaporator.ALLOWED_FLUIDS)
     tank            =   Tank(massfraction=_params_tank.massfraction , H2_mass_kg=0 , fixed_mass_kg=_params_tank.fixed_mass_kg,
                              pressure_bar=_params_tank.pressure_bar)
-
+    
     recuperator =   Recuperator(effectiveness=_params_recuperator.effectiveness, primary_fluid = _params_recuperator.primary_fluid, coolant_fluid=_params_recuperator.coolant_fluid,
                                     primary_nominal_pressure_drop_Pa = _params_recuperator.primary_nominal_pressure_drop_Pa, primary_nominal_flow_rate_kg_s = _params_recuperator.primary_nominal_flow_rate_kg_s,
                                     coolant_nominal_pressure_drop_Pa = _params_recuperator.coolant_nominal_pressure_drop_Pa, coolant_nominal_flow_rate_kg_s = _params_recuperator.coolant_nominal_flow_rate_kg_s)
-
+    
     # Model evaluation: This is the core of the TOS
    
     def evaluate_models(x, final_bool=False):
@@ -136,30 +139,10 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         - hydrogen_mass_flow_g_s: Computed hydrogen mass flow rate.
         ...
         """
-
         # Directly use the namedtuple to create instances
         ResultModels = VariableContainer()
         
-        cell_voltage_features = _params_GPR.extract_model_features(x, model = stack.stack_model)
-        _cell_voltage_features_normalized = _params_GPR.normalize_features(cell_voltage_features, cell_voltage_model)
-        
-        # %% Cell Voltage Model
-
-        # Evaluate the cell voltage model using likelihood
-        x_tensor = torch.tensor(_cell_voltage_features_normalized, dtype=torch.float).unsqueeze(0)
-
-        cell_voltage_model.model.eval()
-        cell_voltage_model.likelihood.eval()
-        with torch.no_grad(), gpytorch.settings.fast_pred_var():
-            output = cell_voltage_model.likelihood(cell_voltage_model.model(x_tensor))
-            cell_voltage = output.mean.item()
-            cell_voltage_std = output.stddev.item()
-
-        optimized_cell_voltage_V = (cell_voltage * cell_voltage_model.target_data_std + cell_voltage_model.target_data_mean).numpy()
-        optimized_cell_voltage_std_V = (cell_voltage_std * cell_voltage_model.target_data_std).numpy()
-        
         # %% Stack
-        # Here >24 h were wasted trying to convert from list to dict structure, dont try to fix it...!(Add working hours to here if you tried)
         stack.current_A                 = x[0]
         stack.h2_concentration_perc     = x[1] 
         stack.stoich_anode              = x[2]
@@ -170,10 +153,16 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         stack.dew_point_cathode_degC    = x[7]   
         stack.temp_coolant_inlet_degC   = x[8]
         stack.temp_coolant_outlet_degC  = x[9]
+        
 
+        # %% Cell Voltage Model
+        cell_voltage_prediction = stack.calculate_cell_voltage(x) 
+        optimized_cell_voltage_V = float(cell_voltage_prediction["mean"])
+        optimized_cell_voltage_std_V = float(cell_voltage_prediction["std"])
+        
         # Consider the end of life derating factor which is linearly dependent on the current density
         if end_of_life:
-            current_density_A_m2 = stack.current_A / _params_stack.cell_area_m2
+            current_density_A_m2 = stack.current_A / _params_stack.stack_configurations[stack.stack_model_name]["cell_area_m2"]
             derating_factor = 1 - (1 - _params_EoL.reference_derating_factor)/_params_EoL.reference_current_density_A_m2 * current_density_A_m2
             optimized_cell_voltage_V *= derating_factor
 
@@ -188,13 +177,14 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         stack.coolant_flow_m3_s = stack.calculate_coolant_flow(ambient_pressure_Pa)
         
         # Compute the cooling pressure drop across the stack
-        stack_coolant_pressure_drop_Pa = stack.calculate_pressure_drop_cooling() # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
-            
+        stack_coolant_pressure_drop_Pa = stack.calculate_coolant_pressure_drop()["mean"] # TODO: include stack pressure drop GPR model; caution: High-Amp DoE s.t. water as a coolant!
+
         # Compute heat produced by the stack:
-        stack.heat_flux_W = stack.calculate_heat_flux()
+        if not stack.heat_flux_W:
+            stack.heat_flux_W = stack.calculate_heat_flux()
         
         # Calculate the needed cathode air mass flow under consideration of the needed stoichiometry, current and cellcount
-        cathode_airflow_kg_s   = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
+        cathode_airflow_kg_s   = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cell_count)
         stack.cathode_flow_g_s = 1e3*cathode_airflow_kg_s
         
         # Calculate air density at the cathode inlet
@@ -207,12 +197,13 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         stack.cathode_flow_NLPM = convert2NLPM(cathode_stack_flow_in_lpm, stack.temp_coolant_in_K, stack.pressure_cathode_in_bara)
         
         # Compute the stack cathode pressure drop
-        cathode_pressure_drop_features = [stack.current_A, stack.stoich_cathode, stack.temp_coolant_inlet_degC, stack.temp_coolant_outlet_degC,  convert(stack.pressure_cathode_in_bara, "bara", "barg")]
-        #stack.cathode_pressure_drop_bar = calculate_pressure_drop_cathode(cathode_pressure_drop_features, cathode_pressure_drop_model)
-        stack.cathode_pressure_drop_bar = interpolate_dp_cathode_bar(stack.current_A)
-        # Compute the cathode stack outlet pressure        
+        stack.calculate_cathode_pressure_drop(x)       
         stack.pressure_cathode_out_bara = stack.pressure_cathode_in_bara - stack.cathode_pressure_drop_bar
         
+        # Compute the anode pressure drop 
+        stack.calculate_anode_pressure_drop(x)
+        stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - stack.anode_pressure_drop_bar
+
         # %% Compressor and Turbine
 
         # Get number of parallel single compressors
@@ -224,11 +215,9 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         else:
             compressor.compressor_map_name  = _params_compressor.compressor_map
    
-
         # Set compressor attributes
-        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cellcount)
+        cathode_airflow_kg_s = compute_air_mass_flow(stoichiometry=stack.stoich_cathode, current_A=stack.current_A, cellcount=cell_count)
 
-        
         recuperator.primary_mdot_in_kg_s = cathode_airflow_kg_s
         recuperator_primary_pressure_drop_Pa = recuperator.calculate_pressure_drop("primary")
 
@@ -237,8 +226,6 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                                     flow_rate_kg_s=cathode_airflow_kg_s,
                                                     reference_flow_rate_kg_s=_params_bop_surrogate.nominal_cathode_in_bop_airflow_kg_s,
                                                     reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_in_bop_pressure_drop_Pa)
-        
-            
         
         compressor.pressure_out_Pa = convert(stack.pressure_cathode_in_bara, "bara", "Pa") + bop_pressure_drop_cathode_in_Pa
         compressor.air_mass_flow_kg_s = cathode_airflow_kg_s / factor_parallel_compressor
@@ -255,6 +242,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                                         reference_pressure_drop_Pa=_params_bop_surrogate.nominal_cathode_out_bop_pressure_drop_Pa)
 
         # %% Recuperator
+
         # primary
         recuperator.primary_T_in_K = compressor.temperature_out_K
         recuperator.primary_p_in_Pa = max(compressor.pressure_out_Pa, ambient_pressure_Pa)
@@ -267,7 +255,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         recuperator.calculate_outlet_temperature("coolant")
         recuperator.calculate_pressure_out("primary")
         recuperator.calculate_pressure_out("coolant")
-        
+
         # Set turbine attributes
         turbine_total_massflow_kg_s = recuperator.coolant_mdot_in_kg_s        
         turbine.air_mass_flow_kg_s  = turbine_total_massflow_kg_s/factor_parallel_compressor
@@ -279,6 +267,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         
         # Limit the turbine power to not exceed the compressor power
         turbine.turbine_shaft_power_W = min(turbine_shaft_power_W, compressor.compressor_shaft_power_W)
+
     
         compressor_single_assembly_shaft_power_W = (compressor.compressor_shaft_power_W - turbine_shaft_power_W)
         
@@ -302,7 +291,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         #reci_pump.fixed_recirculation_ratio=reci_pump.fixed_recirculation_ratio
 
         # Compute the hydrogen mass flow rate (supply = const. * consumption)
-        stack.hydrogen_consumption_rate_g_s = stack.current_A * stack.cellcount * CP.PropsSI('M', 'Hydrogen') / \
+        stack.hydrogen_consumption_rate_g_s = stack.current_A * stack.cell_count * CP.PropsSI('M', 'Hydrogen') / \
             (2 * (physical_constants['Faraday constant'][0])) * 1000 # specific stack consupmtion for lambda=1
         
         stack.hydrogen_supply_rate_g_s = stack.hydrogen_consumption_rate_g_s*stack.stoich_anode # hydrogen supply by optimized lambda value
@@ -317,32 +306,16 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         hydrogen_reci_g_s = hydrogen_recirculated_mol_s * CP.PropsSI('M', 'Hydrogen') * 1000
 
         # Calculate hydrogen supply rate delivered by tank
-        module_hydrogen_supply_rate_g_s = stack.hydrogen_supply_rate_g_s - hydrogen_reci_g_s
-        hydrogen_supply_by_lambda = module_hydrogen_supply_rate_g_s/stack.hydrogen_consumption_rate_g_s
+        stack.module_hydrogen_supply_rate_g_s = stack.hydrogen_supply_rate_g_s - hydrogen_reci_g_s
+        hydrogen_supply_by_lambda =  stack.module_hydrogen_supply_rate_g_s/stack.hydrogen_consumption_rate_g_s
         
         # Transform mol_s in g/s
         hydrogen_recirculated_g_s = hydrogen_recirculated_mol_s * CP.PropsSI('M', 'H2') * 1e3
         nitrogen_recirculated_g_s = nitrogen_recirculated_mol_s * CP.PropsSI('M', 'N2') * 1e3  
         
         # Calculate total anode stack flow: H2 reci + N2 reci + H2 feed
-        stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s + module_hydrogen_supply_rate_g_s
-        
-        # Compute the anode pressure drop 
-        # Assign input features, sequence is important:
-        #TODO condens this into mapping function?
-        anode_pressure_drop_features = [stack.current_A, 
-                                        _params_stack.H2_concentration_fix_perc*1e-2, #H2_concentration_fix
-                                        stack.temp_coolant_inlet_degC, 
-                                        stack.temp_coolant_outlet_degC, 
-                                        convert(stack.pressure_anode_in_bara, "bara", "barg"),
-                                        stack.stoich_anode]
-             
-        #stack.anode_pressure_drop_bar = calculate_pressure_drop_anode(anode_pressure_drop_features, anode_pressure_drop_model)
-        stack.anode_pressure_drop_bar = interpolate_dp_anode_bar(stack.current_A)
+        stack.anode_flow_g_s = hydrogen_recirculated_g_s + nitrogen_recirculated_g_s +  stack.module_hydrogen_supply_rate_g_s
 
-        # Compute the anode pressure out
-        stack.pressure_anode_out_bara= stack.pressure_anode_in_bara - stack.anode_pressure_drop_bar
-        
         # Estimate the BoP pressure drop in the recirculation loop
 
         # Compute the pressure at the anode outlet
@@ -380,6 +353,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         coolant_pump_ht.coolant_pump_power_W = coolant_pump_ht_power_W
         # %% Intercooler
         # Set T, p and m_dots here
+
         intercooler.primary_T_in_K = recuperator.primary_T_out_K
         intercooler.primary_T_out_K = convert(stack.temp_coolant_inlet_degC,"degC",  "K")
         intercooler.primary_mdot_in_kg_s = recuperator.primary_mdot_in_kg_s
@@ -392,7 +366,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         # %% Evaporator:
         evaporator.primary_T_in_K = _params_evaporator.primary_T_in_K
         evaporator.primary_T_out_K = _params_evaporator.primary_T_out_K
-        evaporator.primary_mdot_in_kg_s = module_hydrogen_supply_rate_g_s/1000 #g -> kg
+        evaporator.primary_mdot_in_kg_s =  stack.module_hydrogen_supply_rate_g_s/1000 #g -> kg
         _evaporator_cp = evaporator.calculate_specific_heat(evaporator.primary_fluid, evaporator.primary_T_in_K, evaporator.primary_T_out_K, evaporator.primary_p_in_Pa, 10)
         evaporator_heat_flux_W = evaporator.calculate_heat_flux("primary", _evaporator_cp, _params_physics.evaporation_enthalpy_J_kg)
         evaporator.heat_flux_W = evaporator_heat_flux_W
@@ -406,7 +380,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
 
         # %% Tank:
         flightduration_h = _params_assumptions.flightduration_h #X h Flight time, e.g. 4 h
-        tank.H2_mass_kg = tank.calculate_H2_mass(flightduration_h, module_hydrogen_supply_rate_g_s*fuel_cell_module_count) 
+        tank.H2_mass_kg = tank.calculate_H2_mass(flightduration_h,  stack.module_hydrogen_supply_rate_g_s*fuel_cell_module_count) 
         _, tank_mass_wet_kg = tank.calculate_mass() # We only need wet mass atm
             
         # %% Compute System Mass
@@ -445,7 +419,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
-                                system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
+                                system_hydrogen_supply_rate_g_s= stack.module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
                                 hydrogen_supply_by_lambda = hydrogen_supply_by_lambda,
                                 cathode_airflow_g_s = stack.cathode_flow_g_s,
                                 anode_flow_g_s = stack.anode_flow_g_s,
@@ -496,7 +470,7 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
                                 dew_point_cathode_degC=stack.dew_point_cathode_degC,
                                 optimized_cell_voltage_V=optimized_cell_voltage_V,
                                 cell_voltage_V=stack.cell_voltage_V,
-                                system_hydrogen_supply_rate_g_s=module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
+                                system_hydrogen_supply_rate_g_s= stack.module_hydrogen_supply_rate_g_s * fuel_cell_module_count,
                                 system_mass_kg=system_mass_kg,
                                 # power numbers
                                 compressor_shaft_power_W = compressor.shaft_power_W,
@@ -532,25 +506,18 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     # Define constraint wrapper functions
     wrapper_nonlinear_constraint_Power              = partial(nonlinear_constraint_Power, evaluate_models = evaluate_models, equivalent_power_constraint_kW = equivalent_power_kW, fuel_cell_module_count = fuel_cell_module_count) 
     wrapper_nonlinear_constraint_Temperature        = partial(nonlinear_constraint_Temperature)
-    wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, cathode_pressure_drop_model=cathode_pressure_drop_model)
-    wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, anode_pressure_drop_model = anode_pressure_drop_model)
-    
-    #Extract Constraint Bounds min and max values from Stack parameters:
-    AinCout_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AinCout_min_stack_pressure_delta_bar"]
-    AinCout_max_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AinCout_max_stack_pressure_delta_bar"]
-    AoutCin_min_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AoutCin_min_stack_pressure_delta_bar"]
-    AoutCin_max_stack_pressure_delta_bar = _params_stack.stack_configurations[ _params_stack.stack_model]["AoutCin_max_stack_pressure_delta_bar"]
-    deltaT_coolant_max_degC = _params_stack.stack_configurations[ _params_stack.stack_model]["deltaT_coolant_max_degC"]
+    wrapper_nlc_pressure_delta_anodeIn_cathodeOut   = partial(nlc_pressure_delta_anodeIn_cathodeOut, stack = stack)
+    wrapper_nlc_pressure_delta_anodeOut_cathodeIn   = partial(nlc_pressure_delta_anodeOut_cathodeIn, stack = stack)
     
     # Define the nonlinear constraints via wrapper functions
     nlc_power = NonlinearConstraint(wrapper_nonlinear_constraint_Power, 0, 1000)
-    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, deltaT_coolant_max_degC)
-    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, AinCout_min_stack_pressure_delta_bar, AinCout_max_stack_pressure_delta_bar)
-    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, AoutCin_min_stack_pressure_delta_bar, AoutCin_max_stack_pressure_delta_bar)
+    nlc_temp = NonlinearConstraint(wrapper_nonlinear_constraint_Temperature, 1e-3, 15)
+    nlc_anodeIn_cathodeOut = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeIn_cathodeOut, _params_stack.stack_configurations[stack.stack_model_name]["AinCout_min_stack_pressure_delta_bar"], _params_stack.stack_configurations[stack.stack_model_name]["AinCout_max_stack_pressure_delta_bar"])
+    nlc_anodeOut_cathodeIn = NonlinearConstraint(wrapper_nlc_pressure_delta_anodeOut_cathodeIn, _params_stack.stack_configurations[stack.stack_model_name]["AoutCin_min_stack_pressure_delta_bar"], _params_stack.stack_configurations[stack.stack_model_name]["AoutCin_max_stack_pressure_delta_bar"])
 
     # Basic constraints
-    nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn] 
-    
+    nlc = [nlc_power, nlc_temp, nlc_anodeIn_cathodeOut, nlc_anodeOut_cathodeIn]
+
     # Define the objective function for optimization
     def objective_function(x):
 
@@ -571,19 +538,73 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
     def callback_fn(xk, convergence):
         global current_iteration, last_time
         
-        # Calculate time taken for the last iteration
+        #Calculate time taken for the last iteration
         current_time = time.time()
         iteration_time = current_time - last_time
         last_time = current_time  # Update last_time for the next iteration
         
-        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.4f}")
-        #print("Current optimization variables (x):")
-        #for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
-        #    print(f"  x[{i}] {name}: {value:.4f}")
-        #print("-" * 60)
+        print(f"Iteration: {current_iteration}, Time Taken: {iteration_time:.4f} sec, Convergence: {convergence:.6f}")
+        print("Current optimization variables (x):")
+        for i, (name, value) in enumerate(zip(_params_optimization.optimization_variables_names, xk)):
+          print(f"  x[{i}] {name}: {value:.4f}")
+        print("-" * 60)
         
         current_iteration += 1
-    
+
+    def check_best_solution(result, constraints, names=None):
+        """
+        Check constraint violations for the best solution from
+        scipy.optimize.differential_evolution.
+
+        Parameters
+        ----------
+        result : OptimizeResult
+            The object returned by scipy.optimize.differential_evolution
+        constraints : list
+            List of LinearConstraint or NonlinearConstraint objects
+        names : list of str, optional
+            Names for the constraints in the same order.
+        """
+        x_best = result.x
+        violations = []
+
+        for j, con in enumerate(constraints):
+            cname = names[j] if names and j < len(names) else f"Constraint {j}"
+
+            val = float(np.atleast_1d(con.fun(x_best)))
+            lb = float(np.atleast_1d(con.lb))
+            ub = float(np.atleast_1d(con.ub))
+
+            if val < lb:
+                violations.append({
+                    "name": cname,
+                    "value": val,
+                    "bounds": (lb, ub),
+                    "status": "below lower bound",
+                    "violation": lb - val
+                })
+            elif val > ub:
+                violations.append({
+                    "name": cname,
+                    "value": val,
+                    "bounds": (lb, ub),
+                    "status": "above upper bound",
+                    "violation": val - ub
+                })
+
+        if violations:
+            print("Best solution violates constraints:")
+            for v in violations:
+                print(
+                    f"  - {v['name']}: {v['status']} by {v['violation']:.4f} "
+                    f"(value={v['value']:.4f}, bounds={v['bounds']})"
+                )
+        else:
+            print("Best solution satisfies all constraints.")
+
+        return violations
+
+
     # Perform the optimization using differential evolution
     result = differential_evolution(objective_function, _params_optimization.bounds, constraints=nlc, callback=callback_fn,
                                     maxiter=_params_optimization.maxiter, popsize=_params_optimization.popsize,
@@ -602,6 +623,8 @@ def optimize_inputs_evolutionary(cell_voltage_model, cathode_pressure_drop_model
         ambient_temperature_K = round(ambient_temperature_K,2),
         iteration = current_iteration
         )
+    
+    check_best_solution(result, nlc)
     
     # Plot the compressor map with the optimized operating point highlighted
     compressor.plot_compressor_map()

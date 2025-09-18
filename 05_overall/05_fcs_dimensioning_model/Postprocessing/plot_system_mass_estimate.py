@@ -77,8 +77,8 @@ def plot_system_mass_estimate(plot_params, params_general, componentsP_dict,  sh
             points = [125 + i * 15 for i in range(cell_no.shape[0])]
         
         # Get stack and coolant mass from components -> stack
-        m_stack_values = np.array([Stack(cellcount=cell).calculate_stack_mass() for cell in cell_no])
-        m_coolant_values = np.array([Stack(cellcount=cell).calculate_coolant_mass() for cell in cell_no])
+        m_stack_values = np.array([Stack(cell_count=cell).calculate_stack_mass() for cell in cell_no])
+        m_coolant_values = np.array([Stack(cell_count=cell).calculate_coolant_mass() for cell in cell_no])
 
         # Populating the final data array with lists of zeros. Feels like there should be a quicker way.
         subsystem_mass_total = {}
