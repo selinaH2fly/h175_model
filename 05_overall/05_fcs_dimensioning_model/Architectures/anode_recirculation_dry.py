@@ -12,10 +12,11 @@ from typing import Tuple, Dict, List, Optional
 import CoolProp.HumidAirProp as HAP
 import anode_model_run
 from Components.recirculation_pump import Recirculation_Pump
-from Components.valve import PressureReducerValve, PressureRegulatedValve,PurgeValve
+from Components.valve import *
 
 
 
+#refer to parameter file
 # Constants with units
 MOLAR_MASS_HYDROGEN_KG_PER_MOL = 2.016e-3
 MOLAR_MASS_NITROGEN_KG_PER_MOL = 28.014e-3
@@ -77,7 +78,6 @@ def calculate_mass_balance(
     cell_count: int,
     lambda_anode: float,
     h2_concentration_target: float,
-    diffusion_nitrogen_mass_flow_kg_s: float
 ) -> MassBalanceResults:
     """
     Calculate steady-state mass balance using the 8-equation system
@@ -111,6 +111,8 @@ def calculate_mass_balance(
     inlet_nitrogen_mass_flow_kg_s = inlet_hydrogen_mass_flow_kg_s *  (1 - h2_concentration_target) *MOLAR_MASS_NITROGEN_KG_PER_MOL / (h2_concentration_target * MOLAR_MASS_HYDROGEN_KG_PER_MOL)
 
     # N2 outlet flow (accumulation due to diffusion)
+    diffusion_nitrogen_mass_flow_kg_s = calculate_nitrogen_diffusion_rate(current_a, cell_count)
+
     outlet_nitrogen_mass_flow_kg_s = inlet_nitrogen_mass_flow_kg_s + diffusion_nitrogen_mass_flow_kg_s
     
     # Recirculation ratio from N2 balance
@@ -235,7 +237,7 @@ def simulate_anode_system(
     shut_off_valve.pressure_out_Pa = shut_off_valve.pressure_in_pa - shut_off_valve.pressure_drop
     
     # Pressure regulated valve
-    pressure_regulated_valve = PressureRegulatedValve(
+    pressure_regulated_valve = PressureRegulatorValve(
         mass_flow_kg_s=shut_off_valve.mass_flow_kg_s,
         pressure_in_pa=shut_off_valve.pressure_out_Pa,
         temperature_in_K= shut_off_valve.temperature_out_K,
@@ -257,24 +259,9 @@ def simulate_anode_system(
     reci_pump.hydrogen_mass_flow_kg_s = mass_balance.mdot_h2_recirculated
     reci_pump.nitrogen_mass_flow_kg_s = mass_balance.mdot_n2_recirculated
     
-    # Calculate wet composition (including water)
-    reci_pump.wet_composition = reci_pump.calculate_wet_composition(
-        reci_pump.rh_in, 
-        reci_pump.hydrogen_mass_flow_kg_s, 
-        reci_pump.nitrogen_mass_flow_kg_s
-    )
-    
-    # Extract composition properties
-    reci_pump.water_mass_flow_kg_s = reci_pump.wet_composition['water_mass_flow_kg_s']
-    reci_pump.wet_molar_mass_kg_mol = reci_pump.wet_composition['wet_molar_mass_kg_mol']
-    reci_pump.mass_fraction_H2 = reci_pump.wet_composition['mass_fraction_H2']
-    reci_pump.mass_fraction_N2 = reci_pump.wet_composition['mass_fraction_N2']
-    reci_pump.mass_fraction_H2O = reci_pump.wet_composition['mass_fraction_H2O']
-    reci_pump.mixture_density_kg_m3 = reci_pump.wet_composition['mixture_density_kg_m3']
-    
+     
     # Total mass flow including water
-    reci_pump.total_mass_flow_kg_s = (reci_pump.water_mass_flow_kg_s + 
-                                     reci_pump.hydrogen_mass_flow_kg_s + 
+    reci_pump.total_mass_flow_kg_s = (reci_pump.hydrogen_mass_flow_kg_s + 
                                      reci_pump.nitrogen_mass_flow_kg_s)
     
     # Pump performance calculations
@@ -297,7 +284,6 @@ def simulate_anode_system(
     # Stack inlet composition verification
     stack_inlet_h2_mass_flow = mass_balance.mdot_h2_inlet
     stack_inlet_n2_mass_flow = mass_balance.mdot_n2_inlet
-    stack_inlet_water_content = reci_pump.water_mass_flow_kg_s / (stack_inlet_n2_mass_flow + stack_inlet_h2_mass_flow)
     
     # Verify H2 concentration
     M_H2, M_N2 = 2.016e-3, 28.014e-3
@@ -316,12 +302,9 @@ def simulate_anode_system(
         pressure_out_pa=inputs.pressures_Pa[current_idx]["PTA1"],  # Atmospheric discharge
         temperature_out_K=inputs.temperatures_K[current_idx]["TTA3"],
         kv_sov=_params_shut_off_valve.kv_sov,
-        t_on_s=inputs.time_on[current_idx]["ton1"] if hasattr(inputs, 'time_on') else 1.0,
+        t_on_s= 0.3   #inputs.time_on[current_idx]["ton1"] if hasattr(inputs, 'time_on') else 1.0,
     )
     
-    # Calculate purge flows
-    purge_valve.mixture_density_kg_m3 = (purge_valve.pressure_out_pa * reci_pump.wet_molar_mass_kg_mol / 
-                                        (_params_physics.R * purge_valve.temperature_out_K))
     
     
     # Create system state output
@@ -342,7 +325,6 @@ def simulate_anode_system(
         compositions={
             'h2_mass_fraction': reci_pump.mass_fraction_H2,
             'n2_mass_fraction': reci_pump.mass_fraction_N2,
-            'h2o_mass_fraction': reci_pump.mass_fraction_H2O,
             'h2_mole_fraction_inlet': calculated_h2_mole_fraction
         },
         power_consumption=reci_pump.power_W if hasattr(reci_pump, 'power_W') else 0.0
@@ -360,7 +342,7 @@ def simulate_anode_system(
     }
 
 
-def analyze_system_performance(flight_level, inputs, current_range, cellcount=455):
+def analyze_system_performance(flight_level, inputs, current_a, cellcount=455):
     """
     Analyze system performance across current range using mass balance approach
     """
@@ -395,27 +377,26 @@ def analyze_system_performance(flight_level, inputs, current_range, cellcount=45
 # Example usage and validation
 if __name__ == "__main__":
     # Test mass balance calculations
-    test_current = 100  # A
-    test_cellcount = 450
+    test_current_a = 504.98
+    test_cell_count = 455
     test_lambda = 1.5
-    test_h2_conc = 0.95
-    test_n2_diff = 0.1e-6  # kg/s
+    test_h2_conc = 1
     
-    test_current_a = 100.0
-    test_cell_count = 450
-    test_diffusion_nitrogen_mass_flow_kg_s = 0.1e-6
+
     
     mass_balance = calculate_mass_balance(
         current_a=test_current_a,
         cell_count=test_cell_count,
-        diffusion_nitrogen_mass_flow_kg_s=test_diffusion_nitrogen_mass_flow_kg_s
+        lambda_anode = test_lambda,
+        h2_concentration_target = test_h2_conc
     )
     
+
     print("\nTest Mass Balance Results:")
-    print(f"Consumed H2: {mass_balance.consumed_hydrogen_mass_flow_kg_s*1e6:.3f} mg/s")
-    print(f"Supply H2: {mass_balance.supply_hydrogen_mass_flow_kg_s*1e6:.3f} mg/s")
-    print(f"Inlet H2: {mass_balance.inlet_hydrogen_mass_flow_kg_s*1e6:.3f} mg/s")
+    print(f"Consumed H2: {mass_balance.consumed_hydrogen_mass_flow_kg_s*1e3:.3f} g/s")
+    print(f"Supply H2: {mass_balance.supply_hydrogen_mass_flow_kg_s*1e3:.3f} g/s")
+    print(f"Inlet H2: {mass_balance.inlet_hydrogen_mass_flow_kg_s*1e3:.3f} g/s")
     print(f"Recirculation ratio: {mass_balance.recirculation_ratio:.3f}")
     print(f"H2 concentration: {mass_balance.hydrogen_mole_fraction_inlet:.3f}")
-    print(f"Total inlet mass flow: {mass_balance.total_inlet_mass_flow_kg_s*1e6:.3f} mg/s")
+    print(f"Total inlet mass flow: {mass_balance.total_inlet_mass_flow_kg_s*1e3:.3f} g/s")
     
