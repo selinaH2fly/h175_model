@@ -23,7 +23,7 @@ class Stack:
     
     def __init__(self, cell_count=455, current_A=400, cell_voltage_V = 0.7, 
                  coolant_flow_m3_s=0.0,# anode_pressure_drop_coefficients=[0, 0, 0],
-                 cooling_pressure_drop_coefficients=[0, 0, 0],stack_model_name='PC_Fully_Informed'):
+                 cooling_pressure_drop_coefficients=[0, 0, 0],stack_model_name='p10_fully_informed'):
         """
         Initialize the radiator with a given pressure drop and coolant flow rate.
 
@@ -132,6 +132,9 @@ class Stack:
         prediction = {"mean": self.anode_pressure_drop_bar, "std": 0}
         return prediction
 
+    def _anode_dp_generic(self, x) -> dict:
+        pass  
+    
     # ==== Pressure drop CATHODE ====
     def calculate_cathode_pressure_drop(self, x):
         return self._CATHODE_DP_FN(x)
@@ -155,6 +158,9 @@ class Stack:
         prediction = {"mean": self.cathode_pressure_drop_bar, "std": 0}
         return prediction
    
+    def _cathode_dp_generic(self, x) -> dict:
+        pass
+    
    # ==== Pressure drop COOLANT ====
     def calculate_coolant_pressure_drop(self):
         return self._COOLANT_DP_FN()
@@ -180,6 +186,10 @@ class Stack:
         prediction = {"mean": self.coolant_pressure_drop_Pa, "std": 0}
         return prediction
             
+    def _coolant_dp_generic(self)->dict:
+        pass        
+            
+    # Other methods:             
     def calculate_stack_mass(self) -> float:
         """
         Calculate the stack mass as a function of the number of cells.
@@ -310,10 +320,11 @@ class Stack:
             # Normal operating range: linear interpolation
             U_cell_V = U_ocv_V - (U_ocv_V - U_jmax_V) * (j_A_cm2 / j_max_A_cm2)
         else:
+            U_cell_V = 0
             # Beyond j_max: extrapolate linearly (with warning)
-            slope = (U_ocv_V - U_jmax_V) / j_max_A_cm2
-            U_cell_V = U_jmax_V - slope * (j_A_cm2 - j_max_A_cm2)
-            print(f"Warning: Current density {j_A_cm2:.2f} A/cm² exceeds j_max {j_max_A_cm2:.2f} A/cm²")
+            # slope = (U_ocv_V - U_jmax_V) / j_max_A_cm2
+            # U_cell_V = U_jmax_V - slope * (j_A_cm2 - j_max_A_cm2)
+            # print(f"Warning: Current density {j_A_cm2:.2f} A/cm² exceeds j_max {j_max_A_cm2:.2f} A/cm²")
         
         return U_cell_V
     
