@@ -491,62 +491,62 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     # STEP 7: ANALYSIS AND VISUALIZATION
     # =====================================================================================
     
-    # info_print(f"\n" + "-" * 50)
-    # info_print("STEP 7: Creating analysis plots...")
-    # info_print("-" * 50)
+    info_print(f"\n" + "-" * 50)
+    info_print("STEP 7: Creating analysis plots...")
+    info_print("-" * 50)
     
-    # # Create directories for analysis
-    # os.makedirs('partial_dependence_analysis', exist_ok=True)
-    # os.makedirs('partial_dependence_analysis/partial_dependence_plots', exist_ok=True) 
-    # os.makedirs('partial_dependence_analysis/partial_dependence_data', exist_ok=True)
+    # Create directories for analysis
+    os.makedirs('partial_dependence_analysis', exist_ok=True)
+    os.makedirs('partial_dependence_analysis/partial_dependence_plots', exist_ok=True) 
+    os.makedirs('partial_dependence_analysis/partial_dependence_data', exist_ok=True)
 
-    # # Generate correlation matrix heatmap for selected features
-    # info_print("Creating correlation matrix plot...")
-    # features_only_df = modeling_df.drop(columns=[target])  # Remove target from correlation analysis
-    # corr_matrix = features_only_df.corr()
+    # Generate correlation matrix heatmap for selected features
+    info_print("Creating correlation matrix plot...")
+    features_only_df = modeling_df.drop(columns=[target])  # Remove target from correlation analysis
+    corr_matrix = features_only_df.corr()
     
-    # # Create correlation heatmap with fixed color range from -1 to 1
-    # plt.figure(figsize=(12, 10))
-    # sns.heatmap(corr_matrix, annot=True, cmap='RdBu_r', square=True, 
-    #             linewidths=0.5, cbar_kws={"shrink": .8}, 
-    #             vmin=-1, vmax=1, center=0)
-    # plt.title('Correlation Matrix of Selected Features')
-    # plt.tight_layout()
-    # plt.savefig('correlation_matrix.png', dpi=300, bbox_inches='tight')
-    # plt.close()
-    # info_print("Correlation matrix plot saved: correlation_matrix.png")
+    # Create correlation heatmap with fixed color range from -1 to 1
+    plt.figure(figsize=(12, 10))
+    sns.heatmap(corr_matrix, annot=True, cmap='RdBu_r', square=True, 
+                linewidths=0.5, cbar_kws={"shrink": .8}, 
+                vmin=-1, vmax=1, center=0)
+    plt.title('Correlation Matrix of Selected Features')
+    plt.tight_layout()
+    plt.savefig('correlation_matrix.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    info_print("Correlation matrix plot saved: correlation_matrix.png")
 
-    # # Generate partial dependence plots if current_A is in features
-    # if 'current_A' in feature_names:
-    #     current_values = [200, 300, 400, 500, 600, 700]
-    #     info_print(f"Generating partial dependence plots for current values: {current_values}")
-    #     for current_value in current_values:
-    #         plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, 
-    #                               target=target, input_normalization=(input_data_mean, input_data_std), 
-    #                               target_normalization=(target_data_mean, target_data_std), 
-    #                               fixed_feature='current_A', fixed_value=current_value)
+    # Generate partial dependence plots if current_A is in features
+    if 'current_A' in feature_names:
+        current_values = [200, 300, 400, 500, 600, 700]
+        info_print(f"Generating partial dependence plots for current values: {current_values}")
+        for current_value in current_values:
+            plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, 
+                                  target=target, input_normalization=(input_data_mean, input_data_std), 
+                                  target_normalization=(target_data_mean, target_data_std), 
+                                  fixed_feature='current_A', fixed_value=current_value)
 
-    # # Plot the loss to a new figure with smart log scale handling
-    # fig = plt.figure(figsize=(8, 6))
-    # plt.plot(iterations, loss_list, label='Training Loss')
-    # plt.plot(iterations, test_loss_list, label='Validation Loss')    
-    # plt.xlabel('Iterations')
+    # Plot the loss to a new figure with smart log scale handling
+    fig = plt.figure(figsize=(8, 6))
+    plt.plot(iterations, loss_list, label='Training Loss')
+    plt.plot(iterations, test_loss_list, label='Validation Loss')    
+    plt.xlabel('Iterations')
     
-    # # Smart log scale handling
-    # all_losses = loss_list + test_loss_list
-    # if min(all_losses) > 0:
-    #     plt.yscale('log')
-    #     plt.ylabel('Negative MLL (Loss) - Log Scale')
-    # else:
-    #     plt.ylabel('Negative MLL (Loss) - Linear Scale')
-    #     print(f"Note: Using linear scale because minimum loss is {min(all_losses):.4f}")
-    #     print("      Negative MLL indicates very good model fit!")
+    # Smart log scale handling
+    all_losses = loss_list + test_loss_list
+    if min(all_losses) > 0:
+        plt.yscale('log')
+        plt.ylabel('Negative MLL (Loss) - Log Scale')
+    else:
+        plt.ylabel('Negative MLL (Loss) - Linear Scale')
+        print(f"Note: Using linear scale because minimum loss is {min(all_losses):.4f}")
+        print("      Negative MLL indicates very good model fit!")
     
-    # plt.legend()
-    # plt.grid(True, zorder=1)
-    # plt.title('Loss During Training')
-    # plt.savefig('loss_evolution.png', dpi=300, bbox_inches='tight')
-    # plt.close()
+    plt.legend()
+    plt.grid(True, zorder=1)
+    plt.title('Loss During Training')
+    plt.savefig('loss_evolution.png', dpi=300, bbox_inches='tight')
+    plt.close()
 
     # =====================================================================================
     # TRAINING COMPLETED
