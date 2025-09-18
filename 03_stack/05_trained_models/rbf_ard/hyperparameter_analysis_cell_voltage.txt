@@ -1,0 +1,18 @@
+Hyperparameter Analysis for cell_voltage
+==================================================
+
+Noise Level: 0.007746
+Output Scale: 8.0602
+
+Feature Importance Ranking:
+------------------------------
+ 1.  pressure_cathode_in_bara          2.331       25.8%
+ 2.  current_A                         3.192       18.9%
+ 3.  stoich_cathode_                   3.955       15.2%
+ 4.  temp_coolant_outlet_degC          4.547       13.2%
+ 5.  dew_point_cathode_degC            4.693       12.8%
+ 6.  temp_coolant_inlet_degC           8.621        7.0%
+ 7.  pressure_anode_in_bara           12.903        4.7%
+ 8.  h2_concentration_perc            53.880        1.1%
+ 9.  dew_point_anode_degC             99.834        0.6%
+10.  stoich_anode_                    99.940        0.6%

@@ -9,18 +9,16 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 class SimulationSetup:
     def __init__(self):
         #Enter a good name for the simulation:
-        self.dir_prefix = "00_NMi_test_run"
+        self.dir_prefix = "batch_run_NMi"
         #Simulation parameters:
         self.param_grid = {
-            "power":        [50,60,70,80,90,100,110,120,130,140,150,160]*5,
-            "cellcount":    [298],
+            "power":        [20,40,60,80,100,120,130,140,150]*2,
+            "cellcount":    [0],
             "modulecount":  [1],
-            "flightlevel":  [0],
-            #!! CHANGE simulation bounds & Cellcount when changing Stacks!
-            "stack":        ["NMI"],#["p10_fully_informed", "NMI", "LT", "HT"]
+            "flightlevel":  [120],
             "ktas":         [100],
-            "rad":          ["None"],
-            "map":          ["None"],#["None", "VSEC15","Iris","Scalable", "MPC"]
+            "rad":          ["None"],# "None", "Low dp - Large Size", "Med dp - Med Size", "High dp - Small Size"
+            "map":          ["Iris"],# "None", "VSEC15","Iris","Scalable", "MPC"
             "eol":          [False],
             "weighting":    [0]
         }
@@ -44,7 +42,6 @@ def build_command(parameter):
         "--cellcount", str(parameter["cellcount"]),
         "--modulecount", str(parameter["modulecount"]),
         "--flightlevel", str(parameter["flightlevel"]),
-        "--stack", str(parameter["stack"]),
         "--ktas", str(parameter["ktas"]),
         "--rad", str(parameter["rad"]),
         "--map", str(parameter["map"]),

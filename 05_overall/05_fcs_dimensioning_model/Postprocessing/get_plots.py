@@ -125,9 +125,13 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     #    nearest_neighbors_search(input_dict, 3, saving=True, silent=True)
     
     # Load nearest neighbors data
-    _file_path2 = os.path.join(file_dir, "nearest_neighbors.csv")
-    #dNN = pd.read_csv(_file_path2)
-    
+    try:
+        _file_path2 = os.path.join(file_dir, "nearest_neighbors.csv")
+        dNN = pd.read_csv(_file_path2)
+    except FileNotFoundError:
+        print(f"File {os.path.basename(_file_path2)} not found. Skipping nearest neighbors analysis.")
+        dNN = None
+
     # get flight level, weighting, cellcounts from csv
     fl_set              = get_unique_values(df1, 'flight_level_(100ft)')
     weighting           = get_unique_values(df1, 'weighting_(-)')
@@ -386,7 +390,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     plot_params_compressor_map_of_all_operating_points = {
         'title': '', 
         'x_label': 'Corrected Air Flow (g/s)', 
-        'x_lim': [0, 350], 
+        'x_lim': [0, 330], 
         'y_lim': [1,7],
         'y_label': 'Compressor Pressure Ratio (-)',
         'vmin' : 20, 
@@ -403,16 +407,16 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
     
     ###############PLOT: updated plots: ####################
     print("###   Flex XY Plots   ###")
-    limits_current = [0,1100]
-    limits_power = [0,160]
+    limits_current = [0,810]
+    limits_power = [110,160]
     
     graphs = [# [x column name,      y column name,       [min y lim, max y lim]]
         
-            ["current_(A)", "cell_voltage_(V)", limits_current, [0.4,1.2], "Current (A)","Cell Voltage (V)"],
+            ["current_(A)", "cell_voltage_(V)", limits_current, [0.4,0.8], "Current (A)","Cell Voltage (V)"],
 
-            ["current_(A)", "pressure_anode_in_(bara)", limits_current, [2.0,3.2], "Current (A)", "Anode Inlet Pressure (Bar(a))"],
+            ["current_(A)", "pressure_anode_in_(bara)", limits_current, [1,3.2], "Current (A)", "Anode Inlet Pressure (Bar(a))"],
             # ["current_(A)", "pressure_anode_out_(bara)", limits_current, [1.0,3.2]],
-            ["current_(A)", "pressure_cathode_in_(bara)", limits_current, [2.0,3.0], "Current (A)", "Cathode Inlet Pressure (Bar(a))"],
+            ["current_(A)", "pressure_cathode_in_(bara)", limits_current, [1,3.0], "Current (A)", "Cathode Inlet Pressure (Bar(a))"],
             # ["current_(A)", "pressure_cathode_out_(bara)", limits_current, [1.0,3.2]],
             
             ["current_(A)", "dew_point_anode_(degC)", limits_current, [30,95], "Current (A)", "Anode Dewpoint (°C)"],
@@ -436,7 +440,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
             # ["system_net_power_(kW)", 'radiator_heat_flux_(kW)', limits_power, [100,220]],
             # ["current_(A)", 'radiator_heat_flux_(kW)', limits_current, [100,220]],
 
-            ["current_(A)", "system_efficiency_(-)", limits_current, [0.44, 0.52], "Current (A)", "System Efficiency (-)"],
+            ["current_(A)", "system_efficiency_(-)", limits_current, [0.40, 0.6], "Current (A)", "System Efficiency (-)"],
             
             # ["system_net_power_(kW)", "system_efficiency_(-)",limits_power, [0.35,0.55],"system_net_power (kW)","system efficiency (-)"],
             # ["system_net_power_(kW)", "system_hydrogen_supply_rate_(g_s)", limits_power, [1.4,4.0], "system net power (kW)","hydrogen supply rate (g/s)"],                
@@ -510,7 +514,7 @@ def analyze_data(_file_path1, saving=True, current_threshold_A=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Main script to call get_plots.py")
-    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\00_NMi_test_run_consolidated_4\00_NMi_test_run_optimized_parameters.csv"
+    default = r"C:\dev\h175_model\05_overall\05_fcs_dimensioning_model\batch_run_NMi_MPC_consolidated_1\batch_run_NMi_MPC_optimized_parameters.csv"
     #default = r"C:\Git-Repositories\hctrl_mil\h175_model\05_overall\05_fcs_dimensioning_model\consolidated_20-150kW_455-455_120-120ft__1\optimized_parameters_20-150kW_455-455_120-120ft.csv"
     parser.add_argument("-f", "--filepath", type=str, help="path to csv file", default=default)
     parser.add_argument("-s", "--saving", type=str, choices=["True", "False"], default="True", help="Whether to save plots as .png files")
