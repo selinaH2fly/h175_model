@@ -494,11 +494,6 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     info_print(f"\n" + "-" * 50)
     info_print("STEP 7: Creating analysis plots...")
     info_print("-" * 50)
-    
-    # Create directories for analysis
-    os.makedirs('partial_dependence_analysis', exist_ok=True)
-    os.makedirs('partial_dependence_analysis/partial_dependence_plots', exist_ok=True) 
-    os.makedirs('partial_dependence_analysis/partial_dependence_data', exist_ok=True)
 
     # Generate correlation matrix heatmap for selected features
     info_print("Creating correlation matrix plot...")
@@ -516,15 +511,6 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     plt.close()
     info_print("Correlation matrix plot saved: correlation_matrix.png")
 
-    # Generate partial dependence plots if current_A is in features
-    if 'current_A' in feature_names:
-        current_values = [200, 300, 400, 500, 600, 700]
-        info_print(f"Generating partial dependence plots for current values: {current_values}")
-        for current_value in current_values:
-            plot_partial_dependence(model, train_input_tensor, feature_names=feature_names, 
-                                  target=target, input_normalization=(input_data_mean, input_data_std), 
-                                  target_normalization=(target_data_mean, target_data_std), 
-                                  fixed_feature='current_A', fixed_value=current_value)
 
     # Plot the loss to a new figure with smart log scale handling
     fig = plt.figure(figsize=(8, 6))
@@ -584,11 +570,13 @@ if __name__ == '__main__':
 
     parser.add_argument("-m", "--model", type=str, default=None, help="Path to pretrained GPR model")
     ## TODO Raus machen
-    parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
+     # parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
 
     parser.add_argument("--data-file", type=str, default=None, help="Path to external data file (alternative to --data)")
 
-    parser.add_argument("-k", "--kernel", default="matern_ard", type=str, choices=["rbf_simple", "rbf_multilenscale", "rbf_ard", ""], help="Kernel type")
+    ##TODO nur matern_ard und rbf_multilenscale
+    # parser.add_argument("-k", "--kernel", default="matern_ard", type=str, choices=["rbf_simple", "rbf_multilenscale", "rbf_ard", ""], help="Kernel type")
+    parser.add_argument("-k", "--kernel", default="matern_ard", type=str, choices=["matern_ard", "rbf_multilenscale"], help="Kernel type")
 
     parser.add_argument("--features", type=str, nargs='*',
                         help="Custom feature list (standardized names). Leave empty to see available features.",

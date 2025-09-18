@@ -494,8 +494,6 @@ def load_external_file(file_arg: str, target_sheet: str = None):
 
         # # Extract the units row and set it as the DataFrame column names
         # # units = df.iloc[0]
-        print("0\n", df.columns)
-        print("1\n", df)
         # df.columns = df.iloc[0]
         # print("1\n", df.columns)
         # df = df.drop([0]).reset_index(drop=True)
