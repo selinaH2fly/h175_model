@@ -474,7 +474,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
         
         model_filename_onnx = gpr_onnx_fmu_toolkit.create_onnx_from_pth(wrapped, model_filename)
         model_filename_fmu = gpr_onnx_fmu_toolkit.create_fmu_from_onnx(model_filename_onnx)
-        gpr_onnx_fmu_toolkit.test_predictions(model_filename_onnx, model_filename_pth, model_filename_fmu)
+        gpr_onnx_fmu_toolkit.test_predictions(model_filename_onnx, model_filename_pth, target, model_filename_fmu)
         model_filename=model_filename_onnx
     else:   
         model_filename = model_filename+ '.pth'
@@ -573,7 +573,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
 if __name__ == '__main__':
     # Create argument parser
     parser = argparse.ArgumentParser(description="Train a GPR model using improved data processing pipeline")
-    
+    ## TODO Raus machen
     parser.add_argument("--debug", action='store_true', help="Enable debug mode for detailed output")
     
     parser.add_argument("--compile", action='store_true', help="Compile the trained model for optimized inference")
@@ -583,7 +583,7 @@ if __name__ == '__main__':
     parser.add_argument("-c", "--cutoff", type=float, default=20.0, help="Minimum current threshold for data filtering (A)")
 
     parser.add_argument("-m", "--model", type=str, default=None, help="Path to pretrained GPR model")
-
+    ## TODO Raus machen
     parser.add_argument("--data", type=str, default="275_cells_750A", choices=["275_cells_750A", "23_cells_HT", "455_cells_550A", "EKPO_ANN"], help="Dataset identifier")
 
     parser.add_argument("--data-file", type=str, default=None, help="Path to external data file (alternative to --data)")
