@@ -99,7 +99,7 @@ class ProportionalValve:
     """Base class for valves with proportional control (0-100% opening)."""
     
     def __init__(self, valve_type, mass_flow_kg_s=0.0, pressure_input_pa=0.0, 
-                 pressure_output_pa=0.0, temperature_k=293.15, kv=0.8, 
+                 pressure_output_pa=0.0, temperature_in_K=293.15, kv=0.8, 
                  valve_position_percent=0.0):
         """
         Args:
@@ -107,7 +107,7 @@ class ProportionalValve:
             mass_flow_kg_s: Mass flow rate through valve (kg/s)
             pressure_input_pa: Upstream pressure (Pa)
             pressure_output_pa: Downstream pressure (Pa)
-            temperature_k: Temperature (K)
+            temperature_in_k: Temperature (K)
             kv: Flow coefficient
             valve_position_percent: Initial valve position (0-100%)
         """
@@ -120,7 +120,7 @@ class ProportionalValve:
         self.mass_flow_kg_s = mass_flow_kg_s
         self.pressure_input_pa = pressure_input_pa
         self.pressure_output_pa = pressure_output_pa
-        self.temperature_k = temperature_k
+        self.temperature_in_K = temperature_in_K
         self.kv = kv
         self.valve_position_percent = valve_position_percent
         
@@ -206,10 +206,10 @@ class PressureRegulatorValve(ProportionalValve):
     """PID-controlled pressure regulating valve."""
     
     def __init__(self, mass_flow_kg_s=0.0, pressure_input_pa=0.0, 
-                 pressure_output_pa=0.0, temperature_k=293.15, kv=0.8, 
+                 pressure_output_pa=0.0, temperature_in_K=293.15, kv=0.8, 
                  setpoint_pa=0.0, kp=0.5, ki=0.1, kd=0.01):
         super().__init__(ValveType.PRESSURE_REGULATOR, mass_flow_kg_s, 
-                        pressure_input_pa, pressure_output_pa, temperature_k, kv)
+                        pressure_input_pa, pressure_output_pa, temperature_in_K, kv)
         self.setpoint_pa = setpoint_pa
         self.pid = PIDController(kp, ki, kd)
 
@@ -222,11 +222,33 @@ class PressureRegulatorValve(ProportionalValve):
         self.set_valve_position(new_position)
         
         return new_position
+    
+    def calculate_kv_prv_min(self):
+        """
+        Calculate the minimum Kv for a pressure regulating valve (PRV).
 
-    def get_pressure_drop(self):
-        """Approximate pressure drop based on current position."""
-        max_drop = self.pressure_input_pa
-        return max_drop * (1 - self.valve_position_percent / 100)
+        Returns:
+        float
+            Minimum Kv value
+        """
+
+        pressure_upstream_kpa = self.pressure_input_pa / 1000
+        pressure_downstream_kpa = self.pressure_output_pa / 1000
+        
+        V_dot_N = (self.mass_flow_kg_s * 3600) / self.physical_params.density_hydrogen
+
+        dp_kpa = pressure_upstream_kpa - pressure_downstream_kpa
+
+
+        if pressure_downstream_kpa > (pressure_upstream_kpa / 2):
+            return (V_dot_N / 514) * math.sqrt(
+                (self.temperature_in_K * self.physical_params.density_hydrogen) / 
+                (pressure_downstream_kpa * dp_kpa)
+            )
+        else:
+            return (V_dot_N / (257 * pressure_upstream_kpa)) * math.sqrt(
+                self.temperature_in_K* self.physical_params.density_hydrogen
+            )
 
     def calculate_kv_value(self):
         """Calculate Kv value for hydrogen flow."""
@@ -245,6 +267,22 @@ class PressureRegulatorValve(ProportionalValve):
             return (V_dot_N / (257 * pressure_upstream_kpa)) * math.sqrt(
                 self.temperature_k * self.physical_params.density_hydrogen
             )
+
+    def get_pressure_drop(self):
+        """Calculate pressure drop across the valve."""
+        volumetric_flow_m3_h = (self.mass_flow_kg_s * 3600) / self.physical_params.density_hydrogen
+        
+        const_term = (volumetric_flow_m3_h / (514.0 * self.kv))**2 * 1.0e10 * \
+                    self.physical_params.density_hydrogen * self.temperature_k
+
+        def prv_equation(delta_p):
+            return delta_p**2 - self.pressure_input_pa * delta_p + const_term
+
+        delta_p_solution = fsolve(prv_equation, 1000.0)[0]
+        return delta_p_solution
+        
+
+        
 
 
 class PressureReducerValve(ProportionalValve):
@@ -333,7 +371,7 @@ class PurgeValve(ProportionalValve):
             'volumetric_flow_rate_m3h': V_dot
         }
 
-
+""" 
 # Example usage
 if __name__ == "__main__":
     # Binary valve (open/close only)
@@ -355,4 +393,4 @@ if __name__ == "__main__":
                                            mass_flow_kg_s=0.1, 
                                            pressure_input_pa=400000)
     new_position = pressure_valve.regulate(310000, dt=0.1)
-    print(f"Pressure valve new position: {new_position:.1f}%")
+    print(f"Pressure valve new position: {new_position:.1f}%") """
