@@ -53,6 +53,15 @@ example_inputs_pressure_drop_cathode = {
         'pressure_cathode_inlet_barg': 1.18,
         
     }
+
+# pressure_drop_cathode_barg:
+example_inputs_pressure_drop_coolant_bar = {
+        'flow_coolant_lpm': 273.05,
+        'temperature_coolant_inlet_degC': 55.19,
+        'temperature_coolant_outlet_degC': 59.31,    
+        'pressure_coolant_inlet_bara': 1.18,
+        
+    }
 def test_predictions(model_filename_onnx, model_filename_pth, target, model_filename_fmu=None): 
     ## cell_voltage_V:
     input_array = None
@@ -94,12 +103,18 @@ def test_predictions(model_filename_onnx, model_filename_pth, target, model_file
             example_inputs_pressure_drop_cathode.get('pressure_cathode_inlet_barg', 0.0),
 
         ]], dtype=np.float32)
+    elif target=="pressure_drop_coolant_bar": 
+        input_array = np.array([[
+            example_inputs_pressure_drop_coolant_bar.get('flow_coolant_lpm', 0.0),
+            example_inputs_pressure_drop_coolant_bar.get('temperature_coolant_inlet_degC', 0.0),
+            example_inputs_pressure_drop_coolant_bar.get('temperature_coolant_outlet_degC', 0.0),
+            example_inputs_pressure_drop_coolant_bar.get('pressure_coolant_inlet_bara', 0.0),
+  
+
+        ]], dtype=np.float32)
     else:
         print(f"WARNING: No input_array case matched for target '{target}'")
         print("Available targets: 'cell_voltage_V', 'pressure_drop_anode_barg', 'pressure_drop_cathode_barg', 'pressure_drop_cathode_bar'")
-        
-    print(f"input_array after target matching: {input_array}")
-    print(input_array)
 
     onnx_available, pth_available, fmu_available = _check_files(model_filename_onnx, model_filename_pth, model_filename_fmu)
     

@@ -909,6 +909,8 @@ def get_features_for_target(target, features=None):
         return ['current_A', 'stoich_cathode_', 'temperature_coolant_inlet_degC', 'temperature_coolant_outlet_degC', 	'pressure_cathode_inlet_barg'] 
     if target =='pressure_drop_anode_bar': 
         return [ 'current_A', 'hydrogen_concentration_anode_perc', 'temperature_coolant_inlet_degC', 'temperature_coolant_outlet_degC', 'pressure_anode_inlet_barg', 'stoich_anode_']
+    if target=="pressure_drop_coolant_bar": 
+        return ['pressure_drop_coolant_bar', 'flow_coolant_lpm', 'temperature_coolant_inlet_degC', 'temperature_coolant_outlet_degC', 'pressure_coolant_inlet_bara']
     else: return features
     
 
