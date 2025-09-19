@@ -4,14 +4,12 @@ import tempfile
 import onnxruntime as ort
 import numpy as np
 import os
-import zipfile
 import shutil
 import gpytorch
 import torch
-import re
-import numpy as np
-from fmpy import simulate_fmu
 
+import numpy as np
+from fmpy import simulate_fmu, extract
 # Add path to import GPR modules
 current_dir = Path(__file__).parent
 gpr_module_path = current_dir.parent 
@@ -154,16 +152,16 @@ def _denormalize_preds( predictions, mean, std, sd=False):
             std = std.numpy()
         return predictions*std + (0 if sd else mean) 
 
-def _predict_onnx(onnx_path, input, providers=None, input_name="input",
+def _predict_onnx(onnx_path, input, input_name="input",
                  output_names=("mean","std")):
 
     
-    sess = ort.InferenceSession(onnx_path, providers=providers or ["CPUExecutionProvider"])
+    sess = ort.InferenceSession(onnx_path)
     
     feeds = {input_name: input.astype(np.float32, copy=False)}
     outs = sess.run(list(output_names), feeds)
     out = {name: np.asarray(val).reshape(-1) for name, val in zip(output_names, outs)}
-    mean = out.get("mean", list(out.values())[0])   # Fallback, falls Name anders ist
+    mean = out.get("mean",None)  
     std  = out.get("std",  None)
     print(f"ONNX Prediction: mean={mean[0]:.6f}, std={std[0]:.6f}")
     return mean, std
@@ -185,30 +183,26 @@ def _predict_pth(pth_path, input):
 
     print(f"PTH Prediction: mean={predictions_mean}, sd={predictions_sd}")
     return predictions_mean, predictions_sd
-from fmpy import extract, read_model_description, instantiate_fmu, simulate_fmu, plot_result
+
 
 
 def _predict_fmu(fmu_path, x):
     input_flat = x.flatten()
     
-    # Erstelle start_values Dictionary
     start_values = {}
     for i, value in enumerate(input_flat):
         start_values[f'input_0_{i}'] = float(value)
     # extract the FMU to a temporary directory
     unzipdir = extract(fmu_path)
 
-    # read the model description
-    # model_description = read_model_description(unzipdir)
 
-    # # instantiate the FMU beforehand, so we can keep it alive
-    # fmu_instance = instantiate_fmu(unzipdir=unzipdir, model_description=model_description)
-    # Simuliere 
     result = simulate_fmu(
         filename=unzipdir,
         start_values=start_values,
     )
-
+    # simulate_fmu returns 100 time steps, but in our case all steps are identical.
+    # Therefore, we use the first time step.
+    # The output array: index 0 is the time step, index 1 is the mean, and index 2 is the std.
     mean = result[0][1]
     std = result[0][2]
     print(f"FMU Prediction: mean={mean:.6f}, std={std:.6f}")
@@ -217,20 +211,20 @@ def _predict_fmu(fmu_path, x):
     
 
 def _check_files(onnx_path, pth_path, fmu_path):
-    # Prüfe ONNX
+    # check ONNX
     if not os.path.exists(onnx_path):
         print(f"ONNX-Modell nicht gefunden: {onnx_path}")
         onnx_available = False
     else:
         onnx_available = True
     
-    # Prüfe PTH
+    # check PTH
     if not os.path.exists(pth_path):
         print(f"PyTorch-Modell nicht gefunden: {pth_path}")
         pth_available = False
     else:
         pth_available = True
-    # Prüfe FMU
+    # check FMU
     if fmu_path is not None:
         if not os.path.exists(fmu_path):
             print(f"FMU-Modell nicht gefunden: {fmu_path}")
@@ -280,26 +274,22 @@ def create_fmu_from_onnx(onnx_path: str) -> str:
         tmp_onnx = tmp / onnx.name
         shutil.copy2(onnx, tmp_onnx)
 
-        # Deine gewünschte Model Description (exakte Struktur & Keys)
+        # Model Description (exakte Struktur & Keys)
         md_content = {
             "name": model_name,
-            "description": "Gaussian Process Regression model for fuel cell voltage prediction using Matern ARD kernel",
+            "description": "Gaussian Process Regression model",
             "FMIVersion": "2.0",
             "inputs": [
                 {
                     "name": "input",
                     "description": (
-                        "Input array with 10 features: "
-                        "[current_A, temperature_coolant_outlet_degC, pressure_cathode_inlet_barg, "
-                        "temperature_coolant_inlet_degC, pressure_anode_inlet_barg, stoich_cathode_, "
-                        "temperature_dewpoint_cathode_gas_degC, hydrogen_concentration_anode_perc, "
-                        "temperature_dewpoint_anode_gas_degC, stoich_anode_]"
+                        "Input array with the features "
                     )
                 }
             ],
             "outputs": [
-                {"name": "mean", "description": "Predicted cell voltage mean in Volts"},
-                {"name": "std",  "description": "Predicted cell voltage standard deviation in Volts"}
+                {"name": "mean", "description": "Predicted target mean"},
+                {"name": "std",  "description": "Predicted target standard deviation"}
             ]
         }
 
@@ -318,45 +308,16 @@ def create_fmu_from_onnx(onnx_path: str) -> str:
             env["CL"] = (prev + " " + extra).strip() if prev else extra
 
         res = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, env=env)
-        # ---- FMU robust finden ----
-        search_places = [
-            target,                  # <tmp>/out
-            target / "dist",         # <tmp>/out/dist
-            tmp / "dist",            # <tmp>/dist (einige Versionen ignorieren target)
-            tmp,                     # <tmp>
-        ]
-        candidates = []
-        for base in search_places:
-            if base.exists():
-                candidates += list(base.glob("*.fmu"))
-                if not candidates:
-                    # rekursiv als Fallback (falls build/<irgendwas>/dist/*.fmu)
-                    candidates += list(base.rglob("*.fmu"))
-            if candidates:
-                break
-
+        # Robust FMU search: first try expected directory, then recursively in all subdirectories
+        candidates = list(target.glob("*.fmu"))
         if not candidates:
-            # Diagnose: zeige Verzeichnisstruktur an
-            tree = []
-            for p in [target, tmp]:
-                if p.exists():
-                    tree.append(f"\nInhalt von {p}:")
-                    for root, dirs, files in os.walk(p):
-                        rel = Path(root).relative_to(p)
-                        tree.append(f"  {rel if str(rel)!='.' else '.'}/")
-                        for d in dirs:
-                            tree.append(f"    [D] {d}")
-                        for f in files:
-                            tree.append(f"    [F] {f}")
-            diag = "\n".join(tree) if tree else "(keine Dateien gefunden)"
+            candidates = list(target.rglob("*.fmu"))
+        if not candidates:
+            candidates = list((target.parent).rglob("*.fmu"))
+        if not candidates:
             raise RuntimeError(
-                "Keine FMU gefunden. Mögliche Ursachen:\n"
-                "- onnx2fmu legt die FMU in einen anderen Unterordner (z. B. build/dist) ab\n"
-                "- der Build-Prozess hat nichts erzeugt, obwohl RC=0\n"
-                "- Dateiberechtigungen/Pfade\n\n"
-                f"STDOUT:\n{res.stdout}\n\nSTDERR:\n{res.stderr}\n\n{diag}"
+                f"No FMU found in expected or subdirectories: {target}\nSTDOUT:\n{res.stdout}\n\nSTDERR:\n{res.stderr}"
             )
-
         fmu_src = candidates[0]
         fmu_out = onnx.with_suffix(".fmu")
         shutil.copy2(fmu_src, fmu_out)
