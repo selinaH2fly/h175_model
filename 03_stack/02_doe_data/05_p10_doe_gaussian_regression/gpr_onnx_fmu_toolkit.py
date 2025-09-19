@@ -16,7 +16,8 @@ gpr_module_path = current_dir.parent
 sys.path.append(str(gpr_module_path))
 
 from file_handling import load_gpr_model
-
+import warnings
+warnings.filterwarnings("ignore", category=UserWarning)
 ### REIHENFOLGE DER INPUTS:
 ### cell_voltage_V:
 example_inputs_cell_voltage = {
@@ -63,7 +64,6 @@ example_inputs_pressure_drop_coolant_bar = {
 def test_predictions(model_filename_onnx, model_filename_pth, target, model_filename_fmu=None): 
     ## cell_voltage_V:
     input_array = None
-    print(f"\nTeste Modell-Vorhersagen für Zielgröße: '{target}'")
 
     if target == 'cell_voltage_V':
         input_array = np.array([[
@@ -92,7 +92,6 @@ def test_predictions(model_filename_onnx, model_filename_pth, target, model_file
         ]], dtype=np.float32)
 
     elif target == 'pressure_drop_cathode_barg' or target == 'pressure_drop_cathode_bar':
-        print(f"Matched pressure_drop_cathode case for target: {target}")
         input_array = np.array([[
             example_inputs_pressure_drop_cathode.get('current_A', 0.0),
             example_inputs_pressure_drop_cathode.get('stoich_cathode_', 0.0),
@@ -116,21 +115,19 @@ def test_predictions(model_filename_onnx, model_filename_pth, target, model_file
 
     onnx_available, pth_available, fmu_available = _check_files(model_filename_onnx, model_filename_pth, model_filename_fmu)
     
-    print("Vergleich der Modell-Vorhersagen:")
-    print("=" * 60)
+    print("-" * 50)
     if pth_available: pth_mean, pth_std = _predict_pth(model_filename_pth, input_array)
     if onnx_available: onnx_mean, onnx_std = _predict_onnx(model_filename_onnx, input_array)
     if fmu_available: fmu_mean, fmu_std = _predict_fmu(model_filename_fmu, input_array)
     # 5. Vergleich der Ergebnisse
     if onnx_available and pth_available and onnx_mean is not None and pth_mean is not None:
-        print("\nVergleich:")
-        print("-" * 30)
+        print("comparison of the model predictions:\n")
         print(f"PTH:  {pth_mean[0]:.4f} ± {pth_std[0]:.4f} V")
         print(f"ONNX: {onnx_mean[0]:.4f} ± {onnx_std[0]:.4f} V")
         print(f"FMU:  {fmu_mean[0]:.4f} ± {fmu_std[0]:.4f} V")
 
 
-    print(f"\nModell-Vergleich abgeschlossen!")
+    print("-" * 50)
 
 def _normalize_tensor(array, normalization_mean, normalization_std):
         """Normalisiert ein Array mit den gegebenen Mean und Std Werten"""
@@ -163,7 +160,7 @@ def _predict_onnx(onnx_path, input, input_name="input",
     out = {name: np.asarray(val).reshape(-1) for name, val in zip(output_names, outs)}
     mean = out.get("mean",None)  
     std  = out.get("std",  None)
-    print(f"ONNX Prediction: mean={mean[0]:.6f}, std={std[0]:.6f}")
+    #print(f"ONNX Prediction: mean={mean[0]:.6f}, std={std[0]:.6f}")
     return mean, std
 def _predict_pth(pth_path, input):
     model = load_gpr_model(pth_path)
@@ -181,7 +178,7 @@ def _predict_pth(pth_path, input):
     predictions_sd = _denormalize_preds(predictions_sd, model.target_data_mean, model.target_data_std, True)
 
 
-    print(f"PTH Prediction: mean={predictions_mean}, sd={predictions_sd}")
+    #print(f"PTH Prediction: mean={predictions_mean}, sd={predictions_sd}")
     return predictions_mean, predictions_sd
 
 
@@ -205,7 +202,7 @@ def _predict_fmu(fmu_path, x):
     # The output array: index 0 is the time step, index 1 is the mean, and index 2 is the std.
     mean = result[0][1]
     std = result[0][2]
-    print(f"FMU Prediction: mean={mean:.6f}, std={std:.6f}")
+    #print(f"FMU Prediction: mean={mean:.6f}, std={std:.6f}")
     return np.array([mean]), np.array([std])
  
     
@@ -266,7 +263,7 @@ def create_fmu_from_onnx(onnx_path: str) -> str:
     onnx = Path(onnx_path).resolve()
     if not onnx.exists():
         raise FileNotFoundError(f"ONNX nicht gefunden: {onnx}")
-    print("\nErzeuge FMU aus ONNX...\n")
+    print("\nCreate FMU from ONNX...\n")
 
     model_name = onnx.stem  # z.B. "gprmodelcellvoltageV275cells750A"
     with tempfile.TemporaryDirectory(prefix="onnx2fmu_") as td:
@@ -329,7 +326,7 @@ def create_fmu_from_onnx(onnx_path: str) -> str:
 
 
 def create_onnx_from_pth(wrapped, model_filename: str) -> str: 
-    print("\nErzeuge ONNX aus PTH...\n")
+    print("\nCreate ONNX from PTH...\n")
 
     model_filename = model_filename.replace('_', '')
     D = int(wrapped.input_mean.shape[-1])

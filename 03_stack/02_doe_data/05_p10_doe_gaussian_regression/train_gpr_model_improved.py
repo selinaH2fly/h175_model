@@ -7,7 +7,13 @@ Author: Stefan Notter
 Date: June 2024
 Improved: December 2024
 """
+import warnings
+import torch
 
+
+warnings.filterwarnings("ignore", category=torch.jit.TracerWarning)
+warnings.filterwarnings("ignore", category=UserWarning)
+warnings.filterwarnings("ignore", category=FutureWarning)
 # Import libraries
 import os
 import csv
@@ -485,7 +491,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
     with open('loss_values.dat', 'w', newline='') as file:
         writer = csv.writer(file)
         writer.writerows(zip(iterations, loss_list, test_loss_list))
-    info_print("Loss values saved: loss_values.dat")
+    info_print("\nLoss values saved: loss_values.dat")
 
     # =====================================================================================
     # STEP 7: ANALYSIS AND VISUALIZATION

@@ -112,7 +112,7 @@ def load_gpr_model(file_path):
     if model_type in ['rbf_ard', 'matern_ard']:
         # Use enhanced likelihood for better uncertainty quantification
         likelihood = setup_enhanced_likelihood(target_data=train_target_tensor, noise_level='auto')
-        print(f"  → Using enhanced likelihood for {model_type}")
+        print(f"  → Using enhanced likelihood for {model_type}\n")
     else:
         # Use standard likelihood for backward compatibility
         likelihood = gpytorch.likelihoods.GaussianLikelihood()
