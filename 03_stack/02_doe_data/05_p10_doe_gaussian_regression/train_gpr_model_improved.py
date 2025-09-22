@@ -11,7 +11,7 @@ import warnings
 import torch
 
 
-warnings.filterwarnings("ignore", category=torch.jit.TracerWarning)
+warnings.filterwarnings("ignore", category=torch.jit.TracerWarning )
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=FutureWarning)
 # Import libraries
