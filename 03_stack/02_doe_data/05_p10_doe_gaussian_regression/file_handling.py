@@ -8,7 +8,7 @@ from gpr_model import (ExactGPModel_RBF, ExactGPModel_RBF_MultiLenscale,
                       GPRModelContainer, setup_enhanced_likelihood)
 
 # Create and browse to folder for storing experiment results
-def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp', target='output', kernel='rbf'):
+def create_experiment_folder(_params_model=None, _params_training=None, _params_logging=None, _params_optimization=None, data='high_amp', target='output', kernel='rbf', compile=False):
     """ Creates new folder to store training and/or optimization results and writes parameters to file. """
 
     # Check if we're in Docker (results directory exists) or local environment
@@ -32,23 +32,22 @@ def create_experiment_folder(_params_model=None, _params_training=None, _params_
     os.makedirs(full_path)
     
     # Copy source files for reproducibility
-    sources_path = os.path.join(full_path, "Sources_unzipped")
-    shutil.copytree(os.getcwd(), sources_path,
-                    ignore=shutil.ignore_patterns('*experiment*', '*consolidated*', 'archive', '.git*', 
-                                                  '*model*', '../.idea', '__pycache__', 'README*', 'results'))
+    
+    # if not compile:
+    #     sources_path = os.path.join(full_path, "Sources_unzipped")
+    #     shutil.copytree(os.getcwd(), sources_path,
+    #                 ignore=shutil.ignore_patterns('*experiment*', '*consolidated*', 'archive', '.git*', 
+    #                                               '*model*', '../.idea', '__pycache__', 'README*', 'results'))
+    #     # Create zip of sources
+    #     shutil.make_archive("Sources", 'zip', "Sources_unzipped")
+            
+    #     def remove_readonly(func, path, excinfo):
+    #         os.chmod(path, 0o777)
+    #         func(path)
 
+    #     shutil.rmtree("Sources_unzipped", onerror=remove_readonly)
     # Change to experiment directory for file outputs
-    os.chdir(full_path)
-    
-    # Create zip of sources
-    shutil.make_archive("Sources", 'zip', "Sources_unzipped")
-        
-    def remove_readonly(func, path, excinfo):
-        os.chmod(path, 0o777)
-        func(path)
-
-    shutil.rmtree("Sources_unzipped", onerror=remove_readonly)
-    
+    os.chdir(full_path)  
     print(f"\nDirectory for training a GPR model on {data} data, experiment no. {experimentID} created")
     print(f"Results will be saved to: {full_path}")
 

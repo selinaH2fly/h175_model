@@ -182,7 +182,7 @@ def _predict_pth(pth_path, input):
     return predictions_mean, predictions_sd
 
 
-
+from fmpy import read_model_description
 def _predict_fmu(fmu_path, x):
     input_flat = x.flatten()
     
@@ -192,7 +192,9 @@ def _predict_fmu(fmu_path, x):
     # extract the FMU to a temporary directory
     unzipdir = extract(fmu_path)
 
-
+    md = read_model_description(fmu_path)
+    input_names = [v.name for v in md.modelVariables if v.causality == 'input']
+    print(input_names)
     result = simulate_fmu(
         filename=unzipdir,
         start_values=start_values,
@@ -210,14 +212,14 @@ def _predict_fmu(fmu_path, x):
 def _check_files(onnx_path, pth_path, fmu_path):
     # check ONNX
     if not os.path.exists(onnx_path):
-        print(f"ONNX-Modell nicht gefunden: {onnx_path}")
+        #print(f"ONNX-Modell nicht gefunden: {onnx_path}")
         onnx_available = False
     else:
         onnx_available = True
     
     # check PTH
     if not os.path.exists(pth_path):
-        print(f"PyTorch-Modell nicht gefunden: {pth_path}")
+        #print(f"PyTorch-Modell nicht gefunden: {pth_path}")
         pth_available = False
     else:
         pth_available = True
@@ -252,7 +254,7 @@ import tempfile
 from pathlib import Path
 import platform
 
-def create_fmu_from_onnx(onnx_path: str) -> str:
+def create_fmu_from_onnx(onnx_path: str, feature_names) -> str:
     """
     Nimmt eine .onnx, erzeugt eine modelDescription.json (nach Vorgabe),
     ruft `onnx2fmu build MODEL DESCRIPTION TARGET` auf
@@ -280,7 +282,7 @@ def create_fmu_from_onnx(onnx_path: str) -> str:
                 {
                     "name": "input",
                     "description": (
-                        "Input array with the features "
+                        f"Input array with the features: {feature_names}"
                     )
                 }
             ],
@@ -318,11 +320,15 @@ def create_fmu_from_onnx(onnx_path: str) -> str:
         fmu_src = candidates[0]
         fmu_out = onnx.with_suffix(".fmu")
         shutil.copy2(fmu_src, fmu_out)
+       
         return fmu_out
 # create_fmu_from_onnx(
 #     onnx_path="1_gpr_model_cell_voltage_V_275_cells_750A_matern_ard\gprmodelcellvoltageV275cells750A.onnx",
 # )
 
+def remove_onnx_file(model_filename_onnx):
+    if os.path.exists(model_filename_onnx):
+        os.remove(model_filename_onnx)
 
 
 def create_onnx_from_pth(wrapped, model_filename: str) -> str: 

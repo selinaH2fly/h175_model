@@ -190,7 +190,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
         torch.manual_seed(_params_training.seed)
 
     # Create a folder to store the training results
-    create_experiment_folder(_params_training=_params_training, _params_logging=_params_logging, data=data, target=target, kernel=kernel)
+    create_experiment_folder(_params_training=_params_training, _params_logging=_params_logging, data=data, target=target, kernel=kernel, compile=compile_model)
 
     info_print(f"=" * 80)
     info_print(f"TRAINING GPR MODEL")
@@ -471,7 +471,7 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
 
         ## TODO pth wieder weg machen, nur für test
         model_filename_pth = model_filename+ '.pth'
-        torch.save(model_dict, model_filename_pth)
+        #torch.save(model_dict, model_filename_pth)
         ## TODO achtung achtung siehe oben 
 
         wrapped = GPRExportWrapper(model, likelihood, input_data_mean, input_data_std, target_data_mean, target_data_std)
@@ -479,9 +479,10 @@ def train_gpr_model_improved(target='cell_voltage_V', cutoff_current=0, pretrain
         wrapped.zero_grad() 
         
         model_filename_onnx = gpr_onnx_fmu_toolkit.create_onnx_from_pth(wrapped, model_filename)
-        model_filename_fmu = gpr_onnx_fmu_toolkit.create_fmu_from_onnx(model_filename_onnx)
-        gpr_onnx_fmu_toolkit.test_predictions(model_filename_onnx, model_filename_pth, target, model_filename_fmu)
-        model_filename=model_filename_onnx
+        model_filename_fmu = gpr_onnx_fmu_toolkit.create_fmu_from_onnx(model_filename_onnx, feature_names)
+        #gpr_onnx_fmu_toolkit.test_predictions(model_filename_onnx, model_filename_pth, target, model_filename_fmu)
+        gpr_onnx_fmu_toolkit.remove_onnx_file(model_filename_onnx)
+        model_filename=model_filename_fmu
     else:   
         model_filename = model_filename+ '.pth'
         torch.save(model_dict, model_filename)
@@ -566,7 +567,7 @@ if __name__ == '__main__':
     # Create argument parser
     parser = argparse.ArgumentParser(description="Train a GPR model using improved data processing pipeline")
     ## TODO Raus machen
-    parser.add_argument("--debug", action='store_true', help="Enable debug mode for detailed output")
+    # parser.add_argument("--debug", action='store_true', help="Enable debug mode for detailed output")
     
     parser.add_argument("--compile", action='store_true', help="Compile the trained model for optimized inference")
     
@@ -602,8 +603,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
     
     # Set debug mode if requested
-    if args.debug:
-        set_debug_mode(False)
+    #if args.debug:
+    set_debug_mode(False)
     
     info_print("Starting GPR training with improved data processing...")
     info_print(f"Arguments: {vars(args)}")
